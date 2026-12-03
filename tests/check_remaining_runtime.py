@@ -42,9 +42,9 @@ async def main():
   u.pop('photo_reference_job',None);return {'appearance':previous,'description':'ignored'}
  analyzer.side_effect=stale_reference
  assert not (await call(app.api_photo_reference_handler,{'action':'analyze','image':image}))['ok'];assert u['appearance']==previous
- u['xp']=app.LEVEL_XP_THRESHOLD[8];app.save_data(app.user_data);blocked=await app.perform_webapp_purchase(u,UID,'toys','vibrator');assert not blocked['ok']
- u['xp']=app.LEVEL_XP_THRESHOLD[9];app.save_data(app.user_data);before=u['bucks'];result=await app.perform_webapp_purchase(u,UID,'toys','vibrator');assert result['ok'] and before-u['bucks']==app.profile_options.TOY_PRICES['vibrator'];assert not (await app.perform_webapp_purchase(u,UID,'toys','vibrator'))['ok'];assert not (await app.perform_webapp_purchase(u,UID,'adult_shop','anal_plug'))['ok']
- assert (await call(app.api_collection_favorite_handler,{'key':'vibrator'}))['ok'];assert u['favorite_collection_item']=='vibrator';assert 'vibrator' not in app.profile_options.active_outfit(u).values();assert not (await call(app.api_collection_favorite_handler,{'key':'dildo'}))['ok']
+ before=u['bucks'];blocked=await app.perform_webapp_purchase(u,UID,'toys','vibrator');assert not blocked['ok'] and u['bucks']==before
+ assert not (await call(app.api_collection_favorite_handler,{'key':'vibrator'}))['ok']
+ assert all(c['key']!='toys' for c in app.serialize_shop_state(u)['categories'])
  # Dispatch real command updates: the generic chat handler must not swallow late-registered commands.
  from aiogram.types import Update,Message,Chat,User
  app.bot.session.make_request=AsyncMock(return_value=Message(message_id=2,date=datetime.now(),chat=Chat(id=app.MAIN_ADMIN_ID,type='private'),text='ok'))
@@ -52,5 +52,5 @@ async def main():
   event=Message(message_id=10+index,date=datetime.now(),chat=Chat(id=app.MAIN_ADMIN_ID,type='private'),from_user=User(id=app.MAIN_ADMIN_ID,is_bot=False,first_name='Chief'),text=command)
   await app.dp.feed_update(app.bot,Update(update_id=100+index,message=event))
  assert app.bot.session.make_request.await_count>=2
- print('Remaining API: targeted half-time boost, use-triggered stock, spend-once, fixed-price Stars + race refunds/replay, sandbox isolation; subscriber photo draft/apply/quota/no raw storage; level-9 owned/favorite collection and purchase guards passed')
+ print('Remaining API: targeted half-time boost, use-triggered stock, spend-once, fixed-price Stars + race refunds/replay, sandbox isolation; subscriber photo draft/apply/quota/no raw storage; hidden collection purchase/favorite guards passed')
 asyncio.run(main())

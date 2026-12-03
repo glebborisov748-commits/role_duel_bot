@@ -1,3 +1,24 @@
+# Current checkpoint — 3 December 2026
+
+- Replaced curtain/podium UI with a full-width photo card, clear pending/error states and the existing explicit paid-generation button. Shared photo viewer supports bounded pinch/pan, wheel and double-tap zoom, Escape and a translucent close button.
+- Farm cards use normal vertical layout instead of overlapping positioned text. Small fertilizer dock opens its supply menu; per-plant use is a compact icon. Tested full five-slot layouts at mobile widths.
+- Store cards keep separate item art. Rain outfits have new clothing-only illustrations; police cards reuse isolated product art. Accessories filter only includes accessory slots, excluding outerwear; qipao remains a full outfit.
+- Separate white/black SVG chess pieces and neutral light/dark board resist global theme colors. Generated illustrations and compact layouts improve ordinary board-game menu cards.
+- Keyboard focus softly blurs messages/header (0.55px). A transparent dismiss control replaces navigation while typing; blank-area taps/downward swipes also dismiss. Composer remains sharp. Idle can motion has a delayed phone/shake caption, removed during interaction.
+- Subtle purchase edge glow and soft coin chime; main/shop/work resource counts animate for 650ms. All new motion respects reduced-motion settings. Wheel has a brief start wobble, air effect, quiet result tones and slow button sheen. One 150-XP sector was replaced by capped +25 water/+20 satiety sectors with the same combined weight.
+- Hidden collection/favorite UI and rejected corresponding purchase/favorite requests. Existing inventory is retained; collection context is removed from normal chat.
+- Optional compact context purchases use actual store prices for water/snacks, selected ordinary clothing and flowers where available. No automatic purchase or paid request.
+- New builder replaces format choice with a bounded acquaintance background. New acquaintances start with a short introduction; background does not grant relationship XP. Explicit cafe/park/visit arrivals switch to meeting UI and hide messaging receipts/presence; suggestions alone do not teleport. Legacy face-to-face conversations remain compatible. Returning to chat is explicit.
+- Optional wheel outreach: daytime only, at least three days between wheel reminders, no wheel reminders after three days away, no missed-reminder backlog. Optional pushes share a two-day quiet period. Companion follow-ups honor opt-out for everyone, start after 12h inactivity, and permit at most two per unchanged conversation (second at least four days later), without guilt or purchase pressure.
+- Chief private `/photos off reason` and `/photos on` pause/resume new photo requests independently of maintenance. No credit reservation or new photo-only invoice while paused; native precheckout is blocked too. Existing entitlements remain. Already-running jobs can finish.
+- Photo-reference extraction uses higher-detail vision input and bounded visible facial features (eye shape, brows, nose, lips, jaw) in addition to prior fields. Editable review explains uncertainty; free-form provider instructions/identity text remain excluded. This remains text-described appearance, not an image-reference identity adapter or a guarantee of matching likeness.
+
+Validation: 278 unit checks; signed farm/Stars fulfillment/refund/replay/reference tests; chief photo-pause API and native precheckout checks; mobile browser checks at 320/390/430 px for layout, five-slot farm, zoom, keyboard, actual chess pieces, optional purchase, meeting transition and photo pause; mixed tutorial regression; interpolated counts and a real local free-wheel result. Providers, Telegram delivery and payment calls are mocked. Live vision/photo quality, physical-device gestures and sound listening remain unverified.
+
+Excluded/deferred: erotic prompt restoration, paid support queue acceleration (no price/terms selected), premium text-model comparison (budget unanswered), SBP/cards and independent hosting. DeepSeek V3.2 remains unchanged. Scene photos retain non-explicit constraints and better preserve ordinary location words; erotic text is not forwarded as an image prompt.
+
+Previous checkpoints below are historical.
+
 # Tutorial and mobile fixes — 24 November 2026
 
 Validation: 272 unit tests; mobile tutorial and composer/catalog checks at 320/390/430 px; signed support lifecycle tests including owner-only reopening, persistence and replay prevention. Telegram delivery and image generation use local mocks.

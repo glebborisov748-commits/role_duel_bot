@@ -1,0 +1,9 @@
+"""Bounded UI motion, zoom gestures and a real free wheel result; no paid calls."""
+from playwright.sync_api import sync_playwright
+BASE='http://127.0.0.1:8901'
+with sync_playwright() as pw:
+ b=pw.chromium.launch(executable_path='/usr/bin/chromium',headless=True,args=['--no-sandbox']);p=b.new_page(viewport={'width':390,'height':844});errors=[];p.on('pageerror',lambda e:errors.append(str(e)));p.request.post(BASE+'/audit/control',data={'mode':'chat'});p.goto(BASE+'/app');p.wait_for_selector('#nav')
+ p.evaluate("let n=document.createElement('span');n.id='count-test';document.body.appendChild(n);RDUI.number(n,'test',100,'');RDUI.number(n,'test',20,'');");p.wait_for_timeout(200);value=int(p.locator('#count-test').inner_text());assert 20<value<100;p.wait_for_timeout(550);assert p.locator('#count-test').inner_text()=='20'
+ p.evaluate("RDPhotoViewer.open('/assets/fitting_catalog_female___base__.webp')");p.wait_for_selector('.rd-photo-viewer img');p.locator('.rd-photo-viewer img').dblclick();assert 'scale(2)' in p.locator('.rd-photo-viewer img').get_attribute('style');p.mouse.wheel(0,-150);p.wait_for_timeout(80);assert 'scale(2.6)' in p.locator('.rd-photo-viewer img').get_attribute('style');p.locator('.rd-photo-viewer>button').click()
+ p.goto(BASE+'/spin');p.wait_for_selector('#actions .action-btn');assert p.locator('#actions .action-btn').first.is_enabled();p.locator('#actions .action-btn').first.click();p.wait_for_selector('#wheel-wrap.wheel-moving');p.wait_for_selector('#wheel-wrap.wheel-moving',state='detached',timeout=8000);assert p.locator('#result-banner').inner_text().strip();p.screenshot(path='/tmp/dec3-wheel.png',full_page=True)
+ assert not errors,errors;b.close();print('Dec3 motion: interpolated resource counts, double-tap/wheel zoom and close, real free-wheel animation/result, no client errors passed')

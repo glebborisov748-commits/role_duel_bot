@@ -5,8 +5,8 @@ with sync_playwright() as pw:
  b=pw.chromium.launch(executable_path='/usr/bin/chromium',headless=True,args=['--no-sandbox']);p=b.new_page();errors=[];p.on('pageerror',lambda e:errors.append(str(e)))
  for width in (320,390,430):
   p.set_viewport_size({'width':width,'height':720});p.request.post(BASE+'/audit/control',data={'mode':'chat','level':9,'inventory':{'cap':1,'cotton_tshirt':1}});p.goto(BASE+'/app');p.wait_for_selector('#nav');p.locator('#nav [data-tab="chat"]').click();p.wait_for_selector('#input');p.locator('#input').fill(('Проверяю длинный текст сообщения. '*8));p.locator('#input').focus();p.wait_for_timeout(100)
-  inp=p.locator('#input').bounding_box();hide=p.locator('#hide-keyboard').bounding_box();assert hide['y']+hide['height']<=inp['y'],(width,inp,hide)
-  p.locator('#hide-keyboard').click();assert p.locator('#hide-keyboard').is_hidden()
+  inp=p.locator('#input').bounding_box();hide=p.locator('.keyboard-dismiss').bounding_box();assert hide['y']>=inp['y']+inp['height'],(width,inp,hide)
+  p.locator('.keyboard-dismiss').click();assert p.locator('.keyboard-dismiss').is_hidden()
   p.locator('#nav [data-tab="profile"]').click();assert p.locator('.hero').evaluate("e=>getComputedStyle(e,'::after').display")=='none'
   p.goto(BASE+'/shop?wardrobe=1');p.wait_for_selector('.outfit-picker');p.locator('.outfit-picker>summary').click();p.locator('select[data-slot="head"]').select_option('cap');p.wait_for_function("()=>document.querySelector('.tailor-base').src.includes('cap')");p.wait_for_function("()=>document.querySelector('.tailor-base').complete")
   report=p.request.get(BASE+'/audit/report').json();assert report['shop']['active_outfit']['head']=='cap'

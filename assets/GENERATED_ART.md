@@ -61,3 +61,11 @@ Existing prepared combination keys remain valid. Each single wearable has a whol
 `exec-897d420c-0bf9-4bf1-817a-65cb5d85ada8.png` supplies four crop sprites (strawberry, chili, pineapple, mango), fertilizer packaging/scoop and two growth states. `exec-71a8a6a3-fa65-47d0-a99f-41af5513b354.png` supplies the crimson curtain halves, podium and spotlight. `exec-458f58f4-c2b5-4087-be83-a8c313f6daa4.png` supplies eight generic closed gift packages for collection cards. Actual sex-toy illustration generation was rejected; these exports represent packaging, not depictions of the products, and the UI says so.
 
 `scripts/export_remaining_art.py` crops/resizes these generated originals into `work_{strawberry,chili,pineapple,mango,fertilizer,fertilizer_scoop,farm_v3_seedling,farm_v3_young}.webp`, `stage_{left,right,podium,spotlight}.webp` and `collection_*.webp`. Source originals are preserved in `/workspace/generated_images`. Water splash, curtain opening and receipt animation are implemented in the UI.
+
+## 3 December 2026 — board game menu and clothing-only product art
+
+Generated a transparent 2×2 board-game atlas `exec-c7b311da-8773-4d40-a43a-5eb00b4d0fe0.png`: chess, four-in-a-row, dice and ordinary rock-paper-scissors. Exported `game_menu_*.webp` illustrations are used in the ordinary game menu. Twelve original vector chess pieces (`chess_{white,black}_{p,r,n,b,q,k}.svg`) use explicit fill/stroke colors instead of platform emoji rendering.
+
+`exec-08dda4d0-abbf-4fd0-997c-366cc32c7a6c.png` contains empty, opaque everyday rain outfits and ordinary uniforms. Only the two rain-outfit cells are exported as `product_rain_{female,male}.webp`; the uniform cells remain unused. Police product cards reuse existing clothing-only catalog art. Whole mannequin renders remain in fitting.
+
+Run `python scripts/export_dec3_art.py` with the preserved source images in the workspace image library to reproduce the technical crop/resize exports and original SVG pieces. No source painting, erasing or background editing is performed by that script. The removed curtain art remains in the repository for historical compatibility but is not rendered by the generation UI.

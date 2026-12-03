@@ -25,12 +25,12 @@ class PremiumRuleTests(unittest.TestCase):
   self.assertTrue(photo_wallet.reserve_portrait(u));self.assertFalse(photo_wallet.reserve_portrait(u))
   self.assertEqual(u['portrait_credits'],0);photo_wallet.finish(u,'avatar',True)
   self.assertEqual(u['portrait_credits'],1);self.assertEqual(photo_wallet.balance(u),0)
- def test_only_active_elite_can_disable_initiative(self):
+ def test_everyone_can_disable_initiative(self):
   u={'history':[{'role':'user','content':'Привет'}],'last_activity':(datetime.now()-timedelta(hours=7)).isoformat(),'initiative_enabled':False,'notifications_muted':True}
   local=datetime.now().replace(hour=12)
   for tier in ('pro','super_pro',None):
    u['subscription']={'active':True,'level':tier,'expires_at':(datetime.now()+timedelta(days=1)).isoformat()}
-   self.assertTrue(companion_initiative.due(u,local))
+   self.assertFalse(companion_initiative.due(u,local))
   u['subscription']['level']='elite';self.assertFalse(companion_initiative.due(u,local))
 
 class NewWorkTests(unittest.TestCase):

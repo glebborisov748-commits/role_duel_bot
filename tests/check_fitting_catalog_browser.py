@@ -8,7 +8,7 @@ BASE='http://127.0.0.1:8901'
 with sync_playwright() as pw:
  b=pw.chromium.launch(executable_path='/usr/bin/chromium',headless=True,args=['--no-sandbox']);p=b.new_page(viewport={'width':390,'height':844});errors=[];p.on('pageerror',lambda e:errors.append(str(e)))
  for gender,body in [('female','dress'),('male','casual_outfit')]:
-  p.request.post(BASE+'/audit/control',data={'mode':'chat','gender':gender,'level':9});p.goto(BASE+'/shop?wardrobe=1');p.wait_for_selector('.tailor-base');p.locator('.mannequin-card .card-img').first.click();p.wait_for_selector('.wardrobe-lightbox img[src*="fitting_catalog_"]');p.locator('.wardrobe-lightbox').click();p.locator('.outfit-picker>summary').click();p.locator('select[data-slot="body"]').select_option(body)
+  p.request.post(BASE+'/audit/control',data={'mode':'chat','gender':gender,'level':9});p.goto(BASE+'/shop?wardrobe=1');p.wait_for_selector('.tailor-base');p.locator('.mannequin-card .card-img').first.click();p.wait_for_selector('.rd-photo-viewer img');p.locator('.rd-photo-viewer>button').click();p.locator('.outfit-picker>summary').click();p.locator('select[data-slot="body"]').select_option(body)
   p.wait_for_function("suffix=>document.querySelector('.tailor-base').src.endsWith(suffix)",arg='fitting_catalog_'+gender+'_'+body+'.webp')
   p.locator('.complete-looks>summary').click();p.locator('[data-look-group="hats"]').click();assert p.locator('.complete-look').count()<=8
   card=p.locator('[data-look-key="catalog_'+gender+'_cap"]');card.click();p.locator('.preview-actions button').click();p.wait_for_selector('.fitting-detail[data-slot="head"]')

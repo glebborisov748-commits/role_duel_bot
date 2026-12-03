@@ -25,7 +25,7 @@ def plan(raw,context=None,allow_romance=True):
  if not allow_romance and pose=='pov_kiss':pose='standing'
  framing=data.get('framing');framing=framing if framing in CAMERAS else 'three_quarter'
  if pose=='pov_kiss':framing='pov'
- return dict(setting=data.get('setting') if data.get('setting') in SETTINGS else 'studio',lighting=data.get('lighting') if data.get('lighting') in LIGHTING else 'soft',pose=pose,framing=framing,expression=data.get('expression') if data.get('expression') in EXPRESSIONS else 'calm')
+ return dict(setting=contextual_setting(context) or (data.get('setting') if data.get('setting') in SETTINGS else 'studio'),lighting=data.get('lighting') if data.get('lighting') in LIGHTING else 'soft',pose=pose,framing=framing,expression=data.get('expression') if data.get('expression') in EXPRESSIONS else 'calm')
 def environment(raw):
  p=plan(raw);return SETTINGS[p['setting']]+', '+LIGHTING[p['lighting']]
 def details(raw,context=None,allow_romance=True):
@@ -37,3 +37,10 @@ def portrait_prompt(appearance,gender,raw,world=None,outfit=None,race=None,conte
  style='Natural realistic character image' if world=='realism' else 'Highly detailed anime illustration'
  return (style+'. Exactly one adult '+profile_options.photo_subject(race,gender)+', age 25+. Selected appearance: '+appearance+'. Clothing: '+(outfit or 'an opaque casual outfit')+'. '+details(raw,context,allow_romance)+
  '. One continuous uninterrupted scene with one depiction of the character, the face belongs to the same visible body, natural anatomy. Non-explicit, clothing stays on.')
+
+def contextual_setting(context):
+ """Resolve ordinary location words while preserving the newest mention."""
+ hits=[]
+ for key,pattern in {'office':r'офис\w*|office','cafe':r'кафе|caf[eé]','park':r'парк\w*|park','home':r'дома\b|гостин\w*|living room','street':r'улиц\w*|street','beach':r'пляж\w*|beach','forest':r'лесу\b|лесн\w*|forest','restaurant':r'ресторан\w*|restaurant','balcony':r'балкон\w*|balcony'}.items():
+  for match in re.finditer(pattern,str(context or '').lower()):hits.append((match.end(),key))
+ return max(hits)[1] if hits else None

@@ -430,6 +430,8 @@ def body_preview(key,gender):
  return '/assets/'+('nov23_'+key if key in ('police_male','police_female') else 'body_view_'+suffix)+'.webp'
 
 def catalog_image(key,gender):
+ if key in ('police_female','police_male'):return 'clean_catalog_'+key
+ if key in ('female_wetlook_catsuit','male_wetlook_catsuit'):return 'product_rain_'+('female' if key.startswith('female') else 'male')
  return WARDROBE[key]['image']
 
 def fitting_state(user):

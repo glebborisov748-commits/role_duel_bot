@@ -1,5 +1,6 @@
 """Starter variety and opt-out-aware, once-per-conversation re-engagement."""
 import hashlib,random,re
+import notification_pacing
 from datetime import datetime
 STARTERS={
  'warm':['Привет! Что сегодня тебя порадовало?','Как бы ты провёл идеальный спокойный вечер?','Хочется немного поболтать. Как ты?','Расскажешь о маленькой радости за сегодня?'],
@@ -22,13 +23,14 @@ def due(user,local_time):
  sub=user.get('subscription') or {}
  try:elite=sub.get('active') and sub.get('level')=='elite' and datetime.fromisoformat(sub.get('expires_at',''))>datetime.now()
  except (TypeError,ValueError):elite=False
- if (elite and user.get('initiative_enabled') is False) or user.get('dead') or user.get('sleep_until') or user.get('app_pending') or user.get('hot_pending'):return False
- if not 9<=local_time.hour<22:return False
+ if (user.get('initiative_enabled') is False) or user.get('dead') or user.get('sleep_until') or user.get('app_pending') or user.get('hot_pending'):return False
+ if not 10<=local_time.hour<21 or notification_pacing.age(user.get("last_optional_push"),datetime.now())<2*86400:return False
  sig=signature(user)
- if not sig or user.get('initiative_signature')==sig:return False
+ if not sig:return False
+ if user.get('initiative_signature')==sig and (not user.get('initiative_sent_at') or user.get('initiative_count',1)>=2 or notification_pacing.age(user.get('initiative_sent_at'),datetime.now())<4*86400):return False
  try:idle=(datetime.now()-datetime.fromisoformat(user['last_activity'])).total_seconds()
  except (KeyError,ValueError,TypeError):return False
- return 6*3600<=idle<=7*86400
+ return 12*3600<=idle<=14*86400
 
 def instruction(user,level,style):
  return (f'Write one brief non-explicit follow-up message from an adult fictional companion. Character gender: {user.get("gender")}. '

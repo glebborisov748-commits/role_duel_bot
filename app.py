@@ -1,3 +1,5 @@
+import chat_context
+import notification_pacing
 import farm_upgrade
 import photo_reference
 import courier_city
@@ -3615,6 +3617,11 @@ def migrate_character_appearance(user):
     return True
 
 
+def photo_service():
+    value=user_data.get('__settings__',{}).get('photo_service') or {}
+    return {'available':value.get('enabled',True),'message':value.get('reason') or 'Создание фото временно недоступно. Попытки сохранены.'}
+
+
 def photo_appearance(user):
     identity=fandom_catalog.identity(user) or character_options.identity(user)
     note=photo_reference.clean_note(user.get("photo_reference_description"))
@@ -3654,8 +3661,7 @@ def clean_chat_reply(text, user):
 
 
 def build_prompt(user):
-    no_explicit_rule = get_content_rule(get_display_style(user))
-    if user.get("verified") and get_intimacy_level(user)>=9:no_explicit_rule+=profile_options.collection_memory(user)
+    no_explicit_rule = get_content_rule(get_display_style(user)) + chat_context.instruction(user)
 
     char_name = (user.get("char_name") or "").strip()
     if user.get("custom_character") or fandom_catalog.selected(user):
@@ -4862,10 +4868,23 @@ def choose_spin_prize(user=None):
     return random.choices(SPIN_PRIZES,weights=spin_weights(user or {}),k=1)[0]
 
 
+# Replace one repetitive XP sector with small, capped care supplies; preserve total weight.
+SPIN_PRIZES[:]=[p for p in SPIN_PRIZES if not (p['type']=='xp' and p['value']==150)]
+SPIN_PRIZES.extend([
+ {'name':'💧 +25 воды','name_en':'💧 +25 water','name_de':'💧 +25 Wasser','type':'water_small','value':25,'weight':1.5,'wheel_label':'💧25','fx':'spark','fx_power':1},
+ {'name':'🍪 +20 сытости','name_en':'🍪 +20 satiety','name_de':'🍪 +20 Sättigung','type':'snack_small','value':20,'weight':1.5,'wheel_label':'🍪20','fx':'spark','fx_power':1},
+])
+
+
 def apply_spin_prize(user, chosen):
     """Начисляет выигрыш и возвращает готовый локализованный текст результата — общая часть
     между чатовым колесом (spin_result) и колесом в Mini App (perform_webapp_spin)."""
-    if chosen['type']=='photos':
+    if chosen['type'] in ('water_small','snack_small'):
+        field,cap=('water',WATER_MAX) if chosen['type']=='water_small' else ('satiety',SATIETY_MAX)
+        user[field]=min(cap,max(0,user.get(field,0))+chosen['value'])
+        if field=='water' and user[field]>0:user.update(water_zero_since=None,dehydration_warned=False,dehydration_urgent_warned=False)
+        result_text=prize_name(chosen,user)
+    elif chosen['type']=='photos':
         photo_wallet.ensure(user);photo_wallet.grant(user,chosen['value']);result_text='Фото: +'+str(chosen['value'])
     elif chosen['type']=='bundle':
         user['bucks']=user.get('bucks',0)+chosen['value'];user['intim_scenes']=user.get('intim_scenes',0)+1;result_text=prize_name(chosen,user)
@@ -6533,6 +6552,7 @@ def get_payment_methods_kb(user, payload):
 
 def payment_blocked_reason(user, payload):
     """Те же проверки, что раньше висели на каждой кнопке покупки."""
+    if not photo_service()["available"] and payload in (set(photo_wallet.ALL_PACKS)|{"avatar_generate","scene_photo"}):return photo_service()["message"]
     if payload in ("subscribe_pro", "subscribe_super", "subscribe_elite", *WEEKLY_SUBSCRIPTIONS) and has_active_subscription(user):
         return get_text(user, "already_subscribed_alert")
     if payload in ('upgrade_to_super','upgrade_to_elite'):
@@ -6589,6 +6609,7 @@ async def pay_with_method(call: types.CallbackQuery):
 @dp.pre_checkout_query()
 async def pre_checkout(query: types.PreCheckoutQuery):
     valid = query.invoice_payload in PRODUCTS and query.currency == "XTR"
+    if valid and not photo_service()["available"] and query.invoice_payload in (set(photo_wallet.ALL_PACKS)|{"avatar_generate","scene_photo"}):valid=False
     if valid and query.invoice_payload=='farm_fertilizer':
         valid=query.total_amount==farm_upgrade.STARS and farm_upgrade.snapshot(get_user(query.from_user.id))['available']
     if valid and query.invoice_payload in ('upgrade_to_super','upgrade_to_elite'):
@@ -6716,7 +6737,7 @@ async def reset_all_confirm(call: types.CallbackQuery):
 async def admin_help_cmd(message: types.Message):
     if message.from_user.id not in ADMIN_IDS and message.from_user.id!=MAIN_ADMIN_ID:return
     common='/admin_help — команды\n/stats — статистика\n/support_queue — очередь обращений\n/support — поддержка'
-    chief='\n/tehwork on причина | off — техработы\n/tehwork preview on | off — проверить экран только у себя\n/giveenergizers ID количество — энергетики\n/givebucks ID количество — баксы\n/grant ID тип количество — выдать ресурс или подписку\n/grant_me тип количество — выдать себе\n/setlevel ID уровень — сближение\n/revoke_subscription ID — снять подписку\n/test_mode on|off|reset — тестовая работа с отдельным балансом\n/work_release on|off — новые игры для всех / откат\n/courier_release on|off — новый курьер для всех / откат\n/ai_models — переключение моделей без перезапуска\n/ai_model chat|hot ID — точный выбор модели\n/ai_model hot same — для сцен как в переписке\n/photo_model ID — модель распознавания внешности\n/models — список моделей\n/model_test — сравнить кандидатов (расчётный бюджет 15 ₽)\n/broadcast — рассылка\n/cancel_broadcast — отмена рассылки\n/giveaway_all — массовая выдача\n/reset_me — сброс своего профиля\n/reset_all — сброс всех профилей'
+    chief='\n/tehwork on причина | off — техработы\n/tehwork preview on | off — проверить экран только у себя\n/photos on | off причина — временно отключить фото\n/giveenergizers ID количество — энергетики\n/givebucks ID количество — баксы\n/grant ID тип количество — выдать ресурс или подписку\n/grant_me тип количество — выдать себе\n/setlevel ID уровень — сближение\n/revoke_subscription ID — снять подписку\n/test_mode on|off|reset — тестовая работа с отдельным балансом\n/work_release on|off — новые игры для всех / откат\n/courier_release on|off — новый курьер для всех / откат\n/ai_models — переключение моделей без перезапуска\n/ai_model chat|hot ID — точный выбор модели\n/ai_model hot same — для сцен как в переписке\n/photo_model ID — модель распознавания внешности\n/models — список моделей\n/model_test — сравнить кандидатов (расчётный бюджет 15 ₽)\n/broadcast — рассылка\n/cancel_broadcast — отмена рассылки\n/giveaway_all — массовая выдача\n/reset_me — сброс своего профиля\n/reset_all — сброс всех профилей'
     await message.answer(common+(chief if message.from_user.id==MAIN_ADMIN_ID else '\nВыдачи ресурсов и техработы доступны только главному админу.'),parse_mode=None)
 
 
@@ -7989,6 +8010,7 @@ def apply_user_text(user, text):
     локация, запись в историю). Общая для чата в Telegram (handle_message) и чата в Mini App
     (api_app_send_handler). Возвращает {"quarrel": bool, "notices": [тексты для пользователя]}."""
     _maybe_get_sick(user)
+    chat_context.apply(user,text)
     notices = []
     negative = contains_negative(text)
     sub_level = get_subscription_level(user)
@@ -9733,15 +9755,6 @@ def serialize_shop_state(user):
                 'effects':({'ru':'Новинка для коллекции. Применение к фото пока не подключено.','de':'Neu für die Sammlung. Noch nicht für Fotos verfügbar.'}.get(lang,'New collectible. Not connected to photos yet.') if item.get('catalog_only') else {'ru':'Остаётся в инвентаре','de':'Bleibt im Inventar'}.get(lang,'Kept in inventory')) + (' · '+profile_options.occupancy_label(key,lang) if len(profile_options.occupied_slots(key))>1 else '')})
         categories.append({'key':category,'name':title,'items':items,'locked':locked,'lock_reason':'Этому герою доступна обычная одежда' if fandom_catalog.family_friendly(user) else None,'required_level':5 if adult else None})
 
-    toys_locked=get_intimacy_level(user)<profile_options.TOYS_LEVEL or not user.get('verified') or fandom_catalog.family_friendly(user)
-    toy_items=[]
-    if not toys_locked:
-        for key,labels in profile_options.TOYS.items():
-            image_name='collection_'+labels[3]
-            image='/assets/'+image_name+'.webp' if os.path.isfile(os.path.join(ASSETS_DIR,image_name+'.webp')) else None
-            toy_items.append(dict(key=key,category='toys',name=labels[{'ru':0,'en':1,'de':2}.get(lang,1)],image=image,emoji='◇',catalog_only=False,preview_only=False,price=profile_options.TOY_PRICES[key],owned=bool(inventory.get(key)),owned_label='В коллекции',favorite=user.get('favorite_collection_item')==key,gender='unisex',effects={'ru':'Предмет коллекции · на карточке упаковка · не занимает слот одежды','de':'Sammlerstück · Verpackung abgebildet · kein Kleidungsplatz'}.get(lang,'Collectible · packaging shown · no clothing slot') + (' · ♥ '+{'ru':'Любимый подарок','de':'Lieblingsgeschenk'}.get(lang,'Favorite gift') if user.get('favorite_collection_item')==key else '')))
-    categories.append(dict(key='toys',name={'ru':'🔞 Игрушки 18+','de':'🔞 Spielzeuge 18+'}.get(lang,'🔞 Toys 18+'),locked=toys_locked,required_level=profile_options.TOYS_LEVEL,items=toy_items))
-
     categories.append({'key':'exchange','name':gt(user,'shop_cat_exchange'),'items':[
         {'key':key,'category':'exchange','image':shop_item_image('exchange',key),'emoji':offer['emoji'],
          'name':exchange_name(user,key),'price':offer['price'],'effects':{'ru':'Один товар на 48 часов · смена в 00:00 МСК','de':'Ein Angebot für 48 Stunden · Wechsel um 00:00 Moskauer Zeit'}.get(lang,'One offer for 48 hours · changes at 00:00 Moscow time'),
@@ -9793,7 +9806,7 @@ def serialize_shop_state(user):
     ui["start_btn"] = gt(user, "start_btn")
 
     return {
-        "lang": lang,
+        "lang": lang,"photo_service":photo_service(),
         "bucks": user.get("bucks", 0),
         "energy": int(round(user.get("energy", ENERGY_MAX))),
         "energy_max": ENERGY_MAX, "energizer_restore": ENERGIZER_RESTORE_AMOUNT,
@@ -9830,15 +9843,9 @@ async def perform_webapp_purchase(user, user_id, category, key, note=None):
     """Та же последовательность проверок, что в buy_food/buy_gift/buy_medicine и в
     writing_item_note-ветке handle_message — просто вызывается из API, а не из
     callback-хендлера. Содержательная логика по-прежнему только в execute_item_purchase."""
+    if not isinstance(category,str) or not isinstance(key,str):return {'ok':False,'error':'Некорректный товар'}
     if category=='gift' and key in ('dress','heels'):return {'ok':False,'error':'Этот товар перенесён в гардероб'}
-    if category=='toys' or (key in profile_options.TOYS and category in ('wardrobe','adult_shop')):
-        if category!='toys' or key not in profile_options.TOYS:return {'ok':False,'error':'Выбери предмет в разделе «Игрушки 18+»'}
-        if not user.get('verified') or get_intimacy_level(user)<9 or fandom_catalog.family_friendly(user):return {'ok':False,'error':'🔒 Коллекция доступна с 9 уровня сближения для взрослого персонажа'}
-        if (user.get('inventory') or {}).get(key):return {'ok':False,'error':'Этот предмет уже в коллекции'}
-        price=profile_options.TOY_PRICES[key]
-        if not spend_bucks(user,price):return {'ok':False,'error':'Недостаточно баксов'}
-        user.setdefault('inventory',{})[key]=1;save_data(user_data)
-        return {'ok':True,'toast':'Предмет добавлен в коллекцию'}
+    if category=='toys' or key in profile_options.TOYS:return {'ok':False,'error':'Раздел временно недоступен'}
     if category in ('wardrobe','adult_shop'):
         item=profile_options.WARDROBE.get(key)
         if not item or bool(item['adult'])!=(category=='adult_shop'):return {'ok':False,'error':'Not found'}
@@ -13515,8 +13522,9 @@ del,.old-price,s.old-price{display:inline-block!important;width:max-content!impo
 .curtain-stage{position:relative;isolation:isolate;aspect-ratio:320/410;max-width:440px;width:100%;overflow:hidden;border-radius:18px;margin:12px auto;background:radial-gradient(ellipse at 50% 25%,#573143,#160e1c 75%);border:1px solid #705064}.curtain-stage img{pointer-events:none}.stage-podium{position:absolute;width:82%;left:9%;bottom:3%;height:16%;object-fit:contain;z-index:1}.stage-light{position:absolute;width:95%;height:90%;left:2.5%;top:0;opacity:.2;z-index:0}.stage-character{position:absolute;width:88%;height:86%;object-fit:contain;left:6%;top:1%;opacity:0;transition:opacity 1s;z-index:2}.stage-curtain{position:absolute;top:0;width:51%;height:100%;object-fit:fill;z-index:3;transition:transform 1.8s cubic-bezier(.2,.65,.3,1)}.stage-curtain.left{left:0}.stage-curtain.right{right:0}.stage-reveal{position:absolute;z-index:4;top:45%;left:12%;width:76%;min-height:48px;font-size:15px!important;background:#382033ee!important;border:1px solid #e1b87e!important;box-shadow:0 5px 22px #0008}.stage-status{position:absolute;bottom:5%;left:8%;width:84%;font-size:12px;color:#f5e3d4;text-align:center;z-index:5;pointer-events:none;text-shadow:0 2px 3px #000}.curtain-stage.generating .stage-curtain.left{animation:curtain-peek-left 40s ease-out both}.curtain-stage.generating .stage-curtain.right{animation:curtain-peek-right 40s ease-out both}.curtain-stage.revealed .stage-curtain.left{transform:translateX(-103%)}.curtain-stage.revealed .stage-curtain.right{transform:translateX(103%)}.curtain-stage.revealed .stage-character{opacity:1;pointer-events:auto;cursor:zoom-in}.curtain-stage.revealed .stage-reveal{top:auto;bottom:1%;opacity:1;pointer-events:auto}.curtain-stage.revealed .stage-status{bottom:15%}.curtain-stage.revealed.already-revealed .stage-curtain{transition:none}@keyframes curtain-peek-left{to{transform:translateX(-23%)}}@keyframes curtain-peek-right{to{transform:translateX(23%)}}@media(prefers-reduced-motion:reduce){.stage-curtain,.stage-character{transition:none!important;animation:none!important}}
 
 .collection-favorite{font-size:11px!important;width:100%}.card-footer:has(.collection-favorite){flex-wrap:wrap}
+.wardrobe-photo{width:100%;min-width:0;box-sizing:border-box;padding:14px;border:1px solid #59466a;border-radius:18px;margin:14px 0;background:#161524}.wardrobe-photo h3{margin:0 0 12px}.wardrobe-photo .wardrobe-result{display:block;width:100%;height:auto;max-height:420px;object-fit:contain;margin:0 auto 12px;border-radius:14px;cursor:zoom-in}.wardrobe-photo button{position:static!important;width:100%!important;max-width:100%;min-width:0;white-space:normal!important;overflow-wrap:anywhere;box-sizing:border-box}.card-footer{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:auto;min-width:0}.card-footer .buy-btn{min-width:0;max-width:100%;flex:1 1 92px;white-space:normal;overflow-wrap:anywhere}.card-footer .price{white-space:nowrap;flex:0 0 auto}.card{min-width:0}.card-name{overflow-wrap:anywhere}.card-effects{min-width:0}
 </style>
-</head>
+<script src="/assets/photo_viewer.js"></script><script src="/assets/ui_motion.js"></script></head>
 <body>
   <div id="stats"></div>
   <div id="illness-badge"></div>
@@ -13584,24 +13592,8 @@ del,.old-price,s.old-price{display:inline-block!important;width:max-content!impo
     el.textContent = text;
   }
 
-  function renderStats(s) {
-    var el = document.getElementById("stats");
-    el.innerHTML = "";
-    [
-      "💵 " + s.bucks,
-      "⚡ " + s.energy + "/" + s.energy_max,
-      "🍽 " + s.satiety + "/" + s.satiety_max,
-      "💧 " + s.water + "/" + s.water_max,
-      s.mood_emoji + " " + (s.mood_value > 0 ? "+" : "") + s.mood_value
-    ].forEach(function (p) {
-      var span = document.createElement("span");
-      span.textContent = p;
-      el.appendChild(span);
-    });
-    var badge = document.getElementById("illness-badge");
-    if (s.illness) { badge.textContent = s.illness; badge.style.display = "block"; }
-    else { badge.style.display = "none"; }
-  }
+  var statsValues=[];
+  function renderStats(s){var holder=document.getElementById('stats');holder.innerHTML='';var values=[s.bucks,s.energy,s.satiety,s.water,s.mood_value],prefix=['💵 ','⚡ ','🍽 ','💧 ',s.mood_emoji+' '],suffix=['','/'+s.energy_max,'/'+s.satiety_max,'/'+s.water_max,''];values.forEach(function(value,i){var span=document.createElement('span'),count=document.createElement('span');if(statsValues[i]!=null)count.dataset.value=statsValues[i];window.RDUI.number(count,'shop-'+i,value,prefix[i]);span.appendChild(count);span.appendChild(document.createTextNode(suffix[i]));holder.appendChild(span);});statsValues=values;}
 
   function categoryList(s) {
     // Энергетики -- первой вкладкой (и выделены отдельным стилем, см. .tab-energizer/.card-energizer
@@ -13657,18 +13649,12 @@ del,.old-price,s.old-price{display:inline-block!important;width:max-content!impo
   }
 
   var wardrobeRevealStarted=0,wardrobeRevealImage=null;
-  function curtainStage(s,generate){
-    var scene=document.createElement('section');scene.className='curtain-stage';scene.setAttribute('aria-label',s.lang==='ru'?'Подиум персонажа':'Character podium');
-    var light=document.createElement('img');light.className='stage-light';light.src='/assets/stage_spotlight.webp';light.alt='';scene.appendChild(light);
-    var podium=document.createElement('img');podium.className='stage-podium';podium.src='/assets/stage_podium.webp';podium.alt='';scene.appendChild(podium);
-    var result=document.createElement('img');result.className='stage-character';result.alt=s.lang==='ru'?'Твой персонаж в выбранной одежде':'Your character in the equipped outfit';scene.appendChild(result);
-    ['left','right'].forEach(function(side){var curtain=document.createElement('img');curtain.className='stage-curtain '+side;curtain.src='/assets/stage_'+side+'.webp';curtain.alt='';scene.appendChild(curtain);});
-    var status=document.createElement('div');status.className='stage-status';scene.appendChild(status);
-    var center=generate;center.classList.add('stage-reveal');center.textContent=s.wardrobe_pending?(s.lang==='ru'?'Создаю образ…':'Creating look…'):(s.lang==='ru'?'Раскрыть занавес · ':'Open curtain · ')+(s.wardrobe_generation_credits>0?(s.lang==='ru'?'оплачено':'paid'):s.photo_balance>0?(s.lang==='ru'?'1 фото':'1 photo'):'5 ⭐');scene.appendChild(center);
-    if(s.wardrobe_pending){if(!wardrobeRevealStarted)wardrobeRevealStarted=Date.now();scene.classList.add('generating');scene.querySelectorAll('.stage-curtain').forEach(function(n){n.style.animationDelay=(-(Date.now()-wardrobeRevealStarted)/1000)+'s';});status.textContent=s.lang==='ru'?'Готовим образ в надетой одежде…':'Preparing the equipped outfit…';}
-    else if(s.wardrobe_error){wardrobeRevealStarted=0;status.textContent=s.lang==='ru'?'Не удалось создать образ. Попытка фото возвращена.':'Could not create the look. Your photo attempt was returned.';}
-    else if(s.wardrobe_preview){result.onload=function(){scene.classList.add('revealed');if(!wardrobeRevealStarted||wardrobeRevealImage===s.wardrobe_preview)scene.classList.add('already-revealed');wardrobeRevealStarted=0;wardrobeRevealImage=s.wardrobe_preview;};result.src=s.wardrobe_preview;result.onclick=function(){var modal=document.createElement('div');modal.className='wardrobe-lightbox';var large=document.createElement('img');large.src=s.wardrobe_preview;modal.appendChild(large);modal.onclick=function(){modal.remove();};document.body.appendChild(modal);};status.textContent=s.lang==='ru'?'Образ готов':'Your look is ready';center.textContent=(s.lang==='ru'?'Создать ещё · ':'Create another · ')+(s.wardrobe_generation_credits>0?(s.lang==='ru'?'оплачено':'paid'):s.photo_balance>0?(s.lang==='ru'?'1 фото':'1 photo'):'5 ⭐');}
-    return scene;
+  function wardrobePhotoCard(s,generate){
+    var scene=document.createElement('section');scene.className='wardrobe-photo';
+    var title=document.createElement('h3');title.textContent=s.lang==='ru'?'Фото в выбранном образе':'Photo in this outfit';scene.appendChild(title);
+    if(s.wardrobe_preview){var result=document.createElement('img');result.className='wardrobe-result';result.src=s.wardrobe_preview;result.alt=s.lang==='ru'?'Фото персонажа':'Character photo';result.onclick=function(){window.RDPhotoViewer.open(s.wardrobe_preview);};scene.appendChild(result);}
+    var status=document.createElement('p');status.className='note';status.textContent=s.wardrobe_pending?(s.lang==='ru'?'Готовим фото… Можно продолжать пользоваться приложением.':'Preparing photo… You can keep using the app.'):s.wardrobe_error?(s.lang==='ru'?'Не удалось создать фото. Попытка возвращена.':'Photo failed. Your credit was returned.'):(s.lang==='ru'?'На фото учитывается надетая одежда.':'The photo uses your equipped outfit.');scene.appendChild(status);
+    generate.textContent=s.wardrobe_pending?(s.lang==='ru'?'Создаём фото…':'Creating photo…'):(s.lang==='ru'?'Создать фото · ':'Create photo · ')+(s.wardrobe_generation_credits>0?(s.lang==='ru'?'оплачено':'paid'):s.photo_balance>0?(s.lang==='ru'?'1 фото':'1 photo'):'5 ⭐');if(s.photo_service&&s.photo_service.available===false){generate.disabled=true;generate.textContent=s.photo_service.message;}scene.appendChild(generate);return scene;
   }
   var fittingItem=null;
   function fittingRoom(s){
@@ -13684,7 +13670,7 @@ del,.old-price,s.old-price{display:inline-block!important;width:max-content!impo
     var slotsBox=document.createElement('details');slotsBox.className='outfit-picker';var slotsSummary=document.createElement('summary');slotsSummary.textContent=s.lang==='ru'?'Выбрать одежду по категориям':'Choose clothing by category';slotsBox.appendChild(slotsSummary);controls.appendChild(slotsBox);
     (s.outfit_slots||[]).forEach(function(slot){var label=document.createElement('label');label.textContent=slot.label;var select=document.createElement('select');select.dataset.slot=slot.key;var blocked=(s.slot_locks||{})[slot.key];select.disabled=!!s.wardrobe_pending||!!blocked;var empty=document.createElement('option');empty.value='';var owner=items.find(function(i){return i.key===blocked;});empty.textContent=owner?('Занято: '+owner.name):(s.lang==='ru'?'Не выбрано':'None');select.appendChild(empty);items.filter(function(item){return item.slot===slot.key&&item.owned&&!item.catalog_only;}).forEach(function(item){var option=document.createElement('option');option.value=item.key;option.textContent=item.name;option.disabled=!!item.locked_level;select.appendChild(option);});select.value=active[slot.key]||'';select.onchange=function(){select.disabled=true;api('/api/wardrobe',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({outfit:select.value||null,slot:slot.key})}).then(function(res){if(res.state)state=res.state;if(!res.ok)alert(res.error);else if(window.parent!==window)window.parent.postMessage({type:'rd-tutorial-equipped'},location.origin);render();});};if(blocked){label.classList.add('slot-occupied');label.title=owner?owner.name:'';}label.appendChild(select);slotsBox.appendChild(label);});
     var note=document.createElement('p');note.className='fitting-note';note.textContent=s.lang==='ru'?'Примерка бесплатна. Комплекты занимают несколько мест. Чтобы изменить занятую деталь, сначала сними комплект. На стойке — пример сочетания одежды. Фото учитывает все выбранные детали, расу и внешность. Изображения остаются неоткровенными.':'Free fitting. The stand shows the main outfit. Character photos include all equipped details.';controls.appendChild(note);
-    var generate=document.createElement('button');generate.type='button';generate.id='wardrobe-generate';generate.textContent=s.wardrobe_pending?'Создаю образ…':(s.wardrobe_generation_credits>0?'Показать на персонаже · оплачено':s.photo_balance>0?'Показать на персонаже · 1 фото':'Показать на персонаже · 5 ⭐');generate.disabled=!!s.wardrobe_pending;
+    var generate=document.createElement('button');generate.type='button';generate.id='wardrobe-generate';generate.textContent=s.wardrobe_pending?'Создаю образ…':(s.wardrobe_generation_credits>0?'Показать на персонаже · оплачено':s.photo_balance>0?'Показать на персонаже · 1 фото':'Показать на персонаже · 5 ⭐');generate.disabled=!!s.wardrobe_pending||!!(s.photo_service&&s.photo_service.available===false);
     generate.onclick=function(){
       if(window.parent!==window){generate.disabled=true;window.parent.postMessage({type:'rd-generate-avatar'},location.origin);var tries=0;var watch=setInterval(function(){load();if(++tries>=8)clearInterval(watch);},2500);return;}
       generate.disabled=true;
@@ -13692,7 +13678,7 @@ del,.old-price,s.old-price{display:inline-block!important;width:max-content!impo
       if(s.photo_balance>0||s.wardrobe_generation_credits>0){run();return;}
       api('/api/app/invoice',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({payload:'avatar_generate',method:'stars'})}).then(function(res){if(!res.ok){alert(res.error);generate.disabled=false;return;}if(!tg||!tg.openInvoice){location.href=res.invoice_url;return;}tg.openInvoice(res.invoice_url,function(status){generate.disabled=false;if(status!=='paid'&&status!=='pending')return;var tries=0;function check(){api('/api/app/state').then(function(reply){var c=reply.state&&reply.state.character;if(c&&c.avatar_credits>0){run();return;}if(++tries<12)setTimeout(check,900);else load();});}check();});}).catch(function(){generate.disabled=false;});
     };controls.appendChild(generate);
-    controls.appendChild(curtainStage(s,generate));
+    controls.appendChild(wardrobePhotoCard(s,generate));
     var ready=document.createElement('details');ready.className='complete-looks';var summary=document.createElement('summary');summary.textContent=(s.lang==='ru'?'Мои образы на манекене · ':'My mannequin looks · ')+(s.complete_looks||[]).filter(function(l){return l.owned;}).length;ready.appendChild(summary);
     var lookGrid=document.createElement('div');lookGrid.className='complete-look-grid';var status=document.createElement('p');status.className='fitting-note';var wear=document.createElement('button');wear.type='button';wear.className='btn';wear.hidden=true;
     var available=(s.complete_looks||[]).filter(function(l){return l.owned;}),lookGroup='sets',visibleLooks=8,filters=document.createElement('div');filters.className='look-filters';
@@ -13724,7 +13710,7 @@ del,.old-price,s.old-price{display:inline-block!important;width:max-content!impo
       img.className = "card-img";
       img.src = item.image;
       img.alt = mannequinCard?item.name:item.emoji;img.loading='lazy';
-      if(mannequinCard)img.onclick=function(){var modal=document.createElement('div');modal.className='wardrobe-lightbox';var large=document.createElement('img');large.src=item.image;large.alt=item.name;modal.appendChild(large);modal.onclick=function(){modal.remove();};document.body.appendChild(modal);};
+      if(mannequinCard)img.onclick=function(){window.RDPhotoViewer.open(item.image);};
       emoji.appendChild(img);
     } else {
       emoji.textContent = item.emoji;
@@ -13893,7 +13879,7 @@ del,.old-price,s.old-price{display:inline-block!important;width:max-content!impo
       var mode=document.createElement('select');mode.setAttribute('aria-label','Показать одежду');[['owned',s.lang==='ru'?'Моя одежда':'My clothes'],['shop',s.lang==='ru'?'Купить одежду':'Shop clothes']].forEach(function(v){var o=document.createElement('option');o.value=v[0];o.textContent=v[1];mode.appendChild(o);});mode.value=window.rdClothesMode||'owned';
       var group=document.createElement('select');group.setAttribute('aria-label','Категория одежды');[['all','Все категории'],['body','Комплекты'],['top','Верх'],['bottom','Низ'],['shoes','Обувь'],['accessories','Аксессуары']].forEach(function(v){var o=document.createElement('option');o.value=v[0];o.textContent=v[1];group.appendChild(o);});group.value=window.rdClothesGroup||'all';
       mode.onchange=function(){window.rdClothesMode=mode.value;renderItems(state);};group.onchange=function(){window.rdClothesGroup=group.value;renderItems(state);};filter.appendChild(mode);filter.appendChild(group);el.appendChild(filter);
-      current=Object.assign({},current,{items:current.items.filter(function(item){var chosen=group.value,match=chosen==='all'||chosen===item.slot||(chosen==='accessories'&&['body','top','bottom','shoes'].indexOf(item.slot)<0)||(chosen==='top'&&item.slot==='outerwear');return match&&(mode.value==='owned'?item.owned:!item.owned);})});
+      current=Object.assign({},current,{items:current.items.filter(function(item){var chosen=group.value,match=chosen==='all'||chosen===item.slot||(chosen==='accessories'&&['head','face','neck','ears','wrist'].indexOf(item.slot)>=0)||(chosen==='top'&&item.slot==='outerwear');return match&&(mode.value==='owned'?item.owned:!item.owned);})});
       if(!current.items.length){var empty=document.createElement('p');empty.className='wardrobe-empty';empty.textContent=s.lang==='ru'?'Здесь пока пусто. Переключи «Моя одежда» на «Купить одежду» или выбери другую категорию.':'Nothing here yet. Change the category or switch to Shop clothes.';el.appendChild(empty);}
     }
     if (current.custom) {
@@ -13955,6 +13941,7 @@ del,.old-price,s.old-price{display:inline-block!important;width:max-content!impo
       delete busyKeys[itemKey];
       if (res.state) state = res.state;
       if (res.ok) {
+        if(window.parent!==window)window.parent.postMessage({type:'rd-purchase'},location.origin);else window.RDUI.purchase();
         if (category === 'food' && window.RDSFX) {
           var drinks = ['water','sparkling_water','coconut_water','beer','fine_wine'];
           var drink = drinks.indexOf(key) >= 0;
@@ -14105,7 +14092,7 @@ del,.old-price,s.old-price{display:inline-block!important;width:max-content!impo
 
 
 ASSETS_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "assets")
-ASSET_NAME_RE = re.compile(r"^[a-z0-9_]+\.(png|webp|jpg)$")
+ASSET_NAME_RE = re.compile(r"^[a-z0-9_]+\.(png|webp|jpg|svg|js)$")
 
 
 def shop_item_image(category, key):
@@ -14517,7 +14504,7 @@ def serialize_spin_state(user):
         "free_total": free_spins_allowed(user),
         "bucks": user.get("bucks", 0),
         "reminder_enabled": user.get("spin_reminder_enabled", True),
-        "can_disable_reminder":get_subscription_level(user) in ("pro","super_pro","elite"),
+        "can_disable_reminder":True,
         "luck": {"left": spin_luck_seconds_left(user), "elite": has_active_subscription(user) and get_subscription_level(user) == "elite"},
         "coupon_note": coupon_note(user),
         "prizes": [
@@ -14842,6 +14829,8 @@ SPIN_PAGE_HTML = r"""<!doctype html>
 del{position:relative;text-decoration:none!important;opacity:.8}del:after{content:'';position:absolute;top:50%;height:2px;left:0;right:0;background:#f46571;transform:rotate(-8deg)}
 /* A round rim must include its border inside the wheel's measured diameter. */
 #wheel{box-sizing:border-box;border:0!important;box-shadow:inset 0 0 0 1px #fff3,inset 0 4px 12px #0005!important}#wheel-rim{padding:10px;background:conic-gradient(from 25deg,#d7b6d8,#6f547f,#ccb1d5,#684977,#d7b6d8);box-shadow:inset 0 1px 2px #fff9,inset 0 -3px 5px #261c40,0 12px 26px #0006,0 0 0 1px #d9b7dc77}#wheel-wrap:after{inset:10px;box-shadow:inset 0 1px 2px #fff3}#pointer{border-top-color:#d6b6e1}#pointer:after{background:radial-gradient(circle at 35% 30%,#fff0ff,#b98ecb 70%,#674476)}
+#wheel-wrap:before{content:'';position:absolute;inset:-12px;border-radius:50%;pointer-events:none;opacity:0;border:1px solid #cfb5f044;background:conic-gradient(transparent 0deg,#bba3e529 50deg,transparent 90deg,transparent 180deg,#bba3e529 230deg,transparent 270deg);filter:blur(3px);transition:opacity .3s}#wheel-wrap.wheel-moving:before{opacity:1;animation:wheel-air 1.8s linear infinite}.action-btn{background-size:180% 100%!important;transition:filter .2s,transform .2s}.action-btn:not(:disabled):hover{filter:brightness(1.08)}@keyframes wheel-air{to{transform:rotate(360deg)}}@media(prefers-reduced-motion:reduce){#wheel-wrap.wheel-moving:before{animation:none}}
+.action-btn:not(.secondary):not(:disabled){position:relative;overflow:hidden}.action-btn:not(.secondary):not(:disabled):after{content:'';position:absolute;inset:0;background:linear-gradient(110deg,transparent 30%,#ffffff17 48%,transparent 65%);transform:translateX(-110%);animation:soft-button-sheen 7s ease-in-out infinite;pointer-events:none}@keyframes soft-button-sheen{0%,55%{transform:translateX(-110%)}75%,100%{transform:translateX(110%)}}@media(prefers-reduced-motion:reduce){.action-btn:after{animation:none!important;display:none}}
 </style>
 </head>
 <body>
@@ -15050,7 +15039,7 @@ del{position:relative;text-decoration:none!important;opacity:.8}del:after{conten
     currentRotation += extraSpins * 360 + deltaToBase;
     var wheel = document.getElementById("wheel");
     wheel.style.transform = "rotate(" + currentRotation + "deg)";
-    var wrap = document.getElementById('wheel-wrap') || wheel.parentElement;
+    var wrap = document.getElementById('wheel-wrap') || wheel.parentElement;wrap.classList.add('wheel-moving');setTimeout(function(){wrap.classList.remove('wheel-moving');},4100);if(!matchMedia('(prefers-reduced-motion: reduce)').matches)wrap.animate([{transform:'translateX(0)'},{transform:'translateX(-2px)',offset:.15},{transform:'translateX(2px)',offset:.3},{transform:'translateX(-1px)',offset:.5},{transform:'translateX(0)'}],{duration:350});
     wrap.animate([{filter:'drop-shadow(0 0 5px #a78bfa)'},{filter:'drop-shadow(0 0 25px #f472b6)'},{filter:'drop-shadow(0 0 8px #a78bfa)'}],{duration:4000});
     startWheelTicks(wheel, n);
   }
@@ -15272,7 +15261,7 @@ del{position:relative;text-decoration:none!important;opacity:.8}del:after{conten
 
   // ---- звуки приза: чем реже приз, тем богаче и «волшебнее» звук (колокольчики, арфа, пэд -- без хлопков) ----
   function prizeSound(kind, power) {
-    if(window.RDSFX&&window.RDSFX.sample){if(sfxOn){var bank={coins:'deliver',spark:'reveal',hearts:'match',bolts:'unlock',silver:'reveal',gold:'win',rainbow:'win'};window.RDSFX.sample(bank[kind]||'loss');if(kind==='gold'||kind==='rainbow'){setTimeout(function(){window.RDSFX.sample('unlock');},180);setTimeout(function(){window.RDSFX.sample('win');},420);}}return;}
+    if(window.RDSFX&&window.RDSFX.reward){if(sfxOn)window.RDSFX.reward(kind);return;}
     power = power || 1;
     var S = window.RDSFX;
     if (!sfxOn || !sfxCtx || !S) { fx(kind ? "win" : "loss"); return; }
@@ -16292,8 +16281,10 @@ WORK_PAGE_HTML = r"""<!doctype html>
 .fertilizer-card{display:grid;grid-template-columns:54px minmax(0,1fr);gap:10px;padding:12px;border-radius:17px;border:1px solid #668368;background:#29413444;margin:12px 0}.fertilizer-card>img{width:54px;height:64px;object-fit:contain}.fertilizer-card strong{font-size:14px}.fertilizer-card p{font-size:12px;line-height:1.45;color:#c2d3c4;margin:5px 0}#fertilizer-clock{font-size:12px;color:#c6e4be;font-variant-numeric:tabular-nums}.fertilizer-actions{grid-column:1/-1;display:flex;gap:8px}.fertilizer-actions button{flex:1;min-height:42px;border:1px solid #789979;border-radius:11px;background:#416449;color:white}.fertilizer-actions button:disabled{opacity:.4}.fertilizer-use{font-size:11px!important;min-height:38px}.farm-splash{position:absolute;left:50%;top:52%;z-index:5;pointer-events:none}.farm-splash i{position:absolute;width:5px;height:7px;background:#9bddff;border-radius:55%;box-shadow:0 0 4px #94cbff88;animation:farm-side-splash .45s ease-out forwards}@keyframes farm-side-splash{0%{transform:translate(0,0) scale(.4);opacity:1}45%{transform:translate(calc(var(--dx)*.6),var(--dy)) scale(1);opacity:1}100%{transform:translate(var(--dx),14px) scale(.4);opacity:0}}.farm-water-drop{animation:farm-drop-hit .27s ease-in forwards!important}@keyframes farm-drop-hit{from{transform:translate(-50%,0) scale(.8);opacity:1}to{transform:translate(-50%,30px) scale(.8);opacity:.8}}@media(prefers-reduced-motion:reduce){.farm-splash i{animation-duration:.01ms}.farm-water-drop{animation-duration:.01ms!important}}
 
 .farm-test{padding:8px;border:1px dashed #8879a1;border-radius:12px;font-size:12px}.farm-test button{display:block;min-height:38px;margin:5px 0;width:100%;background:#42364f;color:white;border:1px solid #8c789e;border-radius:9px}
+#game-farm{position:relative;padding-bottom:72px}#farm-plots{grid-template-columns:repeat(2,minmax(0,1fr));align-items:stretch;gap:12px}.farm-plot,.farm-plot.has-bed{height:auto!important;min-height:265px;display:flex;flex-direction:column;align-items:stretch;padding:10px;overflow:visible!important}.farm-scene,.farm-scene.has-bed{position:relative!important;top:auto!important;left:auto!important;right:auto!important;bottom:auto!important;flex:0 0 120px;height:120px!important;width:100%!important;margin:6px 0 12px}.farm-status,.farm-preview,.farm-actions,.farm-watered-pips{position:relative!important;inset:auto!important;transform:none!important;width:100%!important;height:auto!important;box-sizing:border-box}.farm-watered-pips{display:flex;justify-content:center;min-height:8px}.farm-status{font-size:13px!important;line-height:1.45;min-height:38px;white-space:normal!important;margin:0 0 6px;padding:5px!important}.farm-preview{font-size:11px!important;line-height:1.45;opacity:.8;margin:0 0 8px;padding:0!important}.farm-actions{margin-top:auto;display:flex;justify-content:flex-end;align-items:center;min-height:42px;gap:6px}.farm-action-btn{position:static!important;max-width:100%;min-width:0;white-space:normal;line-height:1.3;padding:9px!important;box-sizing:border-box}.fertilizer-use{width:36px!important;min-height:36px!important;border-radius:12px!important;font-size:19px!important}.farm-plot-empty,.farm-plot-buy{justify-content:center}.farm-plot-empty{position:static!important;margin:auto}.fertilizer-dock{position:sticky;bottom:12px;float:right;clear:both;margin:8px 0 0 auto;z-index:12;width:46px}.fertilizer-dock>summary{list-style:none;display:grid;place-items:center;width:46px;height:46px;border-radius:16px;background:#244536;border:1px solid #85b79877;cursor:pointer;box-shadow:0 4px 16px #0004}.fertilizer-dock>summary::-webkit-details-marker{display:none}.fertilizer-dock .fertilizer-card{position:absolute;bottom:54px;right:0;width:min(310px,calc(100vw - 64px));box-sizing:border-box;background:#1a2b24;margin:0;box-shadow:0 12px 30px #0007;animation:fertilizerOpen .22s ease-out}.fertilizer-dock:not([open]) .fertilizer-card{display:none}.fertilizer-actions button{white-space:normal;min-width:0}.farm-test{clear:both}@keyframes fertilizerOpen{from{opacity:0;transform:translateY(8px) scale(.97)}to{opacity:1;transform:none}}@media(min-width:600px){#farm-plots{grid-template-columns:repeat(3,minmax(0,1fr))}}
+#game-farm .fertilizer-dock{position:fixed;right:14px;bottom:18px;float:none;margin:0;width:46px}.fertilizer-dock>summary img{width:29px;height:29px;object-fit:contain}.farm-plot-buy{min-height:180px!important;align-self:start}.farm-plot-buy button{width:100%;margin:auto 0}
 </style>
-</head>
+<script src="/assets/ui_motion.js"></script></head>
 <body>
   <div id="topbar">
     <div id="title"></div>
@@ -16724,7 +16715,7 @@ WORK_PAGE_HTML = r"""<!doctype html>
   }
 
   function setBalance(bucks) {
-    document.getElementById("balance").textContent = "💵 " + bucks;
+    window.RDUI.number(document.getElementById("balance"),"work-bucks",bucks,"💵 ");
   }
 
   (function bindSoundToggle() {
@@ -17507,11 +17498,11 @@ WORK_PAGE_HTML = r"""<!doctype html>
   }
   function fertilizerCard(panel){
     if(fertilizerClock)clearInterval(fertilizerClock);var stock=state.fertilizer;if(!stock)return;
-    var card=document.createElement('div');card.className='fertilizer-card';var art=document.createElement('img');art.src='/assets/work_fertilizer.webp';art.alt='';card.appendChild(art);
+    var dock=document.createElement('details');dock.className='fertilizer-dock';var toggle=document.createElement('summary');toggle.setAttribute('aria-label','Удобрение');var icon=document.createElement('img');icon.src='/assets/work_fertilizer.webp';icon.alt='';toggle.appendChild(icon);dock.appendChild(toggle);panel.appendChild(dock);var card=document.createElement('div');card.className='fertilizer-card';var art=document.createElement('img');art.src='/assets/work_fertilizer.webp';art.alt='';card.appendChild(art);
     var detail=document.createElement('div'),title=document.createElement('strong');title.textContent=courierWords('Удобрение · одна порция','Fertilizer · one charge','Dünger · eine Portion');detail.appendChild(title);
     var text=document.createElement('p');text.textContent=courierWords('Уменьшает оставшееся время роста одной грядки вдвое. Один раз на растение.','Halves remaining growth time on one plot. Once per plant.','Halbiert die restliche Wachstumszeit eines Beetes. Einmal je Pflanze.');detail.appendChild(text);
     var clock=document.createElement('div');clock.id='fertilizer-clock';detail.appendChild(clock);card.appendChild(detail);
-    var actions=document.createElement('div');actions.className='fertilizer-actions';var buy=document.createElement('button');buy.textContent=stock.price+' 💵';buy.onclick=function(){fertilizerAction('buy');};var stars=document.createElement('button');stars.textContent=state.sandbox?courierWords('Тест 5 ⭐','Test 5 ⭐','Test 5 ⭐'):'5 ⭐';stars.onclick=function(){fertilizerAction(state.sandbox?'test_stars':'invoice');};actions.appendChild(buy);actions.appendChild(stars);card.appendChild(actions);panel.appendChild(card);if(state.sandbox){var debug=document.createElement('details');debug.className='farm-test';var summary=document.createElement('summary');summary.textContent='🧪 Проверить ферму';debug.appendChild(summary);[['test_ready','Готовый урожай на первой грядке'],['test_restock','Сбросить тестовое удобрение']].forEach(function(pair){var b=document.createElement('button');b.textContent=pair[1];b.onclick=function(){fertilizerAction(pair[0],0);};debug.appendChild(b);});panel.appendChild(debug);}
+    var actions=document.createElement('div');actions.className='fertilizer-actions';var buy=document.createElement('button');buy.textContent=stock.price+' 💵';buy.onclick=function(){fertilizerAction('buy');};var stars=document.createElement('button');stars.textContent=state.sandbox?courierWords('Тест 5 ⭐','Test 5 ⭐','Test 5 ⭐'):'5 ⭐';stars.onclick=function(){fertilizerAction(state.sandbox?'test_stars':'invoice');};actions.appendChild(buy);actions.appendChild(stars);card.appendChild(actions);dock.appendChild(card);if(state.sandbox){var debug=document.createElement('details');debug.className='farm-test';var summary=document.createElement('summary');summary.textContent='🧪 Проверить ферму';debug.appendChild(summary);[['test_ready','Готовый урожай на первой грядке'],['test_restock','Сбросить тестовое удобрение']].forEach(function(pair){var b=document.createElement('button');b.textContent=pair[1];b.onclick=function(){fertilizerAction(pair[0],0);};debug.appendChild(b);});panel.appendChild(debug);}
     var started=Date.now();function tick(){var left=Math.max(0,stock.ready_in-Math.floor((Date.now()-started)/1000));clock.textContent=stock.owned?courierWords('В запасе 1/1 · выбери грядку ниже','In stock 1/1 · choose a plot below','Vorrat 1/1 · Beet unten wählen'):left?courierWords('Новая порция через ','Restock in ','Neue Portion in ')+[Math.floor(left/3600),Math.floor(left/60)%60,left%60].map(function(n){return String(n).padStart(2,'0');}).join(':'):courierWords('Доступно · восстановление 2 ч. после использования','Available · restocks 2h after use','Verfügbar · Nachschub 2 Std. nach Verwendung');buy.disabled=stars.disabled=fertilizerBusy||stock.owned||left>0;}tick();fertilizerClock=setInterval(tick,1000);
   }
   function farmAction(action, slot, extra) {
@@ -17562,12 +17553,13 @@ WORK_PAGE_HTML = r"""<!doctype html>
     var canHint = document.createElement("div");
     canHint.id = "farm-can-hint";
     canHint.textContent = state.ui.farm_can_hint;
-    panel.appendChild(canHint);fertilizerCard(panel);
+    panel.appendChild(canHint);
 
     var plotsRow = document.createElement("div");
     plotsRow.id = "farm-plots";
     panel.appendChild(plotsRow);
 
+    fertilizerCard(panel);
     var countdownTargets = [];
 
     state.farm.forEach(function (snap, slot) {
@@ -17649,7 +17641,7 @@ WORK_PAGE_HTML = r"""<!doctype html>
       } else {
         countdownTargets.push({ statusEl: status, secondsLeftAtLoad: snap.seconds_left, tickStart: Date.now() });
         if(snap.fertilized){var fed=document.createElement('small');fed.textContent=courierWords('🌿 Ускорено','🌿 Boosted','🌿 Beschleunigt');actionsRow.appendChild(fed);}
-        else if(state.fertilizer&&state.fertilizer.owned){var feed=document.createElement('button');feed.className='farm-action-btn fertilizer-use';feed.textContent=courierWords('Удобрить · −50% времени','Fertilize · −50% time','Düngen · −50% Zeit');feed.onclick=function(){fertilizerAction('use',slot);};actionsRow.appendChild(feed);}
+        else if(state.fertilizer&&state.fertilizer.owned){var feed=document.createElement('button');feed.className='farm-action-btn fertilizer-use';feed.textContent='🌿';feed.title=courierWords('Удобрить · −50% времени','Fertilize · −50% time','Düngen · −50% Zeit');feed.setAttribute('aria-label',feed.title);feed.onclick=function(){fertilizerAction('use',slot);};actionsRow.appendChild(feed);}
       }
     });
 
@@ -18944,6 +18936,7 @@ PLAY_PAGE_HTML = r"""<!doctype html>
   #full-screen-msg { display: none; padding: 30px 10px; text-align: center; color: var(--hint); white-space: pre-wrap; }
 #top{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:8px}#top>div:last-child{display:contents}#title{grid-column:1;grid-row:1}#bucks{grid-column:2;grid-row:1;text-align:center;white-space:nowrap;font-variant-numeric:tabular-nums}#sound-toggle{grid-column:3;grid-row:1;justify-self:end}
 #top{display:grid!important;grid-template-columns:1fr auto 1fr;align-items:center;gap:8px}#title{font-size:16px}#bucks{text-align:center;white-space:nowrap}#sound-toggle{justify-self:end} .card{border:1px solid #86709755;background:linear-gradient(145deg,#292338,#191827);box-shadow:inset 0 1px 0 #ffffff0a,0 10px 24px #0003}.card h3{text-align:center}.btn{background:linear-gradient(120deg,#9560bd,#b9589e);box-shadow:inset 0 1px 0 #fff2,0 5px 12px #0003}.btn:active{transform:scale(.97)}.card p{line-height:1.5}.outfit-row select{border:1px solid #8e729855;min-height:40px}#arena{border-radius:20px}
+.game-menu-card{display:grid;grid-template-columns:90px minmax(0,1fr);column-gap:14px;align-items:center;overflow:hidden;padding:16px!important;background:linear-gradient(140deg,#262338,#181725)!important}.game-menu-art{grid-column:1;grid-row:1/4;width:90px!important;height:110px!important;object-fit:contain;filter:drop-shadow(0 7px 8px #0004)}.game-menu-card h3,.game-menu-card p,.game-menu-card button{grid-column:2;min-width:0}.game-menu-card h3{margin:0 0 5px!important}.game-menu-card p{font-size:12px!important;margin:0 0 10px!important;line-height:1.45}.game-menu-card button{width:100%;margin:0!important;min-height:40px}.game-menu-card button:active{transform:scale(.98)}
 </style>
 </head>
 <body>
@@ -19072,7 +19065,7 @@ PLAY_PAGE_HTML = r"""<!doctype html>
     menu.style.display = "block";
     document.getElementById("arena").style.display = "none";
     var rps = el("div", "card");
-    rps.appendChild(el("h3", null, ui.play_rps_title));
+    var art=el("img","game-menu-art");art.src="/assets/game_menu_rps.webp";art.alt="";rps.appendChild(art);rps.classList.add("game-menu-card");rps.appendChild(el("h3", null, ui.play_rps_title));
     rps.appendChild(el("p", null, ui.play_rps_desc.replace("{wins}", s.wins)));
     var b1 = el("button", "btn", ui.play_start + " · " + (s.price ? s.price + "💵" : ui.play_free));
     b1.onclick = function () { start("rps"); };
@@ -19093,7 +19086,7 @@ PLAY_PAGE_HTML = r"""<!doctype html>
     }
     menu.appendChild(st);
     [['dice', "🎲 Liar’s Dice"], ['connect4', '🔴 '+gameLabel('4 в ряд','Connect Four','Vier gewinnt')], ['chess','♟ '+gameLabel('Шахматы','Chess','Schach')]].forEach(function(g){
-      var c=el('div','card');c.appendChild(el('h3',null,g[1]));
+      var c=el('div','card game-menu-card');var art=el('img','game-menu-art');art.src='/assets/game_menu_'+g[0]+'.webp';art.alt='';c.appendChild(art);c.appendChild(el('h3',null,g[1]));
       c.appendChild(el('p',null,gameLabel('С персонажем · онлайн · друг · бесплатно или на баксы','With companion · online · friends · free or bucks','Mit Charakter · online · Freunde · kostenlos oder Bucks')));
       var b=el('button','btn',gameLabel('Играть','Play','Spielen'));b.onclick=function(){openOnline(g[0]);};c.appendChild(b);menu.appendChild(c);
     });
@@ -19777,7 +19770,7 @@ def serialize_onboarding(user):
     for key in STYLES:
         tier = None if is_style_unlocked(key, user) else (style_required_tier(key))
         styles.append({"key": key, "label": style_display_label(key, user), "desc": (STYLES[key].get("summary") or (STYLES[key]["description"],STYLES[key]["label_en"],STYLES[key]["label_de"]))[{"ru":0,"en":1,"de":2}.get(lang,1)], "locked": tier})
-    return {"can_photo_reference":bool(get_subscription_level(user)),"photos":photo_wallet.balance(user),"avatar_attempts":photo_wallet.balance(user)+user.get("portrait_credits",0),"templates":[],"avatar_presets":[],"creation_presets":{g:character_options.creation_presets(lang,g) for g in ("male","female")},"appearance_fields_by_gender":{g:[f for f in character_options.choices(lang,g) if f["key"]!="accessory"] for g in ("male","female")},"races":profile_options.choices(profile_options.RACES,lang),"portrait_enabled":False,"appearance_fields":[f for f in character_options.choices(lang,user.get("gender")) if f["key"]!="accessory"],"appearance_defaults":{k:v for k,v in character_options.DEFAULT.items() if k in character_options.VISUAL_KEYS},"worlds": [{"key": "realism", "label": get_text(user, "realism"), "desc": at(user, "ob_realism")},
+    return {"acquaintances":[{"key":k,"label":v[{"ru":0,"en":1,"de":2}.get(lang,0)]} for k,v in chat_context.ACQUAINTANCES.items()],"can_photo_reference":bool(get_subscription_level(user)),"photos":photo_wallet.balance(user),"avatar_attempts":photo_wallet.balance(user)+user.get("portrait_credits",0),"templates":[],"avatar_presets":[],"creation_presets":{g:character_options.creation_presets(lang,g) for g in ("male","female")},"appearance_fields_by_gender":{g:[f for f in character_options.choices(lang,g) if f["key"]!="accessory"] for g in ("male","female")},"races":profile_options.choices(profile_options.RACES,lang),"portrait_enabled":False,"appearance_fields":[f for f in character_options.choices(lang,user.get("gender")) if f["key"]!="accessory"],"appearance_defaults":{k:v for k,v in character_options.DEFAULT.items() if k in character_options.VISUAL_KEYS},"worlds": [{"key": "realism", "label": get_text(user, "realism"), "desc": at(user, "ob_realism")},
                        {"key": "anime", "label": get_text(user, "anime"), "desc": at(user, "ob_anime")}],
             "genders": [{"key": "female", "label": at(user, "ob_female")}, {"key": "male", "label": at(user, "ob_male")}],
             "default_gender": "female" if user.get("user_gender") != "female" else "male",
@@ -19843,6 +19836,24 @@ def app_sub_offers(user):
 CHANNEL_URL = "https://t.me/duel_dev_channel"
 
 
+def context_purchase(user):
+    rows=[m for m in user.get('history',[]) if m.get('role')=='assistant' and m.get('content') and not m.get('photo')]
+    if not rows:return None
+    last=rows[-1];text=str(last['content']).lower();category='food';key=None;lang=user.get('lang','ru')
+    if re.search(r'хочу пить|попить воды|принеси воды|thirsty',text):key='water'
+    elif re.search(r'перекус|хочу есть|проголодал|hungry',text):key='snack'
+    else:
+        for pattern,candidate in ((r'худи|hoodie','hoodie'),(r'футболк|t-shirt','cotton_tshirt'),(r'рубашк|shirt','shirt')):
+            if re.search(pattern,text) and not (user.get('inventory') or {}).get(candidate) and profile_options.gender_matches(user,candidate):category='wardrobe';key=candidate;break
+        if not key and re.search(r'букет|цветы|bouquet|flowers',text):
+            key=next((k for k in ('flowers','bouquet','roses') if k in GIFT_ITEMS),None);category='gift'
+    if not key:return None
+    item=profile_options.WARDROBE[key] if category=='wardrobe' else GIFT_ITEMS[key] if category=='gift' else FOOD_ITEMS[key]
+    if category=='gift' and gift_locked_level(user,key):return None
+    image='/assets/'+profile_options.catalog_image(key,user.get('gender','female'))+'.webp' if category=='wardrobe' else shop_item_image(category,key)
+    return {'message_id':last.get('id'),'key':key,'category':category,'name':item.get(lang,item['ru']),'image':image,'emoji':item['emoji'],'price':item['price'] if category=='wardrobe' else item_price(user,category,key,item),'effects':'Останется в гардеробе' if category=='wardrobe' else format_item_effects(item,user),'ready_in':False if category=='wardrobe' else bool(item_ready_at(user,category,key,item))}
+
+
 def serialize_app_state(user):
     if profile_options.migrate_materials(user) | profile_options.seed_starter_clothes(user):save_data(user_data)
     photo_wallet.ensure(user)
@@ -19877,11 +19888,12 @@ def serialize_app_state(user):
         coupon = at(user, "coupon", n=int(user["coupon"]["discount"] * 100), h=left)
     ui = {k: v for k, v in APP_TEXTS.get(lang, APP_TEXTS["en"]).items() if isinstance(v, str)}
     return {
+        "photo_service":photo_service(),"conversation":chat_context.snapshot(user),"purchase_offer":context_purchase(user),
         "support":support_snapshot(user.get("_telegram_id",0)),
         "messages": [{"id": m["id"], "role": m["role"], "text": m["content"], "reaction": m.get("reaction"), "user_reaction": m.get("user_reaction"), "reaction_animated": bool(m.get("reaction_animated")), "edited": bool(m.get("edited")), "card": m.get("card"), "photo": m.get("photo")}
                      for m in history],
         "onboarding": None,
-        "initiative_enabled":user.get("initiative_enabled",True) if sub_level=="elite" else True,"ever_subscribed":bool(user.get("ever_subscribed")),
+        "initiative_enabled":user.get("initiative_enabled",True),"ever_subscribed":bool(user.get("ever_subscribed")),
         "content_settings":profile_options.state(user),"avatar_presets":[],
         "photos":photo_wallet.snapshot(user),
         "purchase_products":[{"payload":k,"amount":v[0],"stars":product_stars(k,user),"rub":product_rub(k,user),"image":"/assets/photo_pack_"+str(v[0])+".webp"} for k,v in photo_wallet.PACKS.items()],
@@ -19936,7 +19948,7 @@ def serialize_app_state(user):
         "sale": at(user, "sale", n=int(SUB_SALE_DISCOUNT * 100)) if sub_sale_active() else None,
         "hot": serialize_hot(user),
         "settings": {"lang": lang, "scene": user.get("scene", "phone"), "tour_seen": bool(user.get("tour_seen")), "muted": bool(user.get("notifications_muted")), "immunity": bool(user.get("illness_disabled")),
-                     "can_mute":False,"can_initiative":sub_level=="elite","needs_disabled":needs_paused(user),"can_immunity":sub_level=="elite"},
+                     "can_mute":False,"can_initiative":True,"needs_disabled":needs_paused(user),"can_immunity":sub_level=="elite"},
         "referral": serialize_referral(user),
         "channel": CHANNEL_URL,
         "coupon": coupon,
@@ -20046,6 +20058,8 @@ PHOTO_ENERGY_COST = 40
 
 
 async def app_photo_generate(user_id, user, request_text):
+    if not photo_service()['available']:
+        user.setdefault('app_notices',[]).append(photo_service()['message']);user.pop('photo_pending',None);save_data(user_data);return
     charged = False
     if get_display_style(user)=='temptation':
         user.setdefault('app_notices',[]).append('«Искушение» — стиль только для переписки. Для фото выбери другой характер.');user['app_pending']=None;user.pop('photo_pending',None);save_data(user_data);return
@@ -20096,6 +20110,7 @@ async def api_app_photo_handler(request):
     user_id, user, body, err = await _play_request(request)
     if err:
         return err
+    if not photo_service()["available"]:return _app_reply(user,False,photo_service()["message"])
     if user.get('app_pending') or is_asleep(user):
         return _app_reply(user, False, at(user,'wait_reply'))
     if fandom_catalog.photo_disabled(user):return _app_reply(user,False,'Для этого образа доступно обычное общение без фото.')
@@ -20152,6 +20167,7 @@ async def api_app_state_handler(request):
     user_id, user, body, err = await _app_request(request, allow_dead=True)
     if err:
         return err
+    user["last_app_visit"]=datetime.now().isoformat()
     await bot_username()
     if not user.get("referral_code"):
         user["referral_code"] = str(user_id)
@@ -20247,6 +20263,7 @@ async def api_app_invoice_handler(request):
     if err:
         return err
     payload, method = body.get("payload"), body.get("method") or "stars"
+    if not photo_service()["available"] and payload in (set(photo_wallet.ALL_PACKS)|{"avatar_generate","scene_photo"}):return _app_reply(user,False,photo_service()["message"])
     if user.get("dead") and payload != "defibrillator":return _app_reply(user,False,get_text(user,"character_died"))
     if payload not in (set(APP_INVOICE_PAYLOADS)|set(photo_wallet.PACKS)|{'scene_photo'}) or method not in available_payment_methods(payload) \
             or method not in ("stars", "platega"):
@@ -20479,14 +20496,18 @@ async def api_app_create_handler(request):
     user.update(appearance_race_v2=True,race=race,appearance=character_options.visual_from_description(appearance,custom),portrait_url=None,world=world, gender=gender, style=style, scene=scene, custom_character=custom[:2000] or None,
                 personality_ready=True, history=[], relationship={}, reply_choices={}, reply_choices_turns=0,
                 reply_choices_next=random.randint(5, 8), creating_character=False, switching_personality=False,
-                last_activity=datetime.now().isoformat())
+                acquaintance=body.get('acquaintance') if body.get('acquaintance') in chat_context.ACQUAINTANCES else 'new',last_activity=datetime.now().isoformat())
+    user.pop('chat_location',None)
+    if body.get('acquaintance') in chat_context.ACQUAINTANCES:
+        greeting={'ru':'Привет! Кажется, мы где-то пересекались. Можно познакомиться?','en':'Hi! I think we may have crossed paths. Want to get to know each other?','de':'Hallo! Ich glaube, wir sind uns schon begegnet. Wollen wir uns kennenlernen?'} if user['acquaintance']=='new' else {'ru':'Привет! Как проходит твой день?','en':'Hey! How is your day going?','de':'Hallo! Wie läuft dein Tag?'}
+        user['history']=[{'role':'assistant','content':greeting.get(user.get('lang'),greeting['en'])}]
     if race=='human' and user['appearance'].get('species') in ('cat','elf'):user['race']='catfolk' if user['appearance']['species']=='cat' else 'elf'
     award_referral(user)
     request_character_portrait(user)
-    if body.get('generate_avatar') is True and not body.get('avatar') and get_display_style(user)!='temptation' and not fandom_catalog.photo_disabled(user) and photo_generation.token() and photo_wallet.reserve_portrait(user):
+    if photo_service()['available'] and body.get('generate_avatar') is True and not body.get('avatar') and get_display_style(user)!='temptation' and not fandom_catalog.photo_disabled(user) and photo_generation.token() and photo_wallet.reserve_portrait(user):
         job_id=secrets.token_hex(12);user['avatar_job']={'id':job_id,'started':datetime.now().isoformat()}
         asyncio.create_task(generate_profile_avatar(user,job_id))
-    elif body.get('generate_avatar') is True and not body.get('avatar'):
+    elif photo_service()['available'] and body.get('generate_avatar') is True and not body.get('avatar'):
         user.setdefault('app_notices',[]).append('Генерация сейчас недоступна для этого образа. Попытка фото сохранена.')
     user["app_pending"] = None
     save_data(user_data)
@@ -20537,6 +20558,7 @@ async def generate_profile_avatar(user,job_id):
 async def api_profile_avatar_generate_handler(request):
     _,user,body,err=await _play_request(request)
     if err:return err
+    if not photo_service()["available"]:return _app_reply(user,False,photo_service()["message"])
     avatar_unstick(user)
     if fandom_catalog.photo_disabled(user):return _app_reply(user,False,'Для этого образа доступно только обычное общение, без генерации фото.')
     if get_display_style(user)=='temptation':return _app_reply(user,False,'«Искушение» — только переписка, без фото.')
@@ -20604,6 +20626,18 @@ async def app_couple_photo_generate(user_id,user,action):
         user['app_pending']=None;user.pop('photo_pending',None);save_data(user_data)
 
 
+@dp.message(Command('photos'))
+async def photos_service_cmd(message: types.Message):
+    if message.from_user.id!=MAIN_ADMIN_ID or message.chat.type!='private':return
+    parts=(message.text or '').split(maxsplit=2)
+    if len(parts)<2 or parts[1] not in ('on','off'):
+        await message.answer('/photos on | /photos off причина\n'+str(photo_service()))
+        return
+    user_data.setdefault('__settings__',{})['photo_service']={'enabled':parts[1]=='on','reason':parts[2][:250] if len(parts)>2 else ''}
+    save_data(user_data)
+    await message.answer('Создание фото включено.' if parts[1]=='on' else 'Новые генерации фото отключены. Чат и остальные разделы работают.')
+
+
 @dp.message(Command('photo_model'))
 async def photo_model_cmd(message: types.Message):
     if message.from_user.id!=MAIN_ADMIN_ID or message.chat.type!='private':return
@@ -20622,19 +20656,15 @@ async def photo_model_cmd(message: types.Message):
 
 async def analyze_reference_photo(data_url,gender,current):
     model=user_data.get('__settings__',{}).get('photo_reference_model') or os.getenv('VISION_MODEL','gpt-4o-mini')
-    reply=await asyncio.wait_for(asyncio.to_thread(client.chat.completions.create,model=model,messages=[{'role':'system','content':photo_reference.instruction()},{'role':'user','content':[{'type':'text','text':'Extract only allowed visual appearance.'},{'type':'image_url','image_url':{'url':data_url,'detail':'low'}}]}],temperature=0,max_tokens=450),timeout=35)
+    reply=await asyncio.wait_for(asyncio.to_thread(client.chat.completions.create,model=model,messages=[{'role':'system','content':photo_reference.instruction()},{'role':'user','content':[{'type':'text','text':'Extract only allowed visual appearance.'},{'type':'image_url','image_url':{'url':data_url,'detail':'high'}}]}],temperature=0,max_tokens=450),timeout=35)
     return photo_reference.decode(reply.choices[0].message.content,gender,current)
 
 
 async def api_collection_favorite_handler(request):
     _,user,body,err=await _app_request(request)
     if err:return err
-    key=body.get('key')
-    if not isinstance(key,str) or key not in profile_options.TOYS or not user.get('verified') or get_intimacy_level(user)<9 or fandom_catalog.family_friendly(user) or not (user.get('inventory') or {}).get(key):return web.json_response({'ok':False,'error':'Предмет недоступен или ещё не куплен'})
-    if user.get('favorite_collection_item')==key:user.pop('favorite_collection_item',None)
-    else:user['favorite_collection_item']=key
-    save_data(user_data)
-    return web.json_response({'ok':True,'state':serialize_shop_state(user)})
+    return web.json_response({'ok':False,'error':'Раздел временно недоступен'})
+
 
 
 async def api_photo_reference_handler(request):
@@ -21005,7 +21035,7 @@ def serialize_hot(user):
         "sick": bool(user.get("illness")),
         "pending": bool(user.get("hot_pending")),
         "photo_pending":bool(user.get('scene_photo_job')),
-        "photo_option":{'enabled':bool(photo_generation.token()),
+        "photo_option":{'enabled':bool(photo_generation.token()) and photo_service()["available"],
                         'can_afford':photo_wallet.balance(user)>0,'cost':1},
         "types": opts(INTIM_SCENES, list(INTIM_SCENES)),
         "locations": {t: opts(INTIM_LOCATIONS, intim_compatible_locations(t)) for t in INTIM_SCENES},
@@ -21059,6 +21089,7 @@ async def api_app_hot_start_handler(request):
         kw = {"scene_type": t, "location": loc, "dominant": dom}
     if fandom_catalog.has_reference(user):return _app_reply(user,False,'Готовые герои доступны для обычного общения и приключений.')
     want_photo=body.get('photo') is True
+    if want_photo and not photo_service()['available']:return _app_reply(user,False,photo_service()['message'])
     if want_photo and get_display_style(user)=='temptation':return _app_reply(user,False,'«Искушение» — только переписка, без фото.')
     if want_photo and not photo_generation.token():
         return web.json_response({'ok':False,'error':{'ru':'Фото пока недоступны для этого персонажа.','de':'Fotos sind für diesen Charakter noch nicht verfügbar.'}.get(user.get('lang'),'Photos are not available for this character yet.')})
@@ -21159,7 +21190,7 @@ def with_app_back(html):
 
 
 # Общий звуковой движок для всех страниц (см. описание в начале файла скрипта).
-SFX_JS = r'''// Общий звуковой движок мини-приложения: один AudioContext, мастер-шина с мягким фильтром, компрессором
+SFX_JS = r"""// Общий звуковой движок мини-приложения: один AudioContext, мастер-шина с мягким фильтром, компрессором
 // и короткой реверберацией. Голоса с плавной атакой (без щелчков), лёгким расстроем и фильтром для
 // «жёстких» волн -- звучит заметно чище простых осцилляторов. Плюс готовые тембры: колокольчик (FM),
 // щипок (арфа), пэд, блёстки, щелчок колеса.
@@ -21322,7 +21353,9 @@ SFX_JS = r'''// Общий звуковой движок мини-приложе
     sample(kind==='drink'?(item==='sparkling_water'||item==='beer'?'soda':'water'):(kind==='eat'?(item==='snack'||item==='breakfast'?'crunch':'eat'):kind));
   }
   window.addEventListener('storage',function(){if(master) master.gain.value=enabled()?.85:0;});
-  window.RDSFX = { game:gameSound, burst:burst, feedback:feedback, sample:sample, care:care, effect:effect, impact:impact, ctx: init, out: out, tone: tone, bell: bell, pluck: pluck, pad: pad, sparkle: sparkle, noise: noise,
+  function purchase(){if(!enabled())return;[1046.5,1396.9,1568].forEach(function(f,i){bell(f,.16,.025,i*.055);});}
+  function reward(kind){if(!enabled())return;if(kind==='none'){tone(392,.15,'sine',.025);return;}var notes=kind==='gold'||kind==='rainbow'?[523.25,659.25,783.99]:[659.25,783.99];notes.forEach(function(f,i){bell(f,.42,.035,i*.09);});}
+  window.RDSFX = {purchase:purchase,reward:reward, game:gameSound, burst:burst, feedback:feedback, sample:sample, care:care, effect:effect, impact:impact, ctx: init, out: out, tone: tone, bell: bell, pluck: pluck, pad: pad, sparkle: sparkle, noise: noise,
                    tick: tick, sent: sent, received: received, PENTA: PENTA };
 
   var currencyScheduled = false;
@@ -21349,7 +21382,7 @@ SFX_JS = r'''// Общий звуковой движок мини-приложе
   document.addEventListener("pointerdown", function () { try { if ((localStorage.getItem("rd_sound") || "on") !== "off") init(); } catch (e) { init(); } }, true);
 })();
 
-'''
+"""
 
 
 # Главная страница приложения -- статичная, всё состояние через /api/app/*.
@@ -21769,8 +21802,11 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
 
 .ava.offline .dot{background:#79808c!important;box-shadow:none!important}.ava .dot{transition:background .3s ease}.read-footer{height:70px;flex:none}.read-footer .read-eye{height:16px;margin:2px 12px 4px auto}.receipt-typing-slot{height:48px;visibility:hidden}.receipt-typing-slot.visible{visibility:visible}.receipt-typing-slot .row{margin-top:6px}#msgs{overflow-anchor:none;scroll-behavior:auto!important;min-height:0}#msgs .bub{animation:none!important}#msgs .row:not(.reply-enter) .bub img{animation:none!important}#input{font-size:16px!important}#h-status{white-space:nowrap;min-height:16px;line-height:16px}.who{min-width:0}
 #composer{position:relative}#hide-keyboard{left:auto!important;right:8px!important;top:-30px!important;bottom:auto!important;width:32px;height:24px} .hero.t-super_pro::after,.hero.t-elite::after{display:none!important} .hero .fxp{opacity:.35;filter:none;text-shadow:none!important}
+#head{align-items:center;gap:7px}.who{min-width:0;flex:1}.who .name{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.who .status{display:flex;flex-wrap:wrap;gap:4px;line-height:1.3}#h-status{max-width:100%;overflow:hidden;text-overflow:ellipsis;font-size:11px;white-space:nowrap}.chips{flex-shrink:0;gap:4px}.chip{padding:7px 8px!important}.resource-count{font-variant-numeric:tabular-nums}.ava.away .dot{background:#e8bc5c!important;box-shadow:none}.ava.away .dot:after{content:'◷';position:absolute;inset:0;font:10px/12px system-ui;color:#54401b;text-align:center}#msgs,#head{transition:filter .24s ease,opacity .24s ease}body.keyboard-open #msgs,body.keyboard-open #head{filter:blur(.55px);opacity:.97}body.keyboard-open #nav{visibility:hidden}#hide-keyboard{display:none!important}.keyboard-dismiss{position:absolute;bottom:0;left:8px;right:8px;z-index:15;width:calc(100% - 16px);height:64px;border:1px solid #a68cc333;border-radius:16px;background:#a890c20a;color:#c5b8d7;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0;backdrop-filter:blur(8px);font-size:12px}.keyboard-dismiss span:last-child{font-size:27px;line-height:26px}.keyboard-dismiss[hidden]{display:none!important}.energy-shake-caption{position:absolute;left:0;right:0;bottom:-28px;text-align:center;font-size:12px;color:#d4c3e8;opacity:0;transform:translateY(4px);transition:opacity .28s,transform .28s;pointer-events:none}.energy-shake-caption.visible{opacity:.9;transform:none}@media(prefers-reduced-motion:reduce){#msgs,#head,.energy-shake-caption{transition:none!important}}
+#photo-service-note{font-size:11px;color:#c7bad6;padding:7px 12px;background:#282135;border-top:1px solid #554268}#photo-service-note[hidden]{display:none}#photo-reference-description{background:#211b2e!important;color:#eee8f5!important;border:1px solid #675378!important;border-radius:12px;padding:12px;font:14px/1.5 system-ui}.reference-review{width:140px!important;max-height:180px!important}
+.ava.in-person .dot{display:none!important}.location-banner{font-size:12px;color:#cfc1df;text-align:center;padding:9px;margin:6px auto 16px;width:max-content;max-width:90%;border-radius:16px;background:#57426844}.meeting .row.ai .bub{border-radius:18px 18px 18px 4px;box-shadow:0 6px 20px #0002}.meeting .row.me .bub{border-radius:18px 18px 4px 18px}.meeting .bub em{display:block;color:#bba5d0;font-size:.94em;margin:7px 0}.context-purchase{font-size:12px;margin:8px 0;max-width:290px}.context-purchase summary{cursor:pointer;color:#cbb6df;padding:6px}.context-purchase-card{display:flex;align-items:center;gap:8px;background:#242034;border:1px solid #665278;border-radius:14px;padding:8px;animation:context-pop .2s ease-out}.context-purchase-card img{width:42px;height:48px;object-fit:contain}.context-purchase-card button{border:1px solid #84669f;border-radius:10px;padding:9px;background:#5d4278;color:#fff;flex:none}.context-purchase-card span{min-width:0}
 </style>
-</head>
+<script src="/assets/photo_viewer.js"></script><script src="/assets/ui_motion.js"></script></head>
 <body>
 <div id="bgfx"></div>
 <div id="root">
@@ -21925,6 +21961,7 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
     $("h-tier").textContent = { pro: "PRO", super_pro: "SUPER", elite: "ELITE" }[lvl] || "";
     var st = $("h-status");
     updatePresence();
+    var photoDown=s.photo_service&&s.photo_service.available===false;$('photo-action').disabled=photoDown;$('photo-action').title=photoDown?s.photo_service.message:'';var serviceNote=$('photo-service-note');if(!serviceNote){serviceNote=el('div','photo-service-note');serviceNote.id='photo-service-note';$('composer').insertAdjacentElement('beforebegin',serviceNote);}serviceNote.hidden=!photoDown;serviceNote.textContent=photoDown?s.photo_service.message:'';
     withIcon($("h-bucks"), "icon_bucks", "💵", s.stats.bucks);
     withIcon($("h-hot"), "icon_hot", "🔥", s.hot.available);
     withIcon($("h-en"), "icon_energy", "⚡", s.stats.energy);$("photo-action").title=tr("Фото · осталось ","Photos remaining · ","Fotos übrig · ")+(s.photos||{}).total;
@@ -21936,6 +21973,12 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
   // ---- чат ----
   function nearBottom() { var m = $("msgs"); return m.scrollHeight - m.scrollTop - m.clientHeight < 140; }
   function updateChatControls(){var vv=window.visualViewport;$('jump-latest').hidden=nearBottom();$('hide-keyboard').hidden=document.activeElement!==$('input');$('jump-latest').style.bottom=($('composer').offsetHeight+42)+'px';}
+  var keyboardClose=el('button','keyboard-dismiss');keyboardClose.type='button';keyboardClose.innerHTML='<span>Закрыть клавиатуру</span><span aria-hidden="true">⟱</span>';$('nav').insertAdjacentElement('afterend',keyboardClose);keyboardClose.onclick=function(){$('input').blur();if(tg&&tg.hideKeyboard)tg.hideKeyboard();};
+  function keyboardVisual(){var on=document.activeElement===$('input');document.body.classList.toggle('keyboard-open',on);keyboardClose.hidden=!on;}
+  $('input').addEventListener('focus',keyboardVisual);$('input').addEventListener('blur',keyboardVisual);keyboardClose.hidden=true;
+  var keyboardTouch=null;document.addEventListener('pointerdown',function(e){if(document.activeElement!==$('input')||e.target.closest('button,input,textarea,select,a,.rd-tour,.rd-photo-viewer'))return;keyboardTouch={x:e.clientX,y:e.clientY,node:e.target};},true);
+  document.addEventListener('pointerup',function(e){if(!keyboardTouch)return;var t=keyboardTouch;keyboardTouch=null;var dy=e.clientY-t.y,dx=Math.abs(e.clientX-t.x);if(dy>65&&dx<45||Math.abs(dy)<8&&dx<8&&!t.node.closest('.bub'))keyboardClose.click();},true);
+  window.addEventListener('message',function(e){if(e.origin===location.origin&&e.data&&e.data.type==='rd-purchase'&&Object.keys(frames).some(function(k){return frames[k]&&frames[k].contentWindow===e.source;})){window.RDUI.purchase();load();}});
   $('jump-latest').onclick=function(){$('msgs').scrollTo({top:$('msgs').scrollHeight,behavior:'smooth'});};$('hide-keyboard').onclick=function(){$('input').blur();this.hidden=true;};$('msgs').addEventListener('scroll',updateChatControls);$('input').addEventListener('focus',updateChatControls);$('input').addEventListener('blur',updateChatControls);if(window.visualViewport)visualViewport.addEventListener('resize',updateChatControls);
   function scrollBottom(force) { var m = $("msgs"); if (force || nearBottom()){if(chatScrollFrame)cancelAnimationFrame(chatScrollFrame);chatScrollFrame=requestAnimationFrame(function () {chatScrollFrame=null;m.scrollTop = m.scrollHeight;});} }
   function renderReplyChoices() {
@@ -21973,15 +22016,15 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
     can.draggable=false;can.ondragstart=function(e){e.preventDefault();};can.src='/assets/energy_can.webp';can.alt=tr('Энергетик','Energy drink','Energydrink');ring.setAttribute('aria-label',tr('Потянуть кольцо вверх','Pull ring upwards','Ring nach oben ziehen'));ring.disabled=true;
     ring.textContent='';ring.title=tr('Тяни кольцо и удерживай натяжение','Pull and keep tension','Ziehen und halten');
 
-    hint.setAttribute('aria-live','polite');var guide=el('div','energy-guide'),gesture=el('img','energy-gesture'),trail=el('i','energy-guide-trail');gesture.src='/assets/coach_finger.webp';gesture.alt='';guide.appendChild(trail);guide.appendChild(gesture);layer.appendChild(guide);
+    var shakeCaption=el('div','energy-shake-caption','📳 '+tr('Встряхни','Shake','Schütteln'));canWrap.appendChild(shakeCaption);hint.setAttribute('aria-live','polite');var guide=el('div','energy-guide'),gesture=el('img','energy-gesture'),trail=el('i','energy-guide-trail');gesture.src='/assets/coach_finger.webp';gesture.alt='';guide.appendChild(trail);guide.appendChild(gesture);layer.appendChild(guide);
     var guideLast=Date.now(),guideFrame=0,guideBeat=-1,hintAnimation=null,interacting=false,reduceMotion=window.matchMedia('(prefers-reduced-motion: reduce)').matches;hint.textContent=tr('Встряхни банку','Shake the can','Schüttle die Dose');
     function later(fn,ms){timers.push(setTimeout(fn,ms));}
     function cleanup(){cancelAnimationFrame(guideFrame);if(hintAnimation)hintAnimation.cancel();timers.forEach(clearTimeout);if(tensionFrame)cancelAnimationFrame(tensionFrame);window.removeEventListener('devicemotion',motion);layer.remove();energizerBusy=false;}
-    function activeGesture(){guideLast=Date.now();guideBeat=-1;guide.classList.remove('visible');if(hintAnimation){hintAnimation.cancel();hintAnimation=null;}canWrap.dataset.coach='idle';}
+    function activeGesture(){guideLast=Date.now();guideBeat=-1;guide.classList.remove('visible');shakeCaption.classList.remove('visible');if(hintAnimation){hintAnimation.cancel();hintAnimation=null;}canWrap.dataset.coach='idle';}
     function coach(){
       if(finished)return;var idle=Date.now()-guideLast,ready=charge>=7,cycle=Math.floor((idle-2600)/8000),phase=(idle-2600)%8000,available=idle>=2600&&!pulling&&!interacting;
       var show=available&&phase>=3000&&phase<4400;
-      guide.classList.toggle('visible',show);guide.classList.toggle('swipe',!ready);guide.classList.toggle('pull',ready);canWrap.dataset.coach=show?(ready?'pull':'swipe'):'idle';
+      shakeCaption.classList.toggle('visible',available&&!ready&&phase<2000);guide.classList.toggle('visible',show);guide.classList.toggle('swipe',!ready);guide.classList.toggle('pull',ready);canWrap.dataset.coach=show?(ready?'pull':'swipe'):'idle';
       if(show){var r=(ready?ring:can).getBoundingClientRect(),x=r.left+r.width/2,y=ready?r.top+r.height/2:r.top+r.height*.55;guide.style.left=(x-32)+'px';guide.style.top=(y-64/12)+'px';}
       if(available&&phase<900&&guideBeat!==cycle){guideBeat=cycle;canWrap.dataset.coach=ready?'hop':'wobble';if(!reduceMotion)hintAnimation=canWrap.animate(ready?[{transform:'translateY(0)'},{transform:'translateY(-8px)',offset:.4},{transform:'translateY(0)'}]:[{transform:'rotate(0)'},{transform:'rotate(-3deg)',offset:.25},{transform:'rotate(3deg)',offset:.6},{transform:'rotate(0)'}],{duration:ready?600:850,easing:'ease-in-out'});}
       guideFrame=requestAnimationFrame(coach);
@@ -22061,14 +22104,7 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
     button.onclick=function(){if(energizerBusy)return;energizerBusy=true;button.disabled=true;api('/api/app/wake',{method:'energizer'}).then(function(res){energizerBusy=false;if(res.state)state=receiveChatState(res.state);if(res.ok){haptic('reward');if(sndOn()&&window.RDSFX)RDSFX.care('drink','sparkling_water');}toast(res.toast||res.error||'');render();}).catch(function(){energizerBusy=false;button.disabled=false;toast('Network error');});};
     container.appendChild(button);
   }
-  function openPhoto(url){
-    var layer=el('div','photo-viewer'),close=el('button',null,'×'),im=el('img');im.src=url;im.alt=tr('Фото персонажа','Character photo','Charakterfoto');close.setAttribute('aria-label','Close');close.onclick=function(){layer.remove();};layer.onclick=function(e){if(e.target===layer)layer.remove();};var startY=0,scale=1,initialScale=1,distance=0,x=0,y=0,lastX=0,lastY=0;
-    function draw(){im.style.transform='translate('+x+'px,'+y+'px) scale('+scale+')';}
-    im.ondblclick=function(){scale=scale>1?1:2;x=y=0;draw();};
-    layer.addEventListener('touchstart',function(e){startY=e.touches[0].clientY;lastX=e.touches[0].clientX;lastY=e.touches[0].clientY;if(e.touches.length===2){distance=Math.hypot(e.touches[0].clientX-e.touches[1].clientX,e.touches[0].clientY-e.touches[1].clientY);initialScale=scale;}},{passive:true});
-    layer.addEventListener('touchmove',function(e){if(e.touches.length===2){e.preventDefault();var now=Math.hypot(e.touches[0].clientX-e.touches[1].clientX,e.touches[0].clientY-e.touches[1].clientY);scale=Math.max(1,Math.min(4,initialScale*now/Math.max(1,distance)));draw();}else if(scale>1){e.preventDefault();x+=e.touches[0].clientX-lastX;y+=e.touches[0].clientY-lastY;lastX=e.touches[0].clientX;lastY=e.touches[0].clientY;draw();}},{passive:false});
-    layer.addEventListener('touchend',function(e){if(scale===1&&e.changedTouches[0].clientY-startY>120)layer.remove();});layer.appendChild(im);layer.appendChild(close);document.body.appendChild(layer);
-  }
+  function openPhoto(url){window.RDPhotoViewer.open(url);}
 
   function reactionArt(button,emoji){var names={'💖':'heart','✨':'star','🔥':'flame','🎉':'party'},name=names[emoji];if(!name)return;button.textContent='';button.setAttribute('aria-label',emoji);var image=el('img','reaction-art reaction-'+name);image.src='/assets/reaction_'+name+'.webp?v=20261124a';image.alt=emoji;button.appendChild(image);}
   var seenReplies=new Set(),chatInitialized=false;
@@ -22081,6 +22117,7 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
     if(!s.messages.length&&!s.pending){var discover=el('button','hot-feature');discover.appendChild(icon('icon_hot',''));discover.appendChild(el('strong',null,s.ui.hot_btn));discover.appendChild(el('span','feature-arrow','›'));discover.onclick=function(){setTab('hot');};box.appendChild(discover);}
 
     var bannerSeen=0;try{bannerSeen=Number(localStorage.getItem('rd-channel-banner-at'))||0;}catch(e){}if(s.messages.length>=8&&Date.now()-bannerSeen>7*86400000){var banner=el('button','channel-chat',tr('Новости и обновления · наш канал ↗','News and updates · channel ↗','Neuigkeiten · Kanal ↗'));banner.onclick=function(){try{localStorage.setItem('rd-channel-banner-at',Date.now());}catch(e){}banner.remove();if(tg&&tg.openTelegramLink)tg.openTelegramLink(state.channel);else window.open(state.channel,'_blank','noopener');};box.appendChild(banner);}
+    box.classList.toggle('meeting',!!(s.conversation&&s.conversation.mode==='meeting'));if(s.conversation&&s.conversation.mode==='meeting'){var place=el('div','location-banner','📍 '+s.conversation.label);box.appendChild(place);}
     var prev = null;
     s.messages.forEach(function (m, i) {
       var renderKey=JSON.stringify(m);if(cachedRows[renderKey]){box.appendChild(cachedRows[renderKey]);prev=m.role;return;}
@@ -22096,6 +22133,9 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
 
       if (!m.card) bindMessageMenu(b, m);
       w.appendChild(b);
+      if(s.purchase_offer&&String(s.purchase_offer.message_id)===String(m.id)){
+        var offer=s.purchase_offer,menu=el('details','context-purchase'),summary=el('summary',null,tr('Посмотреть подходящий товар','View item','Artikel ansehen'));menu.appendChild(summary);var item=el('div','context-purchase-card');if(offer.image){var art=el('img');art.src=offer.image;art.alt='';item.appendChild(art);}var description=el('span',null,offer.name+' · '+offer.price+' 💵');item.appendChild(description);var buy=el('button',null,tr('Купить','Buy','Kaufen'));buy.disabled=!!offer.ready_in;buy.onclick=function(){buy.disabled=true;api('/api/buy',{category:offer.category,key:offer.key}).then(function(res){if(res.ok){window.RDUI.purchase();menu.remove();load();}else{buy.disabled=false;toast(res.error||'Error');}}).catch(function(){buy.disabled=false;});};item.appendChild(buy);menu.appendChild(item);w.appendChild(menu);
+      }
       if (m.edited) w.appendChild(el("div", "rd-edited", tr("изменено", "edited")));
       var reactionBar=el('div','message-reactions');
       if (m.user_reaction) { var ur = el("button", "rd-user-react"+(m.reaction_animated?" rd-premium":""), m.user_reaction); ur.onclick = function () { messageAction(m, "react", {emoji: m.user_reaction}); }; if(m.reaction_animated)reactionArt(ur,m.user_reaction);reactionBar.appendChild(ur); }
@@ -22166,8 +22206,9 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
   function updatePresence(){
     if(!state||state.onboarding||!state.character)return;
     var s=state,c=s.character,online=characterOnline(),phase=s.pending?(online?(readElapsed()>=CHAT_TYPE_MS?'typing':readElapsed()>=CHAT_READ_MS?'reading':'online'):'offline'):(online?'online':'offline');
-    var ava=$('h-ava'),status=$('h-status');ava.classList.toggle('offline',!online);ava.dataset.presence=online?'online':'offline';status.dataset.phase=phase;status.className='status'+(phase==='typing'?' typing':'');
-    var text=c.avatar_pending?tr('создаёт аватарку…','creating avatar…','Avatar entsteht…'):s.photo_pending?tr('отправляет фото…','sending a photo…','sendet ein Foto…'):s.asleep?s.ui.asleep:!online?tr('не в сети','offline','offline'):phase==='typing'?s.ui.typing:(s.illness&&!s.pending?s.illness+' · '+s.ui.sick:s.ui.online);
+    var away=online&&!s.pending&&!s.photo_pending&&!c.avatar_pending&&Date.now()-chatActivity>=8000;var ava=$('h-ava'),status=$('h-status');ava.classList.toggle('away',away);ava.classList.toggle('offline',!online);ava.dataset.presence=online?'online':'offline';status.dataset.phase=phase;status.className='status'+(phase==='typing'?' typing':'');
+    if(s.conversation&&s.conversation.mode==='meeting'){ava.classList.add('in-person');status.textContent=s.conversation.label;return;}ava.classList.remove('in-person');
+    var text=c.avatar_pending?tr('создаёт аватарку…','creating avatar…','Avatar entsteht…'):s.photo_pending?tr('отправляет фото…','sending a photo…','sendet ein Foto…'):s.asleep?s.ui.asleep:!online?tr('не в сети','offline','offline'):away?tr('ненадолго отошёл','away','kurz weg').replace('отошёл',c.gender==='female'?'отошла':'отошёл'):phase==='typing'?s.ui.typing:(s.illness&&!s.pending?s.illness+' · '+s.ui.sick:s.ui.online);
     if(status.textContent!==text)status.textContent=text;
   }
   function cancelChatTurn(){clearTimeout(chatReleaseTimer);chatReleaseTimer=null;chatDeferred=null;chatTurn=null;}
@@ -22192,7 +22233,7 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
   }
   function updateReadIndicators(){
     if(readPhaseTimer){clearTimeout(readPhaseTimer);readPhaseTimer=null;}
-    updatePresence();var footer=$('read-footer');if(!footer||!state||!state.pending)return;
+    updatePresence();var footer=$('read-footer');if(!footer||!state||!state.pending)return;if(state.conversation&&state.conversation.mode==='meeting'){footer.hidden=true;return;}
     var elapsed=readElapsed(),opened=elapsed>=CHAT_READ_MS,eye=footer.querySelector('.read-eye'),slot=footer.querySelector('.receipt-typing-slot');
     if(eye.dataset.readState!==(opened?'read':'sent')){
       eye.dataset.readState=opened?'read':'sent';eye.className='read-eye '+(opened?'open':'closed');eye.setAttribute('aria-label',opened?tr('Прочитано','Read','Gelesen'):tr('Отправлено','Sent','Gesendet'));
@@ -22472,7 +22513,7 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
   function reviewPhotoReference(draft,preview){
     var box=$('sheet-box');box.innerHTML='';box.appendChild(el('h4',null,tr('Проверь внешность перед применением','Review appearance before applying','Aussehen vor dem Anwenden prüfen')));var photo=el('img','reference-review');photo.src=preview;photo.alt='';box.appendChild(photo);
     var values=Object.assign({},draft.appearance),fields=state.onboarding?state.onboarding.appearance_fields_by_gender[ob.gender]:state.character.appearance_fields;appearanceFields(box,values,(fields||[]).filter(function(f){return ['hair_style','hair_color','skin','eyes'].indexOf(f.key)>=0;}));
-    var note=el('textarea');note.id='photo-reference-description';note.maxLength=600;note.value=draft.description||'';note.setAttribute('aria-label',tr('Описание внешности','Appearance description','Beschreibung des Aussehens'));box.appendChild(note);box.appendChild(el('p','note',tr('Можно исправить параметры и описание. Фото не заменяет аватарку и не запускает генерацию.','You can edit the details. This does not replace your avatar or start image generation.','Du kannst Angaben ändern. Avatar und Bildgenerierung bleiben unverändert.')));
+    box.appendChild(el('p','note',tr('Это описание видимых черт, а не точная копия лица. Проверь распознавание; неясные детали могут сохранить прежнее значение.','This describes visible features, not an exact face copy. Review uncertain details.','Dies beschreibt sichtbare Merkmale, keine exakte Gesichtskopie. Prüfe unsichere Angaben.')));var note=el('textarea');note.id='photo-reference-description';note.maxLength=600;note.value=draft.description||'';note.setAttribute('aria-label',tr('Описание внешности','Appearance description','Beschreibung des Aussehens'));box.appendChild(note);box.appendChild(el('p','note',tr('Можно исправить параметры и описание. Фото не заменяет аватарку и не запускает генерацию.','You can edit the details. This does not replace your avatar or start image generation.','Du kannst Angaben ändern. Avatar und Bildgenerierung bleiben unverändert.')));
     var apply=el('button','btn',tr('Применить внешность','Apply appearance','Aussehen anwenden'));apply.id='apply-photo-reference';apply.onclick=function(){apply.disabled=true;api('/api/app/photo-reference',{action:'apply',token:draft.token,appearance:values,description:note.value}).then(function(res){apply.disabled=false;if(!res.ok){toast(res.error);return;}if(res.state)state=receiveChatState(res.state);if(state.onboarding)ob.appearance=Object.assign({},res.appearance);$('sheet').classList.remove('on');render();toast(tr('Внешность сохранена','Appearance saved','Aussehen gespeichert'));}).catch(function(){apply.disabled=false;});};box.appendChild(apply);$('sheet').classList.add('on');
   }
   function renderProfile() {
@@ -22632,7 +22673,7 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
     im.onerror = function () { var sp = document.createElement("span"); sp.textContent = emoji; if (im.parentNode) im.parentNode.replaceChild(sp, im); };
     return im;
   }
-  function withIcon(node, name, emoji, text) { node.innerHTML = ""; node.appendChild(icon(name, emoji)); node.appendChild(document.createTextNode(" " + text)); return node; }
+  function withIcon(node,name,emoji,text){var counter=node.querySelector(".resource-count");if(!counter){node.innerHTML="";node.appendChild(icon(name,emoji));counter=el("span","resource-count");node.appendChild(counter);}window.RDUI.number(counter,node.id,text," ");return node;}
 
   // ---- аватар: фото персонажа (SUPER PRO / ELITE) ----
   function setAvatar(node, url) {
@@ -22728,9 +22769,7 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
     var ui = state.ui, st = state.settings, c = el("div", "card");
     c.appendChild(el("h4", null, ui.set_title));
     languageSelect(c);
-    var modeLabel = el('label','rd-field', tr('Режим общения','Conversation mode')), mode = el('select','ob-in');
-    [['phone',tr('Переписка без действий','Messages without actions')],['live',tr('Ролеплей с действиями','Roleplay with actions')]].forEach(function (p) { var o = el('option',null,p[1]); o.value=p[0];mode.appendChild(o); });
-    mode.value=st.scene; mode.onchange=function () { updateSetting({scene:mode.value}); };modeLabel.appendChild(mode);c.appendChild(modeLabel);
+    c.appendChild(el('p','note',tr('Формат общения меняется по ходу разговора: переписка или встреча.','Chat or meeting follows your conversation.','Chat oder Treffen folgt eurem Gespräch.')));
     function row(label, on, locked, lockText, fn) {
       var r = el("div", "sw"), l = el("span", null, label);
       if (locked) l.appendChild(el("span", "lk", "🔒 " + lockText));
@@ -22805,7 +22844,7 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
       return b;
     }
     var looks = (o.looks || []).filter(function (L) { return L.world === ob.world && L.gender === ob.gender; });
-    var step = [["world", o.worlds, ui.ob_world], ["gender", o.genders, ui.ob_gender], ["look", looks, ui.ob_look], ["style", o.styles, ui.ob_style], ["scene", o.scenes, tr("Как будем общаться?", "How shall we chat?")]][obStep];
+    var step = [["world", o.worlds, ui.ob_world], ["gender", o.genders, ui.ob_gender], ["look", looks, ui.ob_look], ["style", o.styles, ui.ob_style], ["acquaintance", o.acquaintances, tr("Как вы знакомы?", "How do you know each other?")]][obStep];
     v.appendChild(el("div", "ob-q", step[2]));
     if(step[0]==='look'&&o.appearance_fields_by_gender){
       ob.appearance=Object.assign({},o.appearance_defaults||{},ob.appearance||{});
@@ -22848,7 +22887,7 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
     nx.onclick = function () {
       if (!last) { obStep++; haptic("light"); renderOnb(); v.scrollTop = 0; return; }
       nx.disabled = true;nx.textContent=tr('Создаю персонажа…','Creating character…','Charakter entsteht…');
-      api("/api/app/create", { generate_avatar:!!ob.generate_avatar,world: ob.world, gender: ob.gender, look: ob.look, style: ob.style, scene: ob.scene, race:ob.race||'human', appearance:ob.appearance, appearance_preset:ob.appearance_preset, custom: ob.custom || "", name: ob.name || "", avatar: ob.avatar || null }).then(function (res) {
+      api("/api/app/create", { generate_avatar:!!ob.generate_avatar,world: ob.world, gender: ob.gender, look: ob.look, style: ob.style, scene: "phone", acquaintance:ob.acquaintance, race:ob.race||'human', appearance:ob.appearance, appearance_preset:ob.appearance_preset, custom: ob.custom || "", name: ob.name || "", avatar: ob.avatar || null }).then(function (res) {
         if (!res.ok) { nx.disabled = false;nx.textContent=ui.ob_done;toast(res.error || "Error"); haptic("error"); return; }
         haptic("success"); state = res.state; tab = "chat"; render(); schedulePoll();
       }).catch(function () { nx.disabled = false; toast("Network error"); });
@@ -22983,7 +23022,6 @@ async def api_spin_reminder_handler(request):
     except (json.JSONDecodeError, ValueError):
         body = {}
     if not isinstance(body,dict) or type(body.get('enabled')) is not bool:return web.json_response({'ok':False,'error':'Invalid setting'})
-    if body['enabled'] is False and get_subscription_level(user) not in ('pro','super_pro','elite'):return web.json_response({'ok':False,'error':'Отключение напоминаний доступно с PRO','state':serialize_spin_state(user)})
     user['spin_reminder_enabled']=body['enabled']
     save_data(user_data)
     return web.json_response({"ok": True, "state": serialize_spin_state(user)})
@@ -23612,7 +23650,7 @@ async def check_notifications():
 
                 if companion_initiative.due(user,local_now()):
                     sig=companion_initiative.signature(user)
-                    user['initiative_signature']=sig;save_data(user_data)
+                    user['initiative_count']=(user.get('initiative_count',0)+1) if user.get('initiative_signature')==sig else 1;user['initiative_sent_at']=now.isoformat();user['initiative_signature']=sig;notification_pacing.mark(user,now);save_data(user_data)
                     try:
                         response=await asyncio.to_thread(call_ai,AI_MODEL,'ai',messages=[{'role':'system','content':companion_initiative.instruction(user,get_intimacy_level(user),STYLES[get_display_style(user)]['description'])},{'role':'user','content':json.dumps(user.get('history',[])[-8:],ensure_ascii=False)}],max_tokens=180,temperature=.85)
                         text=(response.choices[0].message.content or '').strip()[:300]
@@ -23649,10 +23687,10 @@ async def check_notifications():
                     # должен блокировать напоминание о спине — оно не завязано на то, спит ли
                     # персонаж (прокрутить колесо можно и спящему).
 
-                # 3) Доступен бесплатный прокрут колеса — не чаще раза в сутки, только пока он
+                # 3) Бесплатный прокрут: редкое дневное напоминание недавним посетителям, пока он
                 # реально не использован, и только если напоминание не отключено тумблером в
                 # Mini App колеса (см. serialize_spin_state/api_spin_reminder_handler).
-                if free_spins_left(user) > 0 and (user.get("spin_reminder_enabled",True) or get_subscription_level(user) not in ("pro","super_pro","elite")):
+                if free_spins_left(user) > 0 and notification_pacing.wheel_due(user,now):
                     last_spin_reminder = user.get("last_spin_reminder")
                     due = True
                     if last_spin_reminder:
@@ -23661,7 +23699,7 @@ async def check_notifications():
                         except Exception:
                             due = True
                     if due:
-                        user["last_spin_reminder"] = today
+                        user["last_spin_reminder"] = now.isoformat();notification_pacing.mark(user,now)
                         save_data(user_data)
                         try:
                             # Открыть без полного "🎰 Колесо фортуны" — такая кнопка уже есть на
@@ -23677,7 +23715,7 @@ async def check_notifications():
                                     text=get_text(user, "open_btn"),
                                     callback_data="spin_free", style="success")
                             kb = InlineKeyboardMarkup(inline_keyboard=[[spin_reminder_btn]])
-                            await bot.send_message(int(user_id), random.choice(get_text(user, "spin_daily_reminder")), reply_markup=kb)
+                            await bot.send_message(int(user_id), notification_pacing.reminder(user), reply_markup=kb)
                         except Exception:
                             pass
                         # continue только если напоминание реально ушло в этом тике — раньше он
@@ -23917,7 +23955,6 @@ async def api_app_settings_handler(request):
         return err
     if 'initiative_enabled' in body:
         if type(body['initiative_enabled']) is not bool:return _app_reply(user,False,'Invalid setting')
-        if body['initiative_enabled'] is False and get_subscription_level(user)!='elite':return _app_reply(user,False,'Отключить сообщения персонажа можно с ELITE')
         user['initiative_enabled']=body['initiative_enabled']
     if 'needs_disabled' in body:
         if type(body['needs_disabled']) is not bool:return _app_reply(user,False,'Invalid setting')
