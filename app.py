@@ -1,3 +1,4 @@
+import journeys
 import chat_context
 import notification_pacing
 import farm_upgrade
@@ -3661,6 +3662,7 @@ def clean_chat_reply(text, user):
 
 
 def build_prompt(user):
+    journeys.advance(user)
     no_explicit_rule = get_content_rule(get_display_style(user)) + chat_context.instruction(user)
 
     char_name = (user.get("char_name") or "").strip()
@@ -19855,6 +19857,7 @@ def context_purchase(user):
 
 
 def serialize_app_state(user):
+    if journeys.advance(user):save_data(user_data)
     if profile_options.migrate_materials(user) | profile_options.seed_starter_clothes(user):save_data(user_data)
     photo_wallet.ensure(user)
     user["style"]=character_options.ALIASES.get(user.get("style"),user.get("style","warm"))
@@ -19888,7 +19891,7 @@ def serialize_app_state(user):
         coupon = at(user, "coupon", n=int(user["coupon"]["discount"] * 100), h=left)
     ui = {k: v for k, v in APP_TEXTS.get(lang, APP_TEXTS["en"]).items() if isinstance(v, str)}
     return {
-        "photo_service":photo_service(),"conversation":chat_context.snapshot(user),"purchase_offer":context_purchase(user),
+        "photo_service":photo_service(),"conversation":chat_context.snapshot(user),"journey":journeys.snapshot(user),"dialogue_actions":journeys.actions(user),"purchase_offer":context_purchase(user),
         "support":support_snapshot(user.get("_telegram_id",0)),
         "messages": [{"id": m["id"], "role": m["role"], "text": m["content"], "reaction": m.get("reaction"), "user_reaction": m.get("user_reaction"), "reaction_animated": bool(m.get("reaction_animated")), "edited": bool(m.get("edited")), "card": m.get("card"), "photo": m.get("photo")}
                      for m in history],
@@ -20161,6 +20164,20 @@ async def api_app_share_handler(request):
     except Exception as exc:
         logging.warning('Prepared share unavailable: %s',type(exc).__name__)
         return web.json_response({'ok':False,'error':'share_unavailable'})
+
+
+async def api_app_journey_handler(request):
+    _,user,body,err=await _app_request(request)
+    if err:return err
+    if not user.get('personality_ready'):return _app_reply(user,False,'Сначала создай персонажа')
+    if journeys.advance(user):save_data(user_data)
+    try:
+        ident=body.get('offer_id');action=body.get('action');destination=body.get('destination')
+        if not isinstance(ident,str) or not isinstance(action,str) or destination is not None and not isinstance(destination,str):raise ValueError('Некорректный выбор')
+        journeys.choose(user,ident,action,destination)
+    except ValueError as exc:return _app_reply(user,False,str(exc))
+    save_data(user_data)
+    return _app_reply(user)
 
 
 async def api_app_state_handler(request):
@@ -20498,6 +20515,7 @@ async def api_app_create_handler(request):
                 reply_choices_next=random.randint(5, 8), creating_character=False, switching_personality=False,
                 acquaintance=body.get('acquaintance') if body.get('acquaintance') in chat_context.ACQUAINTANCES else 'new',last_activity=datetime.now().isoformat())
     user.pop('chat_location',None)
+    for key in ('journey','journey_deferred','journey_handled_offer','last_journey'):user.pop(key,None)
     if body.get('acquaintance') in chat_context.ACQUAINTANCES:
         greeting={'ru':'Привет! Кажется, мы где-то пересекались. Можно познакомиться?','en':'Hi! I think we may have crossed paths. Want to get to know each other?','de':'Hallo! Ich glaube, wir sind uns schon begegnet. Wollen wir uns kennenlernen?'} if user['acquaintance']=='new' else {'ru':'Привет! Как проходит твой день?','en':'Hey! How is your day going?','de':'Hallo! Wie läuft dein Tag?'}
         user['history']=[{'role':'assistant','content':greeting.get(user.get('lang'),greeting['en'])}]
@@ -20738,6 +20756,7 @@ async def api_app_reset_handler(request):
     if user.get("dead"):
         user.update(dead=False,xp=0,last_level=0,relationship={},satiety=SATIETY_MAX,water=WATER_MAX,energy=ENERGY_MAX,sleep_until=None,illness=None,illness_since=None,tipsy_until=None,tipsy_level=None,water_zero_since=None,overfeed_strikes=0,intim_scene_unlocked=False,last_hot_scene=None)
     for key in ("photo_reference_description","photo_reference_draft","photo_reference_busy","photo_reference_job"):user.pop(key,None)
+    for key in ('journey','journey_deferred','journey_handled_offer','last_journey','chat_location'):user.pop(key,None)
     user["personality_ready"] = False
     user["custom_character"] = None
     user["history"] = []
@@ -21805,6 +21824,9 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
 #head{align-items:center;gap:7px}.who{min-width:0;flex:1}.who .name{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.who .status{display:flex;flex-wrap:wrap;gap:4px;line-height:1.3}#h-status{max-width:100%;overflow:hidden;text-overflow:ellipsis;font-size:11px;white-space:nowrap}.chips{flex-shrink:0;gap:4px}.chip{padding:7px 8px!important}.resource-count{font-variant-numeric:tabular-nums}.ava.away .dot{background:#e8bc5c!important;box-shadow:none}.ava.away .dot:after{content:'◷';position:absolute;inset:0;font:10px/12px system-ui;color:#54401b;text-align:center}#msgs,#head{transition:filter .24s ease,opacity .24s ease}body.keyboard-open #msgs,body.keyboard-open #head{filter:blur(.55px);opacity:.97}body.keyboard-open #nav{visibility:hidden}#hide-keyboard{display:none!important}.keyboard-dismiss{position:absolute;bottom:0;left:8px;right:8px;z-index:15;width:calc(100% - 16px);height:64px;border:1px solid #a68cc333;border-radius:16px;background:#a890c20a;color:#c5b8d7;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0;backdrop-filter:blur(8px);font-size:12px}.keyboard-dismiss span:last-child{font-size:27px;line-height:26px}.keyboard-dismiss[hidden]{display:none!important}.energy-shake-caption{position:absolute;left:0;right:0;bottom:-28px;text-align:center;font-size:12px;color:#d4c3e8;opacity:0;transform:translateY(4px);transition:opacity .28s,transform .28s;pointer-events:none}.energy-shake-caption.visible{opacity:.9;transform:none}@media(prefers-reduced-motion:reduce){#msgs,#head,.energy-shake-caption{transition:none!important}}
 #photo-service-note{font-size:11px;color:#c7bad6;padding:7px 12px;background:#282135;border-top:1px solid #554268}#photo-service-note[hidden]{display:none}#photo-reference-description{background:#211b2e!important;color:#eee8f5!important;border:1px solid #675378!important;border-radius:12px;padding:12px;font:14px/1.5 system-ui}.reference-review{width:140px!important;max-height:180px!important}
 .ava.in-person .dot{display:none!important}.location-banner{font-size:12px;color:#cfc1df;text-align:center;padding:9px;margin:6px auto 16px;width:max-content;max-width:90%;border-radius:16px;background:#57426844}.meeting .row.ai .bub{border-radius:18px 18px 18px 4px;box-shadow:0 6px 20px #0002}.meeting .row.me .bub{border-radius:18px 18px 4px 18px}.meeting .bub em{display:block;color:#bba5d0;font-size:.94em;margin:7px 0}.context-purchase{font-size:12px;margin:8px 0;max-width:290px}.context-purchase summary{cursor:pointer;color:#cbb6df;padding:6px}.context-purchase-card{display:flex;align-items:center;gap:8px;background:#242034;border:1px solid #665278;border-radius:14px;padding:8px;animation:context-pop .2s ease-out}.context-purchase-card img{width:42px;height:48px;object-fit:contain}.context-purchase-card button{border:1px solid #84669f;border-radius:10px;padding:9px;background:#5d4278;color:#fff;flex:none}.context-purchase-card span{min-width:0}
+
+#view-chat{position:absolute;inset:0;isolation:isolate}.location-backdrop{position:absolute;inset:0;pointer-events:none;background-size:cover;background-position:center;opacity:0;transition:opacity .55s ease;z-index:-1}.location-backdrop.visible{opacity:1}.location-backdrop:after{content:'';position:absolute;inset:0;background:linear-gradient(#0b0c1a8c,#10101b99)}#view-chat.has-location #msgs{background:transparent}#view-chat.has-location .row.ai .bub{background:#1b1b2bed;backdrop-filter:blur(4px)}.journey-panel{flex:none;padding:10px 14px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 12px;background:#1b1a2bee;border-bottom:1px solid #6f568877;font-size:12px}.journey-panel[hidden]{display:none}.journey-panel strong{grid-column:1;overflow-wrap:anywhere}.journey-panel progress{grid-column:1;grid-row:2;width:100%;height:7px;accent-color:#ba89db;border:0;border-radius:8px;overflow:hidden}.journey-clock{grid-column:2;grid-row:2;font-variant-numeric:tabular-nums;min-width:45px;text-align:right}.journey-panel button{grid-column:2;grid-row:1;border:1px solid #92749f66;background:#45304f44;color:#dfcbe8;border-radius:10px;font:inherit;padding:5px 9px;min-height:30px}.dialogue-actions{margin-top:9px;max-width:100%;border:1px solid #9a76b45c;border-radius:15px;padding:9px;background:#242033e8;animation:context-pop .2s ease-out}.dialogue-actions small{display:block;color:#b5a3c6;font-size:10px;margin-top:8px}.outing-option{display:grid;gap:7px;margin:0 0 8px;font-size:12px;line-height:1.4}.outing-option:last-child{margin-bottom:0}.dialogue-buttons{display:flex;flex-wrap:wrap;gap:6px}.dialogue-buttons button{flex:1 1 95px;min-width:0;max-width:100%;border:1px solid #9675b077;border-radius:11px;background:linear-gradient(140deg,#61436e,#40324e);color:#f3e8fa;font:inherit;font-size:12px;line-height:1.35;padding:9px 10px;overflow-wrap:anywhere;min-height:36px;transition:transform .18s,filter .18s}.dialogue-buttons button:active{transform:scale(.97)}.dialogue-buttons button:disabled{opacity:.5}.journey-panel+.view{min-height:0}#toast{position:fixed!important;bottom:auto!important;left:50%!important;right:auto!important;width:min(410px,calc(100vw - 24px));max-width:calc(100vw - 24px);box-sizing:border-box;display:flex;align-items:flex-start;gap:8px;padding:12px 13px;border:1px solid #a48ab16b;border-radius:17px;background:#252033f5;color:#f0e8f7;box-shadow:0 8px 28px #0005;font-size:13px;line-height:1.45;text-align:left;transform:translate(-50%,-24px)!important;opacity:0;transition:opacity .22s,transform .22s!important;pointer-events:none!important;max-height:40vh;overflow:auto;white-space:pre-wrap}#toast.on{transform:translate(-50%,0)!important;opacity:1;pointer-events:auto!important}#toast>span{flex:1;min-width:0;overflow-wrap:anywhere}#toast>button{flex:none;border:0;background:#ffffff0b;color:#e3cce9;border-radius:50%;width:26px;height:26px;font-size:20px;line-height:1;padding:0;cursor:pointer}body.keyboard-open .location-backdrop{filter:blur(1px)}@media(prefers-reduced-motion:reduce){.location-backdrop,.dialogue-actions,.dialogue-buttons button,#toast{animation:none!important;transition:none!important}}
+
 </style>
 <script src="/assets/photo_viewer.js"></script><script src="/assets/ui_motion.js"></script></head>
 <body>
@@ -21874,9 +21896,13 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
     if (body) opts.body = JSON.stringify(body);
     return fetch(path, opts).then(function (r) { clearTimeout(tid); return r.json(); }, function (e) { clearTimeout(tid); throw e; });
   }
-  var toastT = null;
-  function toast(text) { var t = $("toast"); t.textContent = text; t.classList.add("on"); clearTimeout(toastT);
-    toastT = setTimeout(function () { t.classList.remove("on"); }, 2600); }
+  var toastT=null,noticeQueue=[],noticeActive=null,noticeClosing=false,noticeSeen=new Map();
+  function nextNotice(){
+    if(noticeActive||!noticeQueue.length)return;noticeActive=noticeQueue.shift();var t=$('toast');t.innerHTML='';t.setAttribute('role','status');t.setAttribute('aria-live','polite');var text=el('span',null,noticeActive.text),close=el('button',null,'×');close.type='button';close.setAttribute('aria-label',tr('Закрыть уведомление','Dismiss notification','Hinweis schließen'));close.onclick=dismissNotice;t.appendChild(text);t.appendChild(close);var inset=Math.max(Number(tg&&tg.contentSafeAreaInset&&tg.contentSafeAreaInset.top)||0,Number(tg&&tg.safeAreaInset&&tg.safeAreaInset.top)||0);t.style.top=(inset+12)+'px';t.dataset.kind=noticeActive.kind||'info';t.classList.add('on');toastT=setTimeout(dismissNotice,Math.min(6500,Math.max(3000,noticeActive.text.length*35)));
+  }
+  function dismissNotice(){if(noticeClosing||!noticeActive)return;noticeClosing=true;clearTimeout(toastT);$('toast').classList.remove('on');setTimeout(function(){noticeActive=null;noticeClosing=false;nextNotice();},240);}
+  function toast(value){var item=typeof value==='string'?{text:value}:value;if(!item||typeof item.text!=='string'||!item.text.trim())return;var key=item.id||item.text,now=Date.now();if(noticeSeen.has(key)&&now-noticeSeen.get(key)<30000)return;noticeSeen.set(key,now);if(noticeSeen.size>100)noticeSeen.delete(noticeSeen.keys().next().value);noticeQueue.push(item);nextNotice();}
+  function flushNotices(){var notices=state.notices||[];state.notices=[];notices.forEach(function(n){if(n&&n.kind==='companion'&&tab==='chat'){haptic('light');if(sndOn()&&window.RDSFX)window.RDSFX.received();return;}toast(n);});}
   function full(text, icon) { var f = $("full"); f.style.display = "block"; f.innerHTML = "";
     f.appendChild(el("div", "big", icon || "💬")); f.appendChild(el("div", null, text)); }
 
@@ -21950,7 +21976,49 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
   }
 
   // ---- шапка ----
+  var journeyBusy=false,journeyAwaiting=null,journeySignature='',sceneUrl='';
+  var journeyPanel=el('section','journey-panel');journeyPanel.id='journey-panel';journeyPanel.hidden=true;$('head').insertAdjacentElement('afterend',journeyPanel);
+  function durationLabel(seconds){var minutes=Math.ceil(seconds/60);return minutes+' '+tr('мин','min','Min');}
+  function journeyAction(id,action,destination){
+    if(journeyBusy||state.pending)return;journeyBusy=true;
+    api('/api/app/journey',{offer_id:id,action:action,destination:destination}).then(function(res){journeyBusy=false;if(res.state)state=receiveChatState(res.state);if(!res.ok)toast(res.error||'Error');render();schedulePoll();}).catch(function(){journeyBusy=false;toast(tr('Не удалось сохранить выбор','Could not save your choice','Auswahl nicht gespeichert'));});
+  }
+  function renderScene(){
+    var backdrop=$('location-backdrop');if(!backdrop){backdrop=el('div','location-backdrop');backdrop.id='location-backdrop';backdrop.setAttribute('aria-hidden','true');$('view-chat').prepend(backdrop);}
+    var active=state&&state.journey&&state.journey.active,url=active?'/assets/location_street.webp':state&&state.conversation&&state.conversation.mode==='meeting'?state.conversation.background:null;
+    $('view-chat').classList.toggle('has-location',!!url);
+    if(url===sceneUrl)return;sceneUrl=url;backdrop.classList.remove('visible');
+    if(!url||!/^\/assets\/location_[a-z]+\.webp$/.test(url))return;
+    var picture=new Image();picture.onload=function(){setTimeout(function(){if(sceneUrl!==url)return;backdrop.style.backgroundImage='url("'+url+'")';backdrop.classList.add('visible');},180);};picture.src=url;
+  }
+  function journeyTick(){
+    if(!state||!state.journey||!state.journey.active)return;
+    var snapshot=state.journey,trip=snapshot.active,now=snapshot.server_now+(performance.now()-(snapshot.client_received_at||performance.now()))/1000,left=Math.max(0,trip.ends_at-now),progress=journeyPanel.querySelector('progress'),clock=journeyPanel.querySelector('.journey-clock');
+    if(progress)progress.value=Math.min(1,Math.max(0,(now-trip.started_at)/(trip.ends_at-trip.started_at)));
+    if(clock)clock.textContent=left>0?Math.floor(Math.ceil(left)/60)+':'+String(Math.ceil(left)%60).padStart(2,'0'):tr('Проверяем прибытие…','Checking arrival…','Ankunft wird geprüft…');
+    if(left<=0&&journeyAwaiting!==trip.id){journeyAwaiting=trip.id;load(true);}
+  }
+  function renderJourney(){
+    renderScene();var data=state.journey||{},trip=data.active,saved=data.deferred;journeyPanel.hidden=tab!=='chat'||!trip&&!saved;
+    var signature=JSON.stringify([trip&&trip.id,saved&&saved.id,state.settings&&state.settings.lang]);
+    if(signature===journeySignature){journeyTick();return;}journeySignature=signature;journeyPanel.innerHTML='';journeyAwaiting=null;
+    if(trip){journeyPanel.appendChild(el('strong',null,'🚗 '+tr('Едем: ','On our way: ','Unterwegs: ')+trip.label));var progress=el('progress');progress.max=1;progress.value=trip.progress;progress.setAttribute('aria-label',tr('Прогресс поездки','Journey progress','Reisefortschritt'));journeyPanel.appendChild(progress);journeyPanel.appendChild(el('span','journey-clock'));var cancel=el('button',null,tr('Отменить поездку','Cancel journey','Reise abbrechen'));cancel.onclick=function(){journeyAction(trip.id,'cancel');};journeyPanel.appendChild(cancel);journeyTick();}
+    else if(saved){journeyPanel.appendChild(el('span',null,tr('Отложено: ','Saved for later: ','Vorgemerkt: ')+saved.label+' · '+durationLabel(saved.seconds)));var resume=el('button',null,tr('Поехать сейчас','Go now','Jetzt los'));resume.onclick=function(){journeyAction(saved.id,'resume');};journeyPanel.appendChild(resume);}
+  }
+  setInterval(journeyTick,250);
+  function renderDialogueActions(parent,message){
+    var offer=state.dialogue_actions;if(!offer||String(offer.message_id)!==String(message.id))return;
+    var box=el('section','dialogue-actions');box.dataset.offerId=offer.id;box.setAttribute('aria-label',tr('Выбери продолжение','Choose what happens next','Fortsetzung wählen'));
+    if(offer.kind==='outing'){
+      offer.destinations.forEach(function(place){var line=el('div','outing-option');line.appendChild(el('span',null,'📍 '+place.label+' · '+tr('дорога около ','about ','Fahrt etwa ')+durationLabel(place.seconds)));var buttons=el('div','dialogue-buttons');[['now',tr('Сейчас','Now','Jetzt')],['later',tr('Попозже','Later','Später')]].forEach(function(pair){var b=el('button',null,pair[1]);b.type='button';b.disabled=state.pending||journeyBusy;b.onclick=function(){b.disabled=true;journeyAction(offer.id,pair[0],place.key);};buttons.appendChild(b);});line.appendChild(buttons);box.appendChild(line);});
+    }else{
+      var buttons=el('div','dialogue-buttons');offer.choices.forEach(function(text){var b=el('button',null,text);b.type='button';b.disabled=state.pending||sending;b.onclick=function(){if(state.pending||sending)return;if($('input').value.trim()){toast(tr('Сначала отправь или очисти черновик','Send or clear your draft first','Entwurf zuerst senden oder leeren'));return;}$('input').value=text;send();};buttons.appendChild(b);});box.appendChild(buttons);box.appendChild(el('small',null,tr('Или напиши свой ответ','Or write your own reply','Oder selbst antworten')));
+    }
+    parent.appendChild(box);
+  }
+
   function renderHead() {
+    renderJourney();
     var s = state, c = s.character;
     $("h-ava-e").textContent = c.avatar;
     setAvatar($("h-ava"), c.avatar_url);$("h-ava").classList.toggle("generated-body",!!c.avatar_generated);
@@ -21984,7 +22052,7 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
   function renderReplyChoices() {
     var box = $('reply-choices'); box.innerHTML = '';
     var items = state.reply_choices || [];
-    box.hidden = !items.length || state.pending || state.asleep;
+    box.hidden = !items.length || state.pending || state.asleep || !!state.dialogue_actions || !!(state.journey&&(state.journey.active||state.journey.deferred)) || !!(state.conversation&&state.conversation.mode==='meeting');
     if (box.hidden) return;
     box.setAttribute('aria-label', tr('Варианты реплики', 'Reply suggestions'));
     box.appendChild(el('h4', null, state.messages.length ? tr('Как ответить?', 'What will you say?') : tr('С чего начнём?', 'How shall we start?')));
@@ -22117,10 +22185,10 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
     if(!s.messages.length&&!s.pending){var discover=el('button','hot-feature');discover.appendChild(icon('icon_hot',''));discover.appendChild(el('strong',null,s.ui.hot_btn));discover.appendChild(el('span','feature-arrow','›'));discover.onclick=function(){setTab('hot');};box.appendChild(discover);}
 
     var bannerSeen=0;try{bannerSeen=Number(localStorage.getItem('rd-channel-banner-at'))||0;}catch(e){}if(s.messages.length>=8&&Date.now()-bannerSeen>7*86400000){var banner=el('button','channel-chat',tr('Новости и обновления · наш канал ↗','News and updates · channel ↗','Neuigkeiten · Kanal ↗'));banner.onclick=function(){try{localStorage.setItem('rd-channel-banner-at',Date.now());}catch(e){}banner.remove();if(tg&&tg.openTelegramLink)tg.openTelegramLink(state.channel);else window.open(state.channel,'_blank','noopener');};box.appendChild(banner);}
-    box.classList.toggle('meeting',!!(s.conversation&&s.conversation.mode==='meeting'));if(s.conversation&&s.conversation.mode==='meeting'){var place=el('div','location-banner','📍 '+s.conversation.label);box.appendChild(place);}
+    box.classList.toggle('meeting',!!(s.conversation&&s.conversation.mode==='meeting'));if(s.conversation&&s.conversation.mode==='meeting'&&!(s.journey&&s.journey.active)){var place=el('div','location-banner','📍 '+s.conversation.label);box.appendChild(place);}
     var prev = null;
     s.messages.forEach(function (m, i) {
-      var renderKey=JSON.stringify(m);if(cachedRows[renderKey]){box.appendChild(cachedRows[renderKey]);prev=m.role;return;}
+      var renderKey=JSON.stringify([m,s.dialogue_actions&&String(s.dialogue_actions.message_id)===String(m.id)?s.dialogue_actions:null]);if(cachedRows[renderKey]){box.appendChild(cachedRows[renderKey]);prev=m.role;return;}
       if (m.role === "assistant" && /^💢/.test(m.text)) { var sy = el("div", "sys"); sy.appendChild(el("span", null, m.text)); box.appendChild(sy); prev = null; return; }
       var row = el("div", "row " + (m.role === "user" ? "me" : "ai") + (prev && prev !== m.role ? " gap" : "") + (m.reaction ? " react-row" : ""));
       var w = el("div", "bw"), b;
@@ -22132,7 +22200,7 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
       } else { b = el("div", "bub"); if(m.photo){var photo=el("img");photo.src=m.photo;photo.onclick=function(){openPhoto(m.photo);};photo.alt=tr("Фото персонажа","Character photo","Charakterfoto");photo.style.cssText="display:block;max-width:100%;border-radius:14px";b.appendChild(photo);}else richText(b, m.text); }
 
       if (!m.card) bindMessageMenu(b, m);
-      w.appendChild(b);
+      w.appendChild(b);renderDialogueActions(w,m);
       if(s.purchase_offer&&String(s.purchase_offer.message_id)===String(m.id)){
         var offer=s.purchase_offer,menu=el('details','context-purchase'),summary=el('summary',null,tr('Посмотреть подходящий товар','View item','Artikel ansehen'));menu.appendChild(summary);var item=el('div','context-purchase-card');if(offer.image){var art=el('img');art.src=offer.image;art.alt='';item.appendChild(art);}var description=el('span',null,offer.name+' · '+offer.price+' 💵');item.appendChild(description);var buy=el('button',null,tr('Купить','Buy','Kaufen'));buy.disabled=!!offer.ready_in;buy.onclick=function(){buy.disabled=true;api('/api/buy',{category:offer.category,key:offer.key}).then(function(res){if(res.ok){window.RDUI.purchase();menu.remove();load();}else{buy.disabled=false;toast(res.error||'Error');}}).catch(function(){buy.disabled=false;});};item.appendChild(buy);menu.appendChild(item);w.appendChild(menu);
       }
@@ -22207,6 +22275,7 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
     if(!state||state.onboarding||!state.character)return;
     var s=state,c=s.character,online=characterOnline(),phase=s.pending?(online?(readElapsed()>=CHAT_TYPE_MS?'typing':readElapsed()>=CHAT_READ_MS?'reading':'online'):'offline'):(online?'online':'offline');
     var away=online&&!s.pending&&!s.photo_pending&&!c.avatar_pending&&Date.now()-chatActivity>=8000;var ava=$('h-ava'),status=$('h-status');ava.classList.toggle('away',away);ava.classList.toggle('offline',!online);ava.dataset.presence=online?'online':'offline';status.dataset.phase=phase;status.className='status'+(phase==='typing'?' typing':'');
+    if(s.journey&&s.journey.active){ava.classList.add('in-person');status.textContent=tr('В дороге','On our way','Unterwegs');return;}
     if(s.conversation&&s.conversation.mode==='meeting'){ava.classList.add('in-person');status.textContent=s.conversation.label;return;}ava.classList.remove('in-person');
     var text=c.avatar_pending?tr('создаёт аватарку…','creating avatar…','Avatar entsteht…'):s.photo_pending?tr('отправляет фото…','sending a photo…','sendet ein Foto…'):s.asleep?s.ui.asleep:!online?tr('не в сети','offline','offline'):away?tr('ненадолго отошёл','away','kurz weg').replace('отошёл',c.gender==='female'?'отошла':'отошёл'):phase==='typing'?s.ui.typing:(s.illness&&!s.pending?s.illness+' · '+s.ui.sick:s.ui.online);
     if(status.textContent!==text)status.textContent=text;
@@ -22214,6 +22283,7 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
   function cancelChatTurn(){clearTimeout(chatReleaseTimer);chatReleaseTimer=null;chatDeferred=null;chatTurn=null;}
   function receiveChatState(incoming){
     if(!incoming)return incoming;
+    if(incoming.journey)incoming.journey.client_received_at=performance.now();
     if(incoming.onboarding||incoming.dead){cancelChatTurn();return incoming;}
     if(chatTurn){
       var hasOwn=(incoming.messages||[]).some(function(m){return m.role==='user'&&m.text===chatTurn.text;});
@@ -22224,7 +22294,7 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
         chatReleaseTimer=setTimeout(function(){
           var ready=chatDeferred;if(!ready)return;cancelChatTurn();
           if(!state||state.onboarding||state.dead)return;
-          state=Object.assign({},state,{messages:ready.messages,pending:ready.pending,photo_pending:ready.photo_pending,can_reroll:ready.can_reroll,reply_choices:ready.reply_choices});recordChatActivity(state);render();schedulePoll();
+          state=Object.assign({},state,{messages:ready.messages,pending:ready.pending,photo_pending:ready.photo_pending,can_reroll:ready.can_reroll,reply_choices:ready.reply_choices,journey:ready.journey,dialogue_actions:ready.dialogue_actions,conversation:ready.conversation});recordChatActivity(state);render();schedulePoll();
         },Math.max(1,CHAT_REPLY_MS-readElapsed()));
         incoming=Object.assign({},incoming,{messages:incoming.messages.filter(function(m){return m.role!=='assistant'||chatTurn.baseline.has(String(m.id));}),pending:true,can_reroll:false,reply_choices:[]});
       }else if(!incoming.pending){cancelChatTurn();}
@@ -22233,7 +22303,7 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
   }
   function updateReadIndicators(){
     if(readPhaseTimer){clearTimeout(readPhaseTimer);readPhaseTimer=null;}
-    updatePresence();var footer=$('read-footer');if(!footer||!state||!state.pending)return;if(state.conversation&&state.conversation.mode==='meeting'){footer.hidden=true;return;}
+    updatePresence();var footer=$('read-footer');if(!footer||!state||!state.pending)return;if(state.conversation&&state.conversation.mode==='meeting'||state.journey&&state.journey.active){footer.hidden=true;return;}
     var elapsed=readElapsed(),opened=elapsed>=CHAT_READ_MS,eye=footer.querySelector('.read-eye'),slot=footer.querySelector('.receipt-typing-slot');
     if(eye.dataset.readState!==(opened?'read':'sent')){
       eye.dataset.readState=opened?'read':'sent';eye.className='read-eye '+(opened?'open':'closed');eye.setAttribute('aria-label',opened?tr('Прочитано','Read','Gelesen'):tr('Отправлено','Sent','Gesendet'));
@@ -22913,7 +22983,7 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
     renderHead(); renderNav();
     $("view-" + tab).classList.add("on");
     if (tab === "chat") renderChat(); else if (tab === "hot") renderHot(); else renderProfile();
-    if (state.notices && state.notices.length) { toast(state.notices.join("\n\n")); haptic("success"); state.notices = []; }
+    if (state.notices && state.notices.length) { flushNotices(); haptic("success"); state.notices = []; }
     if (lastPending && !state.pending) { haptic("light"); if (sndOn() && window.RDSFX) window.RDSFX.received(); }
     lastPending = state.pending;
     if (!tourStarted && !state.settings.tour_seen) { tourStarted = true; setTimeout(startTour, 700); }
@@ -22923,7 +22993,7 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
   function schedulePoll() {
     clearTimeout(pollTimer);
     if (state && state.onboarding) return;
-    var fast = state && (state.pending || (state.hot && (state.hot.pending||state.hot.photo_pending))||(state.character&&(state.character.portrait_pending||state.character.avatar_pending)));
+    var fast = state && (state.journey&&state.journey.active || state.pending || (state.hot && (state.hot.pending||state.hot.photo_pending))||(state.character&&(state.character.portrait_pending||state.character.avatar_pending)));
     pollTimer = setTimeout(function () { load(true).then(schedulePoll, schedulePoll); }, fast ? 1500 : 12000);
   }
   function load(quiet) {
@@ -22932,12 +23002,12 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
       if(requestVersion!==chatMutation)return;
       if (!res.state) { if(res.error==='maintenance')maintenanceScreen(res.lang,res.message);else full(res.message || res.error || "Error", res.error === "not_ready" ? "✨" : "⚠️"); return; }
       if(maintenanceVisible){if($("full")._stopMaintenance)$("full")._stopMaintenance();$("full").style.display="none";}
-      var before = state ? JSON.stringify([state.messages, state.reply_choices,state.quests,state.support,state.server_day,state.hot,state.character,state.photo_pending]) + "|" + state.pending + "|" + (state.hot && state.hot.pending) : "";
+      var before = state ? JSON.stringify([state.messages, state.reply_choices,state.quests,state.support,state.server_day,state.hot,state.character,state.photo_pending,state.conversation,state.dialogue_actions,state.journey&&state.journey.active&&state.journey.active.id,state.journey&&state.journey.deferred&&state.journey.deferred.id]) + "|" + state.pending + "|" + (state.hot && state.hot.pending) : "";
       state = receiveChatState(res.state);
       if(avatarAfterPayment&&state.character&&state.character.avatar_credits>0&&!state.character.avatar_pending){avatarAfterPayment=false;requestProfileAvatar();}
       document.documentElement.lang = (state.settings && state.settings.lang) || (state.onboarding && state.onboarding.lang) || 'ru';
       if (state.onboarding) { if (!quiet) render(); return; }
-      if (!quiet || before !== JSON.stringify([state.messages, state.reply_choices,state.quests,state.support,state.server_day,state.hot,state.character,state.photo_pending]) + "|" + state.pending + "|" + (state.hot && state.hot.pending) || state.notices.length) { if (!FRAME_PATH[tab]) render(); else if (state.notices.length) { toast(state.notices.join("\n\n")); state.notices = []; } }
+      if (!quiet || before !== JSON.stringify([state.messages, state.reply_choices,state.quests,state.support,state.server_day,state.hot,state.character,state.photo_pending,state.conversation,state.dialogue_actions,state.journey&&state.journey.active&&state.journey.active.id,state.journey&&state.journey.deferred&&state.journey.deferred.id]) + "|" + state.pending + "|" + (state.hot && state.hot.pending) || state.notices.length) { if (!FRAME_PATH[tab]) render(); else if (state.notices.length) { flushNotices(); state.notices = []; } }
       else if (!FRAME_PATH[tab]) renderHead();
     }).catch(function (e) { if (!quiet) full("Network error: " + (e && e.message || "unknown"), "⚠️"); });
   }
@@ -23488,6 +23558,7 @@ async def run_webapp_server():
     app_web.router.add_post("/api/app/invoice", api_app_invoice_handler)
     app_web.router.add_post("/api/app/hot", api_app_hot_handler)
     app_web.router.add_post("/api/app/hot/start", api_app_hot_start_handler)
+    app_web.router.add_post("/api/app/journey", api_app_journey_handler)
     app_web.router.add_post("/api/app/support", api_app_support_handler)
     app_web.router.add_post("/api/app/toggle", api_app_toggle_handler)
     app_web.router.add_post("/api/app/rename", api_app_rename_handler)
@@ -23552,6 +23623,28 @@ THIRST_REMINDER_INTERVAL_HOURS = 10  # было 4 — если вода весь
                                        # пользователя); 10 часов — максимум 2-3 раза в сутки, но
                                        # всё ещё чаще, чем про голод (жажда острее)
 HUNGER_REMINDER_INTERVAL_HOURS = 14  # было 6, по той же причине — не чаще пары раз в день
+
+
+async def maybe_companion_initiative(user_id,user,now=None):
+    if not companion_initiative.due(user,local_now()):return False
+    now=now or datetime.now()
+    sent=False;token,sig=companion_initiative.begin(user);save_data(user_data)
+    try:
+        response=await asyncio.wait_for(asyncio.to_thread(call_ai,AI_MODEL,'ai',messages=[{'role':'system','content':companion_initiative.instruction(user,get_intimacy_level(user),STYLES[get_display_style(user)]['description'])},{'role':'user','content':json.dumps(user.get('history',[])[-12:],ensure_ascii=False)}],max_tokens=180,temperature=.85),timeout=45)
+        text=(response.choices[0].message.content or '').strip()[:300]
+        if text and not re.fullmatch(r'[\s"`]*SKIP[.!]?[\s"`]*',text,re.I) and companion_initiative.current(user,token,sig):
+            if notification_pacing.age(user.get('last_app_visit'),now)>120:
+                await bot.send_message(int(user_id),text,reply_markup=app_open_kb(user) if APP_MODE else None)
+            user.setdefault('history',[]).append({'role':'assistant','content':text,'initiative':True})
+            companion_initiative.finish(user,token,sig,sent=True);sent=True
+            user.setdefault('app_notices',[]).append({'id':'initiative:'+token,'text':text,'kind':'companion'})
+        else:companion_initiative.finish(user,token,sig,skip=True)
+    except Exception as exc:
+        companion_initiative.finish(user,token,sig)
+        logging.warning('Initiative unavailable: %s',type(exc).__name__)
+    finally:save_data(user_data)
+
+    return sent
 
 
 async def check_notifications():
@@ -23648,16 +23741,7 @@ async def check_notifications():
                     except Exception:
                         last_activity = None
 
-                if companion_initiative.due(user,local_now()):
-                    sig=companion_initiative.signature(user)
-                    user['initiative_count']=(user.get('initiative_count',0)+1) if user.get('initiative_signature')==sig else 1;user['initiative_sent_at']=now.isoformat();user['initiative_signature']=sig;notification_pacing.mark(user,now);save_data(user_data)
-                    try:
-                        response=await asyncio.to_thread(call_ai,AI_MODEL,'ai',messages=[{'role':'system','content':companion_initiative.instruction(user,get_intimacy_level(user),STYLES[get_display_style(user)]['description'])},{'role':'user','content':json.dumps(user.get('history',[])[-8:],ensure_ascii=False)}],max_tokens=180,temperature=.85)
-                        text=(response.choices[0].message.content or '').strip()[:300]
-                        if text and text!='SKIP' and companion_initiative.signature(user)==sig and not user.get('app_pending'):
-                            await bot.send_message(int(user_id),text,reply_markup=app_open_kb(user) if APP_MODE else None)
-                            user.setdefault('history',[]).append({'role':'assistant','content':text,'initiative':True});save_data(user_data)
-                    except Exception as exc:logging.warning('Initiative unavailable: %s',type(exc).__name__)
+                await maybe_companion_initiative(int(user_id),user,now)
 
                 # 2) Персонаж всё ещё спит — лёгкое проактивное напоминание, отдельное от
                 # жёсткого asleep_message (который показывается только в ответ на попытку

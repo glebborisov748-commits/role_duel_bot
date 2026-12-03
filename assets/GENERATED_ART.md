@@ -69,3 +69,10 @@ Generated a transparent 2×2 board-game atlas `exec-c7b311da-8773-4d40-a43a-5eb0
 `exec-08dda4d0-abbf-4fd0-997c-366cc32c7a6c.png` contains empty, opaque everyday rain outfits and ordinary uniforms. Only the two rain-outfit cells are exported as `product_rain_{female,male}.webp`; the uniform cells remain unused. Police product cards reuse existing clothing-only catalog art. Whole mannequin renders remain in fitting.
 
 Run `python scripts/export_dec3_art.py` with the preserved source images in the workspace image library to reproduce the technical crop/resize exports and original SVG pieces. No source painting, erasing or background editing is performed by that script. The removed curtain art remains in the repository for historical compatibility but is not rendered by the generation UI.
+
+
+## 3 December 2026 — twelve ordinary-location backgrounds
+
+Generated a 4×3 atlas `exec-2535ce64-d59d-4ed1-b2bc-6366be31ea70.png` containing an ordinary street, cafe, park, museum, rock-concert venue, Paris riverside, living room, restaurant, beach, forest, cinema and rooftop terrace. No characters, logos or written labels are depicted. `scripts/export_location_art.py` only crops/resizes equal atlas cells into `location_*.webp`; the original is preserved in `/workspace/generated_images`.
+
+The chat uses these generated illustrations as fictional location backgrounds, gently dimmed for readability. They do not represent a user's actual location or actual travel. Images are reused without a runtime image-provider request or photo-credit charge.

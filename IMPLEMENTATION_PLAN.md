@@ -1,3 +1,18 @@
+# Latest checkpoint — contextual outings and initiative, 3 December 2026
+
+- Twelve generated realistic ordinary-location backdrops: street, cafe, park, museum, rock concert, Paris riverside, visiting/living room, restaurant, beach, forest, cinema and rooftop. Backgrounds load only for known meetings or travel, fade softly, and stay dimmed behind readable chat bubbles. Remote chat retains its usual background.
+- Explicit ordinary invitations create inline outing choices under the matching latest character message. Ordinary explicit alternatives produce 2–8 reply buttons; typing remains available. No extra model call is made for menu extraction. Parsing is bounded and conservative, so implicit/ambiguous invitations may not create buttons. Quoted narration alone is not treated as a choice.
+- Outing choices show fictional travel duration before starting: street 45s, cafe/visit 60s, park/restaurant 90s, museum/concert/cinema 120s, forest 150s, beach 180s, terrace 75s, Paris 900s. These are game durations, not real travel estimates.
+- `/api/app/journey` authenticates the user and validates the current proposal and destination. “Later” saves a proposal; “Now”/resume starts a durable server-clock journey. Reloads and restarts preserve progress. The server alone confirms arrival, changes location and creates one arrival notice. Cancellation saves the proposal for a fresh later departure. Trip actions never spend currency/energy or grant tickets/gifts.
+- Messaging remains available in transit. Prompt context states that the trip is ongoing and prevents claiming arrival early. Existing explicit-arrival text shortcuts cannot bypass an active trip.
+- All existing level/error/info notices use a single dismissible top notification queue. Messages are shown one at a time with bounded duplicate suppression. Companion outreach in the active chat appears as a message without repeating its text in a banner; other sections can show the preview.
+- Context-based companion initiative is at most once per 24 hours, daytime in the bot timezone, after at least six idle hours and with per-conversation limits. The model may skip without sending a generic greeting. A reserved job discards stale results if the user replies; delivery failures release the reservation. Active-app users receive history/in-app notification only; absent users receive the normal Telegram delivery. All opt-out controls remain honored. Real provider output quality and production Telegram delivery were not exercised locally.
+- Gift purchases, entitlements, prices and reactions were deliberately left unchanged. Gift ideas were discussed only; no new gift mechanics were implemented.
+
+Validation: 289 unit tests; signed two-user journey API checks covering forged/stale/replayed offers, client time injection, persistence/reload, one-time arrival, deferred resume and unchanged balances/inventory; mocked initiative delivery tests for SKIP, online/offline, daily limit, stale context and failure; mobile browser checks at 320/390/430 px for inline choices, progress/reload, changing backgrounds, queued notices, actual selected reply and all twelve image decodes; mixed tutorial regression.
+
+Earlier checkpoints below are historical.
+
 # Current checkpoint — 3 December 2026
 
 - Replaced curtain/podium UI with a full-width photo card, clear pending/error states and the existing explicit paid-generation button. Shared photo viewer supports bounded pinch/pan, wheel and double-tap zoom, Escape and a translucent close button.
