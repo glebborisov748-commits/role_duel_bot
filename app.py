@@ -4391,7 +4391,15 @@ async def help_cmd(message: types.Message):
     тот же приём, что и для пользовательского соглашения (см. AGREEMENT_URLS)."""
     user = get_user(message.from_user.id)
     text = HELP_LANG_HINT + "\n\n" + get_text(user, "help_title") + "\n\n" + get_text(user, "help_base")
-    await message.answer(text, reply_markup=get_help_guide_kb(user))
+    from aiogram.types import CopyTextButton
+    keyboard = get_help_guide_kb(user)
+    commands = re.findall(r"^(/[a-z_]+)", get_text(user, "help_base"), re.M)
+    if message.from_user.id == MAIN_ADMIN_ID:
+        commands += ["/admin_help", "/grant_me bucks 5000", "/grant_me bucks 5000 energizers 10", "/grant_me pro bucks 5000 energizers 10"]
+    for command in commands:
+        keyboard.inline_keyboard.append([InlineKeyboardButton(text="⧉  " + command, copy_text=CopyTextButton(text=command))])
+    await message.answer(text, reply_markup=keyboard)
+    await message.answer_photo(FSInputFile(os.path.join(ASSETS_DIR, "command-guide.png")))
 
 
 # ============================================================
@@ -6739,8 +6747,15 @@ async def reset_all_confirm(call: types.CallbackQuery):
 async def admin_help_cmd(message: types.Message):
     if message.from_user.id not in ADMIN_IDS and message.from_user.id!=MAIN_ADMIN_ID:return
     common='/admin_help — команды\n/stats — статистика\n/support_queue — очередь обращений\n/support — поддержка'
-    chief='\n/tehwork on причина | off — техработы\n/tehwork preview on | off — проверить экран только у себя\n/photos on | off причина — временно отключить фото\n/giveenergizers ID количество — энергетики\n/givebucks ID количество — баксы\n/grant ID тип количество — выдать ресурс или подписку\n/grant_me тип количество — выдать себе\n/setlevel ID уровень — сближение\n/revoke_subscription ID — снять подписку\n/test_mode on|off|reset — тестовая работа с отдельным балансом\n/work_release on|off — новые игры для всех / откат\n/courier_release on|off — новый курьер для всех / откат\n/ai_models — переключение моделей без перезапуска\n/ai_model chat|hot ID — точный выбор модели\n/ai_model hot same — для сцен как в переписке\n/photo_model ID — модель распознавания внешности\n/models — список моделей\n/model_test — сравнить кандидатов (расчётный бюджет 15 ₽)\n/broadcast — рассылка\n/cancel_broadcast — отмена рассылки\n/giveaway_all — массовая выдача\n/reset_me — сброс своего профиля\n/reset_all — сброс всех профилей'
-    await message.answer(common+(chief if message.from_user.id==MAIN_ADMIN_ID else '\nВыдачи ресурсов и техработы доступны только главному админу.'),parse_mode=None)
+    chief='\n/tehwork on причина | off — техработы\n/tehwork preview on | off — проверить экран только у себя\n/photos on | off причина — временно отключить фото\n/giveenergizers ID количество — энергетики\n/givebucks ID количество — баксы\n/grant ID тип количество — выдать ресурс или подписку\n/grant_me bucks 5000 energizers 10 — выдать себе сразу два ресурса\n/setlevel ID уровень — сближение\n/revoke_subscription ID — снять подписку\n/test_mode on|off|reset — тестовая работа с отдельным балансом\n/work_release on|off — новые игры для всех / откат\n/courier_release on|off — новый курьер для всех / откат\n/ai_models — переключение моделей без перезапуска\n/ai_model chat|hot ID — точный выбор модели\n/ai_model hot same — для сцен как в переписке\n/photo_model ID — модель распознавания внешности\n/models — список моделей\n/model_test — сравнить кандидатов (расчётный бюджет 15 ₽)\n/broadcast — рассылка\n/cancel_broadcast — отмена рассылки\n/giveaway_all — массовая выдача\n/reset_me — сброс своего профиля\n/reset_all — сброс всех профилей'
+    from aiogram.types import InlineKeyboardMarkup, InlineKeyboardButton, CopyTextButton
+    commands = common + (chief if message.from_user.id == MAIN_ADMIN_ID else "")
+    examples = [line.split(" — ")[0] for line in commands.strip().splitlines()]
+    if message.from_user.id == MAIN_ADMIN_ID:
+        examples.extend(["/grant_me bucks 5000", "/grant_me energizers 10", "/grant_me pro"])
+    rows = [[InlineKeyboardButton(text="⧉  "+command,copy_text=CopyTextButton(text=command))] for command in examples]
+    await message.answer(commands, reply_markup=InlineKeyboardMarkup(inline_keyboard=rows))
+
 
 
 @dp.message(Command("tehwork", "tehwork_all"))
@@ -6858,6 +6873,37 @@ async def grant_me_cmd(message: types.Message):
     /grant_me — SUPER PRO, /grant_me elite|pro, /grant_me bucks 5000, /grant_me energizers 10, /grant_me intim 3."""
     if message.from_user.id != MAIN_ADMIN_ID:
         await message.answer("⛔ Нет прав.")
+        return
+    tokens = message.text.lower().split()[1:]
+    if len(tokens) > 2 or (len(tokens) == 2 and tokens[0] in ("pro","super","super_pro","elite")):
+        resources = {}
+        subscription = None
+        index = 0
+        while index < len(tokens):
+            field = tokens[index]
+            if field in ("pro", "super", "super_pro", "elite") and subscription is None:
+                subscription = "super_pro" if field == "super" else field
+                index += 1
+                continue
+            value = tokens[index + 1] if index + 1 < len(tokens) else ""
+            if field not in ("bucks", "energizers") or not re.fullmatch(r"[1-9][0-9]{0,8}", value):
+                await message.answer("Пример: /grant_me pro bucks 5000 energizers 10")
+                return
+            resources[field] = resources.get(field, 0) + int(value)
+            index += 2
+        user = get_user(message.from_user.id)
+        receipt = []
+        if subscription:
+            grant_subscription_days(user, subscription, 30)
+            user["last_daily_reset"] = None
+            _reset_daily_quota_if_needed(user)
+            user["granted_sub_at"] = datetime.now().isoformat()
+            receipt.append(subscription.upper() + " · 30 дней")
+        for field, amount in resources.items():
+            user[field] = user.get(field, 0) + amount
+            receipt.append(f"{field} +{amount}")
+        save_data(user_data)
+        await message.answer("Начислено · " + " · ".join(receipt))
         return
     args = ["/grant", "себе"] + message.text.split()[1:]
     await _grant_to(message, message.from_user.id, args)
@@ -14094,7 +14140,7 @@ del,.old-price,s.old-price{display:inline-block!important;width:max-content!impo
 
 
 ASSETS_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "assets")
-ASSET_NAME_RE = re.compile(r"^[a-z0-9_]+\.(png|webp|jpg|svg|js)$")
+ASSET_NAME_RE = re.compile(r"^[a-z0-9_]+\.(png|webp|jpg|svg|js|css|woff)$")
 
 
 def shop_item_image(category, key):
@@ -14904,6 +14950,13 @@ del{position:relative;text-decoration:none!important;opacity:.8}del:after{conten
     } catch (e) {}
   }
   function fx(kind) {
+    if(['win','silver','gold','rainbow'].includes(kind)){
+      if(sfxOn && window.RDSFX && window.RDSFX.tone){
+        window.RDSFX.tone(523.25,.12,'sine',.045,0);
+        window.RDSFX.tone(659.25,.18,'sine',.035,.10);
+      }
+      haptic('success');return;
+    }
     if (window.RDSFX && window.RDSFX.sample) {
       if(sfxOn) (window.RDSFX.game||window.RDSFX.sample)(({coin:'deliver',good:'unlock',wire:'wire',lane:'counter',over:'loss',harvest:'harvest',power:'win',shatter:'shatter',car:'start',rocket:'start',plant:'soil',silver:'win',gold:'win',rainbow:'win'})[kind] || kind);
       haptic(kind);return;
@@ -14939,7 +14992,7 @@ del{position:relative;text-decoration:none!important;opacity:.8}del:after{conten
   })();
 
   var currentRotation = 0;
-  var colors = ["#ff6b6b", "#4ecdc4", "#ffd93d", "#6c5ce7", "#1dd1a1", "#feca57"];
+  var colors = ["#243944", "#426059", "#51463b", "#374757", "#294944", "#514453"];
 
   function initData() { return tg ? tg.initData : ""; }
 
@@ -15042,7 +15095,7 @@ del{position:relative;text-decoration:none!important;opacity:.8}del:after{conten
     var wheel = document.getElementById("wheel");
     wheel.style.transform = "rotate(" + currentRotation + "deg)";
     var wrap = document.getElementById('wheel-wrap') || wheel.parentElement;wrap.classList.add('wheel-moving');setTimeout(function(){wrap.classList.remove('wheel-moving');},4100);if(!matchMedia('(prefers-reduced-motion: reduce)').matches)wrap.animate([{transform:'translateX(0)'},{transform:'translateX(-2px)',offset:.15},{transform:'translateX(2px)',offset:.3},{transform:'translateX(-1px)',offset:.5},{transform:'translateX(0)'}],{duration:350});
-    wrap.animate([{filter:'drop-shadow(0 0 5px #a78bfa)'},{filter:'drop-shadow(0 0 25px #f472b6)'},{filter:'drop-shadow(0 0 8px #a78bfa)'}],{duration:4000});
+    if(!matchMedia('(prefers-reduced-motion: reduce)').matches)wrap.animate([{filter:'drop-shadow(0 6px 12px #0007)'},{filter:'drop-shadow(0 8px 18px #65968277)'},{filter:'drop-shadow(0 6px 12px #0007)'}],{duration:4000});
     startWheelTicks(wheel, n);
   }
 
@@ -15261,39 +15314,9 @@ del{position:relative;text-decoration:none!important;opacity:.8}del:after{conten
     setTimeout(function () { f.className = ""; }, 2200);
   }
 
-  // ---- звуки приза: чем реже приз, тем богаче и «волшебнее» звук (колокольчики, арфа, пэд -- без хлопков) ----
-  function prizeSound(kind, power) {
-    if(window.RDSFX&&window.RDSFX.reward){if(sfxOn)window.RDSFX.reward(kind);return;}
-    power = power || 1;
-    var S = window.RDSFX;
-    if (!sfxOn || !sfxCtx || !S) { fx(kind ? "win" : "loss"); return; }
-    var C = [523.25, 659.25, 783.99, 1046.5, 1318.51, 1567.98, 2093];
-    if (!kind) { S.tone(392, .28, "triangle", .07); S.tone(329.6, .4, "triangle", .07, .2); haptic("warning"); return; }
-    if (kind === "rainbow") {                       // подписка: арфа вверх, тёплый аккорд, колокольчики сверху
-      for (var i = 0; i < 14; i++) S.pluck(S.PENTA[i % 11] * (i >= 11 ? 2 : 1), 1.1, .07, i * .065);
-      S.pad([261.63, 329.63, 392, 523.25], 3.2, .05, .35);
-      [1046.5, 1318.51, 1567.98, 2093].forEach(function (f, j) { S.bell(f, 1.6, .06, 1.0 + j * .16); });
-      S.sparkle(10, 1.4, 1.4, .03);
-      haptic("success"); setTimeout(function () { haptic("heavy"); }, 1000);
-    } else if (kind === "gold") {                   // джекпот: каскад «монеток»-колокольчиков и торжественный аккорд
-      S.tone(82, .6, "sine", .16); S.tone(110, .5, "sine", .08, .02);
-      for (var k = 0; k < 18; k++) S.bell(1600 + Math.random() * 1800, .45, .035, k * .055);
-      C.slice(0, 5).forEach(function (f, j) { S.bell(f, 1.3, .07, .35 + j * .1); });
-      S.pad([261.63, 329.63, 392, 493.88], 2.6, .045, .5);
-      haptic("success"); setTimeout(function () { haptic("heavy"); }, 450);
-    } else if (kind === "silver") {                 // буст x5: «вжух» вверх и серебряное арпеджио
-      S.noise(.5, .06, 500, 0, 5000, "bandpass");
-      [783.99, 987.77, 1174.66, 1567.98, 1975.53].forEach(function (f, j) { S.bell(f, 1, .06, .25 + j * .08); });
-      S.sparkle(6, .6, .6, .028);
-      haptic("success");
-    } else if (power >= 2) {                        // заметный приз: колокольчики по аккорду
-      C.slice(0, 4).forEach(function (f, j) { S.bell(f, 1, .065, j * .09); });
-      S.sparkle(4, .4, .4, .025);
-      haptic("success");
-    } else {                                        // обычный приз: короткий приятный щипок
-      S.pluck(659.25, .6, .08); S.pluck(987.77, .7, .07, .09);
-      haptic("success");
-    }
+  function prizeSound(kind) {
+    if(kind)fx("win");
+    else if(sfxOn && window.RDSFX && window.RDSFX.tone)window.RDSFX.tone(392,.16,'sine',.04);
   }
 
   function playFx(kind, power) {
@@ -16404,9 +16427,10 @@ WORK_PAGE_HTML = r"""<!doctype html>
 
   var hackerWireVariant="connect",wireUseShapes=false,wireSelected=0,wireObstacles=0;
   var WIRE_SHAPES=["●","▲","■","◆","✚"];
+  var drawnWires={};
   var wireDeadline=0,wireClock=null,wireTarget=0;
   function startHackerWires(){
-    hackerWireVariant='connect';wireUseShapes=hackerMode==='cut';wireObstacles=0;hackerWires=HACKER_WIRE_COLORS.slice(0,wireUseShapes?5:4);hackerWireRightOrder=shuffleArray(hackerWires.slice());hackerWireLinks={};hackerWireConnected=0;hackerWireDrag=null;wireSelected=0;wireTarget=Math.floor(Math.random()*hackerWires.length);wireDeadline=performance.now()+(hackerWireVariant==='cut'?22000:45000);
+    drawnWires={};hackerWireVariant='connect';wireUseShapes=hackerMode==='cut';wireObstacles=0;hackerWires=HACKER_WIRE_COLORS.slice(0,wireUseShapes?5:4);hackerWireRightOrder=shuffleArray(hackerWires.slice());hackerWireLinks={};hackerWireConnected=0;hackerWireDrag=null;wireSelected=0;wireTarget=Math.floor(Math.random()*hackerWires.length);wireDeadline=performance.now()+(hackerWireVariant==='cut'?22000:45000);
     document.getElementById('hacker-wires').classList.add('active');document.getElementById('hacker-keyboard').style.display='none';renderHackerWires();bindHackerWires();clearInterval(wireClock);
     wireClock=setInterval(function(){if(activeGame!=='clicker'||(hackerMode!=='wires'&&hackerMode!=='cut')){clearInterval(wireClock);return;}var left=Math.ceil((wireDeadline-performance.now())/1000);document.getElementById('hacker-mode').textContent=(wireUseShapes?courierWords('Соедини одинаковые фигуры','Connect matching shapes','Gleiche Formen verbinden'):courierWords('Соедини провода одинакового цвета','Connect matching colors','Gleiche Farben verbinden'))+' · '+Math.max(0,left)+' сек.';if(left<=0){clearInterval(wireClock);fx('loss');startHacker();}},150);
   }
@@ -16448,6 +16472,7 @@ WORK_PAGE_HTML = r"""<!doctype html>
     hackerWireRightOrder.forEach(function(color,i){var button=document.createElement('button');button.type='button';button.className='hacker-wire-socket';button.dataset.socket=i;button.setAttribute('aria-label','Контакт '+(i+1));button.style.setProperty('background',wireUseShapes?'#534760':color,'important');button.textContent=wireUseShapes?WIRE_SHAPES[hackerWires.indexOf(color)]:'';right.appendChild(button);});
     var field=document.getElementById('hacker-wires');field.querySelectorAll('.wire-obstacle').forEach(function(n){n.remove();});for(var k=0;k<wireObstacles;k++){var blocker=document.createElement('button');blocker.type='button';blocker.className='wire-obstacle';blocker.textContent='⌁';blocker.style.top=(25+k*23)+'%';blocker.style.left=(38+(k%2)*15)+'%';blocker.setAttribute('aria-label','Убрать мешающий провод');blocker.onclick=function(e){e.stopPropagation();wireObstacles--;fx('wire');renderHackerWires();};field.appendChild(blocker);}
     requestAnimationFrame(function(){if(!left.isConnected)return;svg.innerHTML='';hackerWires.forEach(function(color,i){var j=hackerWireRightOrder.indexOf(color);if(hackerWireVariant==='connect'&&hackerWireLinks[i]===undefined)return;var a=wirePoint(left.children[i],'left'),b=wirePoint(right.children[j],'right'),w=b.x-a.x;var d='M'+a.x+','+a.y+' C'+(a.x+w*.28)+','+(a.y+(i%2?100:-90))+' '+(b.x-w*.32)+','+(b.y+(i%2?-90:100))+' '+b.x+','+b.y;
+      if(drawnWires[i])d=drawnWires[i];
       [10,5].forEach(function(weight){var path=document.createElementNS(SVG_NS,'path');path.setAttribute('d',d);path.setAttribute('fill','none');path.setAttribute('stroke-width',weight);path.setAttribute('stroke-linecap','round');path.setAttribute('stroke',weight===10?'#17121c':hackerWireVariant==='connect'?color:'#ac96ba');svg.appendChild(path);});});});
   }
 
@@ -16463,11 +16488,11 @@ WORK_PAGE_HTML = r"""<!doctype html>
     wireSelected=hackerWires.findIndex(function(_,i){return hackerWireLinks[i]===undefined;});renderHackerWires();
   }
   function bindHackerWires(){if(hackerWiresBound)return;hackerWiresBound=true;var field=document.getElementById('hacker-wires'),lastDrag=0;
-    field.addEventListener('pointerdown',function(e){var inlet=e.target.closest('.hacker-wire-end');if(!inlet||debuffState.clicker)return;var index=Number(inlet.dataset.index);if(hackerWireVariant==='cut'&&index!==wireTarget)return;if(hackerWireLinks[index]!==undefined)return;wireSelected=index;var start=wirePoint(inlet,'left');hackerWireDrag={index:index,start:start,line:makeCable('#dec2ee',start,start),pointer:e.pointerId};field.setPointerCapture(e.pointerId);e.preventDefault();});
-    field.addEventListener('pointermove',function(e){if(!hackerWireDrag)return;var box=field.getBoundingClientRect();setCable(hackerWireDrag.line,hackerWireDrag.start,{x:e.clientX-box.left,y:e.clientY-box.top});});
-    field.addEventListener('pointerup',function(e){if(!hackerWireDrag)return;var out=document.elementFromPoint(e.clientX,e.clientY);out=out&&out.closest('.hacker-wire-socket');hackerWireDrag.line.remove();hackerWireDrag=null;lastDrag=performance.now();if(out)wireAttempt(Number(out.dataset.socket));});
+    field.addEventListener('pointerdown',function(e){var inlet=e.target.closest('.hacker-wire-end');if(!inlet||hackerWireDrag||debuffState.clicker)return;var index=Number(inlet.dataset.index);if(hackerWireVariant==='cut'&&index!==wireTarget)return;if(hackerWireLinks[index]!==undefined)return;wireSelected=index;var start=wirePoint(inlet,'left');hackerWireDrag={index:index,start:start,points:['M'+start.x+','+start.y],line:makeCable('#dec2ee',start,start),pointer:e.pointerId};field.setPointerCapture(e.pointerId);e.preventDefault();});
+    field.addEventListener('pointermove',function(e){if(!hackerWireDrag||e.pointerId!==hackerWireDrag.pointer)return;var box=field.getBoundingClientRect();hackerWireDrag.points.push('L'+(e.clientX-box.left)+','+(e.clientY-box.top));hackerWireDrag.line.setAttribute('d',hackerWireDrag.points.join(' '));});
+    field.addEventListener('pointerup',function(e){if(!hackerWireDrag||e.pointerId!==hackerWireDrag.pointer)return;var out=document.elementFromPoint(e.clientX,e.clientY);out=out&&out.closest('.hacker-wire-socket');if(out&&hackerWireRightOrder[Number(out.dataset.socket)]===hackerWires[hackerWireDrag.index]){var end=wirePoint(out,'right');drawnWires[hackerWireDrag.index]=hackerWireDrag.points.join(' ')+' L'+end.x+','+end.y;}hackerWireDrag.line.remove();hackerWireDrag=null;lastDrag=performance.now();if(out)wireAttempt(Number(out.dataset.socket));});
     field.addEventListener('pointercancel',function(){if(hackerWireDrag){hackerWireDrag.line.remove();hackerWireDrag=null;}});
-    field.addEventListener('click',function(e){if(performance.now()-lastDrag<250)return;var inlet=e.target.closest('.hacker-wire-end'),out=e.target.closest('.hacker-wire-socket');if(inlet){wireSelected=Number(inlet.dataset.index);return;}if(out)wireAttempt(Number(out.dataset.socket));});
+    field.addEventListener('click',function(e){if(e.detail!==0||performance.now()-lastDrag<250)return;var inlet=e.target.closest('.hacker-wire-end'),out=e.target.closest('.hacker-wire-socket');if(inlet){wireSelected=Number(inlet.dataset.index);return;}if(out)wireAttempt(Number(out.dataset.socket));});
   }
 
   function finishHackerCombo() {
@@ -17500,7 +17525,11 @@ WORK_PAGE_HTML = r"""<!doctype html>
   }
   function fertilizerCard(panel){
     if(fertilizerClock)clearInterval(fertilizerClock);var stock=state.fertilizer;if(!stock)return;
-    var dock=document.createElement('details');dock.className='fertilizer-dock';var toggle=document.createElement('summary');toggle.setAttribute('aria-label','Удобрение');var icon=document.createElement('img');icon.src='/assets/work_fertilizer.webp';icon.alt='';toggle.appendChild(icon);dock.appendChild(toggle);panel.appendChild(dock);var card=document.createElement('div');card.className='fertilizer-card';var art=document.createElement('img');art.src='/assets/work_fertilizer.webp';art.alt='';card.appendChild(art);
+    var dock=document.createElement('details');dock.className='fertilizer-dock';var toggle=document.createElement('summary');toggle.setAttribute('aria-label','Удобрение');var icon=document.createElement('img');icon.src='/assets/work_fertilizer.webp';icon.alt='';toggle.appendChild(icon);dock.appendChild(toggle);panel.appendChild(dock);var card=document.createElement('dialog');card.className='fertilizer-card';
+    card.setAttribute('aria-label',courierWords('Удобрение','Fertilizer','Dünger'));
+    dock.ontoggle=function(){if(!dock.isConnected)return;if(dock.open&&!card.open)card.showModal();else if(!dock.open&&card.open)card.close();};
+    var dismiss=document.createElement('button');dismiss.type='button';dismiss.className='fertilizer-close';dismiss.textContent='×';dismiss.setAttribute('aria-label',courierWords('Закрыть','Close','Schließen'));dismiss.onclick=function(){card.close();};card.onclose=function(){dock.open=false;};card.appendChild(dismiss);
+    var art=document.createElement('img');art.src='/assets/work_fertilizer.webp';art.alt='';card.appendChild(art);
     var detail=document.createElement('div'),title=document.createElement('strong');title.textContent=courierWords('Удобрение · одна порция','Fertilizer · one charge','Dünger · eine Portion');detail.appendChild(title);
     var text=document.createElement('p');text.textContent=courierWords('Уменьшает оставшееся время роста одной грядки вдвое. Один раз на растение.','Halves remaining growth time on one plot. Once per plant.','Halbiert die restliche Wachstumszeit eines Beetes. Einmal je Pflanze.');detail.appendChild(text);
     var clock=document.createElement('div');clock.id='fertilizer-clock';detail.appendChild(clock);card.appendChild(detail);
@@ -17661,12 +17690,18 @@ WORK_PAGE_HTML = r"""<!doctype html>
     }
 
     if (farmPickingSlot >= 0 && farmPickingSlot < state.farm.length && !state.farm[farmPickingSlot]) {
-      var picker = document.createElement("div");
+      var picker = document.createElement("dialog");
       picker.id = "farm-crop-picker";
       var pickerTitle = document.createElement("div");
       pickerTitle.className = "farm-status";
       pickerTitle.textContent = state.ui.farm_choose_crop;
-      picker.appendChild(pickerTitle);
+      picker.setAttribute("aria-label", pickerTitle.textContent);
+      var closePicker=document.createElement("button");
+      closePicker.className="picker-close";closePicker.type="button";closePicker.textContent="×";
+      closePicker.setAttribute("aria-label",courierWords("Закрыть","Close","Schließen"));
+      closePicker.onclick=function(){picker.close();};
+      picker.onclose=function(){if(picker.isConnected){farmPickingSlot=-1;picker.remove();}};
+      picker.append(closePicker,pickerTitle);
       state.farm_crops.forEach(function (crop) {
         var opt = document.createElement("button");
         opt.className = "farm-crop-option";
@@ -17682,12 +17717,13 @@ WORK_PAGE_HTML = r"""<!doctype html>
         opt.onclick = function () {
           var slot = farmPickingSlot;
           farmPickingSlot = -1;
+          picker.close();
           fx("plant");
           farmAction("plant", slot, { crop: crop.key });
         };
         picker.appendChild(opt);
       });
-      panel.appendChild(picker);
+      panel.appendChild(picker);picker.showModal();
     }
 
     if (countdownTargets.length) {
@@ -17755,9 +17791,10 @@ WORK_PAGE_HTML = r"""<!doctype html>
   function cityText(ru,en,de){return courierWords(ru,en,de);}
   function cityNotice(n){
     var copy={start_before_steer:['Сначала тронься — на остановке полосу не сменить.','Start moving before changing lanes.','Zum Spurwechsel zuerst anfahren.'],puddle:['Лужа: тормозной путь длиннее 8 секунд.','Puddle: weaker brakes for 8 seconds.','Pfütze: längerer Bremsweg für 8 Sekunden.'],bump:['Быстро на неровности: посылка повреждена, скорость упала.','Fast over a bump: damaged parcel and reduced speed.','Zu schnell über die Schwelle: Paket beschädigt, langsamer.'],pothole:['Выбоина: управление и разгон затруднены 4 секунды.','Pothole: handling and speed limited for 4 seconds.','Schlagloch: Lenkung und Tempo für 4 Sekunden eingeschränkt.'],barrier:['Столкновение с ограждением: остановка и штраф.','Barrier collision: stopped and fined.','Absperrung getroffen: Halt und Strafe.'],red_light:['Красный сигнал: остановись перед стоп-линией.','Red light: stop before the line.','Rot: vor der Haltelinie stoppen.'],pedestrian:['Пешеходы на переходе: пропусти их.','Pedestrians crossing: give way.','Fußgänger: Vorfahrt gewähren.'],speeding:['Превышение скорости: штраф, сброс скорости до лимита.','Speeding: fine and target speed reduced to the limit.','Zu schnell: Strafe und Zieltempo auf das Limit reduziert.'],missed:['Адрес пропущен. Следующий заказ впереди.','Missed the address. Another order is ahead.','Adresse verpasst. Der nächste Auftrag wartet.']};
-    var message=n.kind==='limit'?cityText('Ограничение: ','Speed limit: ','Tempolimit: ')+n.limit+' km/h':n.kind==='delivered'?cityText('Доставлено! +','Delivered! +','Geliefert! +')+(n.base_awarded===undefined?Math.round(n.base*state.multiplier):n.base_awarded)+' 💵':copy[n.kind]?cityText.apply(null,copy[n.kind]):'';
+    var message=n.kind==='pickup'?cityText('Посылка','Parcel','Paket')+' +'+Math.round(n.base*state.multiplier):n.kind==='slowdown'?cityText('Помеха · теряем скорость','Obstacle · slowing down','Hindernis · langsamer'):n.kind==='limit'?cityText('Ограничение: ','Speed limit: ','Tempolimit: ')+n.limit+' km/h':n.kind==='delivered'?cityText('Доставлено! +','Delivered! +','Geliefert! +')+(n.base_awarded===undefined?Math.round(n.base*state.multiplier):n.base_awarded)+' 💵':copy[n.kind]?cityText.apply(null,copy[n.kind]):'';
     if(n.actual_penalty)message+=' −'+n.actual_penalty+' 💵';var note=document.getElementById('city-notice');if(note){note.textContent=message;note.className='city-notice '+(n.kind==='delivered'?'reward':'');}
     var road=document.getElementById('courier-road');if(['barrier','bump','pothole'].indexOf(n.kind)>=0){road.classList.add('city-hit');setTimeout(function(){road.classList.remove('city-hit');},350);haptic('impact');fx('impact');}
+    if(n.kind==='pickup'){haptic('light');fx('deliver');}
     if(n.kind==='delivered'){haptic('success');fx('deliver');if(n.tip_awarded||n.tip)cityTipBurst(n.tip_awarded||Math.round(n.tip*state.multiplier));}
   }
   function cityTipBurst(amount){var road=document.getElementById('courier-road'),burst=cityEl('div','city-tip-burst');burst.appendChild(cityEl('strong',null,cityText('Чаевые +','Tip +','Trinkgeld +')+amount+' 💵'));for(var i=0;i<12;i++){var coin=cityEl('i',null,'✦');coin.style.setProperty('--dx',(-100+Math.random()*200)+'px');coin.style.setProperty('--dy',(-90+Math.random()*130)+'px');coin.style.animationDelay=(Math.random()*.15)+'s';burst.appendChild(coin);}road.appendChild(burst);setTimeout(function(){burst.remove();},2100);}
@@ -17783,7 +17820,8 @@ WORK_PAGE_HTML = r"""<!doctype html>
       node.appendChild(cityEl('div','city-cross-road'));node.appendChild(cityImage('zebra','city-zebra'));if(e.kind==='intersection')node.appendChild(cityImage('stopline','city-stopline'));
       if(e.kind==='intersection'){node.appendChild(cityImage('light_red','city-light'));node.appendChild(cityImage('car_blue','city-cross-car first'));node.appendChild(cityImage('car_gray','city-cross-car second'));}
       else{node.appendChild(cityImage('ped_blue','city-ped first'));node.appendChild(cityImage('ped_rust','city-ped second'));}
-    }else node.appendChild(cityImage(e.kind==='limit'?'limit_'+e.limit:e.kind,'city-hazard'));
+    }else if(e.kind==='parcel'){var parcel=cityEl('img','city-hazard');parcel.src='/assets/work_parcel.webp';parcel.alt='';node.appendChild(parcel);}
+    else node.appendChild(cityImage(e.kind==='limit'?'limit_'+e.limit:e.kind,'city-hazard'));
     cityNodes[e.id]=node;road.appendChild(node);return node;
   }
   function cityDraw(){
@@ -17795,7 +17833,7 @@ WORK_PAGE_HTML = r"""<!doctype html>
     road.style.setProperty('--city-travel',(travel%80)+'px');road.dataset.speed=Math.round(predicted);road.classList.toggle('city-wet',elapsed<r.wet_until);
     var rider=document.getElementById('courier-rider');rider.style.left=(26+r.lane*16)+'%';rider.style.top=player+'px';rider.classList.toggle('is-stopped',predicted<1);
     road.querySelectorAll('.city-house').forEach(function(house){var k=Number(house.dataset.slot);house.style.top=(((k*128+travel*.65)%(h+180))-140)+'px';});
-    var live={};r.events.forEach(function(e){live[e.id]=true;var node=cityEventNode(e,road),y=player-(e.s-distance)*5;node.style.top=y+'px';node.style.left=(e.kind==='limit'?87:e.lane!==undefined?26+e.lane*16:50)+'%';node.style.opacity=e.done&&e.kind!=='intersection'&&e.kind!=='crossing'?'.35':'1';
+    var live={};r.events.forEach(function(e){live[e.id]=true;var node=cityEventNode(e,road),y=player-(e.s-distance)*5;node.style.top=y+'px';node.style.left=(e.kind==='limit'?87:e.lane!==undefined?26+e.lane*16:50)+'%';node.hidden=!!(r.pickups&&e.done);node.style.opacity=e.done&&e.kind!=='intersection'&&e.kind!=='crossing'?'.35':'1';
       if(e.kind==='intersection'){
         var phase=(elapsed+e.offset)%20,signal=e.done&&distance<e.s+12?'green':phase<10?'red':phase<12?'amber':'green';node.dataset.light=signal;var lamp=node.querySelector('.city-light');var url='/assets/city_light_'+signal+'.webp';if(lamp.getAttribute('src')!==url)lamp.src=url;
         node.querySelectorAll('.city-cross-car').forEach(function(car,i){var x=signal==='green'?(i?93:7):signal==='amber'?(i?-12:112):(i?112-(elapsed*.4%1)*124:-12+(elapsed*.4%1)*124);car.style.left=x+'%';car.style.transform='translate(-50%,-50%)'+(i?' scaleX(-1)':'');});
@@ -17811,6 +17849,13 @@ WORK_PAGE_HTML = r"""<!doctype html>
     var stop=document.getElementById('city-stop');if(stop){stop.disabled=r.status!=='active';}if(stop)stop.textContent=predicted<1&&cityTarget===0?cityText('▶ Ехать','▶ Go','▶ Fahrt'):cityText('⏹ Тормоз','⏹ Brake','⏹ Bremsen');
     ['city-up','city-down'].forEach(function(id){var b=document.getElementById(id);if(b)b.disabled=r.status!=='active';});
     ['city-left','city-right'].forEach(function(id){var b=document.getElementById(id);if(b)b.disabled=r.speed<3||r.status!=='active';});
+    if(r.pickups){
+      marker.hidden=true;road.classList.add('pickup-route');
+      document.getElementById('city-limit').hidden=true;
+      document.getElementById('city-address').textContent=cityText('Собирай посылки','Collect parcels','Pakete sammeln');
+      document.getElementById('city-cargo').textContent=cityText('Собрано · ','Collected · ','Gesammelt · ')+r.delivered;
+      ['city-up','city-down','city-stop'].forEach(function(id){document.getElementById(id).hidden=true;});
+    }
     if(r.status==='complete'){var note=document.getElementById('city-notice');if(note)note.textContent=cityText('Смена завершена: работа сегодня закрыта.','Shift complete: this job is closed today.','Schicht beendet: heute geschlossen.');}
   }
   function cityFrame(){if(!cityRun&&activeGame!=='courier')return;cityDraw();courierRafId=requestAnimationFrame(cityFrame);}
@@ -17834,6 +17879,10 @@ WORK_PAGE_HTML = r"""<!doctype html>
     document.getElementById('courier-hint').textContent=cityText('← → полоса · + − скорость · ⏹ тормоз / старт. Свайпы и стрелки ПК тоже работают. На остановке полосу не сменить. Доставляй у нужного края дороги после полной остановки.','← → lane · + − speed · ⏹ brake / start. Swipes and keyboard arrows also work. No lane changes at rest. Stop beside the address to deliver.','← → Spur · + − Tempo · ⏹ Halt / Fahrt. Wischen und Pfeiltasten möglich. Kein Spurwechsel im Stand. Am Ziel vollständig anhalten.');
     bindCityControls();cityEpoch++;cityBusy=false;cityRun=null;citySeen=0;cityTarget=0;citySteer=0;cityBrake=false;
     var overlay=cityEl('div','city-start-overlay');overlay.id='city-start-overlay';overlay.appendChild(cityEl('p',null,cityText('Соблюдай знаки, пропускай людей и привози посылки целыми. Заказы редкие, оплата выше; чаевые выпадают отдельно.','Follow signs, yield to people and protect the parcel. Deliveries are rarer and pay more; tips are random.','Beachte Schilder und Fußgänger. Pakete sicher liefern: seltener, aber höher bezahlt; Trinkgeld ist zufällig.')));var begin=cityEl('button',null,cityText('Начать смену','Start shift','Schicht starten'));begin.type='button';begin.id='city-begin';begin.onclick=function(){cityRequest('start');};overlay.appendChild(begin);road.appendChild(overlay);
+    if(!state.courier||state.courier.pickups||state.courier.status!=='active'){
+      var instructions=cityText('Меняй полосу свайпом. Подбирай посылки и объезжай ограждения.','Swipe to switch lanes. Collect parcels and avoid barriers.','Wische zum Spurwechsel. Sammle Pakete und umfahre Hindernisse.');
+      overlay.querySelector('p').textContent=instructions;document.getElementById('courier-hint').textContent=instructions;
+    }
     if(state.courier&&state.courier.status==='active')cityRequest('start');
     requestAnimationFrame(function(){if(activeGame==='courier'&&state.courier_v2)hud.scrollIntoView({block:'start',behavior:'smooth'});});
     cityFrame();
@@ -19892,6 +19941,7 @@ def serialize_app_state(user):
     ui = {k: v for k, v in APP_TEXTS.get(lang, APP_TEXTS["en"]).items() if isinstance(v, str)}
     return {
         "photo_service":photo_service(),"conversation":chat_context.snapshot(user),"journey":journeys.snapshot(user),"dialogue_actions":journeys.actions(user),"purchase_offer":context_purchase(user),
+        "free_spins":free_spins_left(user) if user.get("spin_reminder_enabled",True) else 0,
         "support":support_snapshot(user.get("_telegram_id",0)),
         "messages": [{"id": m["id"], "role": m["role"], "text": m["content"], "reaction": m.get("reaction"), "user_reaction": m.get("user_reaction"), "reaction_animated": bool(m.get("reaction_animated")), "edited": bool(m.get("edited")), "card": m.get("card"), "photo": m.get("photo")}
                      for m in history],
@@ -20786,6 +20836,8 @@ async def sfx_js_handler(request):
     return web.Response(text=SFX_JS, content_type="application/javascript", headers={"Cache-Control": "public, max-age=3600"})
 
 
+SURFACE_TAG = '<link rel="stylesheet" href="/assets/surfaces.css">'
+
 def with_sfx(html):
     return html.replace("<head>", "<head>" + SFX_TAG, 1) if SFX_TAG not in html else html
 
@@ -20978,6 +21030,7 @@ def page_response(request, html):
     html = with_sfx(html)
     if APP_THEME_TAG not in html:
         html = html.replace("</head>", APP_THEME_TAG + "</head>", 1)
+    html = html.replace("</head>", SURFACE_TAG + "</head>", 1)
     if request.query.get("embed") == "1":
         html = _SDK_TAG_RE.sub(lambda m: EMBED_BRIDGE, html, count=1)
         return web.Response(text=html, content_type="text/html",headers={"Cache-Control":"no-store","X-RoleDuel-Release":"20261124a"})
@@ -21183,7 +21236,7 @@ def serialize_referral(user):
 
 
 async def app_page_handler(request):
-    return web.Response(text=with_sfx(APP_PAGE_HTML), content_type="text/html",headers={"Cache-Control":"no-store","X-RoleDuel-Release":"20261124a"})
+    return web.Response(text=with_sfx(APP_PAGE_HTML.replace("</head>", SURFACE_TAG+"</head>",1)), content_type="text/html",headers={"Cache-Control":"no-store","X-RoleDuel-Release":"20261124a"})
 
 # Нативная кнопка «Назад» Telegram на внутренних страницах (магазин, колесо, игры, работа, гайд) --
 # возвращает в главное приложение /app, так что всё выглядит как одно мини-приложение.
@@ -21898,7 +21951,7 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
   }
   var toastT=null,noticeQueue=[],noticeActive=null,noticeClosing=false,noticeSeen=new Map();
   function nextNotice(){
-    if(noticeActive||!noticeQueue.length)return;noticeActive=noticeQueue.shift();var t=$('toast');t.innerHTML='';t.setAttribute('role','status');t.setAttribute('aria-live','polite');var text=el('span',null,noticeActive.text),close=el('button',null,'×');close.type='button';close.setAttribute('aria-label',tr('Закрыть уведомление','Dismiss notification','Hinweis schließen'));close.onclick=dismissNotice;t.appendChild(text);t.appendChild(close);var inset=Math.max(Number(tg&&tg.contentSafeAreaInset&&tg.contentSafeAreaInset.top)||0,Number(tg&&tg.safeAreaInset&&tg.safeAreaInset.top)||0);t.style.top=(inset+12)+'px';t.dataset.kind=noticeActive.kind||'info';t.classList.add('on');toastT=setTimeout(dismissNotice,Math.min(6500,Math.max(3000,noticeActive.text.length*35)));
+    if(noticeActive||!noticeQueue.length)return;noticeActive=noticeQueue.shift();var t=$('toast');t.innerHTML='';t.setAttribute('role','status');t.setAttribute('aria-live','polite');var text=el('span',null,noticeActive.text),close=el('button',null,'×');close.type='button';close.setAttribute('aria-label',tr('Закрыть уведомление','Dismiss notification','Hinweis schließen'));close.onclick=dismissNotice;t.appendChild(text);t.appendChild(close);t.dataset.kind=noticeActive.kind||'info';t.classList.add('on');toastT=setTimeout(dismissNotice,Math.min(6500,Math.max(3000,noticeActive.text.length*35)));
   }
   function dismissNotice(){if(noticeClosing||!noticeActive)return;noticeClosing=true;clearTimeout(toastT);$('toast').classList.remove('on');setTimeout(function(){noticeActive=null;noticeClosing=false;nextNotice();},240);}
   function toast(value){var item=typeof value==='string'?{text:value}:value;if(!item||typeof item.text!=='string'||!item.text.trim())return;var key=item.id||item.text,now=Date.now();if(noticeSeen.has(key)&&now-noticeSeen.get(key)<30000)return;noticeSeen.set(key,now);if(noticeSeen.size>100)noticeSeen.delete(noticeSeen.keys().next().value);noticeQueue.push(item);nextNotice();}
@@ -21955,6 +22008,10 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
       safe(function () { var w = frames[tab] && frames[tab].contentWindow; if (w && w.__rdPause) w.__rdPause(); });
     }
     tab = name;
+    if(name==='spin' && state && state.free_spins>0){
+      var day=new Date().toLocaleDateString('en-CA');
+      try{if(localStorage.getItem('rd-spin-note')!==day){localStorage.setItem('rd-spin-note',day);toast(tr('Бесплатные вращения сегодня','Free spins today','Kostenlose Drehungen heute')+' · '+state.free_spins);}}catch(e){}
+    }
     try { sessionStorage.setItem("rd_tab", FRAME_PATH[name] ? "chat" : name); } catch (e) {}
     if (FRAME_PATH[name]) showFrame(name, path);
     render();
@@ -21966,7 +22023,7 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
     for (var k in FRAME_PATH) if (FRAME_PATH[k] === base) { setTab(k, path.indexOf("?") >= 0 ? path : null); return; }
   };
   function renderNav() {
-    var nav = $("nav"); nav.innerHTML = "";
+    var nav = $("nav"); nav.innerHTML = ""; nav.style.setProperty('--tab-index', Math.max(0,TABS.findIndex(function(t){return t[0]===tab;})));
     TABS.forEach(function (t) {
       var b = el("button", t[0] === tab ? "on" : "");
       var ic = el("span", "ic"); if(t[0]==="wardrobe"){var wardrobeIcon=el("img");wardrobeIcon.src="/assets/nav_wardrobe.webp";wardrobeIcon.alt="";wardrobeIcon.style.cssText="width:28px;height:28px;object-fit:contain";ic.appendChild(wardrobeIcon);}else ic.appendChild(icon(t[3], t[1], "")); b.appendChild(ic); b.appendChild(el("span", null, t[0]==='wardrobe'?tr('Гардероб','Wardrobe','Kleidung'):state.ui["tab_" + t[0]]));
@@ -21986,7 +22043,7 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
   function renderScene(){
     var backdrop=$('location-backdrop');if(!backdrop){backdrop=el('div','location-backdrop');backdrop.id='location-backdrop';backdrop.setAttribute('aria-hidden','true');$('view-chat').prepend(backdrop);}
     var active=state&&state.journey&&state.journey.active,url=active?'/assets/location_street.webp':state&&state.conversation&&state.conversation.mode==='meeting'?state.conversation.background:null;
-    $('view-chat').classList.toggle('has-location',!!url);
+    $('view-chat').classList.toggle('has-location',!!url);$('view-chat').classList.toggle('comic',!!url&&!active);
     if(url===sceneUrl)return;sceneUrl=url;backdrop.classList.remove('visible');
     if(!url||!/^\/assets\/location_[a-z]+\.webp$/.test(url))return;
     var picture=new Image();picture.onload=function(){setTimeout(function(){if(sceneUrl!==url)return;backdrop.style.backgroundImage='url("'+url+'")';backdrop.classList.add('visible');},180);};picture.src=url;
@@ -22041,7 +22098,7 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
   // ---- чат ----
   function nearBottom() { var m = $("msgs"); return m.scrollHeight - m.scrollTop - m.clientHeight < 140; }
   function updateChatControls(){var vv=window.visualViewport;$('jump-latest').hidden=nearBottom();$('hide-keyboard').hidden=document.activeElement!==$('input');$('jump-latest').style.bottom=($('composer').offsetHeight+42)+'px';}
-  var keyboardClose=el('button','keyboard-dismiss');keyboardClose.type='button';keyboardClose.innerHTML='<span>Закрыть клавиатуру</span><span aria-hidden="true">⟱</span>';$('nav').insertAdjacentElement('afterend',keyboardClose);keyboardClose.onclick=function(){$('input').blur();if(tg&&tg.hideKeyboard)tg.hideKeyboard();};
+  var keyboardClose=el('button','keyboard-dismiss');keyboardClose.type='button';keyboardClose.innerHTML='<span>Закрыть клавиатуру</span><span aria-hidden="true"></span>';$('nav').insertAdjacentElement('afterend',keyboardClose);keyboardClose.onclick=function(){$('input').blur();if(tg&&tg.hideKeyboard)tg.hideKeyboard();};
   function keyboardVisual(){var on=document.activeElement===$('input');document.body.classList.toggle('keyboard-open',on);keyboardClose.hidden=!on;}
   $('input').addEventListener('focus',keyboardVisual);$('input').addEventListener('blur',keyboardVisual);keyboardClose.hidden=true;
   var keyboardTouch=null;document.addEventListener('pointerdown',function(e){if(document.activeElement!==$('input')||e.target.closest('button,input,textarea,select,a,.rd-tour,.rd-photo-viewer'))return;keyboardTouch={x:e.clientX,y:e.clientY,node:e.target};},true);
@@ -22084,7 +22141,7 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
     can.draggable=false;can.ondragstart=function(e){e.preventDefault();};can.src='/assets/energy_can.webp';can.alt=tr('Энергетик','Energy drink','Energydrink');ring.setAttribute('aria-label',tr('Потянуть кольцо вверх','Pull ring upwards','Ring nach oben ziehen'));ring.disabled=true;
     ring.textContent='';ring.title=tr('Тяни кольцо и удерживай натяжение','Pull and keep tension','Ziehen und halten');
 
-    var shakeCaption=el('div','energy-shake-caption','📳 '+tr('Встряхни','Shake','Schütteln'));canWrap.appendChild(shakeCaption);hint.setAttribute('aria-live','polite');var guide=el('div','energy-guide'),gesture=el('img','energy-gesture'),trail=el('i','energy-guide-trail');gesture.src='/assets/coach_finger.webp';gesture.alt='';guide.appendChild(trail);guide.appendChild(gesture);layer.appendChild(guide);
+    var shakeCaption=el('div','energy-shake-caption',tr('Встряхни','Shake','Schütteln'));layer.appendChild(shakeCaption);hint.setAttribute('aria-live','polite');var guide=el('div','energy-guide'),gesture=el('img','energy-gesture'),trail=el('i','energy-guide-trail');gesture.src='/assets/coach_finger.webp';gesture.alt='';guide.appendChild(trail);guide.appendChild(gesture);layer.appendChild(guide);
     var guideLast=Date.now(),guideFrame=0,guideBeat=-1,hintAnimation=null,interacting=false,reduceMotion=window.matchMedia('(prefers-reduced-motion: reduce)').matches;hint.textContent=tr('Встряхни банку','Shake the can','Schüttle die Dose');
     function later(fn,ms){timers.push(setTimeout(fn,ms));}
     function cleanup(){cancelAnimationFrame(guideFrame);if(hintAnimation)hintAnimation.cancel();timers.forEach(clearTimeout);if(tensionFrame)cancelAnimationFrame(tensionFrame);window.removeEventListener('devicemotion',motion);layer.remove();energizerBusy=false;}
@@ -22098,7 +22155,7 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
       guideFrame=requestAnimationFrame(coach);
     }
     guideFrame=requestAnimationFrame(coach);
-    function shake(){if(finished)return;activeGesture();if(charge>=7)return;var t=Date.now();if(t-lastShake<320)return;lastShake=t;charge++;
+    function shake(){if(finished)return;activeGesture();if(charge>=7)return;var t=Date.now();if(t-lastShake<320)return;lastShake=t;charge++;shakeCaption.textContent=charge<7?tr('Встряхни','Shake','Schütteln')+' · '+charge+'/7':tr('Готово · потяни кольцо вверх','Ready · pull the tab up','Bereit · Lasche hochziehen');layer.classList.add('charged-once');layer.classList.toggle('fully-charged',charge>=7);
       canWrap.animate([{transform:'translateX(0) rotate(0deg)'},{transform:'translateX(-9px) rotate(-5deg)',offset:.3},{transform:'translateX(8px) rotate(4deg)',offset:.65},{transform:'translateX(0) rotate(0deg)'}],{duration:480,easing:'ease-in-out'});
       haptic('light');if(charge>=7){activeGesture();if(enable){enable.remove();enable=null;}ring.disabled=false;hint.textContent=tr('Потяни кольцо вверх до щелчка','Pull the ring upwards until it clicks','Zieh den Ring bis zum Klicken hoch');hint.classList.add('pull-hint');}
     }
@@ -22114,7 +22171,7 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
     }
     function release(){if(!pulling)return;pulling=false;ring.classList.remove('pulling');if(finished)return;held=0;pull=0;canWrap.style.setProperty('--strain',0);ring.style.setProperty('--pull-progress',0);activeGesture();hint.textContent=tr('Потяни кольцо вверх до щелчка','Pull the ring upwards until it clicks','Zieh den Ring bis zum Klicken hoch');}
     ring.onpointerup=release;ring.onpointercancel=function(){pull=0;release();};
-    function openCan(){if(ring.disabled||finished)return;finished=true;ring.disabled=true;ring.style.display='none';close.disabled=true;if(enable)enable.remove();guide.remove();if(hintAnimation)hintAnimation.cancel();ring.classList.add('ring-open');canWrap.classList.add('can-opened');hint.textContent=tr('Пш-ш…','Psshh…','Psssch…');haptic('medium');
+    function openCan(){if(ring.disabled||finished)return;finished=true;shakeCaption.hidden=true;ring.disabled=true;ring.style.display='none';close.disabled=true;if(enable)enable.remove();guide.remove();if(hintAnimation)hintAnimation.cancel();ring.classList.add('ring-open');canWrap.classList.add('can-opened');hint.textContent=tr('Пш-ш…','Psshh…','Psssch…');haptic('medium');
       if(sndOn()&&window.RDSFX){RDSFX.tone(2200,.055,'triangle',.055,0,1100);RDSFX.noise(.08,.07,3400,0,900,'bandpass');RDSFX.noise(1.1,.045,6200,.055,1700,'highpass');}
       var foam=el('div','energy-foam');for(var i=0;i<14;i++){var bubble=el('i');bubble.style.setProperty('--x',(Math.random()*100-50)+'px');bubble.style.setProperty('--y',(-20-Math.random()*65)+'px');bubble.style.setProperty('--size',(8+Math.random()*15)+'px');bubble.style.animationDelay=(Math.random()*.18)+'s';foam.appendChild(bubble);}canWrap.appendChild(foam);
       var before=state.stats.energy;
@@ -22184,8 +22241,9 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
     if (!s.messages.length && !s.pending) box.appendChild(el("div", "empty", s.ui.empty));
     if(!s.messages.length&&!s.pending){var discover=el('button','hot-feature');discover.appendChild(icon('icon_hot',''));discover.appendChild(el('strong',null,s.ui.hot_btn));discover.appendChild(el('span','feature-arrow','›'));discover.onclick=function(){setTab('hot');};box.appendChild(discover);}
 
-    var bannerSeen=0;try{bannerSeen=Number(localStorage.getItem('rd-channel-banner-at'))||0;}catch(e){}if(s.messages.length>=8&&Date.now()-bannerSeen>7*86400000){var banner=el('button','channel-chat',tr('Новости и обновления · наш канал ↗','News and updates · channel ↗','Neuigkeiten · Kanal ↗'));banner.onclick=function(){try{localStorage.setItem('rd-channel-banner-at',Date.now());}catch(e){}banner.remove();if(tg&&tg.openTelegramLink)tg.openTelegramLink(state.channel);else window.open(state.channel,'_blank','noopener');};box.appendChild(banner);}
-    box.classList.toggle('meeting',!!(s.conversation&&s.conversation.mode==='meeting'));if(s.conversation&&s.conversation.mode==='meeting'&&!(s.journey&&s.journey.active)){var place=el('div','location-banner','📍 '+s.conversation.label);box.appendChild(place);}
+    var channel=document.getElementById('chat-channel');
+    if(!channel){channel=el('button',null,'↗');channel.id='chat-channel';channel.type='button';channel.setAttribute('aria-label',tr('Канал','Channel','Kanal'));channel.onclick=function(){if(tg&&tg.openTelegramLink)tg.openTelegramLink(state.channel);else window.open(state.channel,'_blank','noopener');};$('h-name').after(channel);}
+    box.classList.toggle('meeting',!!(s.conversation&&s.conversation.mode==='meeting'));if(s.conversation&&s.conversation.mode==='meeting'&&!(s.journey&&s.journey.active)){var place=el('div','location-banner',''+s.conversation.label);box.appendChild(place);}
     var prev = null;
     s.messages.forEach(function (m, i) {
       var renderKey=JSON.stringify([m,s.dialogue_actions&&String(s.dialogue_actions.message_id)===String(m.id)?s.dialogue_actions:null]);if(cachedRows[renderKey]){box.appendChild(cachedRows[renderKey]);prev=m.role;return;}
@@ -22258,7 +22316,7 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
   }
   $('send').addEventListener('pointerdown',function(e){if(document.activeElement===$('input'))e.preventDefault();});
   var messageArrival=null,readPhaseTimer=null;
-  var CHAT_ENTER_MS=1800,CHAT_READ_MS=3200,CHAT_TYPE_MS=4300,CHAT_REPLY_MS=4800,CHAT_IDLE_MS=15000;
+  var CHAT_ENTER_MS=1800,CHAT_READ_MS=3200,CHAT_TYPE_MS=4300,CHAT_REPLY_MS=4800,CHAT_IDLE_MS=45000;
   var chatTurn=null,chatDeferred=null,chatReleaseTimer=null,chatMutation=0,chatActivity=Date.now(),chatLastSignature=null,chatScrollFrame=null;
   function readElapsed(){return chatTurn?Math.max(0,Date.now()-chatTurn.started):Math.max(0,Date.now()-(window.rdReadSince||0));}
   function recordChatActivity(s){
@@ -22274,10 +22332,10 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
   function updatePresence(){
     if(!state||state.onboarding||!state.character)return;
     var s=state,c=s.character,online=characterOnline(),phase=s.pending?(online?(readElapsed()>=CHAT_TYPE_MS?'typing':readElapsed()>=CHAT_READ_MS?'reading':'online'):'offline'):(online?'online':'offline');
-    var away=online&&!s.pending&&!s.photo_pending&&!c.avatar_pending&&Date.now()-chatActivity>=8000;var ava=$('h-ava'),status=$('h-status');ava.classList.toggle('away',away);ava.classList.toggle('offline',!online);ava.dataset.presence=online?'online':'offline';status.dataset.phase=phase;status.className='status'+(phase==='typing'?' typing':'');
+    var away=online&&!s.pending&&!s.photo_pending&&!c.avatar_pending&&Date.now()-chatActivity>=15000;var ava=$('h-ava'),status=$('h-status');ava.classList.toggle('away',away);ava.classList.toggle('offline',!online);ava.dataset.presence=online?'online':'offline';status.dataset.phase=phase;status.className='status'+(phase==='typing'?' typing':'');
     if(s.journey&&s.journey.active){ava.classList.add('in-person');status.textContent=tr('В дороге','On our way','Unterwegs');return;}
     if(s.conversation&&s.conversation.mode==='meeting'){ava.classList.add('in-person');status.textContent=s.conversation.label;return;}ava.classList.remove('in-person');
-    var text=c.avatar_pending?tr('создаёт аватарку…','creating avatar…','Avatar entsteht…'):s.photo_pending?tr('отправляет фото…','sending a photo…','sendet ein Foto…'):s.asleep?s.ui.asleep:!online?tr('не в сети','offline','offline'):away?tr('ненадолго отошёл','away','kurz weg').replace('отошёл',c.gender==='female'?'отошла':'отошёл'):phase==='typing'?s.ui.typing:(s.illness&&!s.pending?s.illness+' · '+s.ui.sick:s.ui.online);
+    var text=c.avatar_pending?tr('создаёт аватарку…','creating avatar…','Avatar entsteht…'):s.photo_pending?tr('отправляет фото…','sending a photo…','sendet ein Foto…'):s.asleep?s.ui.asleep:!online?tr('не в сети','offline','offline'):away?tr('отошёл','away','kurz weg').replace('отошёл',c.gender==='female'?'отошла':'отошёл'):phase==='typing'?s.ui.typing:(s.illness&&!s.pending?s.illness+' · '+s.ui.sick:s.ui.online);
     if(status.textContent!==text)status.textContent=text;
   }
   function cancelChatTurn(){clearTimeout(chatReleaseTimer);chatReleaseTimer=null;chatDeferred=null;chatTurn=null;}
@@ -23218,7 +23276,7 @@ async def work_testing_cmd(message: types.Message):
 
 
 def courier_v2(user):
-    return bool(user.get('_work_sandbox') or user_data.get('__settings__',{}).get('courier_city_v2'))
+    return bool(user.get('_work_sandbox') or user_data.get('__settings__',{}).get('courier_city_v2',True))
 
 
 async def api_work_courier_handler(request):
@@ -23238,7 +23296,7 @@ async def api_work_courier_handler(request):
         if kind=='scenario':
             if uid!=MAIN_ADMIN_ID or not user.get('_work_sandbox'):raise courier_city.CourierError('Сценарии доступны только в песочнице.')
             run=courier_city.scenario(user,body.get('scenario'),now)
-        elif kind=='start':run=courier_city.start(user,now)
+        elif kind=='start':run=courier_city.start(user,now,pickups=True)
         else:finance=courier_city.step(user,body,now)
         run=user['courier_city']
         if not opened:run['close_after_delivery']=True

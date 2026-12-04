@@ -37,7 +37,7 @@ async def main():
  # Mode changes fence old requests before any motion or money changes.
  owner['work_preview_enabled']=False;app.save_data(app.user_data);blocked=await call(app.api_work_courier_handler,OWNER,body,mode='sandbox');assert blocked['code']=='work_scope_changed' and owner['bucks']==before
  # Publishing other new games must not silently publish this separate courier pass.
- app.user_data.setdefault('__settings__',{})['work_games_v2']=True
+ app.user_data.setdefault('__settings__',{}).update(work_games_v2=True,courier_city_v2=False)
  assert not app.courier_v2(guest);blocked=await call(app.api_work_courier_handler,GUEST,dict(action='start'));assert not blocked['ok']
  message=SimpleNamespace(from_user=SimpleNamespace(id=GUEST),chat=SimpleNamespace(type='private'),text='/courier_release on',answer=AsyncMock());await app.work_testing_cmd(message);assert not app.courier_v2(guest)
  message.from_user.id=OWNER;message.chat.type='group';await app.work_testing_cmd(message);assert not app.courier_v2(guest)
@@ -49,6 +49,12 @@ async def main():
  started=await call(app.api_work_courier_handler,GUEST,dict(action='start'));assert started['ok'];r=guest['courier_city']
  for bad in (dict(target_speed=99),dict(steer=True),dict(target_speed=float('inf'))):
   original=copy.deepcopy(r);blocked=await call(app.api_work_courier_handler,GUEST,dict(action='step',id=r['id'],revision=r['revision'],**bad));assert not blocked['ok'] and r==original
+ # The new route pays only for crossing a parcel in the matching lane.
+ r.update(distance=27,lane=1,last_at=time.time()-.5,events=[dict(id='parcel',kind='parcel',s=28,lane=1,done=False)],generated_to=10000)
+ packet=dict(action='step',id=r['id'],revision=r['revision']);collected=await call(app.api_work_courier_handler,GUEST,packet)
+ assert collected['awarded']>0 and not (await call(app.api_work_courier_handler,GUEST,packet))['ok']
+ # Resume a saved classic shift and verify its original rules.
+ r.pop('pickups')
  # Traffic fines are server-created, bounded by the wallet and durably saved.
  r.update(distance=60,speed=30,target_speed=30,elapsed=0,last_at=time.time()-.5,events=[dict(id='red',kind='intersection',s=70,offset=0,done=False)],generated_to=10000);guest['bucks']=30
  fined=await call(app.api_work_courier_handler,GUEST,dict(action='step',id=r['id'],revision=r['revision']));assert fined['penalty']==30 and guest['bucks']==0;assert r['speed']==0
@@ -58,6 +64,6 @@ async def main():
  app.work_is_open=lambda *args:False
  finished=await call(app.api_work_courier_handler,GUEST,dict(action='step',id=r['id'],revision=r['revision']));assert finished['ok'] and finished['courier']['status']=='complete'
  blocked=await call(app.api_work_courier_handler,GUEST,dict(action='start'));assert blocked['code']=='work_closed'
- message.text='/courier_release off';await app.work_testing_cmd(message);assert not app.courier_v2(guest);assert guest['courier_city']['delivered']==1
+ message.text='/courier_release off';await app.work_testing_cmd(message);assert not app.courier_v2(guest);assert guest['courier_city']['delivered']==2
  print('City courier API: independent rollout, chief/scope guards, authoritative motion/fines, server-rolled tips, durable once-only payouts, no legacy bypass and closed-day completion passed')
 asyncio.run(main())

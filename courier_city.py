@@ -60,7 +60,48 @@ def _address(run,rng,first=False):
     _protect_address(run)
 
 
-def start(user,now=None,rng=None):
+def _fill_pickups(run):
+    while run['generated_to'] < run['distance'] + 160:
+        offset = run['generated_to']
+        rng = random.Random(f"{run['seed']}:{offset}")
+        lane = rng.randrange(4)
+        for index in range(3):
+            run['events'].append(dict(id=f'{offset}-p{index}', kind='parcel',
+                                      s=offset+28+index*9, lane=lane, done=False))
+        run['events'].append(dict(id=f'{offset}-hazard', kind='barrier',
+                                  s=offset+64, lane=rng.randrange(4), done=False))
+        run['generated_to'] += 86
+    run['events'] = [e for e in run['events'] if e['s'] > run['distance']-12]
+
+
+def _pickup_step(run, steer, dt):
+    if steer and run['elapsed']-run['last_lane'] >= .16:
+        run['lane'] = max(0, min(3,run['lane']+steer))
+        run['last_lane'] = run['elapsed']
+    run['speed'] = 22 if run['elapsed'] < run['slow_until'] else 45
+    run['target_speed'] = run['speed']
+    run['distance'] += dt*run['speed']/3.6
+    earned = 0
+    for event in run['events']:
+        if event['done'] or event['s'] > run['distance']:
+            continue
+        event['done'] = True
+        if event['lane'] != run['lane']:
+            continue
+        if event['kind'] == 'barrier':
+            run['slow_until'] = run['elapsed']+2
+            notify(run,'slowdown')
+        else:
+            earned += 8
+            run['delivered'] += 1
+            notify(run,'pickup',base=8)
+    if run.get('close_after_delivery'):
+        run['status']='complete'
+    _fill_pickups(run)
+    return dict(base=earned,tip=0,penalty=0)
+
+
+def start(user,now=None,rng=None,*,pickups=False):
     now=time.time() if now is None else now;rng=secrets.SystemRandom() if rng is None else rng
     run=user.get('courier_city')
     if run and run['status']=='active':
@@ -69,14 +110,20 @@ def start(user,now=None,rng=None):
     run=dict(id=secrets.token_hex(12),seed=secrets.token_hex(12),revision=0,status='active',lane=1,speed=0.,target_speed=0.,limit=40,
              distance=0.,elapsed=0.,last_at=now,last_lane=-1.,wet_until=0.,slow_until=0.,stun_until=0.,steer_until=0.,
              speeding=0.,speed_fined=False,integrity=100,delivered=0,missed=0,hold=0.,delivery_seq=0,notice_seq=0,notices=[],events=[],generated_to=0)
-    _address(run,rng,True);_fill_route(run);user['courier_city']=run
+    _address(run,rng,True)
+    if pickups:
+        run.update(pickups=True,speed=45,target_speed=45)
+        _fill_pickups(run)
+    else:
+        _fill_route(run)
+    user['courier_city']=run
     return run
 
 
 def snapshot(user):
     run=user.get('courier_city')
     if not run:return None
-    fields=('id','revision','status','lane','speed','target_speed','limit','distance','elapsed','wet_until','slow_until','stun_until','steer_until',
+    fields=('pickups','id','revision','status','lane','speed','target_speed','limit','distance','elapsed','wet_until','slow_until','stun_until','steer_until',
             'integrity','delivered','missed','hold','delivery','notice_seq','notices','close_after_delivery')
     public={k:run[k] for k in fields if k in run}
     public['delivery']=dict(run['delivery']);public['notices']=[dict(n) for n in run['notices']]
@@ -109,6 +156,7 @@ def step(user,body,now=None,rng=None):
     if type(steer) is not int or steer not in (-1,0,1) or type(brake) is not bool:raise CourierError('Неверное управление.')
     if run['status']!='active':return dict(base=0,tip=0,penalty=0)
     dt=min(STEP_CAP,max(0,now-run['last_at']));run['last_at']=now;run['elapsed']+=dt;run['revision']+=1
+    if run.get('pickups'):return _pickup_step(run,steer,dt)
     run['target_speed']=0 if brake else target
     if steer:
         if run['speed']<3:

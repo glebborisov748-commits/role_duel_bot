@@ -32,7 +32,7 @@ class VisualRefreshTests(unittest.TestCase):
    self.assertEqual([x.tag.rsplit('}',1)[-1] for x in node],['image'])
  def test_online_screen_uses_local_sdk_so_embed_can_share_parent_auth(self):
   import re
-  ns={'with_sfx':lambda h:h,'APP_THEME_TAG':'<link rel="stylesheet" href="/theme.css">','_SDK_TAG_RE':re.compile(r'<script src="/tg-sdk\.js"[^>]*>\s*</script>',re.S),'EMBED_BRIDGE':'<script>window.Telegram=window.parent.Telegram;</script>','web':types.SimpleNamespace(Response=lambda **kw:kw),'with_app_back':lambda h:h}
+  ns={'SURFACE_TAG':'<link rel="stylesheet" href="/assets/surfaces.css">','with_sfx':lambda h:h,'APP_THEME_TAG':'<link rel="stylesheet" href="/theme.css">','_SDK_TAG_RE':re.compile(r'<script src="/tg-sdk\.js"[^>]*>\s*</script>',re.S),'EMBED_BRIDGE':'<script>window.Telegram=window.parent.Telegram;</script>','web':types.SimpleNamespace(Response=lambda **kw:kw),'with_app_back':lambda h:h}
   load_functions({'page_response'},ns)
   html=ns['page_response'](types.SimpleNamespace(query={'embed':'1'}),online_ui.PAGE_HTML)['text']
   self.assertIn('window.parent.Telegram',html);self.assertNotIn('telegram.org/js',html)

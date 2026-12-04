@@ -6,7 +6,7 @@ with sync_playwright() as pw:
  b=pw.chromium.launch(executable_path='/usr/bin/chromium',headless=True,args=['--no-sandbox']);errors=[]
  for width in (320,390,430):
   p=b.new_page(viewport={'width':width,'height':844});p.on('pageerror',lambda e:errors.append(str(e)));p.request.post(BASE+'/audit/control',data={'mode':'chat','chat_long':True});p.goto(BASE+'/app');p.wait_for_selector('#input');p.wait_for_function("document.querySelector('#h-ava').dataset.presence==='online'")
-  old_count=p.locator('#msgs .row.ai[data-message-id]').count();p.evaluate("window.clockOffset=16000;window.realNow=Date.now;Date.now=()=>window.realNow()+window.clockOffset");p.wait_for_function("document.querySelector('#h-ava').dataset.presence==='offline'");assert p.locator('#h-status').inner_text()=='не в сети';p.wait_for_function("getComputedStyle(document.querySelector('#h-ava .dot')).backgroundColor==='rgb(121, 128, 140)'")
+  old_count=p.locator('#msgs .row.ai[data-message-id]').count();p.evaluate("window.clockOffset=16000;window.realNow=Date.now;Date.now=()=>window.realNow()+window.clockOffset");p.wait_for_selector('#h-ava.away');assert p.locator('#h-status').inner_text() in ('отошла','отошёл');p.evaluate('window.clockOffset+=31000');p.wait_for_function("document.querySelector('#h-ava').dataset.presence==='offline'");assert p.locator('#h-status').inner_text()=='не в сети';p.wait_for_function("getComputedStyle(document.querySelector('#h-ava .dot')).backgroundColor==='rgb(121, 128, 140)'")
   held=[]
   def hold(route):held.append((route,route.fetch()))
   p.route('**/api/app/state',hold);p.locator('#nav [data-tab="chat"]').click();p.wait_for_timeout(100);assert held
@@ -24,7 +24,7 @@ with sync_playwright() as pw:
   p.wait_for_selector('.receipt-typing-slot.visible',timeout=1800);assert p.locator('.read-eye.open').count()==1
   p.wait_for_function('count=>document.querySelectorAll("#msgs .row.ai[data-message-id]").length===count+1',arg=old_count,timeout=2500);assert time.monotonic()-start>=4.65;assert p.locator('.read-eye').count()==0
   assert abs(p.evaluate("document.querySelector('#msgs').scrollTop-window.readerPosition"))<2;assert p.evaluate('window.stableRow.isConnected');assert p.locator('#msgs .bub').first.evaluate('(e)=>getComputedStyle(e).animationName')=='none'
-  p.evaluate('window.clockOffset+=16000');p.wait_for_function("document.querySelector('#h-ava').dataset.presence==='offline'");assert p.locator('#h-status').inner_text()=='не в сети'
+  p.evaluate('window.clockOffset+=47000');p.wait_for_function("document.querySelector('#h-ava').dataset.presence==='offline'");assert p.locator('#h-status').inner_text()=='не в сети'
   if width==390:p.screenshot(path='/tmp/chat-presence.png')
   p.close()
- assert not errors,errors;b.close();print('Chat presence: 320/390/430, 15s idle/gray dot, delayed online, long closed-eye/read/typing phases, provider runs immediately, fast answer held only visually, stale poll ignored, existing rows and manual scroll preserved, no composer/message jitter passed')
+ assert not errors,errors;b.close();print('Chat presence: 320/390/430, 15s online, 30s away, then gray dot, delayed online, long closed-eye/read/typing phases, provider runs immediately, fast answer held only visually, stale poll ignored, existing rows and manual scroll preserved, no composer/message jitter passed')

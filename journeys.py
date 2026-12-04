@@ -40,9 +40,11 @@ def actions(user):
  choices=re.findall(r'[«“"]([^»”"\n]{2,70})[»”"]',plain)
  if len(choices)<2:choices=re.findall(r'(?:^|\n)\s*\d+[.)]\s*([^\n]{2,70})',plain)
  if len(choices)<2 and '?' in plain and re.search(r'\b(?:или|or|oder)\b',low):
-  question=re.split(r'[.!\n]',plain[:plain.rfind('?')])[-1].strip()
-  question=re.sub(r'^.*?(?:предпочитаешь|выбираешь|выберем|хочешь|возьм[её]м|закажем|would you prefer|do you prefer)\s+', '',question,flags=re.I)
-  if ':' in question:question=question.rsplit(':',1)[-1]
+  question=re.split(r'[.!?\n]',plain[:plain.rfind('?')])[-1].strip()
+  prompt=re.match(r'^(?:(?:что|какой вариант) )?(?:предпочитаешь|выбираешь|выберем|хочешь|возьм[её]м|закажем|would you prefer|do you prefer|was möchtest du)\b[ :—-]*(.+)$',question,re.I)
+  if not prompt:return None
+  question=prompt.group(1)
+  if re.search(r'[():!?]|\b(?:почему|поделишься|расскажешь)\b',question,re.I):return None
   choices=re.split(r',|\bили\b|\bor\b|\boder\b',question,flags=re.I)
  choices=list(dict.fromkeys(re.sub(r'^[\s:;—-]+|[\s?;.!]+$','',c) for c in choices))
  if not 2<=len(choices)<=8 or any(not 2<=len(c)<=70 for c in choices):return None
