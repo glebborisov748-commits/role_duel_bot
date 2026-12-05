@@ -20908,7 +20908,23 @@ async def sfx_js_handler(request):
 SURFACE_TAG = '<link rel="stylesheet" href="/assets/surfaces.css">'
 
 def with_sfx(html):
-    return html.replace("<head>", "<head>" + SFX_TAG, 1) if SFX_TAG not in html else html
+    if SFX_TAG not in html:
+        html = html.replace("<head>", "<head>" + SFX_TAG, 1)
+    # Essential counters also work when the separate animation asset is unavailable.
+    fallback = """<script id="rd-ui-fallback">
+    window.RDUI=window.RDUI||{
+      number:function(node,key,value,prefix){
+        if(!node)return;
+        value=Number(value)||0;
+        node.textContent=(prefix||'')+Math.round(value);
+        node.dataset.value=value;
+      },
+      purchase:function(){}
+    };
+    </script>"""
+    if 'id="rd-ui-fallback"' not in html:
+        html = html.replace("<head>", "<head>" + fallback, 1)
+    return html
 
 
 # Общая «премиум»-тема разделов (магазин, колесо, работа, игры) -- подключается последней в <head>, поверх их стилей.
@@ -22655,7 +22671,7 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
     var overlay=el('div','rd-tour'),scrim=el('div','tour-scrim'),ring=el('div','rd-ring'),panel=el('div','rd-tour-panel'),finger=el('div','tour-pointer'),hand=el('img');hand.src='/assets/coach_finger.webp';hand.alt='';finger.appendChild(hand);overlay.appendChild(scrim);overlay.appendChild(ring);overlay.appendChild(finger);overlay.appendChild(panel);document.body.appendChild(overlay);
     function step(target,title,text,action,frame){return {target:target,title:title,text:text,action:action,frame:frame};}
     var steps=[
-      step('#h-en',tr('Энергия для общения','Energy for chatting','Energie zum Chatten'),tr('Сообщения расходуют энергию. Она восстанавливается со временем; текущий запас всегда виден сверху.','Messages use energy. It recovers over time; your balance is shown above.','Nachrichten verbrauchen Energie. Sie erholt sich mit der Zeit; oben siehst du deinen Vorrat.')),
+      step('#h-en',tr('Энергия для общения','Energy for chatting','Energie zum Chatten'),tr('Сообщения расходуют энергию. Чтобы пополнить её, используй энергетик: встряхни банку и потяни кольцо. Текущий запас виден сверху.','Messages use energy. To restore it, use an energy drink: shake the can and pull the tab. Your balance is shown above.','Nachrichten verbrauchen Energie. Zum Auffüllen nutze einen Energydrink: Dose schütteln und Lasche ziehen. Oben siehst du deinen Vorrat.')),
       step('#energy-action',tr('Если энергия закончилась','When energy runs out','Wenn die Energie ausgeht'),tr('Эта банка открывает энергетик из твоего запаса: встряхни, затем потяни кольцо. Сейчас тратить его не нужно.','This can uses an energizer from your stock: shake, then pull the tab. No need to spend one now.','Hier nutzt du einen Energydrink: schütteln, dann den Ring ziehen. Jetzt musst du keinen verbrauchen.')),
       step('#nav [data-tab="shop"]',tr('Забота о персонаже','Care for your companion','Für deinen Charakter sorgen'),tr('Вода и еда пополняются в магазине. Открой его нижней кнопкой.','Food and water are in the shop. Open it below.','Essen und Wasser gibt es im Shop. Öffne ihn unten.'),'click'),
       step('[data-category="drinks"]',tr('Найди напитки','Find drinks','Getränke finden'),tr('Нажми «Напитки»: они восстанавливают запас воды.','Tap Drinks to restore water.','Tippe auf Getränke, um Wasser aufzufüllen.'),'click','shop'),
@@ -23687,6 +23703,7 @@ async def run_webapp_server():
     app_web.router.add_get("/online", online_page_handler)
     app_web.router.add_post("/api/online", api_online_handler)
     app_web.router.add_get("/app", app_page_handler)
+    app_web.router.add_get("/app/", app_page_handler)
     app_web.router.add_get("/sfx.js", sfx_js_handler)
     app_web.router.add_get("/theme.css", theme_css_handler)
     app_web.router.add_get("/api/app/state", api_app_state_handler)
