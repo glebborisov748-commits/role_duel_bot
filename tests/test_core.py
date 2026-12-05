@@ -215,5 +215,17 @@ class CoreTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(user['location'],'unknown')
 
 
+    async def test_invalid_last_setting_leaves_previous_values_intact(self):
+        from unittest.mock import AsyncMock, Mock
+        user = {'initiative_enabled':True,'lang':'ru'}
+        save = Mock()
+        ns = dict(_app_request=AsyncMock(return_value=(1,user,dict(initiative_enabled=False,lang=[]),None)),
+                  LANG_BUTTONS={'ru':1}, _app_reply=lambda u,ok,error:ok, save_data=save)
+        load_functions({'api_app_settings_handler'},ns)
+        self.assertFalse(await ns['api_app_settings_handler'](None))
+        self.assertEqual(user,{'initiative_enabled':True,'lang':'ru'})
+        save.assert_not_called()
+
+
 if __name__ == '__main__':
     unittest.main()

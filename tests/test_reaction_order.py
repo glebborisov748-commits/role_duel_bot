@@ -23,3 +23,37 @@ class ReactionOrderTests(unittest.IsolatedAsyncioTestCase):
         await ns['ai_chat_answer'](user)
         self.assertEqual(len(snapshots[0]['history']),1)
         self.assertEqual(snapshots[-1]['history'][-1]['content'],'Hi')
+
+    async def test_old_model_completion_cannot_finish_a_new_turn(self):
+        from unittest.mock import Mock
+        user = {'history': [{'role': 'user', 'content': 'Hello'}], 'app_pending': 'first'}
+        async def thread(*args, **kwargs):
+            user.update(app_pending='second', history=[{'role':'user','content':'New question'}])
+            return types.SimpleNamespace(choices=[])
+        save = Mock()
+        charge = Mock()
+        ns = dict(asyncio=types.SimpleNamespace(to_thread=thread), call_ai=None, AI_MODEL='test',
+                  is_photo_request=lambda text:False, build_prompt=lambda u:'prompt',
+                  save_data=save, apply_activity_stat_cost=charge)
+        load_functions({'app_generate','ai_chat_answer'}, ns)
+        await ns['app_generate'](1, user)
+        self.assertEqual(user['app_pending'], 'second')
+        self.assertEqual(user['history'], [{'role':'user','content':'New question'}])
+        save.assert_not_called()
+        charge.assert_not_called()
+
+    async def test_failed_reroll_keeps_original_message(self):
+        from unittest.mock import AsyncMock, Mock
+        history = [dict(role='user', content='Hello'), dict(role='assistant', content='Hi', id='answer')]
+        user = dict(history=copy.deepcopy(history), app_pending='retry')
+        thread = AsyncMock(side_effect=RuntimeError('test provider unavailable'))
+        charge = Mock()
+        ns = dict(asyncio=types.SimpleNamespace(to_thread=thread), call_ai=None, AI_MODEL='test',
+                  build_prompt=lambda u:'prompt', save_data=Mock(), user_data={},
+                  logging=__import__('logging'), at=lambda u,k:k, apply_activity_stat_cost=charge)
+        load_functions({'app_generate','ai_chat_answer'}, ns)
+        await ns['app_generate'](1,user,replace_answer='answer')
+        self.assertIsNone(user['app_pending'])
+        self.assertEqual(user['history'],history)
+        self.assertEqual(thread.await_args.kwargs['messages'][-1],history[0])
+        charge.assert_not_called()

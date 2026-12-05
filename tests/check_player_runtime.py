@@ -23,15 +23,13 @@ async def run():
  req=Request()
  gen=AsyncMock(side_effect=AssertionError('No image generation on setup'))
  app.photo_generation.generate=gen
- assert app.serialize_app_state(u)['player']['required']
+ assert 'player' not in app.serialize_app_state(u)
  body={'gender':'male','world':'anime','race':'elf','appearance':{'hair_color':'silver'},'name':'Тест'}
  result=json.loads((await app.api_player_avatar_handler(req)).text)
- assert result['ok'] and not result['state']['player']['required'] and result['state']['onboarding']
- assert not u['personality_ready'] and u['energy']==150
- own=json.loads(json.dumps(u['player_avatar']))
+ assert not result['ok'] and not u.get('player_avatar') and u['energy']==150
  body={'world':'anime','gender':'female','style':'honest','scene':'phone','appearance':{},'race':'human','name':'Собеседник'}
- result=json.loads((await app.api_app_create_handler(req)).text);assert result['ok']
- assert u['gender']=='female' and u['player_avatar']['gender']=='male' and u['player_avatar']==own
+ result=json.loads((await app.api_app_create_handler(req)).text)
+ assert result['ok'] and u['gender']=='female' and not u.get('player_avatar')
  assert not json.loads((await app.api_app_create_handler(req)).text)['ok']
  before=json.dumps(u['appearance']);body={'appearance':{'hair_color':'red'}}
  assert not json.loads((await app.api_app_appearance_handler(req)).text)['ok'] and json.dumps(u['appearance'])==before
@@ -40,12 +38,11 @@ async def run():
  assert not json.loads((await app.api_app_settings_handler(req)).text)['ok'] and json.dumps([u['preferences'],u['race']])==before
  u['subscription']={'active':True,'level':'super_pro','expires_at':'2099-01-01T00:00:00'}
  body={'gender':'male','world':'anime','race':'human','appearance':{},'image':'data:image/webp;base64,'+base64.b64encode(Path('assets/portrait_male.webp').read_bytes()).decode(),'photo_consent':True}
- assert json.loads((await app.api_player_avatar_handler(req)).text)['ok']
- uploaded=Path(app.AVATAR_DIR)/u['player_avatar']['avatar'];assert uploaded.is_file()
- body={'gender':'male','world':'anime','race':'human','appearance':{},'remove_photo':True}
- assert json.loads((await app.api_player_avatar_handler(req)).text)['ok'] and not uploaded.exists()
- assert not u['player_avatar'].get('avatar')
- disk=json.loads(Path(app.DATA_FILE).read_text())['704'];assert disk['player_avatar']==u['player_avatar']
+ before_files=set(Path(app.AVATAR_DIR).glob('*'))
+ assert not json.loads((await app.api_player_avatar_handler(req)).text)['ok']
+ assert set(Path(app.AVATAR_DIR).glob('*')) == before_files
+ disk=json.loads(Path(app.DATA_FILE).read_text())['704']
+ assert not disk.get('player_avatar') and disk['personality_ready']
  gen.assert_not_awaited()
- print('Signed fresh-account setup, separate player/companion, server edit gates, photo consent/removal and persistence passed')
+ print('Signed fresh-account setup, retired player-avatar flow, companion creation, server edit gates and persistence passed')
 with asyncio.Runner(loop_factory=LocalLoop) as runner:runner.run(run())

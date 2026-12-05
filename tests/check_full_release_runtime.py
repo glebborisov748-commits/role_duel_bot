@@ -22,9 +22,9 @@ async def run():
  app.bot.send_message=AsyncMock();app.bot.refund_star_payment=AsyncMock();app.bot.create_invoice_link=AsyncMock(return_value='https://test.invalid/invoice')
  app.photo_generation.token=lambda:'mock';app.photo_generation.generate=AsyncMock(side_effect=AssertionError('Unexpected live generation'))
  assert not (await call(app.api_app_task_handler,id='x',day=app.local_today().isoformat()))['ok']
- assert not (await call(app.api_app_settings_handler,initiative_enabled=False))['ok']
+ assert (await call(app.api_app_settings_handler,initiative_enabled=False))['ok'] and not u['initiative_enabled']
  assert not (await call(app.api_app_settings_handler,needs_disabled=True))['ok']
- assert not (await call(app.api_spin_reminder_handler,enabled=False))['ok']
+ assert (await call(app.api_spin_reminder_handler,enabled=False))['ok'] and not u['spin_reminder_enabled']
  await app.grant_product(u,'subscribe_pro_week',960);expiry=u['subscription']['expires_at'];before=photo_wallet.balance(u)
  q=premium_rules.upgrade(u);assert q['stars']==125 and q['term_days']==7
  await app.grant_product(u,'upgrade_to_super',960);assert u['subscription']['expires_at']==expiry and photo_wallet.balance(u)==before+10

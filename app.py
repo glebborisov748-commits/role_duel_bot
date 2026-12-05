@@ -1517,59 +1517,86 @@ DATA_FILE = os.path.join(DATA_DIR, "data.json")
 
 DATA_BACKUP_FILE = DATA_FILE + ".bak"
 
-_data_mtime = None  # время последней известной нам версии файла, см. sync_data()
+_data_mtime = None
+_primary_valid = False
 
 
 def _file_mtime():
     try:
-        return os.path.getmtime(DATA_FILE)
-    except OSError:
+        info = os.stat(DATA_FILE)
+        return info.st_ino, info.st_mtime_ns, info.st_size
+    except FileNotFoundError:
         return None
 
 
 def _read_json(path):
-    with open(path, "r", encoding="utf-8") as f:
-        return json.load(f)
+    with open(path, "r", encoding="utf-8") as source:
+        data = json.load(source)
+    if not isinstance(data, dict):
+        raise ValueError("Expected an object at the root of the data file")
+    return data
 
 
 def load_data():
-    global _data_mtime
+    global _data_mtime, _primary_valid
+    stamp = _file_mtime()
+    damaged = []
     for path in (DATA_FILE, DATA_BACKUP_FILE):
-        if not os.path.exists(path):
-            continue
         try:
             data = _read_json(path)
-        except (json.JSONDecodeError, ValueError):
-            logging.warning(f"Файл {path} повреждён, пробуем резервную копию")
+        except FileNotFoundError:
             continue
-        if path == DATA_BACKUP_FILE:
-            logging.warning("Основной файл не читается — данные восстановлены из .bak")
-        _data_mtime = _file_mtime()
+        except ValueError:
+            damaged.append(path)
+            logging.warning("Не удалось прочитать данные в %s", path)
+            continue
+        _data_mtime = stamp
+        _primary_valid = path == DATA_FILE
+        if not _primary_valid:
+            logging.warning("Данные восстановлены из резервной копии")
         return data
+    if damaged:
+        raise ValueError("Не удалось загрузить сохранения: " + ", ".join(damaged))
+    _data_mtime, _primary_valid = None, False
     return {}
 
 
 def save_data(data):
-    """Пишем через временный файл и os.replace: если процесс убьют посреди записи
-    (например, хостинг перезапускает контейнер при деплое), data.json останется
-    целым — раньше open(..., "w") сразу обнулял файл, и при неудачном моменте
-    вся база превращалась в пустой/битый JSON, то есть все регистрации слетали."""
-    global _data_mtime
-    directory = os.path.dirname(DATA_FILE)
-    if directory:
-        os.makedirs(directory, exist_ok=True)
-    tmp_path = DATA_FILE + ".tmp"
-    with open(tmp_path, "w", encoding="utf-8") as f:
-        json.dump(data, f, ensure_ascii=False, indent=2)
-        f.flush()
-        os.fsync(f.fileno())
-    if os.path.exists(DATA_FILE):
-        try:
-            os.replace(DATA_FILE, DATA_BACKUP_FILE)
-        except OSError:
-            pass
-    os.replace(tmp_path, DATA_FILE)
-    _data_mtime = _file_mtime()
+    """Replace the primary atomically and retain the last readable generation."""
+    import tempfile
+    import shutil
+    global _data_mtime, _primary_valid
+    directory = os.path.dirname(DATA_FILE) or "."
+    os.makedirs(directory, exist_ok=True)
+    temporary = []
+    try:
+        with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", dir=directory, delete=False) as output:
+            temporary.append(output.name)
+            json.dump(data, output, ensure_ascii=False, indent=2)
+            output.flush()
+            os.fsync(output.fileno())
+        stamp = _file_mtime()
+        if stamp != _data_mtime:
+            raise RuntimeError("Сохранение на диске изменилось во время обработки")
+        if stamp is not None and _primary_valid:
+            with tempfile.TemporaryDirectory(dir=directory) as staging:
+                backup = os.path.join(staging, "previous")
+                try:
+                    os.link(DATA_FILE, backup)
+                except OSError:
+                    with open(DATA_FILE, "rb") as source, open(backup, "xb") as target:
+                        shutil.copyfileobj(source, target)
+                        target.flush()
+                        os.fsync(target.fileno())
+                os.replace(backup, DATA_BACKUP_FILE)
+        os.replace(output.name, DATA_FILE)
+        _data_mtime, _primary_valid = _file_mtime(), True
+    finally:
+        for path in temporary:
+            try:
+                os.unlink(path)
+            except FileNotFoundError:
+                pass
 
 
 def sync_data():
@@ -1580,9 +1607,13 @@ def sync_data():
     в частности, уже выбранный язык мог "исчезнуть" на следующем шаге регистрации."""
     global maintenance_mode
     mtime = _file_mtime()
-    if mtime is None or mtime == _data_mtime:
+    if mtime == _data_mtime:
         return
+    if mtime is None and not os.path.exists(DATA_BACKUP_FILE):
+        raise RuntimeError("Файлы сохранения исчезли во время работы")
     fresh = load_data()
+    for removed in user_data.keys() - fresh.keys():
+        del user_data[removed]
     for user_id, record in fresh.items():
         current = user_data.get(user_id)
         if isinstance(current, dict) and isinstance(record, dict):
@@ -8116,27 +8147,45 @@ def apply_user_text(user, text):
     return {"quarrel": False, "notices": notices}
 
 
-async def ai_chat_answer(user):
+async def ai_chat_answer(user, *, replace_answer=None):
     """Ответ персонажа на текущую историю: вызывает ИИ, пишет ответ в историю, тратит энергию.
     Возвращает (реакция-эмодзи, текст). Исключение ИИ пробрасывается вызывающему."""
+    pending = user.get("app_pending")
+    history = user["history"]
+    if replace_answer is not None:
+        if not history or history[-1].get("id") != replace_answer:
+            return None, ""
+        history = history[:-1]
     system_prompt = build_prompt(user)
     response = await asyncio.to_thread(
         call_ai, AI_MODEL, "ai",
-        messages=[{"role": "system", "content": system_prompt}] + user["history"],
+        messages=[{"role": "system", "content": system_prompt}] + history,
         temperature=0.9,
         max_tokens=750 if user.get("scene") == "live" else 550
     )
+    if pending and pending != user.get("app_pending"):
+        return None, ""
     answer = response.choices[0].message.content or ""
     reaction, clean_answer = extract_reaction_from_answer(answer)
-    clean_answer = clean_chat_reply((clean_answer or "").strip(), user)
+    if not (clean_answer or "").strip():
+        raise ValueError("Empty companion response")
+    clean_answer = clean_chat_reply(clean_answer.strip(), user)
     if reaction and random.random() > 0.2:
         reaction = None
-    if reaction and user["history"] and user["history"][-1].get("role") == "user":
-        user["history"][-1]["reaction"] = reaction  # в приложении -- эмодзи-реакция персонажа на твоё сообщение
+    if reaction and history and history[-1].get("role") == "user":
+        history[-1]["reaction"] = reaction  # в приложении -- эмодзи-реакция персонажа на твоё сообщение
     if reaction and user.get('app_pending'):
         save_data(user_data)
         await asyncio.sleep(1.6)
-    user["history"].append({"role": "assistant", "content": clean_answer})
+        if pending != user.get("app_pending"):
+            return None, ""
+    reply = {"role": "assistant", "content": clean_answer}
+    if replace_answer is None:
+        user["history"].append(reply)
+    elif user["history"] and user["history"][-1].get("id") == replace_answer:
+        user["history"][-1] = reply
+    else:
+        return None, ""
     limit = get_history_limit(user)
     if len(user["history"]) > limit:
         user["history"] = user["history"][-limit:]
@@ -19955,8 +20004,7 @@ def serialize_app_state(user):
         "pending": bool(user.get("app_pending")),"photo_pending":bool(user.get("photo_pending")),
         "notices": notices,
         "photo_error":user.get("photo_error"),
-        "can_reroll": bool(history and history[-1]["role"] == "assistant" and len(history) >= 2
-                           and history[-2]["role"] == "user"),
+        "can_reroll": can_reroll_answer(history),
         "character": {
             "avatar": "👤",
             "avatar_url": f"/avatars/{user['avatar']}" if user.get("avatar") else look_image(user),
@@ -20078,14 +20126,18 @@ def is_photo_request(text):
     return bool(direct and photo_word or self_view or re.search(r'^(?:я |так |очень |я очень )*(?:хочу|хотел(?:а)? бы) (?:уже )?(?:увидеть тебя|тебя увидеть|посмотреть на тебя)|^(?:i (?:want|would like) to see you|ich möchte dich sehen)',value) or re.search(r'^(?:можно|хочу увидеть) (?:тво[еёю]|твой) (?:фото|фотку|селфи)',value))
 
 
-async def app_generate(user_id, user):
+async def app_generate(user_id, user, *, replace_answer=None):
     """Ответ персонажа в фоне: страница сразу показывает отправленное сообщение и «печатает…»."""
     latest = next((m.get('content','') for m in reversed(user.get('history',[])) if m.get('role') == 'user'), '')
-    if is_photo_request(latest):
-        if not photo_generation.token():
+    if replace_answer is None and is_photo_request(latest):
+        if not photo_service()['available']:
+            user.setdefault('app_notices',[]).append(photo_service()['message'])
+        elif fandom_catalog.photo_disabled(user):
+            user.setdefault('app_notices',[]).append('Для этого образа доступно обычное общение без фото.')
+        elif not photo_generation.token():
             user.setdefault('app_notices',[]).append({'ru':'Генерация фото ещё не настроена.','de':'Die Fotogenerierung ist noch nicht eingerichtet.'}.get(user.get('lang'),'Photo generation is not configured yet.'))
         elif photo_wallet.balance(user)<1:
-            user.setdefault('app_notices',[]).append({'ru':'Закончились попытки фото. Открой «Подписки и покупки».','de':'Ein Foto braucht 40 Energie. Gib deinem Charakter einen Energydrink und frage erneut.'}.get(user.get('lang'),'A photo needs 40 energy. Use an energizer and ask again.'))
+            user.setdefault('app_notices',[]).append({'ru':'Закончились попытки фото. Открой «Подписки и покупки».','de':'Keine Fotoversuche mehr. Öffne die Foto-Pakete.'}.get(user.get('lang'),'No photo attempts left. Open the photo packs.'))
         else:
             user['photo_pending']=True
             save_data(user_data)
@@ -20094,16 +20146,17 @@ async def app_generate(user_id, user):
         user['app_pending']=None
         save_data(user_data)
         return
-    generated = False
+    pending = user.get("app_pending")
     try:
-        await ai_chat_answer(user)
-        generated = True
+        await ai_chat_answer(user, replace_answer=replace_answer)
     except Exception as e:
         logging.warning(f"app chat: {e}")
-        user.setdefault("app_notices", []).append(at(user, "gen_error"))
+        if user.get("app_pending") == pending:
+            user.setdefault("app_notices", []).append(at(user, "gen_error"))
     finally:
-        user["app_pending"] = None
-        save_data(user_data)
+        if user.get("app_pending") == pending:
+            user["app_pending"] = None
+            save_data(user_data)
 
 
 
@@ -20112,7 +20165,8 @@ PHOTO_ENERGY_COST = 40
 
 async def app_photo_generate(user_id, user, request_text):
     if not photo_service()['available']:
-        user.setdefault('app_notices',[]).append(photo_service()['message']);user.pop('photo_pending',None);save_data(user_data);return
+        user.setdefault('app_notices',[]).append(photo_service()['message']);user['app_pending']=None;user.pop('photo_pending',None);save_data(user_data);return
+    pending = user.get("app_pending")
     charged = False
     if get_display_style(user)=='temptation':
         user.setdefault('app_notices',[]).append('«Искушение» — стиль только для переписки. Для фото выбери другой характер.');user['app_pending']=None;user.pop('photo_pending',None);save_data(user_data);return
@@ -20126,6 +20180,8 @@ async def app_photo_generate(user_id, user, request_text):
         response = await asyncio.wait_for(asyncio.to_thread(call_ai, AI_MODEL, 'ai',
             messages=[{'role':'system','content':instruction}, {'role':'user','content':json.dumps({'conversation':context,'request':request_text},ensure_ascii=False)}],
             temperature=0.5, max_tokens=350), timeout=35)
+        if user.get("app_pending") != pending:
+            return
         plan = json.loads(response.choices[0].message.content.strip().removeprefix('```json').removesuffix('```').strip())
         if plan.get('allowed') is False:
             user.setdefault('history', []).append({'role':'assistant','content': 'Могу прислать портрет или фото в одежде. Напиши, какой образ хочешь.' if user.get('lang') == 'ru' else 'I can send a portrait or a clothed photo. Tell me which outfit you would like.'})
@@ -20137,6 +20193,8 @@ async def app_photo_generate(user_id, user, request_text):
         prompt=photo_context.render_prompt(user,photo_appearance(user),json.dumps(plan),latest,get_intimacy_level(user))
         user['last_photo_plan']=scene_photos.plan(json.dumps(plan),latest,not fandom_catalog.family_friendly(user))
         raw,ext=await asyncio.wait_for(photo_generation.generate(prompt,world=user.get('world'),gender=user.get('gender'),appearance=user.get('appearance'),race=user.get('race','human')),timeout=280)
+        if user.get("app_pending") != pending:
+            return
         os.makedirs(AVATAR_DIR, exist_ok=True)
         name = os.urandom(12).hex() + '.' + ext
         with open(os.path.join(AVATAR_DIR,name),'wb') as output:
@@ -20147,6 +20205,9 @@ async def app_photo_generate(user_id, user, request_text):
         if user['energy'] <= 0:
             user['sleep_until'] = datetime.now().isoformat()
     except (Exception,asyncio.CancelledError) as exc:
+        if user.get("app_pending") != pending:
+            if isinstance(exc, asyncio.CancelledError):raise
+            return
         if charged:
             photo_wallet.finish(user,'chat',refund=True)
         if isinstance(exc,asyncio.CancelledError):raise
@@ -20154,9 +20215,10 @@ async def app_photo_generate(user_id, user, request_text):
         logging.warning('Photo generation unavailable: %s',user['photo_error'])
         user.setdefault('app_notices', []).append(('Не получилось создать фото. Попытка возвращена. Код: ' if user.get('lang') == 'ru' else 'Could not create the photo. Photo attempt returned. Code: ')+user['photo_error'])
     finally:
-        user['app_pending'] = None
-        user.pop('photo_pending', None)
-        save_data(user_data)
+        if user.get('app_pending') == pending:
+            user['app_pending'] = None
+            user.pop('photo_pending', None)
+            save_data(user_data)
 
 
 async def api_app_photo_handler(request):
@@ -20246,7 +20308,8 @@ async def api_app_send_handler(request):
     if err:
         return err
     app_unstick(user)
-    text = (body.get("text") or "").strip()
+    value = body.get("text")
+    text = value.strip() if isinstance(value, str) else ""
     if not text:
         return _app_reply(user, False, None)
     if len(text) > APP_MESSAGE_MAX_LEN:
@@ -20270,20 +20333,26 @@ async def api_app_send_handler(request):
     return _app_reply(user)
 
 
+def can_reroll_answer(history):
+    return (len(history) >= 2 and history[-2].get("role") == "user"
+            and history[-1].get("role") == "assistant"
+            and not history[-1].get("photo") and not history[-1].get("card"))
+
+
 async def api_app_reroll_handler(request):
-    """«Другой ответ»: убираем последний ответ персонажа и просим ИИ ответить заново (тратит энергию, как обычно)."""
+    """Заменяем текстовый ответ после успешной генерации."""
     user_id, user, body, err = await _play_request(request)
     if err:
         return err
     app_unstick(user)
     history = user.get("history", [])
-    if user.get("app_pending") or is_asleep(user) or len(history) < 2 or history[-1].get("role") != "assistant" \
-            or history[-2].get("role") != "user":
+    if user.get("app_pending") or is_asleep(user) or not can_reroll_answer(history):
         return _app_reply(user, False, None)
-    history.pop()
+    ensure_message_ids(user)
+    replace_answer = history[-1]["id"]
     user["app_pending"] = datetime.now().isoformat()
     save_data(user_data)
-    asyncio.create_task(app_generate(user_id, user))
+    asyncio.create_task(app_generate(user_id, user, replace_answer=replace_answer))
     return _app_reply(user)
 
 
@@ -22035,7 +22104,10 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
   // ---- шапка ----
   var journeyBusy=false,journeyAwaiting=null,journeySignature='',sceneUrl='';
   var journeyPanel=el('section','journey-panel');journeyPanel.id='journey-panel';journeyPanel.hidden=true;$('head').insertAdjacentElement('afterend',journeyPanel);
-  function durationLabel(seconds){var minutes=Math.ceil(seconds/60);return minutes+' '+tr('мин','min','Min');}
+  function durationLabel(seconds){
+    var minutes=Math.floor(seconds/60),rest=seconds%60;
+    return [minutes?minutes+' '+tr('мин','min','Min'):null,rest?rest+' '+tr('с','s','Sek'):null].filter(Boolean).join(' ');
+  }
   function journeyAction(id,action,destination){
     if(journeyBusy||state.pending)return;journeyBusy=true;
     api('/api/app/journey',{offer_id:id,action:action,destination:destination}).then(function(res){journeyBusy=false;if(res.state)state=receiveChatState(res.state);if(!res.ok)toast(res.error||'Error');render();schedulePoll();}).catch(function(){journeyBusy=false;toast(tr('Не удалось сохранить выбор','Could not save your choice','Auswahl nicht gespeichert'));});
@@ -22067,7 +22139,7 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
     var offer=state.dialogue_actions;if(!offer||String(offer.message_id)!==String(message.id))return;
     var box=el('section','dialogue-actions');box.dataset.offerId=offer.id;box.setAttribute('aria-label',tr('Выбери продолжение','Choose what happens next','Fortsetzung wählen'));
     if(offer.kind==='outing'){
-      offer.destinations.forEach(function(place){var line=el('div','outing-option');line.appendChild(el('span',null,'📍 '+place.label+' · '+tr('дорога около ','about ','Fahrt etwa ')+durationLabel(place.seconds)));var buttons=el('div','dialogue-buttons');[['now',tr('Сейчас','Now','Jetzt')],['later',tr('Попозже','Later','Später')]].forEach(function(pair){var b=el('button',null,pair[1]);b.type='button';b.disabled=state.pending||journeyBusy;b.onclick=function(){b.disabled=true;journeyAction(offer.id,pair[0],place.key);};buttons.appendChild(b);});line.appendChild(buttons);box.appendChild(line);});
+      offer.destinations.forEach(function(place){var line=el('div','outing-option');line.appendChild(el('span',null,'📍 '+place.label+' · '+tr('дорога около ','about ','Fahrt etwa ')+durationLabel(place.seconds)));var buttons=el('div','dialogue-buttons');[['now',tr('Сейчас','Now','Jetzt')],['later',tr('Попозже','Later','Später')]].forEach(function(pair){var b=el('button',null,pair[1]);b.type='button';b.disabled=state.pending||journeyBusy;b.onclick=function(){journeyAction(offer.id,pair[0],place.key);};buttons.appendChild(b);});line.appendChild(buttons);box.appendChild(line);});
     }else{
       var buttons=el('div','dialogue-buttons');offer.choices.forEach(function(text){var b=el('button',null,text);b.type='button';b.disabled=state.pending||sending;b.onclick=function(){if(state.pending||sending)return;if($('input').value.trim()){toast(tr('Сначала отправь или очисти черновик','Send or clear your draft first','Entwurf zuerst senden oder leeren'));return;}$('input').value=text;send();};buttons.appendChild(b);});box.appendChild(buttons);box.appendChild(el('small',null,tr('Или напиши свой ответ','Or write your own reply','Oder selbst antworten')));
     }
@@ -23054,19 +23126,34 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
     var fast = state && (state.journey&&state.journey.active || state.pending || (state.hot && (state.hot.pending||state.hot.photo_pending))||(state.character&&(state.character.portrait_pending||state.character.avatar_pending)));
     pollTimer = setTimeout(function () { load(true).then(schedulePoll, schedulePoll); }, fast ? 1500 : 12000);
   }
+  function viewStateKey(s) {
+    if (!s) return '';
+    var trip=s.journey||{};
+    return JSON.stringify([s.messages,s.reply_choices,s.quests,s.support,s.server_day,s.hot,
+      s.character,s.photo_pending,s.conversation,s.dialogue_actions,trip.active&&trip.active.id,
+      trip.deferred&&trip.deferred.id,s.pending,s.stats,s.photos,s.settings,s.purchase_offer]);
+  }
   function load(quiet) {
     var requestVersion=chatMutation;
     return api("/api/app/state").then(function (res) {
       if(requestVersion!==chatMutation)return;
       if (!res.state) { if(res.error==='maintenance')maintenanceScreen(res.lang,res.message);else full(res.message || res.error || "Error", res.error === "not_ready" ? "✨" : "⚠️"); return; }
       if(maintenanceVisible){if($("full")._stopMaintenance)$("full")._stopMaintenance();$("full").style.display="none";}
-      var before = state ? JSON.stringify([state.messages, state.reply_choices,state.quests,state.support,state.server_day,state.hot,state.character,state.photo_pending,state.conversation,state.dialogue_actions,state.journey&&state.journey.active&&state.journey.active.id,state.journey&&state.journey.deferred&&state.journey.deferred.id]) + "|" + state.pending + "|" + (state.hot && state.hot.pending) : "";
+      var wasOnboarding = !!(state && state.onboarding), wasDead = !!(state && state.dead);
+      var before = viewStateKey(state);
       state = receiveChatState(res.state);
       if(avatarAfterPayment&&state.character&&state.character.avatar_credits>0&&!state.character.avatar_pending){avatarAfterPayment=false;requestProfileAvatar();}
       document.documentElement.lang = (state.settings && state.settings.lang) || (state.onboarding && state.onboarding.lang) || 'ru';
-      if (state.onboarding) { if (!quiet) render(); return; }
-      if (!quiet || before !== JSON.stringify([state.messages, state.reply_choices,state.quests,state.support,state.server_day,state.hot,state.character,state.photo_pending,state.conversation,state.dialogue_actions,state.journey&&state.journey.active&&state.journey.active.id,state.journey&&state.journey.deferred&&state.journey.deferred.id]) + "|" + state.pending + "|" + (state.hot && state.hot.pending) || state.notices.length) { if (!FRAME_PATH[tab]) render(); else if (state.notices.length) { flushNotices(); state.notices = []; } }
-      else if (!FRAME_PATH[tab]) renderHead();
+      if (state.onboarding) { if (!quiet || !wasOnboarding) render(); return; }
+      if (!quiet || wasDead !== !!state.dead || wasOnboarding) { render(); return; }
+      if (FRAME_PATH[tab]) {
+        renderHead();
+        if (state.notices.length) flushNotices();
+      } else if (before !== viewStateKey(state) || state.notices.length) {
+        render();
+      } else {
+        renderHead();
+      }
     }).catch(function (e) { if (!quiet) full("Network error: " + (e && e.message || "unknown"), "⚠️"); });
   }
 
@@ -24095,14 +24182,15 @@ async def api_app_settings_handler(request):
     _, user, body, err = await _app_request(request)
     if err:
         return err
+    changes = {}
     if 'initiative_enabled' in body:
         if type(body['initiative_enabled']) is not bool:return _app_reply(user,False,'Invalid setting')
-        user['initiative_enabled']=body['initiative_enabled']
+        changes['initiative_enabled']=body['initiative_enabled']
     if 'needs_disabled' in body:
         if type(body['needs_disabled']) is not bool:return _app_reply(user,False,'Invalid setting')
         if get_subscription_level(user)!='elite':return _app_reply(user,False,'Отключить голод и воду можно с ELITE')
-        user['needs_disabled']=body['needs_disabled'];user['last_stat_tick']=datetime.now().isoformat()
-        if body['needs_disabled']:user.update(satiety=SATIETY_MAX,water=WATER_MAX,water_zero_since=None)
+        changes['needs_disabled']=body['needs_disabled'];changes['last_stat_tick']=datetime.now().isoformat()
+        if body['needs_disabled']:changes.update(satiety=SATIETY_MAX,water=WATER_MAX,water_zero_since=None)
     try:
         preferences=profile_options.validate_preferences(body['preferences'],profile_options.preferences(user)) if 'preferences' in body else None
         race=profile_options.validate_race(body['race']) if 'race' in body else None
@@ -24112,21 +24200,22 @@ async def api_app_settings_handler(request):
         return _app_reply(user,False,'Изменение внешности · SUPER PRO / ELITE')
     if race is not None and race!=user.get('race','human') and (user.get('photo_pending') or user.get('avatar_job')):return _app_reply(user,False,at(user,'wait_reply'))
     if "lang" in body:
-        if body["lang"] not in LANG_BUTTONS:
+        if not isinstance(body["lang"], str) or body["lang"] not in LANG_BUTTONS:
             return _app_reply(user, False, "Unsupported language")
-        user["lang"] = body["lang"]
+        changes["lang"] = body["lang"]
     if "style" in body:
         if get_subscription_level(user) not in ('super_pro', 'elite'):
             return _app_reply(user, False, get_text(user, 'super_pro_only'))
-        if body['style'] not in STYLES or not is_style_unlocked(body['style'], user):
+        if not isinstance(body['style'], str) or body['style'] not in STYLES or not is_style_unlocked(body['style'], user):
             return _app_reply(user, False, get_text(user, 'style_unavailable'))
-        user['style'] = body['style']
-        user['reply_choices'] = {}
+        changes['style'] = body['style']
+        changes['reply_choices'] = {}
     if "scene" in body:
         if body["scene"] not in ("phone", "live"):
             return _app_reply(user, False, "Unsupported mode")
-        user["scene"] = body["scene"]
-    if preferences is not None:user['preferences']=preferences
+        changes["scene"] = body["scene"]
+    if preferences is not None:changes['preferences']=preferences
+    user.update(changes)
     if race is not None and race!=user.get('race','human'):
         user['race']=race
         user.pop('identity_reference',None)

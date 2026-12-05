@@ -23,8 +23,9 @@ async def run():
   u['xp']=app.LEVEL_XP_THRESHOLD[5]
   for key,item in collection.items():
    category='adult_shop' if item['adult'] else 'wardrobe';balance=u['bucks']
+   already_owned=bool(u.get('inventory',{}).get(key))
    result=await app.perform_webapp_purchase(u,uid,category,key)
-   if not wardrobe.gender_matches(u,key):
+   if already_owned or not wardrobe.gender_matches(u,key):
     assert not result['ok'] and u['bucks']==balance;continue
    assert result['ok'],(key,result)
    assert u['inventory'][key]==1 and u['bucks']==balance-item['price']

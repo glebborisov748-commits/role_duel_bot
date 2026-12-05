@@ -13,7 +13,7 @@ class LocalLoop(asyncio.SelectorEventLoop):
 async def run():
  u=app.get_user(11);u.update(lang='ru',verified=True,agreement_accepted=True,personality_ready=True,world='anime',gender='female',style='rude',energy=150,energizers=2,history=[{'role':'user','content':'Привет'},{'role':'assistant','content':'Привет'}])
  u['subscription']={'active':True,'level':'super_pro','expires_at':'2099-01-01T00:00:00'}
- assert len(app.BASE_STYLE_KEYS)==5 and len(app.STYLES)==12
+ assert len(app.BASE_STYLE_KEYS)==5 and len(app.STYLES)==15
  assert app.STYLES['rude']['label']=='Разговорный с матом'
  calls=[]
  async def image(prompt,**kwargs):
@@ -21,7 +21,7 @@ async def run():
   return Path('assets/portrait_female.webp').read_bytes(),'webp'
  app.photo_generation.token=lambda:'fake';app.photo_generation.generate=image
  body={'appearance':character_options.validate({'hair_color':'silver','eyes':'green','skin':'olive','hair_style':'curls'})}
- async def req(r):return 11,u,body,None
+ async def req(r,**kwargs):return 11,u,body,None
  app._play_request=req;app._app_request=req
  state=app.serialize_app_state(u)
  assert any(item['key']=='intellectual' and item['locked'] for item in state['character']['styles'])
@@ -38,7 +38,7 @@ async def run():
  assert u['history']==history
  app.call_ai=lambda *a,**kw:SimpleNamespace(choices=[SimpleNamespace(message=SimpleNamespace(content='{"allowed":true,"prompt":"Adult in a casual outfit"}'))])
  await app.app_photo_generate(11,u,'Покажи себя')
- assert u['energy']==110 and u['history'][-1]['photo'].endswith('.webp')
+ assert u['energy']==150 and u['history'][-1]['photo'].endswith('.webp')
  assert 'silver' in calls[-1] and 'green eyes' in calls[-1]
  # Recreating a male realistic companion uses the free preview and parsed custom facts.
  count=len(calls)
@@ -47,14 +47,18 @@ async def run():
  body={'world':'realism','gender':'male','style':'honest','scene':'phone','appearance':{},'custom':'Внешность: взрослый мужчина 25+, кошачьи уши, белые волосы, зелёные глаза. Характер: спокойный.'}
  assert json.loads((await app.api_app_create_handler(None)).text)['ok']
  assert len(calls)==count and u['appearance']['species']=='cat' and u['appearance']['hair_color']=='silver'
- assert 'gender=male' in app.look_image(u)
- assert len(app.serialize_onboarding(u)['styles'])==12
+ assert 'gender=male' in u['portrait_url']
+ assert len(app.serialize_onboarding(u)['styles'])==len(app.STYLES)
  assert all(len(item['desc'])<140 and 'Ты ' not in item['desc'] for item in app.serialize_onboarding(u)['styles'])
+ app.photo_wallet.grant(u,1);u['history'].append({'role':'user','content':'Мы гуляем в парке'})
  await app.app_photo_generate(11,u,'Пришли фото в костюме')
- assert 'ONE adult man' in calls[-1] and 'natural human' in calls[-1] and 'silver' in calls[-1]
+ assert app.photo_appearance(u) in calls[-1] and 'silver' in calls[-1] and u['gender']=='male'
  # Duplicate delivery acknowledgements cannot pay twice.
  app.resolve_webapp_user=lambda *args:(11,u,None)
+ app.work_is_open=lambda *args:True
+ app.user_data['__settings__']['courier_city_v2']=False
  class Request:
+  method='POST'
   headers={}
   async def json(self):return {'game':'courier','hit_id':'delivery-test-123'}
  before=u['bucks'];a=json.loads((await app.api_work_hit_handler(Request())).text);b=json.loads((await app.api_work_hit_handler(Request())).text)
@@ -67,5 +71,5 @@ async def run():
  body={'kind':'referral'}
  assert json.loads((await app.api_app_share_handler(None)).text)['id']=='prepared-mock'
  assert captured[0]['user_id']==11 and '?start=ref_' in captured[0]['result'].input_message_content.message_text
- print('Real integration passed: 12 personalities, appearance validation, free instant previews, photo appearance, tier enforcement, history preservation')
+ print('Real integration passed: current personalities, appearance validation, free instant previews, photo appearance, tier enforcement, history preservation')
 with asyncio.Runner(loop_factory=LocalLoop) as runner:runner.run(run())

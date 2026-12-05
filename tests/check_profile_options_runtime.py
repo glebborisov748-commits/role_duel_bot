@@ -19,7 +19,8 @@ async def run():
  assert u['preferences']==profile_options.defaults() and u['race']=='human'
  # Purchases are permanent, server priced and do not create roleplay messages.
  before=list(u['history'])
- for key,item in profile_options.WARDROBE.items():
+ for key in ('dress','heels','stockings','shirt','trousers'):
+  item=profile_options.WARDROBE[key]
   balance=u['bucks'];assert (await app.perform_webapp_purchase(u,51,'wardrobe',key))['ok']
   assert u['inventory'][key]==1 and u['bucks']==balance-item['price']
   balance=u['bucks'];assert not (await app.perform_webapp_purchase(u,51,'wardrobe',key))['ok'];assert u['bucks']==balance
@@ -35,23 +36,25 @@ async def run():
  body={'preferences':{'latex_style':True,'toys':True},'race':'android'}
  assert json.loads((await app.api_app_settings_handler(None)).text)['ok']
  disk=json.loads(Path(app.DATA_FILE).read_text())['51'];assert disk['inventory']==u['inventory'] and disk['preferences']==u['preferences'] and disk['race']=='android'
- state=app.serialize_app_state(u);assert len(state['content_settings']['preference_options'])==5 and len(state['content_settings']['races'])==10
+ state=app.serialize_app_state(u);assert {v['key'] for v in state['content_settings']['preference_options']}==set(profile_options.PREFERENCES) and {v['key'] for v in state['content_settings']['races']}==set(profile_options.RACES)-profile_options.HIDDEN_RACES
  shop=app.serialize_shop_state(u);wardrobe=next(c for c in shop['categories'] if c['key']=='wardrobe')
- assert len(wardrobe['items'])==5 and sum(i['owned'] for i in wardrobe['items'])==4
+ owned={i['key'] for i in wardrobe['items'] if i['owned']};assert {'dress','heels','shirt','trousers'}<=owned and 'stockings' not in owned
  Path('/tmp/rd-profile-options.json').write_text(json.dumps({'app':state,'shop':shop,'onboarding':app.serialize_onboarding(u)}))
  body={'outfit':'stockings'}
  assert not json.loads((await app.api_wardrobe_handler(None)).text)['ok']
- body={'outfit':'bunny_outfit'}
- assert json.loads((await app.api_wardrobe_handler(None)).text)['ok'] and u['wardrobe_outfit']=='bunny_outfit'
- assert 'Outfit:' in app.photo_appearance(u)
+ body={'outfit':'dress'}
+ assert json.loads((await app.api_wardrobe_handler(None)).text)['ok'] and u['wardrobe_outfit']=='dress'
+ assert profile_options.WARDROBE['dress']['fact'] in profile_options.clothing_facts(u,1)
  for invalid in ({},{'outfit':[]},{'outfit':'unknown'}):
-  body=invalid;assert not json.loads((await app.api_wardrobe_handler(None)).text)['ok'];assert u['wardrobe_outfit']=='bunny_outfit'
+  body=invalid;assert not json.loads((await app.api_wardrobe_handler(None)).text)['ok'];assert u['wardrobe_outfit']=='dress'
  body={'outfit':None};assert json.loads((await app.api_wardrobe_handler(None)).text)['ok'];assert u['wardrobe_outfit'] is None
  assert all(i['key'] not in ('dress','heels') for c in shop['categories'] if c['key']=='gift' for i in c['items'])
- assert next(i for i in wardrobe['items'] if i['key']=='bunny_outfit')['name']=='Костюм «Зайка»'
+ assert next(i for i in wardrobe['items'] if i['key']=='dress')['name']==profile_options.WARDROBE['dress']['ru']
  # The pipe answer is not public, and a paid completion is consumed exactly once.
  app.resolve_webapp_user=lambda *a:(51,u,None)
+ app.work_is_open=lambda *args:True
  class Request:
+  method='POST'
   headers={}
   async def json(self):return body
  body={'action':'start'};response=json.loads((await app.api_work_workshop_handler(Request())).text);assert response['ok'] and 'solution' not in response['job']

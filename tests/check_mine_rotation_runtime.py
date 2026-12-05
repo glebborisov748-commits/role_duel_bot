@@ -12,6 +12,7 @@ class Loop(asyncio.SelectorEventLoop):
  def _write_to_self(self):pass
  def _run_once(self):self.call_later(.01,lambda:None);super()._run_once()
 class Request:
+ method="POST"
  def __init__(self,uid,body):
   self.body=body;data={'auth_date':str(int(time.time())),'user':json.dumps({'id':uid})};secret=hmac.new(b'WebAppData',os.environ['BOT_TOKEN'].encode(),hashlib.sha256).digest();data['hash']=hmac.new(secret,'\n'.join(k+'='+v for k,v in sorted(data.items())).encode(),hashlib.sha256).hexdigest();self.headers={'X-Telegram-Init-Data':urlencode(data)}
  async def json(self):return self.body
@@ -44,7 +45,7 @@ async def run():
  assert (await call(app.api_wardrobe_handler,outfit=None,slot='body'))['ok']
  assert not (await call(app.api_wardrobe_handler,outfit='dress'))['ok']
  assert not (await call(app.api_wardrobe_handler,outfit='stockings'))['ok']
- assert (await call(app.api_wardrobe_handler,outfit='tracksuit'))['ok'];assert set(app.profile_options.SLOTS)-set(app.serialize_shop_state(u)['slot_locks'])-{'body'}=={'head','shoes','neck'}
+ assert (await call(app.api_wardrobe_handler,outfit='tracksuit'))['ok'];assert set(app.profile_options.SLOTS)-set(app.serialize_shop_state(u)['slot_locks'])-{'body'}=={'head','neck','face','ears','wrist'}
  # Real fixtures for mobile checks on an open mining day.
  clock[0]=day;u.pop('mine_ready_at',None);mine.start(u)
  Path('/tmp/rd-mine-fixture.json').write_text(json.dumps({'work':app.serialize_work_state(u),'shop':app.serialize_shop_state(u),'user':u},ensure_ascii=False))

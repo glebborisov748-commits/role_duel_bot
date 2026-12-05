@@ -53,3 +53,13 @@ class PhotoFlowTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(len(os.listdir(directory)),1)
             self.assertRegex(user['history'][-1]['photo'],r'^/avatars/[0-9a-f]{24}\.jpg$')
             self.assertNotIn('photo_reserved',user)
+
+    async def test_photo_pause_releases_chat_without_using_credit(self):
+        ns, _ = self.namespace('{}')
+        ns['photo_service'] = lambda: dict(available=False, message='Фото на паузе')
+        user = dict(app_pending='request', photo_pending=True, photo_credits=3)
+        await ns['app_photo_generate'](1, user, 'Портрет')
+        self.assertIsNone(user['app_pending'])
+        self.assertNotIn('photo_pending', user)
+        self.assertEqual(user['photo_credits'], 3)
+        self.assertEqual(user['app_notices'], ['Фото на паузе'])
