@@ -66,7 +66,7 @@ async def control(request):
  if body.get('farm_fixture'):
   target=app.work_profile(u);target['farm_plots']=[{'crop':c,'planted_at':datetime.now().isoformat(),'watered_slots':0,'ready_notified':False} for c in ('mango','tomato')]
  if body.get('farm_full_fixture'):
-  target=app.work_profile(u);target['farm_slots_bought']=3;target['farm_plots']=[{'crop':c,'planted_at':(datetime.now()-timedelta(days=2) if i<2 else datetime.now()).isoformat(),'watered_slots':0,'ready_notified':False} for i,c in enumerate(('watermelon','watermelon','mango','tomato'))]+[None]
+  target=app.work_profile(u);target['farm_slots_bought']=3;target['farm_plots']=[{'crop':c,'planted_at':(datetime.now()-timedelta(days=2) if i<2 else datetime.now()).isoformat(),'watered_slots':0,'ready_notified':False} for i,c in enumerate(('pumpkin','pumpkin','mango','tomato'))]+[None]
  if body.get('fertilizer_fixture'):app.farm_upgrade.grant(app.work_profile(u))
  if body.get('avatar_pending'):u['avatar_job']={'id':'test-curtain','started':datetime.now().isoformat()}
  if body.get('avatar_ready'):

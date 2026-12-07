@@ -7,9 +7,10 @@ with sync_playwright() as pw:
  def auth(path,data):return p.evaluate("async ([path,data])=>{let r=await fetch(path,{method:'POST',headers:{'Content-Type':'application/json','X-Telegram-Init-Data':Telegram.WebApp.initData},body:JSON.stringify(data)});return r.json();}",[path,data])
  for width in (320,390,430):
   p.set_viewport_size({'width':width,'height':760});control(farm_full_fixture=True,fertilizer_fixture=True,photo_service={'enabled':True});p.goto(BASE+'/work?game=farm');p.wait_for_selector('.farm-plot');p.locator('#tab-farm').click();p.wait_for_selector('.fertilizer-dock');assert not p.locator('.fertilizer-card').is_visible();p.locator('.fertilizer-dock>summary').click();assert p.locator('.fertilizer-card').is_visible();p.locator('.fertilizer-close').click()
-  for card in p.locator('.farm-plot.has-bed').all():
-   if not card.locator('.farm-preview').is_visible():continue
-   status=card.locator('.farm-status').bounding_box();preview=card.locator('.farm-preview').bounding_box();actions=card.locator('.farm-actions').bounding_box();assert status['y']+status['height']<=preview['y']+1;assert preview['y']+preview['height']<=actions['y']+1
+  p.locator('.farm-plot[data-slot="2"]').click();p.wait_for_selector('.farm-detail:modal')
+  status=p.locator('.farm-detail-heading').bounding_box();preview=p.locator('.farm-detail .farm-preview').bounding_box();actions=p.locator('.farm-detail .farm-actions').bounding_box();assert status['y']+status['height']<=preview['y']+1;assert preview['y']+preview['height']<=actions['y']+1
+  care=p.locator('.farm-detail').bounding_box();assert care['x']>=0 and care['x']+care['width']<=width;assert care['y']>=0 and care['y']+care['height']<=760
+  p.locator('.farm-detail-close').click()
   assert p.evaluate('document.documentElement.scrollWidth<=innerWidth')
   if width==390:p.screenshot(path='/tmp/dec3-farm.png',full_page=True)
   control(avatar_ready=True);p.goto(BASE+'/shop?wardrobe=1');p.wait_for_selector('.wardrobe-result');assert not p.locator('.stage-curtain').count();button=p.locator('#wardrobe-generate').bounding_box();card=p.locator('.wardrobe-photo').bounding_box();assert button['x']>=card['x'] and button['x']+button['width']<=card['x']+card['width']

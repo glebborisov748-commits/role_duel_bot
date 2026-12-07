@@ -16579,7 +16579,7 @@ WORK_PAGE_HTML = r"""<!doctype html>
   var SPRITE_KEYS = [];
   var PERSON_KEYS = ["person_wave", "person_coffee", "person_arms", "person_point"];
   var SPRITES = {};
-  function setSprite(el,key,fallbackText){if(key==='farm_bed_dry'||key==='farm_bed_wet'){el.textContent='';var sprite=document.createElement('span');sprite.className='neon-sprite neon-bed';sprite.setAttribute('aria-hidden','true');el.appendChild(sprite);return;}var aliases={catch_bomb:'bomb',catch_bighazard:'bomb',catch_bills:'bills',catch_coins:'coins',catch_magnet:'magnet',catch_slow:'slow',catch_double:'double',catch_shield:'shield',farm_bed_dry:'bed_dry',farm_bed_wet:'bed_wet',farm_drop:'drop',farm_can:'can',crop_seedling:'seedling',crop_young:'young',crop_pumpkin:'pumpkin',crop_carrot:'carrot',crop_wheat:'wheat',crop_tomato:'tomato',crop_corn:'corn',crop_melon:'melon',crop_strawberry:'strawberry',crop_chili:'chili',crop_pineapple:'pineapple',crop_mango:'mango',crop_v3_seedling:'farm_v3_seedling',crop_v3_young:'farm_v3_young',courier_parcel:'parcel'};var image=document.createElement('img');image.className='sprite';var special=state&&state.work_v2?{catch_basket:'work_basket_v2',catch_slow:'work_freeze_v2',catch_wide:'work_wide_v2'}[key]:null;image.src='/assets/'+(special||'work_'+(aliases[key]||'parcel'))+'.webp';image.alt='';image.draggable=false;el.textContent='';el.appendChild(image);}
+  function setSprite(el,key,fallbackText){if(key==='farm_bed_dry'||key==='farm_bed_wet'){el.textContent='';var sprite=document.createElement('img');sprite.className='neon-bed';sprite.src='/assets/garden_bed.webp';sprite.alt='';sprite.draggable=false;el.appendChild(sprite);return;}var aliases={catch_bomb:'bomb',catch_bighazard:'bomb',catch_bills:'bills',catch_coins:'coins',catch_magnet:'magnet',catch_slow:'slow',catch_double:'double',catch_shield:'shield',farm_bed_dry:'bed_dry',farm_bed_wet:'bed_wet',farm_drop:'drop',farm_can:'can',crop_seedling:'seedling',crop_young:'young',crop_pumpkin:'pumpkin',crop_carrot:'carrot',crop_wheat:'wheat',crop_tomato:'tomato',crop_corn:'corn',crop_melon:'melon',crop_strawberry:'strawberry',crop_chili:'chili',crop_pineapple:'pineapple',crop_mango:'mango',crop_v3_seedling:'farm_v3_seedling',crop_v3_young:'farm_v3_young',courier_parcel:'parcel'};var image=document.createElement('img');image.className='sprite';var special=state&&state.work_v2?{catch_basket:'work_basket_v2',catch_slow:'work_freeze_v2',catch_wide:'work_wide_v2'}[key]:null;image.src='/assets/'+(special||'work_'+(aliases[key]||'parcel'))+'.webp';image.alt='';image.draggable=false;el.textContent='';el.appendChild(image);}
   var spritesPending = SPRITE_KEYS.length;
   SPRITE_KEYS.forEach(function (k) {
     var img = new Image();
@@ -16662,6 +16662,9 @@ WORK_PAGE_HTML = r"""<!doctype html>
   var bigHazardTimeoutIds = []; // pending warning->spawn timers, cleared on tab switch -- see stopAllGames
 
   // ---- Farm ----
+  var farmSelectedSlot = 0;
+  var farmDetailOpen = false;
+  var farmError = '';
   var farmPickingSlot = -1; // -1 = no crop picker shown; otherwise the empty slot being planted
 
   function initData() { return tg ? tg.initData : ""; }
@@ -17586,12 +17589,14 @@ WORK_PAGE_HTML = r"""<!doctype html>
     var text=document.createElement('p');text.textContent=courierWords('Уменьшает оставшееся время роста одной грядки вдвое. Один раз на растение.','Halves remaining growth time on one plot. Once per plant.','Halbiert die restliche Wachstumszeit eines Beetes. Einmal je Pflanze.');detail.appendChild(text);
     var clock=document.createElement('div');clock.id='fertilizer-clock';detail.appendChild(clock);card.appendChild(detail);
     var actions=document.createElement('div');actions.className='fertilizer-actions';var buy=document.createElement('button');buy.textContent=stock.price+' 💵';buy.onclick=function(){fertilizerAction('buy');};var stars=document.createElement('button');stars.textContent=state.sandbox?courierWords('Тест 5 ⭐','Test 5 ⭐','Test 5 ⭐'):'5 ⭐';stars.onclick=function(){fertilizerAction(state.sandbox?'test_stars':'invoice');};actions.appendChild(buy);actions.appendChild(stars);card.appendChild(actions);dock.appendChild(card);if(state.sandbox){var debug=document.createElement('details');debug.className='farm-test';var summary=document.createElement('summary');summary.textContent='🧪 Проверить ферму';debug.appendChild(summary);[['test_ready','Готовый урожай на первой грядке'],['test_restock','Сбросить тестовое удобрение']].forEach(function(pair){var b=document.createElement('button');b.textContent=pair[1];b.onclick=function(){fertilizerAction(pair[0],0);};debug.appendChild(b);});panel.appendChild(debug);}
-    var started=Date.now();function tick(){var left=Math.max(0,stock.ready_in-Math.floor((Date.now()-started)/1000));clock.textContent=stock.owned?courierWords('В запасе 1/1 · выбери грядку ниже','In stock 1/1 · choose a plot below','Vorrat 1/1 · Beet unten wählen'):left?courierWords('Новая порция через ','Restock in ','Neue Portion in ')+[Math.floor(left/3600),Math.floor(left/60)%60,left%60].map(function(n){return String(n).padStart(2,'0');}).join(':'):courierWords('Доступно · восстановление 2 ч. после использования','Available · restocks 2h after use','Verfügbar · Nachschub 2 Std. nach Verwendung');buy.disabled=stars.disabled=fertilizerBusy||stock.owned||left>0;}tick();fertilizerClock=setInterval(tick,1000);
+    var started=Date.now();function tick(){var left=Math.max(0,stock.ready_in-Math.floor((Date.now()-started)/1000));clock.textContent=stock.owned?courierWords('В запасе 1/1 · закрой окно и выбери грядку','In stock 1/1 · close and choose a plot','Vorrat 1/1 · Fenster schließen und Beet wählen'):left?courierWords('Новая порция через ','Restock in ','Neue Portion in ')+[Math.floor(left/3600),Math.floor(left/60)%60,left%60].map(function(n){return String(n).padStart(2,'0');}).join(':'):courierWords('Доступно · восстановление 2 ч. после использования','Available · restocks 2h after use','Verfügbar · Nachschub 2 Std. nach Verwendung');buy.disabled=stars.disabled=fertilizerBusy||stock.owned||left>0;}tick();fertilizerClock=setInterval(tick,1000);
   }
   function farmAction(action, slot, extra) {
     if (farmInFlight[slot]) return;
 
     farmInFlight[slot] = true;
+    farmError = '';
+    document.querySelectorAll('#game-farm .farm-detail button').forEach(function(button){button.disabled=true;});
     var payload = extra ? Object.assign({ slot: slot }, extra) : { slot: slot };
     api("/api/work/farm/" + action, {
       method: "POST",
@@ -17600,18 +17605,24 @@ WORK_PAGE_HTML = r"""<!doctype html>
     }).then(async function (res) {
       if(action==='water')await new Promise(function(resolve){setTimeout(resolve,650);});
       farmInFlight[slot] = false;
+      if (res.state) state = res.state;
       if (res.ok && res.state) {
-        state = res.state;
         if (action === 'harvest') { fx('harvest'); if (window.RDSFX) { var plot = document.querySelectorAll('.farm-plot')[slot]; window.RDSFX.effect('✦', plot ? plot.getBoundingClientRect().left+plot.offsetWidth/2 : innerWidth/2, plot ? plot.getBoundingClientRect().top+plot.offsetHeight/2 : innerHeight/2); } }
         if (action === 'water') { fx('waterplant'); if (window.RDSFX) { var target = document.querySelectorAll('.farm-plot')[slot]; if (target) window.RDSFX.impact(target); } }
         setBalance(state.bucks);
-        renderFarm();
+      } else {
+        farmError = res.error || courierWords('Не удалось выполнить действие. Попробуй ещё раз.', 'Could not complete the action. Please try again.', 'Aktion fehlgeschlagen. Bitte erneut versuchen.');
       }
-    }).catch(function () { farmInFlight[slot] = false; });
+      renderFarm();
+    }).catch(function () {
+      farmInFlight[slot] = false;
+      farmError = courierWords('Связь прервалась. Попробуй ещё раз.', 'Connection lost. Please try again.', 'Verbindung unterbrochen. Bitte erneut versuchen.');
+      renderFarm();
+    });
   }
 
-  // Полив -- просто тап по растению, которому нужна вода (значок 💧): сверху падает капля, растение
-  // "пьёт", и только потом уходит запрос. По фидбэку вместо перетаскивания лейки.
+  // Selecting a plot keeps its care controls in the information panel.
+  // The drop animation is cosmetic; the server confirms the actual watering.
   function waterFarmPlot(plot, slot) {
     if (farmInFlight[slot]) return;
     var snap = state.farm[slot];
@@ -17630,121 +17641,131 @@ WORK_PAGE_HTML = r"""<!doctype html>
 
   function renderFarm() {
     stopFarmCountdown();
-    var panel = document.getElementById("game-farm");
-    panel.innerHTML = "";
-
-    var canHint = document.createElement("div");
-    canHint.id = "farm-can-hint";
-    canHint.textContent = state.ui.farm_can_hint;
-    var title=document.createElement('h2');title.className='farm-heading';title.textContent=courierWords('Тихий сад','Quiet garden','Ruhiger Garten');panel.appendChild(title);
-    panel.appendChild(canHint);
-
-    var plotsRow = document.createElement("div");
-    plotsRow.id = "farm-plots";
+    var panel = document.getElementById('game-farm');
+    var restoreFertilizer = !!panel.querySelector('.fertilizer-card[open]');
+    panel.innerHTML = '';
+    panel.classList.add('farm-board');
+    function node(tag, name, text) {
+      var element = document.createElement(tag);
+      element.className = name;
+      if (text !== undefined) element.textContent = text;
+      return element;
+    }
+    function action(text, handler, className) {
+      var button = node('button', className || 'farm-action-btn', text);
+      button.type = 'button';
+      button.onclick = handler;
+      return button;
+    }
+    panel.appendChild(node('h2', 'farm-heading', courierWords('Тихий сад', 'Quiet garden', 'Ruhiger Garten')));
+    panel.appendChild(node('p', 'farm-subtitle', courierWords('Выбери грядку, чтобы ухаживать за растением.', 'Choose a plot to care for a plant.', 'Wähle ein Beet, um die Pflanze zu pflegen.')));
+    var plotsRow = node('div', 'garden-scene');
+    plotsRow.id = 'farm-plots';
+    plotsRow.dataset.plots = String(state.farm.length);
+    plotsRow.setAttribute('aria-label', courierWords('Грядки сада', 'Garden plots', 'Gartenbeete'));
     panel.appendChild(plotsRow);
-
-    fertilizerCard(panel);
     var countdownTargets = [];
+    var crops = {};
+    state.farm_crops.forEach(function (crop) { crops[crop.key] = crop; });
+    farmSelectedSlot = Math.max(0, Math.min(state.farm.length - 1, farmSelectedSlot));
 
     state.farm.forEach(function (snap, slot) {
-      var plot = document.createElement("div");
-      plot.className = "farm-plot";
+      var crop = snap && crops[snap.crop];
+      var title = crop ? crop.name : courierWords('Посадить', 'Plant', 'Pflanzen');
+      var plot = action('', function () {
+        farmSelectedSlot = slot;
+        farmPickingSlot = snap ? -1 : slot;
+        farmDetailOpen = !!snap;
+        farmError = '';
+        renderFarm();
+      }, 'farm-plot' + (snap ? ' has-bed' : ' empty-bed farm-plot-empty'));
       plot.dataset.slot = String(slot);
-      plot.tabIndex=0;
-      plot.setAttribute('aria-label',courierWords('Грядка ','Plot ','Beet ')+(slot+1));
-      plotsRow.appendChild(plot);
-
-      if (!snap) {
-        plot.classList.add('empty-bed');
-        var vacant=document.createElement('div');vacant.className='farm-vacant';setSprite(vacant,'farm_bed_dry','');plot.appendChild(vacant);
-        var empty = document.createElement("button");empty.type='button';
-        empty.className = "farm-plot-empty";
-        empty.textContent = state.ui.farm_empty_hint;
-        empty.onclick = function () {
-          farmPickingSlot = (farmPickingSlot === slot) ? -1 : slot;
-          renderFarm();
-        };
-        plot.appendChild(empty);
-        return;
-      }
-
-      if (snap.can_water) {
-        plot.classList.add("thirsty");
-        var badge = document.createElement("div");
-        badge.className = "farm-thirsty-badge";
-        var waterIcon=document.createElement('img');waterIcon.src='/assets/work_drop.webp';waterIcon.alt=courierWords('Нужен полив','Needs water','Wasser nötig');badge.appendChild(waterIcon);
-        plot.appendChild(badge);
-        plot.onclick = function (ev) {
-          if (ev.target.closest("button")) return;
-          waterFarmPlot(plot, slot);
-        };
-      }
-
-      var pips = document.createElement("div");
-      pips.className = "farm-watered-pips";
-      for (var p = 0; p < snap.total_slots; p++) {
-        var pip = document.createElement("span");
-        pip.className = "farm-watered-pip" + (p < snap.watered_slots ? " filled" : "");
-        pips.appendChild(pip);
-      }
-      plot.appendChild(pips);
-
-      var scene = document.createElement("div");
-      var hasBed = true;
-      scene.className = "farm-scene" + (hasBed ? " has-bed" : "");
-      if (hasBed) plot.classList.add("has-bed");
-      var bed = document.createElement("div");
-      bed.className = "farm-bed";
-      setSprite(bed, snap.can_water ? "farm_bed_dry" : "farm_bed_wet", "");
+      plot.setAttribute('aria-label', courierWords('Грядка ', 'Plot ', 'Beet ') + (slot + 1) + ' · ' + title);
+      plot.setAttribute('aria-pressed', slot === farmSelectedSlot ? 'true' : 'false');
+      var scene = node('span', 'farm-scene has-bed');
+      var bed = node('span', 'farm-bed');
+      setSprite(bed, 'farm_bed_wet', '');
       scene.appendChild(bed);
-      plot.appendChild(scene);
-      plot.dataset.crop=snap.crop;
-
-      var plant = document.createElement("div");
-      plant.className = "farm-plant" + (snap.ready ? " ready" : "");
-      if (snap.ready) setSprite(plant, "crop_" + snap.crop, snap.emoji);
-      else setSprite(plant, ["strawberry","chili","pineapple","mango"].indexOf(snap.crop)>=0?(snap.progress>=.33?"crop_v3_young":"crop_v3_seedling"):(snap.progress >= 0.33 ? "crop_young" : "crop_seedling"), snap.progress >= 0.33 ? "🌿" : "🌱");
-      scene.appendChild(plant);
-
-      var status = document.createElement("div");
-      status.className = "farm-status";
-      plot.appendChild(status);
-
-      var preview = document.createElement("div");
-      preview.className = "farm-preview";
-      preview.textContent = state.ui.farm_payout_preview.replace("{amount}", snap.payout_preview);
-      plot.appendChild(preview);
-
-      var actionsRow = document.createElement("div");
-      actionsRow.className = "farm-actions";
-      plot.appendChild(actionsRow);
-
-      if (snap.ready) {
-        status.textContent = "+" + snap.payout_preview + "💵";
-        preview.style.display = "none";
-        var harvestBtn = document.createElement("button");
-        harvestBtn.className = "farm-action-btn";
-        harvestBtn.textContent = state.ui.farm_harvest_btn;
-        harvestBtn.onclick = function () { farmAction("harvest", slot); };
-        actionsRow.appendChild(harvestBtn);
-      } else {
-        countdownTargets.push({ statusEl: status, secondsLeftAtLoad: snap.seconds_left, tickStart: Date.now() });
-        if(snap.fertilized){var fed=document.createElement('small');fed.textContent=courierWords('🌿 Ускорено','🌿 Boosted','🌿 Beschleunigt');actionsRow.appendChild(fed);}
-        else if(state.fertilizer&&state.fertilizer.owned){var feed=document.createElement('button');feed.className='farm-action-btn fertilizer-use';feed.textContent='🌿';feed.title=courierWords('Удобрить · −50% времени','Fertilize · −50% time','Düngen · −50% Zeit');feed.setAttribute('aria-label',feed.title);feed.onclick=function(){fertilizerAction('use',slot);};actionsRow.appendChild(feed);}
+      if (snap) {
+        plot.dataset.crop = snap.crop;
+        var plant = node('span', 'farm-plant' + (snap.ready ? ' ready' : ''));
+        setSprite(plant, snap.ready ? 'crop_' + snap.crop : snap.progress >= .33 ? 'crop_young' : 'crop_seedling', '');
+        scene.appendChild(plant);
+        var foreground = node('span', 'farm-rim');
+        setSprite(foreground, 'farm_bed_wet', '');
+        scene.appendChild(foreground);
+        if (snap.can_water) {
+          var badge = node('span', 'farm-thirsty-badge');
+          setSprite(badge, 'farm_drop', '');
+          scene.appendChild(badge);
+        }
       }
+      plot.appendChild(scene);
+      plot.appendChild(node('span', 'farm-plot-name', title));
+      var clock = node('span', 'farm-plot-clock', snap ? snap.ready ? courierWords('Можно собрать', 'Ready to harvest', 'Erntebereit') : '' : courierWords('Свободная грядка', 'Empty plot', 'Freies Beet'));
+      if (snap && !snap.ready) countdownTargets.push({statusEl: clock, secondsLeftAtLoad: snap.seconds_left, tickStart: Date.now(), compact: true});
+      plot.appendChild(clock);
+      plotsRow.appendChild(plot);
     });
 
-    // Докупка грядки сверх базовых -- по фидбэку: изначально 2, можно докупить до 5, каждая
-    // следующая дороже (см. FARM_SLOT_PRICES/farm_buy_slot).
+    var selected = state.farm[farmSelectedSlot];
+    var detail = node('dialog', 'farm-detail');
+    detail.setAttribute('aria-label', courierWords('Уход за грядкой', 'Plot care', 'Beetpflege'));
+    var closeDetail = action('×', function () { detail.close(); }, 'farm-detail-close');
+    closeDetail.setAttribute('aria-label', courierWords('Закрыть', 'Close', 'Schließen'));
+    detail.appendChild(closeDetail);
+    detail.onclose = function () { if (detail.isConnected) farmDetailOpen = false; };
+    if (selected) {
+      var selectedCrop = crops[selected.crop];
+      var selectedPayout = Math.round(selected.payout_preview * (state.multiplier || 1));
+      var heading = node('div', 'farm-detail-heading');
+      heading.appendChild(node('strong', '', selectedCrop ? selectedCrop.name : selected.crop));
+      var status = node('span', 'farm-status', selected.ready ? courierWords('Урожай готов', 'Ready to harvest', 'Erntebereit') : '');
+      if (!selected.ready) countdownTargets.push({statusEl: status, secondsLeftAtLoad: selected.seconds_left, tickStart: Date.now()});
+      heading.appendChild(status);
+      detail.appendChild(heading);
+      detail.appendChild(node('p', 'farm-preview', courierWords('Награда за урожай · ', 'Harvest reward · ', 'Ernteertrag · ') + selectedPayout));
+      var controls = node('div', 'farm-actions');
+      if (selected.ready) {
+        controls.appendChild(action(state.ui.farm_harvest_btn + ' · +' + selectedPayout, function () { farmAction('harvest', farmSelectedSlot); }));
+      } else {
+        var water = action(courierWords('Полить', 'Water', 'Gießen'), function () {
+          water.disabled = true;
+          waterFarmPlot(plotsRow.children[farmSelectedSlot], farmSelectedSlot);
+        });
+        water.disabled = !selected.can_water || !!farmInFlight[farmSelectedSlot];
+        if (!selected.can_water) water.textContent = courierWords('Полито', 'Watered', 'Gegossen');
+        controls.appendChild(water);
+        if (selected.fertilized) controls.appendChild(node('span', 'farm-boosted', courierWords('Рост ускорен', 'Growth boosted', 'Wachstum beschleunigt')));
+        else if (state.fertilizer && state.fertilizer.owned) {
+          controls.appendChild(action(courierWords('Удобрить · −50% времени', 'Fertilize · −50% time', 'Düngen · −50% Zeit'), function () { fertilizerAction('use', farmSelectedSlot); }, 'farm-action-btn fertilizer-use'));
+        }
+      }
+      detail.appendChild(controls);
+    } else {
+      detail.appendChild(node('strong', '', courierWords('Новая посадка', 'New planting', 'Neue Pflanzung')));
+      detail.appendChild(node('p', 'farm-preview', courierWords('Выбери семена. Время роста и награда видны до посадки.', 'Choose seeds. Growth time and rewards are shown before planting.', 'Wähle Samen. Wachstumszeit und Ertrag siehst du vor dem Pflanzen.')));
+      detail.appendChild(action(courierWords('Выбрать семена', 'Choose seeds', 'Samen wählen'), function () { farmDetailOpen = false; farmPickingSlot = farmSelectedSlot; renderFarm(); }));
+    }
+    if (farmError) {
+      var error = node('p', 'farm-error', farmError);
+      error.setAttribute('role', 'alert');
+      detail.appendChild(error);
+    }
+    panel.appendChild(detail);
+    if (farmDetailOpen) detail.showModal();
+    var tools = node('div', 'farm-tools');
+    panel.appendChild(tools);
     if (state.farm_slots < state.farm_slots_max) {
-      var buyPlot = document.createElement("div");
-      buyPlot.className = "farm-plot farm-plot-buy";
-      var buyBtn = document.createElement("button");
-      buyBtn.className = "farm-buy-slot-btn";
-      buyBtn.textContent = state.ui.farm_buy_slot_btn;
-      buyBtn.onclick = function () { farmAction("buy_slot", null); };
-      buyPlot.appendChild(buyBtn);
-      plotsRow.appendChild(buyPlot);
+      tools.appendChild(action(courierWords('Добавить грядку · ', 'Add plot · ', 'Beet hinzufügen · ') + state.farm_next_slot_price, function () { farmAction('buy_slot', null); }, 'farm-buy-slot-btn'));
+    }
+    fertilizerCard(panel);
+    var fertilizerDock = panel.querySelector('.fertilizer-dock');
+    if (fertilizerDock) tools.appendChild(fertilizerDock);
+    if (restoreFertilizer) panel.querySelector('.fertilizer-dock').open = true;
+    if (state.farm_market) {
+      var market = state.farm_market;
+      panel.appendChild(node('p', 'farm-demand', courierWords('Сегодня повышен спрос · ', 'In demand today · ', 'Heute gefragt · ') + market.name + ' · +50%'));
     }
 
     if (farmPickingSlot >= 0 && farmPickingSlot < state.farm.length && !state.farm[farmPickingSlot]) {
@@ -17772,7 +17793,7 @@ WORK_PAGE_HTML = r"""<!doctype html>
         var statsEl = document.createElement("span");
         statsEl.className = "farm-crop-stats";
         statsEl.textContent = state.ui.farm_crop_stats
-          .replace("{hours}", crop.grow_hours).replace("{base}", crop.base_payout).replace("{max}", crop.max_payout);
+          .replace("{hours}", crop.grow_hours).replace("{base}", Math.round(crop.base_payout * (state.multiplier || 1))).replace("{max}", Math.round(crop.max_payout * (state.multiplier || 1)));
         opt.appendChild(nameEl);
         opt.appendChild(statsEl);
         opt.onclick = function () {
@@ -17795,7 +17816,7 @@ WORK_PAGE_HTML = r"""<!doctype html>
           var elapsed = (now - t.tickStart) / 1000;
           var left = t.secondsLeftAtLoad - elapsed;
           if (left <= 0) { anyDone = true; return; }
-          t.statusEl.textContent = state.ui.farm_growing.replace("{time}", formatDuration(left));
+          t.statusEl.textContent = t.compact ? formatDuration(left) : courierWords('Осталось ', 'Remaining ', 'Noch ') + formatDuration(left);
         });
         if (anyDone) {
           stopFarmCountdown();
@@ -17982,8 +18003,6 @@ WORK_PAGE_HTML = r"""<!doctype html>
   document.addEventListener("visibilitychange", function () { if (document.hidden) pauseGames(); });
   window.__rdPause = pauseGames;
 
-
-  var originalRenderFarm=renderFarm;renderFarm=function(){originalRenderFarm();var f=document.getElementById('game-farm');if(state&&state.farm_market&&f){var banner=document.createElement('div');banner.className='farm-demand';banner.textContent=(state.farm_market.weather||'')+' · '+(state.farm_market.event||'Спрос дня')+': '+state.farm_market.name+' · урожай +50%. Завтра: '+(state.farm_market.next_name||'новый заказ')+'. Цена закрепляется при посадке.';f.prepend(banner);}};
   function switchGame(name) {
     if(!jobOpen(name)&&!canFinishJob(name))name=(state.rotation&&state.rotation.active[0])||"farm";
     activeGame = name;
@@ -20917,7 +20936,7 @@ async def sfx_js_handler(request):
     return web.Response(text=SFX_JS, content_type="application/javascript", headers={"Cache-Control": "public, max-age=3600"})
 
 
-SURFACE_TAG = '<link rel="stylesheet" href="/assets/surfaces.css?v=neon3">'
+SURFACE_TAG = '<link rel="stylesheet" href="/assets/surfaces.css?v=layout5"><script defer src="/assets/cloud_bubbles.js?v=1"></script>'
 
 def with_sfx(html):
     if SFX_TAG not in html:
