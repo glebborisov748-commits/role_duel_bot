@@ -16464,7 +16464,7 @@ WORK_PAGE_HTML = r"""<!doctype html>
   var hackerCodeIndex = 0;
   // Вторая фаза взлома после кода -- соединить провода по цвету (просили добавить помимо
   // комбинации цифр). Оплата теперь идёт один раз за весь взлом (код + провода), а не за код.
-  var HACKER_WIRE_COLORS = ["#e8383d", "#f6b93b", "#3dffb0", "#1e90ff", "#be2edd"];
+  var HACKER_WIRE_COLORS = ["#ff57a8", "#62e7df", "#b08aff", "#edba52", "#72bdf0"];
   var HACKER_WIRE_COUNT = 4;
   var hackerWires = []; // цвета в этом раунде
   var hackerWireRightOrder = []; // перемешанный порядок цветов справа
@@ -16481,7 +16481,7 @@ WORK_PAGE_HTML = r"""<!doctype html>
   function startHackerWires(){
     drawnWires={};hackerWireVariant='connect';wireUseShapes=hackerMode==='cut';wireObstacles=0;hackerWires=HACKER_WIRE_COLORS.slice(0,wireUseShapes?5:4);hackerWireRightOrder=shuffleArray(hackerWires.slice());hackerWireLinks={};hackerWireConnected=0;hackerWireDrag=null;wireSelected=0;wireTarget=Math.floor(Math.random()*hackerWires.length);wireDeadline=performance.now()+(hackerWireVariant==='cut'?22000:45000);
     document.getElementById('hacker-wires').classList.add('active');document.getElementById('hacker-keyboard').style.display='none';renderHackerWires();bindHackerWires();clearInterval(wireClock);
-    wireClock=setInterval(function(){if(activeGame!=='clicker'||(hackerMode!=='wires'&&hackerMode!=='cut')){clearInterval(wireClock);return;}var left=Math.ceil((wireDeadline-performance.now())/1000);document.getElementById('hacker-mode').textContent=(wireUseShapes?courierWords('Соедини одинаковые фигуры','Connect matching shapes','Gleiche Formen verbinden'):courierWords('Соедини провода одинакового цвета','Connect matching colors','Gleiche Farben verbinden'))+' · '+Math.max(0,left)+' сек.';if(left<=0){clearInterval(wireClock);fx('loss');startHacker();}},150);
+    wireClock=setInterval(function(){if(activeGame!=='clicker'||(hackerMode!=='wires'&&hackerMode!=='cut')){clearInterval(wireClock);return;}var left=Math.ceil((wireDeadline-performance.now())/1000);document.getElementById('hacker-mode').textContent=(wireUseShapes?courierWords('Соедини одинаковые фигуры','Connect matching shapes','Gleiche Formen verbinden'):courierWords('Соедини провода одинакового цвета','Connect matching colors','Gleiche Farben verbinden'))+' · '+hackerWireConnected+'/'+hackerWires.length+' · '+Math.max(0,left)+' сек.';if(left<=0){clearInterval(wireClock);fx('loss');startHacker();}},150);
   }
 
   function shuffleArray(arr) {
@@ -16501,8 +16501,9 @@ WORK_PAGE_HTML = r"""<!doctype html>
   function makeCable(color, a, b) {
     var path = document.createElementNS(SVG_NS, "path");
     path.setAttribute("stroke", color);path.classList.add("cable-live");
-    path.setAttribute("stroke-width", "7");
+    path.setAttribute("stroke-width", "9");
     path.setAttribute("stroke-linecap", "round");
+    path.setAttribute("stroke-linejoin", "round");
     path.setAttribute("fill", "none");
     setCable(path, a, b);
     document.getElementById("hacker-wires-svg").appendChild(path);
@@ -16517,12 +16518,12 @@ WORK_PAGE_HTML = r"""<!doctype html>
 
   function renderHackerWires(){
     var left=document.getElementById('hacker-wires-left'),right=document.getElementById('hacker-wires-right'),svg=document.getElementById('hacker-wires-svg');left.innerHTML='';right.innerHTML='';svg.innerHTML='';
-    hackerWires.forEach(function(color,i){var button=document.createElement('button');button.type='button';button.className='hacker-wire-end'+(hackerWireLinks[i]!==undefined?' connected':'');button.dataset.index=i;button.setAttribute('aria-label','Вход '+(i+1));button.style.setProperty('background',wireUseShapes?'#534760':color,'important');button.textContent=wireUseShapes?WIRE_SHAPES[i]:'';button.classList.toggle('tracing',i===wireSelected);left.appendChild(button);});
-    hackerWireRightOrder.forEach(function(color,i){var button=document.createElement('button');button.type='button';button.className='hacker-wire-socket';button.dataset.socket=i;button.setAttribute('aria-label','Контакт '+(i+1));button.style.setProperty('background',wireUseShapes?'#534760':color,'important');button.textContent=wireUseShapes?WIRE_SHAPES[hackerWires.indexOf(color)]:'';right.appendChild(button);});
+    hackerWires.forEach(function(color,i){var button=document.createElement('button');button.type='button';button.className='hacker-wire-end'+(hackerWireLinks[i]!==undefined?' connected':'');button.dataset.index=i;button.setAttribute('aria-label','Вход '+(i+1));button.style.setProperty('--wire-color',color);button.style.setProperty('background','linear-gradient(155deg,#ffffffb0,'+color+' 45%,#15101c)','important');button.textContent=WIRE_SHAPES[i];button.setAttribute('aria-pressed',i===wireSelected?'true':'false');button.classList.toggle('tracing',i===wireSelected);left.appendChild(button);});
+    hackerWireRightOrder.forEach(function(color,i){var button=document.createElement('button');button.type='button';button.className='hacker-wire-socket';button.dataset.socket=i;button.setAttribute('aria-label','Контакт '+(i+1));button.style.setProperty('--wire-color',color);button.style.setProperty('background','linear-gradient(155deg,#ffffff80,'+color+' 40%,#15101c)','important');button.textContent=WIRE_SHAPES[hackerWires.indexOf(color)];button.classList.toggle('connected',hackerWireLinks[hackerWires.indexOf(color)]!==undefined);right.appendChild(button);});
     var field=document.getElementById('hacker-wires');field.querySelectorAll('.wire-obstacle').forEach(function(n){n.remove();});for(var k=0;k<wireObstacles;k++){var blocker=document.createElement('button');blocker.type='button';blocker.className='wire-obstacle';blocker.textContent='⌁';blocker.style.top=(25+k*23)+'%';blocker.style.left=(38+(k%2)*15)+'%';blocker.setAttribute('aria-label','Убрать мешающий провод');blocker.onclick=function(e){e.stopPropagation();wireObstacles--;fx('wire');renderHackerWires();};field.appendChild(blocker);}
     requestAnimationFrame(function(){if(!left.isConnected)return;svg.innerHTML='';hackerWires.forEach(function(color,i){var j=hackerWireRightOrder.indexOf(color);if(hackerWireVariant==='connect'&&hackerWireLinks[i]===undefined)return;var a=wirePoint(left.children[i],'left'),b=wirePoint(right.children[j],'right'),w=b.x-a.x;var d='M'+a.x+','+a.y+' C'+(a.x+w*.28)+','+(a.y+(i%2?100:-90))+' '+(b.x-w*.32)+','+(b.y+(i%2?-90:100))+' '+b.x+','+b.y;
-      if(drawnWires[i])d=drawnWires[i];
-      [10,5].forEach(function(weight){var path=document.createElementNS(SVG_NS,'path');path.setAttribute('d',d);path.setAttribute('fill','none');path.setAttribute('stroke-width',weight);path.setAttribute('stroke-linecap','round');path.setAttribute('stroke',weight===10?'#17121c':hackerWireVariant==='connect'?color:'#ac96ba');svg.appendChild(path);});});});
+      if(drawnWires[i]){var bounds=field.getBoundingClientRect();d='M'+a.x+','+a.y+' '+drawnWires[i].map(function(point){return 'L'+point.x*bounds.width+','+point.y*bounds.height;}).join(' ')+' L'+b.x+','+b.y;}
+      [13,9,2].forEach(function(weight){var path=document.createElementNS(SVG_NS,'path');path.setAttribute('d',d);path.setAttribute('fill','none');path.setAttribute('stroke-width',weight);path.setAttribute('stroke-linecap','round');path.setAttribute('stroke-linejoin','round');path.setAttribute('stroke',weight===13?'#08060edc':weight===2?'#ffffff8c':color);svg.appendChild(path);});});});
   }
 
   function wireAttempt(j){
@@ -16537,12 +16538,14 @@ WORK_PAGE_HTML = r"""<!doctype html>
     wireSelected=hackerWires.findIndex(function(_,i){return hackerWireLinks[i]===undefined;});renderHackerWires();
   }
   function bindHackerWires(){if(hackerWiresBound)return;hackerWiresBound=true;var field=document.getElementById('hacker-wires'),lastDrag=0;
-    field.addEventListener('pointerdown',function(e){var inlet=e.target.closest('.hacker-wire-end');if(!inlet||hackerWireDrag||debuffState.clicker)return;var index=Number(inlet.dataset.index);if(hackerWireVariant==='cut'&&index!==wireTarget)return;if(hackerWireLinks[index]!==undefined)return;wireSelected=index;var start=wirePoint(inlet,'left');hackerWireDrag={index:index,start:start,points:['M'+start.x+','+start.y],line:makeCable('#dec2ee',start,start),pointer:e.pointerId};field.setPointerCapture(e.pointerId);e.preventDefault();});
-    field.addEventListener('pointermove',function(e){if(!hackerWireDrag||e.pointerId!==hackerWireDrag.pointer)return;var box=field.getBoundingClientRect();hackerWireDrag.points.push('L'+(e.clientX-box.left)+','+(e.clientY-box.top));hackerWireDrag.line.setAttribute('d',hackerWireDrag.points.join(' '));});
-    field.addEventListener('pointerup',function(e){if(!hackerWireDrag||e.pointerId!==hackerWireDrag.pointer)return;var out=document.elementFromPoint(e.clientX,e.clientY);out=out&&out.closest('.hacker-wire-socket');if(out&&hackerWireRightOrder[Number(out.dataset.socket)]===hackerWires[hackerWireDrag.index]){var end=wirePoint(out,'right');drawnWires[hackerWireDrag.index]=hackerWireDrag.points.join(' ')+' L'+end.x+','+end.y;}hackerWireDrag.line.remove();hackerWireDrag=null;lastDrag=performance.now();if(out)wireAttempt(Number(out.dataset.socket));});
+    field.addEventListener('pointerdown',function(e){var inlet=e.target.closest('.hacker-wire-end');if(!inlet||hackerWireDrag||debuffState.clicker)return;var index=Number(inlet.dataset.index);if(hackerWireVariant==='cut'&&index!==wireTarget)return;if(hackerWireLinks[index]!==undefined)return;wireSelected=index;var start=wirePoint(inlet,'left');hackerWireDrag={index:index,start:start,points:[],line:makeCable('#dec2ee',start,start),pointer:e.pointerId};field.setPointerCapture(e.pointerId);e.preventDefault();});
+    field.addEventListener('pointermove',function(e){if(!hackerWireDrag||e.pointerId!==hackerWireDrag.pointer)return;var box=field.getBoundingClientRect();hackerWireDrag.points.push({x:(e.clientX-box.left)/box.width,y:(e.clientY-box.top)/box.height});hackerWireDrag.line.setAttribute('d','M'+hackerWireDrag.start.x+','+hackerWireDrag.start.y+' '+hackerWireDrag.points.map(function(point){return 'L'+point.x*box.width+','+point.y*box.height;}).join(' '));});
+    field.addEventListener('pointerup',function(e){if(!hackerWireDrag||e.pointerId!==hackerWireDrag.pointer)return;var out=document.elementFromPoint(e.clientX,e.clientY);out=out&&out.closest('.hacker-wire-socket');if(out&&hackerWireRightOrder[Number(out.dataset.socket)]===hackerWires[hackerWireDrag.index]){drawnWires[hackerWireDrag.index]=hackerWireDrag.points;}hackerWireDrag.line.remove();hackerWireDrag=null;lastDrag=performance.now();if(out)wireAttempt(Number(out.dataset.socket));});
     field.addEventListener('pointercancel',function(){if(hackerWireDrag){hackerWireDrag.line.remove();hackerWireDrag=null;}});
     field.addEventListener('click',function(e){if(e.detail!==0||performance.now()-lastDrag<250)return;var inlet=e.target.closest('.hacker-wire-end'),out=e.target.closest('.hacker-wire-socket');if(inlet){wireSelected=Number(inlet.dataset.index);return;}if(out)wireAttempt(Number(out.dataset.socket));});
   }
+
+  if(window.ResizeObserver)new ResizeObserver(function(){if(!hackerWireDrag&&document.getElementById('hacker-wires').classList.contains('active'))renderHackerWires();}).observe(document.getElementById('hacker-wires'));
 
   function finishHackerCombo() {
     fx("win");
@@ -16576,7 +16579,7 @@ WORK_PAGE_HTML = r"""<!doctype html>
   var SPRITE_KEYS = [];
   var PERSON_KEYS = ["person_wave", "person_coffee", "person_arms", "person_point"];
   var SPRITES = {};
-  function setSprite(el,key,fallbackText){var aliases={catch_bomb:'bomb',catch_bighazard:'bomb',catch_bills:'bills',catch_coins:'coins',catch_magnet:'magnet',catch_slow:'slow',catch_double:'double',catch_shield:'shield',farm_bed_dry:'bed_dry',farm_bed_wet:'bed_wet',farm_drop:'drop',farm_can:'can',crop_seedling:'seedling',crop_young:'young',crop_pumpkin:'pumpkin',crop_carrot:'carrot',crop_wheat:'wheat',crop_tomato:'tomato',crop_corn:'corn',crop_melon:'melon',crop_strawberry:'strawberry',crop_chili:'chili',crop_pineapple:'pineapple',crop_mango:'mango',crop_v3_seedling:'farm_v3_seedling',crop_v3_young:'farm_v3_young',courier_parcel:'parcel'};var image=document.createElement('img');image.className='sprite';var special=state&&state.work_v2?{catch_basket:'work_basket_v2',catch_slow:'work_freeze_v2',catch_wide:'work_wide_v2'}[key]:null;image.src='/assets/'+(special||'work_'+(aliases[key]||'parcel'))+'.webp';image.alt='';image.draggable=false;el.textContent='';el.appendChild(image);}
+  function setSprite(el,key,fallbackText){if(key==='farm_bed_dry'||key==='farm_bed_wet'){el.textContent='';var sprite=document.createElement('span');sprite.className='neon-sprite neon-bed';sprite.setAttribute('aria-hidden','true');el.appendChild(sprite);return;}var aliases={catch_bomb:'bomb',catch_bighazard:'bomb',catch_bills:'bills',catch_coins:'coins',catch_magnet:'magnet',catch_slow:'slow',catch_double:'double',catch_shield:'shield',farm_bed_dry:'bed_dry',farm_bed_wet:'bed_wet',farm_drop:'drop',farm_can:'can',crop_seedling:'seedling',crop_young:'young',crop_pumpkin:'pumpkin',crop_carrot:'carrot',crop_wheat:'wheat',crop_tomato:'tomato',crop_corn:'corn',crop_melon:'melon',crop_strawberry:'strawberry',crop_chili:'chili',crop_pineapple:'pineapple',crop_mango:'mango',crop_v3_seedling:'farm_v3_seedling',crop_v3_young:'farm_v3_young',courier_parcel:'parcel'};var image=document.createElement('img');image.className='sprite';var special=state&&state.work_v2?{catch_basket:'work_basket_v2',catch_slow:'work_freeze_v2',catch_wide:'work_wide_v2'}[key]:null;image.src='/assets/'+(special||'work_'+(aliases[key]||'parcel'))+'.webp';image.alt='';image.draggable=false;el.textContent='';el.appendChild(image);}
   var spritesPending = SPRITE_KEYS.length;
   SPRITE_KEYS.forEach(function (k) {
     var img = new Image();
@@ -17574,11 +17577,11 @@ WORK_PAGE_HTML = r"""<!doctype html>
   }
   function fertilizerCard(panel){
     if(fertilizerClock)clearInterval(fertilizerClock);var stock=state.fertilizer;if(!stock)return;
-    var dock=document.createElement('details');dock.className='fertilizer-dock';var toggle=document.createElement('summary');toggle.setAttribute('aria-label','Удобрение');var icon=document.createElement('img');icon.src='/assets/work_fertilizer.webp';icon.alt='';toggle.appendChild(icon);dock.appendChild(toggle);panel.appendChild(dock);var card=document.createElement('dialog');card.className='fertilizer-card';
+    var dock=document.createElement('details');dock.className='fertilizer-dock';var toggle=document.createElement('summary');toggle.setAttribute('aria-label','Удобрение');var icon=document.createElement('span');icon.className='neon-sprite neon-fertilizer';icon.setAttribute('aria-hidden','true');toggle.appendChild(icon);dock.appendChild(toggle);panel.appendChild(dock);var card=document.createElement('dialog');card.className='fertilizer-card';
     card.setAttribute('aria-label',courierWords('Удобрение','Fertilizer','Dünger'));
     dock.ontoggle=function(){if(!dock.isConnected)return;if(dock.open&&!card.open)card.showModal();else if(!dock.open&&card.open)card.close();};
     var dismiss=document.createElement('button');dismiss.type='button';dismiss.className='fertilizer-close';dismiss.textContent='×';dismiss.setAttribute('aria-label',courierWords('Закрыть','Close','Schließen'));dismiss.onclick=function(){card.close();};card.onclose=function(){dock.open=false;};card.appendChild(dismiss);
-    var art=document.createElement('img');art.src='/assets/work_fertilizer.webp';art.alt='';card.appendChild(art);
+    var art=document.createElement('span');art.className='neon-sprite neon-fertilizer';art.setAttribute('aria-hidden','true');card.appendChild(art);
     var detail=document.createElement('div'),title=document.createElement('strong');title.textContent=courierWords('Удобрение · одна порция','Fertilizer · one charge','Dünger · eine Portion');detail.appendChild(title);
     var text=document.createElement('p');text.textContent=courierWords('Уменьшает оставшееся время роста одной грядки вдвое. Один раз на растение.','Halves remaining growth time on one plot. Once per plant.','Halbiert die restliche Wachstumszeit eines Beetes. Einmal je Pflanze.');detail.appendChild(text);
     var clock=document.createElement('div');clock.id='fertilizer-clock';detail.appendChild(clock);card.appendChild(detail);
@@ -17633,6 +17636,7 @@ WORK_PAGE_HTML = r"""<!doctype html>
     var canHint = document.createElement("div");
     canHint.id = "farm-can-hint";
     canHint.textContent = state.ui.farm_can_hint;
+    var title=document.createElement('h2');title.className='farm-heading';title.textContent=courierWords('Тихий сад','Quiet garden','Ruhiger Garten');panel.appendChild(title);
     panel.appendChild(canHint);
 
     var plotsRow = document.createElement("div");
@@ -17646,10 +17650,14 @@ WORK_PAGE_HTML = r"""<!doctype html>
       var plot = document.createElement("div");
       plot.className = "farm-plot";
       plot.dataset.slot = String(slot);
+      plot.tabIndex=0;
+      plot.setAttribute('aria-label',courierWords('Грядка ','Plot ','Beet ')+(slot+1));
       plotsRow.appendChild(plot);
 
       if (!snap) {
-        var empty = document.createElement("div");
+        plot.classList.add('empty-bed');
+        var vacant=document.createElement('div');vacant.className='farm-vacant';setSprite(vacant,'farm_bed_dry','');plot.appendChild(vacant);
+        var empty = document.createElement("button");empty.type='button';
         empty.className = "farm-plot-empty";
         empty.textContent = state.ui.farm_empty_hint;
         empty.onclick = function () {
@@ -17664,7 +17672,7 @@ WORK_PAGE_HTML = r"""<!doctype html>
         plot.classList.add("thirsty");
         var badge = document.createElement("div");
         badge.className = "farm-thirsty-badge";
-        badge.textContent = "💧";
+        var waterIcon=document.createElement('img');waterIcon.src='/assets/work_drop.webp';waterIcon.alt=courierWords('Нужен полив','Needs water','Wasser nötig');badge.appendChild(waterIcon);
         plot.appendChild(badge);
         plot.onclick = function (ev) {
           if (ev.target.closest("button")) return;
@@ -17690,6 +17698,7 @@ WORK_PAGE_HTML = r"""<!doctype html>
       setSprite(bed, snap.can_water ? "farm_bed_dry" : "farm_bed_wet", "");
       scene.appendChild(bed);
       plot.appendChild(scene);
+      plot.dataset.crop=snap.crop;
 
       var plant = document.createElement("div");
       plant.className = "farm-plant" + (snap.ready ? " ready" : "");
@@ -17756,7 +17765,10 @@ WORK_PAGE_HTML = r"""<!doctype html>
         opt.className = "farm-crop-option";
         var nameEl = document.createElement("span");
         nameEl.className = "farm-crop-name";
-        nameEl.textContent = crop.emoji + " " + crop.name;
+        var seedArt=document.createElement('span');seedArt.className='seed-art';seedArt.setAttribute('aria-hidden','true');
+        if(crop.key==='carrot')seedArt.className+=' neon-sprite neon-seeds';else setSprite(seedArt,'crop_'+crop.key,'');
+        opt.appendChild(seedArt);
+        nameEl.textContent = crop.name;
         var statsEl = document.createElement("span");
         statsEl.className = "farm-crop-stats";
         statsEl.textContent = state.ui.farm_crop_stats
@@ -20905,7 +20917,7 @@ async def sfx_js_handler(request):
     return web.Response(text=SFX_JS, content_type="application/javascript", headers={"Cache-Control": "public, max-age=3600"})
 
 
-SURFACE_TAG = '<link rel="stylesheet" href="/assets/surfaces.css">'
+SURFACE_TAG = '<link rel="stylesheet" href="/assets/surfaces.css?v=neon3">'
 
 def with_sfx(html):
     if SFX_TAG not in html:
@@ -22229,6 +22241,8 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
     can.draggable=false;can.ondragstart=function(e){e.preventDefault();};can.src='/assets/energy_can.webp';can.alt=tr('Энергетик','Energy drink','Energydrink');ring.setAttribute('aria-label',tr('Потянуть кольцо вверх','Pull ring upwards','Ring nach oben ziehen'));ring.disabled=true;
     ring.textContent='';ring.title=tr('Тяни кольцо и удерживай натяжение','Pull and keep tension','Ziehen und halten');
 
+    var marks=el('div','energy-marks');marks.setAttribute('role','progressbar');marks.setAttribute('aria-label',tr('Готовность банки','Can readiness','Dose bereit'));marks.setAttribute('aria-valuemin','0');marks.setAttribute('aria-valuemax','7');marks.setAttribute('aria-valuenow','0');for(var mark=0;mark<7;mark++)marks.appendChild(el('i'));layer.appendChild(marks);
+    var direct=el('button','energy-direct',tr('Открыть без жеста','Open without gesture','Ohne Geste öffnen'));direct.type='button';direct.onclick=function(){ring.disabled=false;openCan();};layer.appendChild(direct);
     var shakeCaption=el('div','energy-shake-caption',tr('Встряхни','Shake','Schütteln'));layer.appendChild(shakeCaption);hint.setAttribute('aria-live','polite');var guide=el('div','energy-guide'),gesture=el('img','energy-gesture'),trail=el('i','energy-guide-trail');gesture.src='/assets/coach_finger.webp';gesture.alt='';guide.appendChild(trail);guide.appendChild(gesture);layer.appendChild(guide);
     var guideLast=Date.now(),guideFrame=0,guideBeat=-1,hintAnimation=null,interacting=false,reduceMotion=window.matchMedia('(prefers-reduced-motion: reduce)').matches;hint.textContent=tr('Встряхни банку','Shake the can','Schüttle die Dose');
     function later(fn,ms){timers.push(setTimeout(fn,ms));}
@@ -22243,8 +22257,8 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
       guideFrame=requestAnimationFrame(coach);
     }
     guideFrame=requestAnimationFrame(coach);
-    function shake(){if(finished)return;activeGesture();if(charge>=7)return;var t=Date.now();if(t-lastShake<320)return;lastShake=t;charge++;shakeCaption.textContent=charge<7?tr('Встряхни','Shake','Schütteln')+' · '+charge+'/7':tr('Готово · потяни кольцо вверх','Ready · pull the tab up','Bereit · Lasche hochziehen');layer.classList.add('charged-once');layer.classList.toggle('fully-charged',charge>=7);
-      canWrap.animate([{transform:'translateX(0) rotate(0deg)'},{transform:'translateX(-9px) rotate(-5deg)',offset:.3},{transform:'translateX(8px) rotate(4deg)',offset:.65},{transform:'translateX(0) rotate(0deg)'}],{duration:480,easing:'ease-in-out'});
+    function shake(){if(finished)return;activeGesture();if(charge>=7)return;var t=Date.now();if(t-lastShake<320)return;lastShake=t;charge++;marks.setAttribute('aria-valuenow',String(charge));Array.from(marks.children).forEach(function(dot,index){dot.classList.toggle('filled',index<charge);});shakeCaption.textContent=charge<7?tr('Встряхни','Shake','Schütteln')+' · '+charge+'/7':tr('Готово · потяни кольцо вверх','Ready · pull the tab up','Bereit · Lasche hochziehen');layer.classList.add('charged-once');layer.classList.toggle('fully-charged',charge>=7);
+      if(!reduceMotion)canWrap.animate([{transform:'translateX(0) rotate(0deg)'},{transform:'translateX(-9px) rotate(-5deg)',offset:.3},{transform:'translateX(8px) rotate(4deg)',offset:.65},{transform:'translateX(0) rotate(0deg)'}],{duration:480,easing:'ease-in-out'});
       haptic('light');if(charge>=7){activeGesture();if(enable){enable.remove();enable=null;}ring.disabled=false;hint.textContent=tr('Потяни кольцо вверх до щелчка','Pull the ring upwards until it clicks','Zieh den Ring bis zum Klicken hoch');hint.classList.add('pull-hint');}
     }
     function motion(e){var v=e.acceleration||e.accelerationIncludingGravity;if(v&&Math.abs(v.x||0)+Math.abs(v.y||0)+Math.abs(v.z||0)>24)shake();}
@@ -22259,7 +22273,7 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
     }
     function release(){if(!pulling)return;pulling=false;ring.classList.remove('pulling');if(finished)return;held=0;pull=0;canWrap.style.setProperty('--strain',0);ring.style.setProperty('--pull-progress',0);activeGesture();hint.textContent=tr('Потяни кольцо вверх до щелчка','Pull the ring upwards until it clicks','Zieh den Ring bis zum Klicken hoch');}
     ring.onpointerup=release;ring.onpointercancel=function(){pull=0;release();};
-    function openCan(){if(ring.disabled||finished)return;finished=true;shakeCaption.hidden=true;ring.disabled=true;ring.style.display='none';close.disabled=true;if(enable)enable.remove();guide.remove();if(hintAnimation)hintAnimation.cancel();ring.classList.add('ring-open');canWrap.classList.add('can-opened');hint.textContent=tr('Пш-ш…','Psshh…','Psssch…');haptic('medium');
+    function openCan(){if(ring.disabled||finished)return;finished=true;direct.disabled=true;direct.hidden=true;marks.hidden=true;shakeCaption.hidden=true;ring.disabled=true;ring.style.display='none';close.disabled=true;if(enable)enable.remove();guide.remove();if(hintAnimation)hintAnimation.cancel();ring.classList.add('ring-open');canWrap.classList.add('can-opened');hint.textContent=tr('Пш-ш…','Psshh…','Psssch…');haptic('medium');
       if(sndOn()&&window.RDSFX){RDSFX.tone(2200,.055,'triangle',.055,0,1100);RDSFX.noise(.08,.07,3400,0,900,'bandpass');RDSFX.noise(1.1,.045,6200,.055,1700,'highpass');}
       var foam=el('div','energy-foam');for(var i=0;i<14;i++){var bubble=el('i');bubble.style.setProperty('--x',(Math.random()*100-50)+'px');bubble.style.setProperty('--y',(-20-Math.random()*65)+'px');bubble.style.setProperty('--size',(8+Math.random()*15)+'px');bubble.style.animationDelay=(Math.random()*.18)+'s';foam.appendChild(bubble);}canWrap.appendChild(foam);
       var before=state.stats.energy;

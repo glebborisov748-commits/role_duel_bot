@@ -76,3 +76,9 @@ Run `python scripts/export_dec3_art.py` with the preserved source images in the 
 Generated a 4×3 atlas `exec-2535ce64-d59d-4ed1-b2bc-6366be31ea70.png` containing an ordinary street, cafe, park, museum, rock-concert venue, Paris riverside, living room, restaurant, beach, forest, cinema and rooftop terrace. No characters, logos or written labels are depicted. `scripts/export_location_art.py` only crops/resizes equal atlas cells into `location_*.webp`; the original is preserved in `/workspace/generated_images`.
 
 The chat uses these generated illustrations as fictional location backgrounds, gently dimmed for readability. They do not represent a user's actual location or actual travel. Images are reused without a runtime image-provider request or photo-credit charge.
+
+## Neon material set, December 2026
+
+The black/pink/violet direction uses `neon_garden.webp` as an empty courtyard floor and `neon_workbench.webp` as a blank metal panel. Planters, crops, controls and cables remain separate interactive layers. `neon_objects.webp` is a transparent 2×3 object sheet with CSS windows for the planter, carrot seed packet and fertilizer. `meeting_cloud.webp` supplies a translucent irregular silhouette behind both participants' live text during meetings. These are pre-rendered 3D illustrations, with live DOM/SVG interaction.
+
+Source generations remain in the design workspace. The object sheet was generated for the approved neon concept, the garden and metal panel for the implementation, and the cloud for the follow-up request for airy wavy bubbles. Production exports use WebP quality 88 with alpha retained. The four assets total approximately 730 KiB. No prices or live message text are baked into these assets.
