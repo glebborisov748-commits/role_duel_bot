@@ -2,6 +2,7 @@ import staff_access
 import activity_pools
 import craft_jobs
 import romantic_scenes
+import ai_budget
 import journeys
 import chat_context
 import notification_pacing
@@ -1363,7 +1364,7 @@ WEBAPP_URL = os.getenv("WEBAPP_URL", "").rstrip("/")
 APP_MODE = bool(WEBAPP_URL)
 WEBAPP_PORT = int(os.getenv("WEBAPP_PORT") or os.getenv("PORT") or 8080)
 
-client = OpenAI(api_key=PROVOD_API_KEY, base_url="https://api.provod.ai/v1")
+client = OpenAI(api_key=PROVOD_API_KEY, base_url="https://api.provod.ai/v1", max_retries=0)
 bot = Bot(token=BOT_TOKEN)
 dp = Dispatcher()
 logging.basicConfig(level=logging.INFO)
@@ -1447,24 +1448,26 @@ def call_ai(explicit_model, cache_key, **kwargs):
         return response
     if not _language_glitch(text):
         return response
-    logging.warning("Ответ ИИ со смешением языков, повторяем запрос")
-    retry_kwargs = dict(kwargs)
-    retry_kwargs["temperature"] = max(0.5, (kwargs.get("temperature") or 0.9) - 0.25)
-    try:
-        retry = _call_ai_raw(explicit_model, cache_key, **retry_kwargs)
-        retry_text = retry.choices[0].message.content or ""
-        if retry_text.strip() and not _language_glitch(retry_text):
-            return retry
-        if retry_text.strip():
-            response, text = retry, retry_text
-    except Exception as e:
-        logging.warning(f"Повтор после смешения языков не удался: {e}")
-    if re.search('[а-яА-ЯёЁ]',text) and LATIN_PHRASE_RE.search(text):
+    # Optional paid language retries are disabled by default; local cleanup below is free.
+    if ai_budget.setting('AI_LANGUAGE_RETRIES', 0, 0, 1):
+        logging.warning("Ответ ИИ со смешением языков, повторяем запрос")
+        retry_kwargs = dict(kwargs)
+        retry_kwargs["temperature"] = max(0.5, (kwargs.get("temperature") or 0.9) - 0.25)
         try:
-            repaired=_call_ai_raw(explicit_model,cache_key,messages=[{'role':'system','content':'Исправь только случайные иностранные вставки в русском тексте: переведи их на русский. Сохрани смысл, стиль, формат и длину. Ничего не добавляй. Верни только исправленный текст.'},{'role':'user','content':text}],temperature=0.2,max_tokens=kwargs.get('max_tokens',750))
-            fixed=repaired.choices[0].message.content or ''
-            if fixed.strip() and not CJK_RE.search(fixed):text=fixed
-        except Exception as exc:logging.warning('Language repair: %s',type(exc).__name__)
+            retry = _call_ai_raw(explicit_model, cache_key, **retry_kwargs)
+            retry_text = retry.choices[0].message.content or ""
+            if retry_text.strip() and not _language_glitch(retry_text):
+                return retry
+            if retry_text.strip():
+                response, text = retry, retry_text
+        except Exception as e:
+            logging.warning(f"Повтор после смешения языков не удался: {e}")
+        if re.search('[а-яА-ЯёЁ]',text) and LATIN_PHRASE_RE.search(text):
+            try:
+                repaired=_call_ai_raw(explicit_model,cache_key,messages=[{'role':'system','content':'Исправь только случайные иностранные вставки в русском тексте: переведи их на русский. Сохрани смысл, стиль, формат и длину. Ничего не добавляй. Верни только исправленный текст.'},{'role':'user','content':text}],temperature=0.2,max_tokens=kwargs.get('max_tokens',750))
+                fixed=repaired.choices[0].message.content or ''
+                if fixed.strip() and not CJK_RE.search(fixed):text=fixed
+            except Exception as exc:logging.warning('Language repair: %s',type(exc).__name__)
     if re.search('[а-яА-ЯёЁ]',text):
         fixes={'actually':'на самом деле','literally':'буквально','honestly':'честно','anyway':'в любом случае','because':'потому что','whatever':'как угодно','sometimes':'иногда','really':'правда','maybe':'может быть','sorry':'извини','instead':'вместо этого'}
         text=re.sub(r'\b(?:'+ '|'.join(fixes)+r')\b',lambda m:fixes[m.group().lower()],text,flags=re.I)
@@ -1488,13 +1491,17 @@ def _language_glitch(text):
 def _call_ai_raw(explicit_model, cache_key, **kwargs):
     model = explicit_model or resolve_model(cache_key)
     kwargs.setdefault("timeout", AI_REQUEST_TIMEOUT)
-    try:
-        return client.chat.completions.create(model=model, **kwargs)
-    except Exception as e:
-        if isinstance(e, APITimeoutError):
-            logging.warning(f"Таймаут запроса к {model} ({AI_REQUEST_TIMEOUT}с), пробуем ещё раз")
-            return client.chat.completions.create(model=model, **kwargs)
-        raise
+    def request():
+        # A timed-out generation may already have been billed: never resubmit automatically.
+        response = client.chat.completions.create(model=model, **kwargs)
+        usage = getattr(response, 'usage', None)
+        if usage:
+            details = getattr(usage, 'prompt_tokens_details', None)
+            logging.info('AI usage model=%s input=%s output=%s provider_cached=%s', model,
+                         getattr(usage, 'prompt_tokens', None), getattr(usage, 'completion_tokens', None),
+                         getattr(details, 'cached_tokens', None))
+        return response
+    return ai_budget.UTILITY_CACHE.run(model, cache_key, kwargs, request)
 
 PRO_GIF_URL = "https://media1.giphy.com/media/v1.Y2lkPTc5MGI3NjExcGJ5aTRkejlwMGh4eWJ2Zzg0bTVlbWE2ZzFicHlsMXNibXp3dXdsayZlcD12MV9pbnRlcm5hbF9naWZfYnlfaWQmY3Q9Zw/GGSbxfzvec3PYZbFOM/giphy.gif"
 SUPER_PRO_GIF_URL = "https://media.giphy.com/media/DbHZXBo5WFPZX7QpXj/giphy.gif"
@@ -3712,17 +3719,17 @@ def build_prompt(user):
         f"Ты живёшь в {world_desc} "
         f"{style_desc} "
         f"{rules}"
-        f"Сейчас у вас {time_period} — {time_note}. "
-        f"{mood_rule} {energy_rule}{hunger_rule}{thirst_rule}{tipsy_rule}{illness_rule}"
         f"{gender_context} "
         f"Ты не признаёшься в любви с первого сообщения — у тебя есть характер и самоуважение. "
         f"Ты ценишь близость и доверие, которые не возникают за один вечер. "
         f"Ты всегда остаёшься вежливым и тактичным, но твёрдо стоишь на своих границах. "
         f"Ты НИКОГДА не говоришь, что ты ИИ или программа.\n"
-        f"Правила уровня сближения:\n{intimacy_rule}\n"
     )
 
     prompt += "\n" + get_language_rule(user)
+    prompt += (f"\nСейчас у вас {time_period} — {time_note}. "
+               f"{mood_rule} {energy_rule}{hunger_rule}{thirst_rule}{tipsy_rule}{illness_rule}"
+               f"\nПравила уровня сближения:\n{intimacy_rule}\n")
 
     prompt += build_consistency_rules(user)
     if user.get("scene", "phone") == "phone":
@@ -7920,9 +7927,9 @@ async def ai_chat_answer(user, *, replace_answer=None):
     system_prompt = build_prompt(user)
     response = await asyncio.to_thread(
         call_ai, AI_MODEL, "ai",
-        messages=[{"role": "system", "content": system_prompt}] + history,
+        messages=ai_budget.chat_messages(system_prompt, history),
         temperature=0.9,
-        max_tokens=750 if user.get("scene") == "live" else 550
+        max_tokens=ai_budget.reply_limit(user)
     )
     if pending and pending != user.get("app_pending"):
         return None, ""

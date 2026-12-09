@@ -18,6 +18,16 @@ async def main():
  app.call_ai(app.AI_MODEL,'ai',messages=[dict(role='user',content='Проверка',reaction='ignored')])
  assert app.client.chat.completions.create.call_args.kwargs['model']=='deepseek-v3.2'
  assert app.client.chat.completions.create.call_args.kwargs['messages']==[dict(role='user',content='Проверка')]
+ assert app.client.max_retries == 0
+ from httpx import Request
+ app.client.chat.completions.create=Mock(side_effect=app.APITimeoutError(request=Request('POST','https://example.test')))
+ try:app.call_ai(app.AI_MODEL,'ai',messages=[dict(role='user',content='Таймаут')])
+ except app.APITimeoutError:pass
+ else:raise AssertionError('Expected timeout')
+ assert app.client.chat.completions.create.call_count == 1
+ app.client.chat.completions.create=Mock(side_effect=lambda **kwargs:reply())
+ for _ in range(2):app.call_ai(app.AI_MODEL,'ai',messages=[dict(role='user',content='Кэш тест')],temperature=0)
+ assert app.client.chat.completions.create.call_count == 1
  entries=[SimpleNamespace(id='deepseek-v3.2',canonical_slug='deepseek/deepseek-v3.2',available=True),SimpleNamespace(id='test-scene',canonical_slug='test/scene',available=True)]+[SimpleNamespace(id=f'candidate-{i:02}',available=True) for i in range(12)]
  app.client.models.list=Mock(return_value=SimpleNamespace(data=entries))
  app.client.chat.completions.create.reset_mock()
@@ -53,10 +63,16 @@ async def main():
   if len(used)==1:
    app.apply_ai_model('ai','next-chat-model');return reply('Привет actually, я здесь')
   return reply()
+ os.environ['AI_LANGUAGE_RETRIES']='1'
  original=app._call_ai_raw;app._call_ai_raw=raw
  app.call_ai(app.AI_MODEL,'ai',messages=[dict(role='user',content='Проверка')])
  app._call_ai_raw=original
  assert used==['deepseek-v3.2','deepseek-v3.2'],used
+ os.environ.pop('AI_LANGUAGE_RETRIES',None)
+ used.clear();app._call_ai_raw=raw
+ app.call_ai(app.AI_MODEL,'ai',messages=[dict(role='user',content='Проверка')])
+ app._call_ai_raw=original
+ assert len(used)==1,used
  assert app.resolve_model('ai')=='next-chat-model'
  # Stale keyboards and unauthorized callbacks never alter persisted routes.
  before=copy.deepcopy(app.user_data)

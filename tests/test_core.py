@@ -23,7 +23,7 @@ TREE = ast.parse(SOURCE.read_text())
 
 def load_functions(names, namespace):
     names = set(names) | {'staff_settings','staff_can','work_pool_state','games_pool_state','sync_online_maintenance'}
-    for module in ('activity_pools','craft_jobs','staff_access','romantic_scenes'):
+    for module in ('activity_pools','craft_jobs','staff_access','romantic_scenes','ai_budget'):
         namespace.setdefault(module,__import__(module))
     namespace.setdefault('maintenance_mode',False)
     namespace.setdefault('user_data',{})
