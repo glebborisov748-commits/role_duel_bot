@@ -1,6 +1,7 @@
 import staff_access
 import activity_pools
 import craft_jobs
+import romantic_scenes
 import journeys
 import chat_context
 import notification_pacing
@@ -67,7 +68,7 @@ TEXTS = {
     "ru": {
         "main_menu": "📋 Главное меню",
         "open_app_btn": "📱 Открыть приложение",
-        "app_home": "✨ Твой персонаж ждёт тебя в приложении — там чат, игры, горячие сцены, магазин, колесо и работа.\n\nЖми «Открыть приложение» 👇",
+        "app_home": "✨ Твой персонаж ждёт тебя в приложении — там чат, игры, романтические сцены, магазин, колесо и работа.\n\nЖми «Открыть приложение» 👇",
         "app_new_message": "💬 Персонаж написал тебе — ответ ждёт в приложении",
         "app_redirect": "💬 Общение теперь в приложении — ответ персонажа уже пишется там 👇",
         "app_create_character": "✨ Почти готово! Создай своего персонажа в приложении — выбери мир, характер и как вы общаетесь 👇",
@@ -126,7 +127,7 @@ TEXTS = {
         "character_reset": "✅ Персонаж сброшен.",
         "help_title": "📖 Команды бота",
         "gift_note_sub": "🎁 Тебе подарок: {name} на 30 дней! Приятного общения 💞",
-        "gift_note_scenes": "🎁 Тебе подарок: +{n} горячих сцен (/hot) 🔥",
+        "gift_note_scenes": "🎁 Тебе подарок: +{n} романтических сцен (/hot) 🔥",
         "gift_note_energizers": "🎁 Тебе подарок: +{n}⚡ энергетиков!",
         "gift_note_bucks": "🎁 Тебе подарок: +{n}💵!",
         "gift_note_giveaway": "🎁 Спасибо за участие в розыгрыше! Держи +{n}💵 — трать в магазине 🛍",
@@ -134,7 +135,7 @@ TEXTS = {
             "/start — регистрация / открыть главное меню\n"
             "/language — сменить язык\n"
             "/support — связаться с поддержкой\n"
-            "/hot — горячая сцена с персонажем\n"
+            "/hot — романтическая сцена с персонажем\n"
             "/games — развлечения с персонажем\n"
             "/feed — покормить персонажа\n"
             "/work — пойти на работу за баксы для персонажа\n"
@@ -164,7 +165,7 @@ TEXTS = {
         "spin_title": "🎰 **Колесо фортуны**",
         "spin_hint": "Крути колесо каждый день и выбивай призы!",
         "webapp_spin_prizes_title": "🎁 Доступные призы:",
-        "spin_prizes": "🔥 **Что можно выиграть:**\n• 100–250 XP\n• 550–1200💵 баксов\n• 🎟 Доп. прокрут\n• 🍱 100 еды + 100 воды\n• 🔥 Горячие сцены\n• ⚡x5 буст заработка на 10 минут (редко)\n• 2–4⚡ энергетика (редко)\n• 💰 10 000💵 ДЖЕКПОТ, 🔥 PRO, ✨ SUPER PRO (крайне редко)\n🍀 Удача (24ч за ⭐, у ELITE всегда) повышает шансы на редкое",
+        "spin_prizes": "🔥 **Что можно выиграть:**\n• 100–250 XP\n• 550–1200💵 баксов\n• 🎟 Доп. прокрут\n• 🍱 100 еды + 100 воды\n• 🔥 Романтические сцены\n• ⚡x5 буст заработка на 10 минут (редко)\n• 2–4⚡ энергетика (редко)\n• 💰 10 000💵 ДЖЕКПОТ, 🔥 PRO, ✨ SUPER PRO (крайне редко)\n🍀 Удача (24ч за ⭐, у ELITE всегда) повышает шансы на редкое",
         "spin_choose": "Выбери вариант:",
         "spin_nothing": "😢 Ничего... В следующий раз повезёт!",        "referral": "👥 **Твоя реферальная ссылка:**\n`{link}`\n\n🎁 За каждого друга, который зарегистрируется по ссылке, — **+{inviter_bucks}💵, +{inviter_energizers}⚡ и {inviter_scenes} сцены** тебе, ему — **+{invitee_bucks}💵**!\n\n📊 Приглашено друзей: **{count}**\n💵 Заработано баксов: **{earned_bucks}**\n⚡ Заработано энергетиков: **{earned_energizers}**",
         "choose_lang_label": "🌍 Выбери язык:",
@@ -264,29 +265,29 @@ TEXTS = {
         "subscription_expired_style": "⚠️ Твоя подписка закончилась, выбери бесплатный стиль:",
         "quarrel": "💢 Ссора! Уровень близости снижен.",
         "generation_error": "⚠️ Ошибка генерации ответа: {error}",
-        "intim_buy_btn": "🔥 Купить горячую сцену ({price}⭐)",
-        "intim_menu_title": "🔥 **Горячая сцена**\n\nДоступно сцен: {n}\nВыбери, что будет происходить:",
+        "intim_buy_btn": "🔥 Купить романтическую сцену ({price}⭐)",
+        "intim_menu_title": "🔥 **Романтическая сцена**\n\nДоступно сцен: {n}\nВыбери, что будет происходить:",
         "intim_choose_location": "📍 Выбери место:",
         "intim_choose_dominant": "🎭 Кто проявляет инициативу?",
-        "intim_none": "🔥 У тебя нет доступных горячих сцен.\n\nКупи сцену в профиле или испытай удачу в Колесе фортуны.",
+        "intim_none": "🔥 У тебя нет доступных романтических сцен.\n\nКупи сцену в профиле или испытай удачу в Колесе фортуны.",
         "intim_generating": "🔥 Создаю сцену...",
         "intim_free_level": "🎁 Бесплатная сцена за 8 уровень близости!",
         "intim_free_sub": "🎁 Бесплатная сцена по подписке.",
-        "intim_left": "🔥 Осталось горячих сцен: {n}",
+        "intim_left": "🔥 Осталось романтических сцен: {n}",
         "intim_left_cta": "Чтобы создать новую сцену — жми /hot 😉",
         "intim_scene_footer": "🎬 Сцена: {scene}\n📍 Место: {place}",
         "intim_continue_btn": "🔁 Продолжить эту сцену",
         "intim_need_character": "Сначала создай персонажа через /start",
-        "invoice_intim_title": "Горячая сцена",
-        "invoice_intim_desc": "Одна горячая сцена с твоим персонажем.",
-        "invoice_intim_label": "Горячая сцена",
-        "payment_intim_success": "✅ Горячая сцена куплена! Открой её командой /hot",
-        "spin_win_intim": "🔥 **+{value} горячей сцены**",
+        "invoice_intim_title": "Романтическая сцена",
+        "invoice_intim_desc": "Одна романтическая сцена с твоим персонажем.",
+        "invoice_intim_label": "Романтическая сцена",
+        "payment_intim_success": "✅ Романтическая сцена куплена! Открой её командой /hot",
+        "spin_win_intim": "🔥 **+{value} романтической сцены**",
         "need_character_alert": "Сначала создай персонажа!",
         "already_subscribed_alert": "❌ У вас уже есть подписка.",
         "pro_only_alert": "❌ Только для PRO.",
         "subs_title": "👑 Подписки Role Duel",
-        "subs_body": "🔥 PRO (220⭐/мес)\n👉 База для тех, кто только начинает — очень сбалансированный набор.\n• 8 характеров: в том числе Игривый, Юморной, Энергичный\n• Память: 40 сообщений\n• Бонус XP: x1.8\n• Энергия и сытость персонажа тратятся медленнее (-15%)\n• +2⚡ энергетика каждый день\n• 💼 Заработок на работе x1.5\n• 🎰 2 бесплатные прокрутки колеса в день\n\n✨ SUPER PRO ✨ (500⭐/мес)\n👉 Для тех, кто хочет побольше разных фишек и возможностей.\n• 11 характеров: в том числе Разговорный с матом, Агрессивный и Циничный\n• Смена стиля без потери истории (/switch_style)\n• Память: 60 сообщений\n• Бонус XP: x2.5\n• 🎭 Создание своего уникального персонажа!\n• Энергия и сытость персонажа тратятся ещё медленнее (-25%)\n• +3⚡ энергетика каждый день\n• 💼 Заработок на работе x2\n• 🎰 3 бесплатные прокрутки колеса в день\n• 🔕 Можно отключить уведомления бота\n• 🔥 Игра на раздевание 18+ в 🎮 Играх\n\n💎 ELITE 💎 (1000⭐/мес)\n👉 Для тех, кто ООЧЕНЬ много общается.\n• Всё из SUPER PRO и 12 характеров, включая Интеллектуальный\n• Память: 80 сообщений\n• Бонус XP: x3.5\n• Энергия и сытость тратятся минимально (-40%)\n• +4⚡ энергетика каждый день\n• 💼 Заработок на работе x2.8\n• 🎰 5 бесплатных прокруток колеса в день\n• 🔥 5 бесплатных горячих сцен в день\n• 🎁 Раз в неделю — бесплатное мгновенное пробуждение персонажа без энергетика\n\n⬆️ Апгрейд до SUPER PRO (350⭐) — повысьте PRO до SUPER PRO на оставшийся срок.\n\n🎁 При первой покупке любой подписки — бонус: 300💵 баксов, 3⚡ энергетика и 1 горячая сцена!\n\n⚠️ Подписки НЕ продлеваются автоматически.",
+        "subs_body": "🔥 PRO (220⭐/мес)\n👉 База для тех, кто только начинает — очень сбалансированный набор.\n• 8 характеров: в том числе Игривый, Юморной, Энергичный\n• Память: 40 сообщений\n• Бонус XP: x1.8\n• Энергия и сытость персонажа тратятся медленнее (-15%)\n• +2⚡ энергетика каждый день\n• 💼 Заработок на работе x1.5\n• 🎰 2 бесплатные прокрутки колеса в день\n\n✨ SUPER PRO ✨ (500⭐/мес)\n👉 Для тех, кто хочет побольше разных фишек и возможностей.\n• 11 характеров: в том числе Разговорный с матом, Агрессивный и Циничный\n• Смена стиля без потери истории (/switch_style)\n• Память: 60 сообщений\n• Бонус XP: x2.5\n• 🎭 Создание своего уникального персонажа!\n• Энергия и сытость персонажа тратятся ещё медленнее (-25%)\n• +3⚡ энергетика каждый день\n• 💼 Заработок на работе x2\n• 🎰 3 бесплатные прокрутки колеса в день\n• 🔕 Можно отключить уведомления бота\n• 🔥 Игра на раздевание 18+ в 🎮 Играх\n\n💎 ELITE 💎 (1000⭐/мес)\n👉 Для тех, кто ООЧЕНЬ много общается.\n• Всё из SUPER PRO и 12 характеров, включая Интеллектуальный\n• Память: 80 сообщений\n• Бонус XP: x3.5\n• Энергия и сытость тратятся минимально (-40%)\n• +4⚡ энергетика каждый день\n• 💼 Заработок на работе x2.8\n• 🎰 5 бесплатных прокруток колеса в день\n• 🔥 5 бесплатных романтических сцен в день\n• 🎁 Раз в неделю — бесплатное мгновенное пробуждение персонажа без энергетика\n\n⬆️ Апгрейд до SUPER PRO (350⭐) — повысьте PRO до SUPER PRO на оставшийся срок.\n\n🎁 При первой покупке любой подписки — бонус: 300💵 баксов, 3⚡ энергетика и 1 романтическая сцена!\n\n⚠️ Подписки НЕ продлеваются автоматически.",
         "subs_btn_pro": "🔥 PRO — {price} ⭐/мес · ≈{day}⭐ в день",
         "subs_btn_super": "✨ SUPER PRO ✨ — {price} ⭐/мес · ≈{day}⭐ в день",
         "subs_btn_elite": "💎 ELITE 💎 — {price} ⭐/мес · ≈{day}⭐ в день",
@@ -331,13 +332,13 @@ TEXTS = {
         "shop_category_medicine": "💊 Лекарства",
         "illness_status_line": "{emoji} Болеет: {name} — лекарство есть в 🛍 Магазине",
         "illness_escalate_timer": "⏳ Без лечения через {hours}ч станет хуже: {next}",
-        "illness_push_cold": "🤒 Персонаж заболел: {emoji} {name}. Лекарство — в 🛍 Магазине. Пока он болеет, сообщения выматывают сильнее, а игры, подарки, свидания и горячие сцены недоступны. Лечится курсом: {doses} приёма лекарства с перерывом {gap}ч. Без лечения через {hours}ч станет бронхитом.",
-        "illness_push_bronchitis": "😷 Стало хуже: {emoji} {name}. Нужно сильное лекарство из 🛍 Магазина — курс из {doses} приёмов с перерывом {gap}ч. Сообщения выматывают ещё сильнее, игры, подарки, свидания и горячие сцены недоступны.",
+        "illness_push_cold": "🤒 Персонаж заболел: {emoji} {name}. Лекарство — в 🛍 Магазине. Пока он болеет, сообщения выматывают сильнее, а игры, подарки, свидания и романтические сцены недоступны. Лечится курсом: {doses} приёма лекарства с перерывом {gap}ч. Без лечения через {hours}ч станет бронхитом.",
+        "illness_push_bronchitis": "😷 Стало хуже: {emoji} {name}. Нужно сильное лекарство из 🛍 Магазина — курс из {doses} приёмов с перерывом {gap}ч. Сообщения выматывают ещё сильнее, игры, подарки, свидания и романтические сцены недоступны.",
         "tipsy_status_light": "🥂 Слегка навеселе — чувствуется лёгкое опьянение.",
         "tipsy_status_full": "🍾 Хорошенько выпил(а) — реально пьян(а), это чувствуется во всём.",
         "intim_blocked_illness": "🤒 Персонаж слишком плохо себя чувствует для этого сейчас — сначала вылечи его в 🛍 Магазине.",
         "not_sick_alert": "😊 Персонаж сейчас не болеет — лекарство ни к чему.",
-        "illness_push_new": "🤧 Персонаж заболел: {emoji} {name}. Лечение: {need} из 🛍 Магазина. Пока болеет, игры, подарки, свидания и горячие сцены недоступны.",
+        "illness_push_new": "🤧 Персонаж заболел: {emoji} {name}. Лечение: {need} из 🛍 Магазина. Пока болеет, игры, подарки, свидания и романтические сцены недоступны.",
         "illness_push_worse": "{emoji} Стало хуже: {name}. Теперь лечение: {need} (между приёмами {gap}ч). Сообщения выматывают сильнее.",
         "illness_push_next": "Без лечения через {hours}ч — {next}.",
         "wrong_medicine_alert": "❌ Это лекарство не от этой болезни — нужно другое.",
@@ -392,7 +393,7 @@ TEXTS = {
         "invoice_defib_desc": "Полностью воскрешает персонажа: история общения и уровень близости сохраняются.",
         "invoice_defib_label": "Дефибриллятор",
         "work_btn": "💼 Работа",
-        "hot_btn": "🔥 Горячие сцены",
+        "hot_btn": "🔥 Романтические сцены",
         "work_title": "💼 **Работа**\n\nЗарабатывай баксы по-настоящему: тапай в мини-играх — деньги сразу на счету, без ожидания. Плюс ферма — посади, поливай, жди урожай.",
         "work_webapp_required": "💼 Работа сейчас доступна только в полной версии приложения — попробуй попозже.",
         "work_minigame_title": "💼 Работа",
@@ -483,7 +484,7 @@ TEXTS = {
     "en": {
         "main_menu": "📋 Main menu",
         "open_app_btn": "📱 Open the app",
-        "app_home": "✨ Your companion is waiting for you in the app — chat, games, hot scenes, shop, wheel and work are all there.\n\nTap «Open the app» 👇",
+        "app_home": "✨ Your companion is waiting for you in the app — chat, games, romantic scenes, shop, wheel and work are all there.\n\nTap «Open the app» 👇",
         "app_new_message": "💬 Your companion wrote to you — the reply is waiting in the app",
         "app_redirect": "💬 Chatting now happens in the app — your companion is already replying there 👇",
         "app_create_character": "✨ Almost done! Create your companion in the app — pick a world, a personality and how you talk 👇",
@@ -542,7 +543,7 @@ TEXTS = {
         "character_reset": "✅ Character reset.",
         "help_title": "📖 Bot commands",
         "gift_note_sub": "🎁 A gift for you: {name} for 30 days! Enjoy 💞",
-        "gift_note_scenes": "🎁 A gift for you: +{n} hot scenes (/hot) 🔥",
+        "gift_note_scenes": "🎁 A gift for you: +{n} romantic scenes (/hot) 🔥",
         "gift_note_energizers": "🎁 A gift for you: +{n}⚡ energizers!",
         "gift_note_bucks": "🎁 A gift for you: +{n}💵!",
         "gift_note_giveaway": "🎁 Thanks for joining the giveaway! Here are +{n}💵 to spend in the shop 🛍",
@@ -550,7 +551,7 @@ TEXTS = {
             "/start — sign up / open the main menu\n"
             "/language — change language\n"
             "/support — contact support\n"
-            "/hot — a hot scene with your character\n"
+            "/hot — a romantic scene with your character\n"
             "/games — fun and games with your character\n"
             "/feed — feed your character\n"
             "/work — go to work for bucks for your character\n"
@@ -580,7 +581,7 @@ TEXTS = {
         "spin_title": "🎰 **Spin wheel**",
         "spin_hint": "Spin the wheel every day and win prizes!",
         "webapp_spin_prizes_title": "🎁 Available prizes:",
-        "spin_prizes": "🔥 **What you can win:**\n• 100–250 XP\n• 550–1200💵 bucks\n• 🎟 Extra spin\n• 🍱 100 food + 100 water\n• 🔥 Hot scenes\n• ⚡x5 earnings boost for 10 minutes (rare)\n• 2–4⚡ energizers (rare)\n• 💰 10,000💵 JACKPOT, 🔥 PRO, ✨ SUPER PRO (extremely rare)\n🍀 Luck (24h for ⭐, always on for ELITE) boosts the odds of rare prizes",
+        "spin_prizes": "🔥 **What you can win:**\n• 100–250 XP\n• 550–1200💵 bucks\n• 🎟 Extra spin\n• 🍱 100 food + 100 water\n• 🔥 Romantic scenes\n• ⚡x5 earnings boost for 10 minutes (rare)\n• 2–4⚡ energizers (rare)\n• 💰 10,000💵 JACKPOT, 🔥 PRO, ✨ SUPER PRO (extremely rare)\n🍀 Luck (24h for ⭐, always on for ELITE) boosts the odds of rare prizes",
         "spin_choose": "Choose an option:",
         "spin_nothing": "😢 Nothing... Better luck next time!",        "referral": "👥 **Your referral link:**\n`{link}`\n\n🎁 For every friend who signs up with your link — **+{inviter_bucks}💵, +{inviter_energizers}⚡ and {inviter_scenes} scenes** for you, and **+{invitee_bucks}💵** for them!\n\n📊 Friends invited: **{count}**\n💵 Bucks earned: **{earned_bucks}**\n⚡ Energizers earned: **{earned_energizers}**",
         "choose_lang_label": "🌍 Choose language:",
@@ -680,29 +681,29 @@ TEXTS = {
         "subscription_expired_style": "⚠️ Your subscription has ended, pick a free style:",
         "quarrel": "💢 A quarrel! Your closeness level dropped.",
         "generation_error": "⚠️ Failed to generate a reply: {error}",
-        "intim_buy_btn": "🔥 Buy a hot scene ({price}⭐)",
-        "intim_menu_title": "🔥 **Hot scene**\n\nScenes available: {n}\nChoose what happens:",
+        "intim_buy_btn": "🔥 Buy a romantic scene ({price}⭐)",
+        "intim_menu_title": "🔥 **Romantic scene**\n\nScenes available: {n}\nChoose what happens:",
         "intim_choose_location": "📍 Choose a place:",
         "intim_choose_dominant": "🎭 Who takes the lead?",
-        "intim_none": "🔥 You have no hot scenes left.\n\nBuy one in your profile or try your luck on the spin wheel.",
+        "intim_none": "🔥 You have no romantic scenes left.\n\nBuy one in your profile or try your luck on the spin wheel.",
         "intim_generating": "🔥 Creating the scene...",
         "intim_free_level": "🎁 A free scene for reaching closeness level 8!",
         "intim_free_sub": "🎁 A free scene from your subscription.",
-        "intim_left": "🔥 Hot scenes left: {n}",
+        "intim_left": "🔥 Romantic scenes left: {n}",
         "intim_left_cta": "To create a new scene — tap /hot 😉",
         "intim_scene_footer": "🎬 Scene: {scene}\n📍 Place: {place}",
         "intim_continue_btn": "🔁 Continue this scene",
         "intim_need_character": "Create your character first via /start",
-        "invoice_intim_title": "Hot scene",
-        "invoice_intim_desc": "One hot scene with your character.",
-        "invoice_intim_label": "Hot scene",
-        "payment_intim_success": "✅ Hot scene purchased! Open it with /hot",
-        "spin_win_intim": "🔥 **+{value} hot scene(s)**",
+        "invoice_intim_title": "Romantic scene",
+        "invoice_intim_desc": "One romantic scene with your character.",
+        "invoice_intim_label": "Romantic scene",
+        "payment_intim_success": "✅ Romantic scene purchased! Open it with /hot",
+        "spin_win_intim": "🔥 **+{value} romantic scene(s)**",
         "need_character_alert": "Create your character first!",
         "already_subscribed_alert": "❌ You already have a subscription.",
         "pro_only_alert": "❌ PRO only.",
         "subs_title": "👑 Role Duel Subscriptions",
-        "subs_body": "🔥 PRO (220⭐ per month)\n👉 The balanced starting point for those just getting to know their companion.\n• 8 personalities, including Playful, Funny and Energetic\n• Memory: 40 messages\n• XP bonus: x1.8\n• Your companion's energy and satiety drain slower (-15%)\n• +2⚡ energizers every day\n• 💼 1.5x earnings from work\n• 🎰 2 free spins a day\n\n✨ SUPER PRO ✨ (500⭐ per month)\n👉 For those who want a lot more features and options.\n• 11 personalities, including Casual with swearing, Aggressive and Cynical\n• Switch styles without losing history (/switch_style)\n• Memory: 60 messages\n• XP bonus: x2.5\n• 🎭 Create your own unique character!\n• Energy and satiety drain even slower (-25%)\n• +3⚡ energizers every day\n• 💼 2x earnings from work\n• 🎰 3 free spins a day\n• 🔕 Mute the bot's notifications\n• 🔥 Strip game 18+ in 🎮 Games\n\n💎 ELITE 💎 (1000⭐ per month)\n👉 For those who chat A LOT.\n• Everything in SUPER PRO and 12 personalities, including Intellectual\n• Memory: 80 messages\n• XP bonus: x3.5\n• Energy and satiety drain to a minimum (-40%)\n• +4⚡ energizers every day\n• 💼 2.8x earnings from work\n• 🎰 5 free spins a day\n• 🔥 5 free hot scenes a day\n• 🎁 Once a week — a free instant wake-up, no energizer needed\n\n⬆️ Upgrade to SUPER PRO (350⭐) — upgrade PRO to SUPER PRO for the remaining time.\n\n🎁 Get a bonus on your first subscription purchase: 300💵 bucks, 3⚡ energizers and 1 hot scene!\n\n⚠️ Subscriptions do NOT renew automatically.",
+        "subs_body": "🔥 PRO (220⭐ per month)\n👉 The balanced starting point for those just getting to know their companion.\n• 8 personalities, including Playful, Funny and Energetic\n• Memory: 40 messages\n• XP bonus: x1.8\n• Your companion's energy and satiety drain slower (-15%)\n• +2⚡ energizers every day\n• 💼 1.5x earnings from work\n• 🎰 2 free spins a day\n\n✨ SUPER PRO ✨ (500⭐ per month)\n👉 For those who want a lot more features and options.\n• 11 personalities, including Casual with swearing, Aggressive and Cynical\n• Switch styles without losing history (/switch_style)\n• Memory: 60 messages\n• XP bonus: x2.5\n• 🎭 Create your own unique character!\n• Energy and satiety drain even slower (-25%)\n• +3⚡ energizers every day\n• 💼 2x earnings from work\n• 🎰 3 free spins a day\n• 🔕 Mute the bot's notifications\n• 🔥 Strip game 18+ in 🎮 Games\n\n💎 ELITE 💎 (1000⭐ per month)\n👉 For those who chat A LOT.\n• Everything in SUPER PRO and 12 personalities, including Intellectual\n• Memory: 80 messages\n• XP bonus: x3.5\n• Energy and satiety drain to a minimum (-40%)\n• +4⚡ energizers every day\n• 💼 2.8x earnings from work\n• 🎰 5 free spins a day\n• 🔥 5 free romantic scenes a day\n• 🎁 Once a week — a free instant wake-up, no energizer needed\n\n⬆️ Upgrade to SUPER PRO (350⭐) — upgrade PRO to SUPER PRO for the remaining time.\n\n🎁 Get a bonus on your first subscription purchase: 300💵 bucks, 3⚡ energizers and 1 romantic scene!\n\n⚠️ Subscriptions do NOT renew automatically.",
         "subs_btn_pro": "🔥 PRO — {price} ⭐/month · ≈{day}⭐ a day",
         "subs_btn_super": "✨ SUPER PRO ✨ — {price} ⭐/month · ≈{day}⭐ a day",
         "subs_btn_elite": "💎 ELITE 💎 — {price} ⭐/month · ≈{day}⭐ a day",
@@ -747,13 +748,13 @@ TEXTS = {
         "shop_category_medicine": "💊 Medicine",
         "illness_status_line": "{emoji} Sick: {name} — medicine is in the 🛍 Shop",
         "illness_escalate_timer": "⏳ Untreated, in {hours}h it gets worse: {next}",
-        "illness_push_cold": "🤒 Your companion got sick: {emoji} {name}. Medicine is in the 🛍 Shop. While sick, messages drain more energy and games, gifts, dates and hot scenes are unavailable. It's treated as a course: {doses} doses, {gap}h apart. Untreated, it turns into bronchitis in {hours}h.",
-        "illness_push_bronchitis": "😷 It got worse: {emoji} {name}. You need strong medicine from the 🛍 Shop — a course of {doses} doses, {gap}h apart. Messages drain even more; games, gifts, dates and hot scenes are unavailable.",
+        "illness_push_cold": "🤒 Your companion got sick: {emoji} {name}. Medicine is in the 🛍 Shop. While sick, messages drain more energy and games, gifts, dates and romantic scenes are unavailable. It's treated as a course: {doses} doses, {gap}h apart. Untreated, it turns into bronchitis in {hours}h.",
+        "illness_push_bronchitis": "😷 It got worse: {emoji} {name}. You need strong medicine from the 🛍 Shop — a course of {doses} doses, {gap}h apart. Messages drain even more; games, gifts, dates and romantic scenes are unavailable.",
         "tipsy_status_light": "🥂 A little tipsy — feeling it slightly.",
         "tipsy_status_full": "🍾 Properly drunk — it shows in everything right now.",
         "intim_blocked_illness": "🤒 Your companion feels too unwell for that right now — cure them in the 🛍 Shop first.",
         "not_sick_alert": "😊 Your companion isn't sick right now — no need for medicine.",
-        "illness_push_new": "🤧 Your companion got sick: {emoji} {name}. Treatment: {need} from the 🛍 Shop. While sick, games, gifts, dates and hot scenes are unavailable.",
+        "illness_push_new": "🤧 Your companion got sick: {emoji} {name}. Treatment: {need} from the 🛍 Shop. While sick, games, gifts, dates and romantic scenes are unavailable.",
         "illness_push_worse": "{emoji} It got worse: {name}. Treatment now: {need} ({gap}h between doses). Messages drain more energy.",
         "illness_push_next": "Untreated, in {hours}h — {next}.",
         "wrong_medicine_alert": "❌ This medicine doesn't treat this illness — you need a different one.",
@@ -808,7 +809,7 @@ TEXTS = {
         "invoice_defib_desc": "Fully revives your companion: chat history and closeness level are preserved.",
         "invoice_defib_label": "Defibrillator",
         "work_btn": "💼 Work",
-        "hot_btn": "🔥 Hot scenes",
+        "hot_btn": "🔥 Romantic scenes",
         "work_title": "💼 **Work**\n\nEarn bucks for real: tap in the mini-games — money lands instantly, no waiting. Plus a farm — plant it, water it, wait for the harvest.",
         "work_webapp_required": "💼 Work is only available in the full app version right now — try again later.",
         "work_minigame_title": "💼 Work",
@@ -899,7 +900,7 @@ TEXTS = {
     "de": {
         "main_menu": "📋 Hauptmenü",
         "open_app_btn": "📱 App öffnen",
-        "app_home": "✨ Dein Begleiter wartet in der App auf dich — Chat, Spiele, heiße Szenen, Shop, Glücksrad und Arbeit.\n\nTippe auf «App öffnen» 👇",
+        "app_home": "✨ Dein Begleiter wartet in der App auf dich — Chat, Spiele, romantische Szenen, Shop, Glücksrad und Arbeit.\n\nTippe auf «App öffnen» 👇",
         "app_new_message": "💬 Dein Begleiter hat dir geschrieben — die Antwort wartet in der App",
         "app_redirect": "💬 Gechattet wird jetzt in der App — dein Begleiter antwortet dort schon 👇",
         "app_create_character": "✨ Fast fertig! Erstelle deinen Begleiter in der App — wähle Welt, Charakter und wie ihr schreibt 👇",
@@ -958,7 +959,7 @@ TEXTS = {
         "character_reset": "✅ Charakter zurückgesetzt.",
         "help_title": "📖 Bot-Befehle",
         "gift_note_sub": "🎁 Ein Geschenk für dich: {name} für 30 Tage! Viel Spaß 💞",
-        "gift_note_scenes": "🎁 Ein Geschenk für dich: +{n} heiße Szenen (/hot) 🔥",
+        "gift_note_scenes": "🎁 Ein Geschenk für dich: +{n} romantische Szenen (/hot) 🔥",
         "gift_note_energizers": "🎁 Ein Geschenk für dich: +{n}⚡ Energydrinks!",
         "gift_note_bucks": "🎁 Ein Geschenk für dich: +{n}💵!",
         "gift_note_giveaway": "🎁 Danke fürs Mitmachen beim Gewinnspiel! Hier sind +{n}💵 für den Shop 🛍",
@@ -966,7 +967,7 @@ TEXTS = {
             "/start — registrieren / Hauptmenü öffnen\n"
             "/language — Sprache ändern\n"
             "/support — Support kontaktieren\n"
-            "/hot — heiße Szene mit deinem Charakter\n"
+            "/hot — romantische Szene mit deinem Charakter\n"
             "/games — Spiele mit deinem Charakter\n"
             "/feed — deinen Charakter füttern\n"
             "/work — für Bucks für deinen Charakter arbeiten gehen\n"
@@ -996,7 +997,7 @@ TEXTS = {
         "spin_title": "🎰 **Glücksrad**",
         "spin_hint": "Dreh jeden Tag am Rad und gewinne Preise!",
         "webapp_spin_prizes_title": "🎁 Verfügbare Preise:",
-        "spin_prizes": "🔥 **Das kannst du gewinnen:**\n• 100–250 XP\n• 550–1200💵 Bucks\n• 🎟 Extra-Dreh\n• 🍱 100 Essen + 100 Wasser\n• 🔥 Heiße Szenen\n• ⚡x5 Verdienst-Boost für 10 Minuten (selten)\n• 2–4⚡ Energydrinks (selten)\n• 💰 10.000💵 JACKPOT, 🔥 PRO, ✨ SUPER PRO (extrem selten)\n🍀 Glück (24 Std. für ⭐, bei ELITE immer) erhöht die Chancen auf Seltenes",
+        "spin_prizes": "🔥 **Das kannst du gewinnen:**\n• 100–250 XP\n• 550–1200💵 Bucks\n• 🎟 Extra-Dreh\n• 🍱 100 Essen + 100 Wasser\n• 🔥 Romantische Szenen\n• ⚡x5 Verdienst-Boost für 10 Minuten (selten)\n• 2–4⚡ Energydrinks (selten)\n• 💰 10.000💵 JACKPOT, 🔥 PRO, ✨ SUPER PRO (extrem selten)\n🍀 Glück (24 Std. für ⭐, bei ELITE immer) erhöht die Chancen auf Seltenes",
         "spin_choose": "Wähle eine Option:",
         "spin_nothing": "😢 Nichts... Beim nächsten Mal klappt es!",        "referral": "👥 **Dein Einladungslink:**\n`{link}`\n\n🎁 Für jeden Freund, der sich über deinen Link anmeldet: **+{inviter_bucks}💵, +{inviter_energizers}⚡ und {inviter_scenes} Szenen** für dich und **+{invitee_bucks}💵** für ihn!\n\n📊 Eingeladene Freunde: **{count}**\n💵 Verdiente Bucks: **{earned_bucks}**\n⚡ Verdiente Energydrinks: **{earned_energizers}**",
         "choose_lang_label": "🌍 Sprache wählen:",
@@ -1096,29 +1097,29 @@ TEXTS = {
         "subscription_expired_style": "⚠️ Dein Abo ist abgelaufen, wähle einen kostenlosen Stil:",
         "quarrel": "💢 Streit! Dein Nähe-Level ist gesunken.",
         "generation_error": "⚠️ Antwort konnte nicht erzeugt werden: {error}",
-        "intim_buy_btn": "🔥 Heiße Szene kaufen ({price}⭐)",
-        "intim_menu_title": "🔥 **Heiße Szene**\n\nVerfügbare Szenen: {n}\nWähle, was passiert:",
+        "intim_buy_btn": "🔥 Romantische Szene kaufen ({price}⭐)",
+        "intim_menu_title": "🔥 **Romantische Szene**\n\nVerfügbare Szenen: {n}\nWähle, was passiert:",
         "intim_choose_location": "📍 Wähle einen Ort:",
         "intim_choose_dominant": "🎭 Wer übernimmt die Führung?",
-        "intim_none": "🔥 Du hast keine heißen Szenen mehr.\n\nKaufe eine im Profil oder versuche dein Glück am Glücksrad.",
+        "intim_none": "🔥 Du hast keine romantischen Szenen mehr.\n\nKaufe eine im Profil oder versuche dein Glück am Glücksrad.",
         "intim_generating": "🔥 Die Szene entsteht...",
         "intim_free_level": "🎁 Eine Gratis-Szene für Nähe-Level 8!",
         "intim_free_sub": "🎁 Eine Gratis-Szene aus deinem Abo.",
-        "intim_left": "🔥 Verbleibende heiße Szenen: {n}",
+        "intim_left": "🔥 Verbleibende romantische Szenen: {n}",
         "intim_left_cta": "Um eine neue Szene zu erstellen — tippe /hot 😉",
         "intim_scene_footer": "🎬 Szene: {scene}\n📍 Ort: {place}",
         "intim_continue_btn": "🔁 Diese Szene fortsetzen",
         "intim_need_character": "Erstelle zuerst deinen Charakter über /start",
-        "invoice_intim_title": "Heiße Szene",
-        "invoice_intim_desc": "Eine heiße Szene mit deinem Charakter.",
-        "invoice_intim_label": "Heiße Szene",
-        "payment_intim_success": "✅ Heiße Szene gekauft! Öffne sie mit /hot",
-        "spin_win_intim": "🔥 **+{value} heiße Szene(n)**",
+        "invoice_intim_title": "Romantische Szene",
+        "invoice_intim_desc": "Eine romantische Szene mit deinem Charakter.",
+        "invoice_intim_label": "Romantische Szene",
+        "payment_intim_success": "✅ Romantische Szene gekauft! Öffne sie mit /hot",
+        "spin_win_intim": "🔥 **+{value} romantische Szene(n)**",
         "need_character_alert": "Erstelle zuerst deinen Charakter!",
         "already_subscribed_alert": "❌ Du hast bereits ein Abo.",
         "pro_only_alert": "❌ Nur für PRO.",
         "subs_title": "👑 Role Duel Abos",
-        "subs_body": "🔥 PRO (220⭐ pro Monat)\n👉 Der ausgewogene Einstieg für alle, die ihren Begleiter gerade erst kennenlernen.\n• 8 Charaktere, darunter Verspielt, Humorvoll und Energiegeladen\n• Gedächtnis: 40 Nachrichten\n• XP-Bonus: x1.8\n• Energie und Sättigung deines Begleiters sinken langsamer (-15%)\n• +2⚡ Energydrinks jeden Tag\n• 💼 1.5x Verdienst bei der Arbeit\n• 🎰 2 Gratisdrehungen pro Tag\n\n✨ SUPER PRO ✨ (500⭐ pro Monat)\n👉 Für alle, die viele zusätzliche Features und Möglichkeiten wollen.\n• 11 Charaktere, darunter Locker mit Flüchen, Aggressiv und Zynisch\n• Stilwechsel ohne Verlust des Verlaufs (/switch_style)\n• Gedächtnis: 60 Nachrichten\n• XP-Bonus: x2.5\n• 🎭 Eigenen Charakter erstellen!\n• Energie und Sättigung sinken noch langsamer (-25%)\n• +3⚡ Energydrinks jeden Tag\n• 💼 2x Verdienst bei der Arbeit\n• 🎰 3 Gratisdrehungen pro Tag\n• 🔕 Benachrichtigungen des Bots stummschalten\n• 🔥 Strip-Spiel 18+ in 🎮 Spiele\n\n💎 ELITE 💎 (1000⭐ pro Monat)\n👉 Für alle, die SEHR viel chatten.\n• Alles aus SUPER PRO und 12 Charaktere, darunter Intellektuell\n• Gedächtnis: 80 Nachrichten\n• XP-Bonus: x3.5\n• Energie und Sättigung sinken auf ein Minimum (-40%)\n• +4⚡ Energydrinks jeden Tag\n• 💼 2.8x Verdienst bei der Arbeit\n• 🎰 5 Gratisdrehungen pro Tag\n• 🔥 5 kostenlose heiße Szenen pro Tag\n• 🎁 Einmal pro Woche — kostenloses sofortiges Aufwecken, kein Energydrink nötig\n\n⬆️ Upgrade auf SUPER PRO (350⭐) — hebt PRO für die Restlaufzeit auf SUPER PRO an.\n\n🎁 Bei der ersten Abo-Buchung gibt's einen Bonus: 300💵 Bucks, 3⚡ Energydrinks und 1 heiße Szene!\n\n⚠️ Abos verlängern sich NICHT automatisch.",
+        "subs_body": "🔥 PRO (220⭐ pro Monat)\n👉 Der ausgewogene Einstieg für alle, die ihren Begleiter gerade erst kennenlernen.\n• 8 Charaktere, darunter Verspielt, Humorvoll und Energiegeladen\n• Gedächtnis: 40 Nachrichten\n• XP-Bonus: x1.8\n• Energie und Sättigung deines Begleiters sinken langsamer (-15%)\n• +2⚡ Energydrinks jeden Tag\n• 💼 1.5x Verdienst bei der Arbeit\n• 🎰 2 Gratisdrehungen pro Tag\n\n✨ SUPER PRO ✨ (500⭐ pro Monat)\n👉 Für alle, die viele zusätzliche Features und Möglichkeiten wollen.\n• 11 Charaktere, darunter Locker mit Flüchen, Aggressiv und Zynisch\n• Stilwechsel ohne Verlust des Verlaufs (/switch_style)\n• Gedächtnis: 60 Nachrichten\n• XP-Bonus: x2.5\n• 🎭 Eigenen Charakter erstellen!\n• Energie und Sättigung sinken noch langsamer (-25%)\n• +3⚡ Energydrinks jeden Tag\n• 💼 2x Verdienst bei der Arbeit\n• 🎰 3 Gratisdrehungen pro Tag\n• 🔕 Benachrichtigungen des Bots stummschalten\n• 🔥 Strip-Spiel 18+ in 🎮 Spiele\n\n💎 ELITE 💎 (1000⭐ pro Monat)\n👉 Für alle, die SEHR viel chatten.\n• Alles aus SUPER PRO und 12 Charaktere, darunter Intellektuell\n• Gedächtnis: 80 Nachrichten\n• XP-Bonus: x3.5\n• Energie und Sättigung sinken auf ein Minimum (-40%)\n• +4⚡ Energydrinks jeden Tag\n• 💼 2.8x Verdienst bei der Arbeit\n• 🎰 5 Gratisdrehungen pro Tag\n• 🔥 5 kostenlose romantische Szenen pro Tag\n• 🎁 Einmal pro Woche — kostenloses sofortiges Aufwecken, kein Energydrink nötig\n\n⬆️ Upgrade auf SUPER PRO (350⭐) — hebt PRO für die Restlaufzeit auf SUPER PRO an.\n\n🎁 Bei der ersten Abo-Buchung gibt's einen Bonus: 300💵 Bucks, 3⚡ Energydrinks und 1 romantische Szene!\n\n⚠️ Abos verlängern sich NICHT automatisch.",
         "subs_btn_pro": "🔥 PRO — {price} ⭐/Monat · ≈{day}⭐ am Tag",
         "subs_btn_super": "✨ SUPER PRO ✨ — {price} ⭐/Monat · ≈{day}⭐ am Tag",
         "subs_btn_elite": "💎 ELITE 💎 — {price} ⭐/Monat · ≈{day}⭐ am Tag",
@@ -1163,13 +1164,13 @@ TEXTS = {
         "shop_category_medicine": "💊 Medikamente",
         "illness_status_line": "{emoji} Krank: {name} — Medikamente gibt es im 🛍 Shop",
         "illness_escalate_timer": "⏳ Unbehandelt wird es in {hours}Std. schlimmer: {next}",
-        "illness_push_cold": "🤒 Dein Begleiter ist krank: {emoji} {name}. Medikamente gibt es im 🛍 Shop. Solange er krank ist, kosten Nachrichten mehr Energie und Spiele, Geschenke, Dates und heiße Szenen sind gesperrt. Behandlung als Kur: {doses} Dosen im Abstand von {gap}Std. Unbehandelt wird es in {hours}Std. zu Bronchitis.",
-        "illness_push_bronchitis": "😷 Es wurde schlimmer: {emoji} {name}. Du brauchst starkes Medikament aus dem 🛍 Shop — eine Kur aus {doses} Dosen im Abstand von {gap}Std. Nachrichten kosten noch mehr Energie; Spiele, Geschenke, Dates und heiße Szenen sind gesperrt.",
+        "illness_push_cold": "🤒 Dein Begleiter ist krank: {emoji} {name}. Medikamente gibt es im 🛍 Shop. Solange er krank ist, kosten Nachrichten mehr Energie und Spiele, Geschenke, Dates und romantische Szenen sind gesperrt. Behandlung als Kur: {doses} Dosen im Abstand von {gap}Std. Unbehandelt wird es in {hours}Std. zu Bronchitis.",
+        "illness_push_bronchitis": "😷 Es wurde schlimmer: {emoji} {name}. Du brauchst starkes Medikament aus dem 🛍 Shop — eine Kur aus {doses} Dosen im Abstand von {gap}Std. Nachrichten kosten noch mehr Energie; Spiele, Geschenke, Dates und romantische Szenen sind gesperrt.",
         "tipsy_status_light": "🥂 Leicht angeheitert — man merkt es ein bisschen.",
         "tipsy_status_full": "🍾 Ordentlich betrunken — das merkt man gerade an allem.",
         "intim_blocked_illness": "🤒 Dein Begleiter fühlt sich dafür gerade zu schlecht — heile ihn/sie zuerst im 🛍 Shop.",
         "not_sick_alert": "😊 Dein Begleiter ist gerade nicht krank — kein Medikament nötig.",
-        "illness_push_new": "🤧 Dein Begleiter ist krank: {emoji} {name}. Behandlung: {need} aus dem 🛍 Shop. Solange er krank ist, sind Spiele, Geschenke, Dates und heiße Szenen gesperrt.",
+        "illness_push_new": "🤧 Dein Begleiter ist krank: {emoji} {name}. Behandlung: {need} aus dem 🛍 Shop. Solange er krank ist, sind Spiele, Geschenke, Dates und romantische Szenen gesperrt.",
         "illness_push_worse": "{emoji} Es wurde schlimmer: {name}. Behandlung jetzt: {need} ({gap}Std. zwischen den Dosen).",
         "illness_push_next": "Unbehandelt in {hours}Std. — {next}.",
         "wrong_medicine_alert": "❌ Dieses Medikament hilft nicht gegen diese Krankheit — du brauchst ein anderes.",
@@ -1224,7 +1225,7 @@ TEXTS = {
         "invoice_defib_desc": "Belebt deinen Begleiter vollständig wieder: Chatverlauf und Nähe-Level bleiben erhalten.",
         "invoice_defib_label": "Defibrillator",
         "work_btn": "💼 Arbeit",
-        "hot_btn": "🔥 Heiße Szenen",
+        "hot_btn": "🔥 Romantische Szenen",
         "work_title": "💼 **Arbeit**\n\nVerdien echte Bucks: Tippe in den Minispielen — das Geld landet sofort, ohne Warten. Plus eine Farm — pflanzen, gießen, auf die Ernte warten.",
         "work_webapp_required": "💼 Arbeit ist gerade nur in der vollständigen App-Version verfügbar — versuch's später noch mal.",
         "work_minigame_title": "💼 Arbeit",
@@ -1315,6 +1316,8 @@ TEXTS = {
 }
 
 SUPPORTED_LANGS = ("ru", "en", "de")
+for _romance_lang in SUPPORTED_LANGS:
+    TEXTS[_romance_lang].update(romantic_scenes.BOT_TEXTS[_romance_lang])
 
 
 def get_text(user, key, **kwargs):
@@ -2045,104 +2048,17 @@ REACTION_KEYWORDS = {
 # ============================================================
 #  ИНТИМ-СЦЕНЫ (18+, отдельная покупаемая механика)
 # ============================================================
-INTIM_ARC_LENGTH = 5  # сцен в одной "дуге" до развязки -- по фидбэку сцены не должны выдавать
-# всё сразу: первые разогревают и обрываются на пике, не доходя до разрядки, и только
-# финальная (5-я по счёту) доводит до кульминации -- после чего дуга начинается заново. Считаются
-# только НОВЫЕ сцены (user["intim_arc_progress"], см. generate_intim_scene) — "продолжить" эту же
-# сцену переиспользует её же позицию в дуге, не продвигая дальше середину истории за один заход.
-
-INTIM_SCENES = {
-    "bed": {"emoji": "\U0001f6cf", "ru": "В постели", "en": "In bed", "de": "Im Bett"},
-    "kiss": {"emoji": "\U0001f48b", "ru": "Страстный поцелуй", "en": "Passionate kiss", "de": "Leidenschaftlicher Kuss"},
-    "bdsm": {"emoji": "\u26d3", "ru": "БДСМ (лёгкое доминирование)", "en": "BDSM (light domination)", "de": "BDSM (leichte Dominanz)"},
-    "oral": {"emoji": "\U0001f445", "ru": "Оральные ласки", "en": "Oral", "de": "Oral"},
-    "undress": {"emoji": "\U0001f457", "ru": "Раздевание", "en": "Undressing", "de": "Entkleiden"},
-    "wall": {"emoji": "\U0001f9f1", "ru": "У стены", "en": "Against the wall", "de": "An der Wand"},
-    "shower": {"emoji": "\U0001f6bf", "ru": "В душе", "en": "In the shower", "de": "Unter der Dusche"},
-    "massage": {"emoji": "\U0001f486", "ru": "Массаж", "en": "Massage", "de": "Massage"},
-    "roleplay": {"emoji": "\U0001f3ad", "ru": "Ролевая игра", "en": "Roleplay", "de": "Rollenspiel"},
-    "striptease": {"emoji": "\U0001f483", "ru": "Стриптиз", "en": "Striptease", "de": "Striptease"},
-    "morning": {"emoji": "☀️", "ru": "Утренняя нежность", "en": "Morning tenderness", "de": "Zärtlicher Morgen"},
-    "quickie": {"emoji": "⚡", "ru": "Быстро и страстно", "en": "Quick and passionate", "de": "Schnell und leidenschaftlich"},
-    "random": {"emoji": "\U0001f3b2", "ru": "Случайный", "en": "Random", "de": "Zufällig"},
-}
-
-INTIM_LOCATIONS = {
-    "any": {"emoji": "\U0001f3b2", "ru": "Не важно", "en": "Any place", "de": "Egal"},
-    "home": {"emoji": "\U0001f3e0", "ru": "Дома", "en": "At home", "de": "Zu Hause"},
-    "car": {"emoji": "\U0001f697", "ru": "В машине", "en": "In a car", "de": "Im Auto"},
-    "beach": {"emoji": "\U0001f3d6", "ru": "На пляже", "en": "On the beach", "de": "Am Strand"},
-    "elevator": {"emoji": "\U0001f3e8", "ru": "В лифте", "en": "In an elevator", "de": "Im Aufzug",
-                 "tension": ("Периодически шёпотом напоминай, что лифт может остановиться и кто-то "
-                             "войдёт — «тише, вдруг кто-то зайдёт», «слышишь, он останавливается?» — "
-                             "это только добавляет напряжения, не останавливая сцену.")},
-    "forest": {"emoji": "\U0001f332", "ru": "В лесу", "en": "In the forest", "de": "Im Wald"},
-    "entryway": {"emoji": "\U0001f6aa", "ru": "В подъезде", "en": "In the stairwell", "de": "Im Treppenhaus",
-                 "tension": ("Периодически шёпотом напоминай, что соседи могут услышать или кто-то "
-                             "войдёт в подъезд — «тише, а то услышат», «подожди, кажется, дверь "
-                             "хлопнула» — это только добавляет напряжения, не останавливая сцену.")},
-    "fitting_room": {"emoji": "\U0001f6cd", "ru": "В примерочной ТЦ", "en": "In a mall fitting room", "de": "In der Umkleidekabine",
-                      "tension": ("Периодически шёпотом напоминай, что за тонкой шторкой ходят люди и "
-                                  "продавец может постучать — «тише, там кто-то рядом», «я не выдержу, "
-                                  "если нас услышат» — это только добавляет напряжения, не останавливая "
-                                  "сцену.")},
-    "office": {"emoji": "\U0001f3e2", "ru": "В офисе после работы", "en": "At the office after hours", "de": "Im Büro nach Feierabend",
-               "tension": ("Периодически шёпотом напоминай, что в здании ещё могут быть люди или "
-                           "охрана — «подожди, кажется, кто-то в коридоре», «тише, нас могут "
-                           "услышать» — это только добавляет напряжения, не останавливая сцену.")},
-}
-
-# Где сцена физически возможна — СПИСОК РАЗРЕШЁННЫХ мест (раньше был список запрещённых, и в нём
-# вечно чего-то не хватало: массаж в лесу, кровать в подъезде). Сцены, которых тут нет (kiss,
-# oral, quickie), подходят куда угодно. "any" ("не важно") всегда доступно и превращается в
-# случайное подходящее конкретное место ещё до генерации (см. generate_intim_scene), так что
-# сцена всегда идёт в реальном, названном месте.
-INTIM_SCENE_LOCATIONS = {
-    "bed": {"home"},
-    "shower": {"home"},
-    "morning": {"home"},
-    "massage": {"home", "beach"},
-    "bdsm": {"home", "office"},
-    "striptease": {"home", "office"},
-    "roleplay": {"home", "office", "fitting_room", "car"},
-    "wall": {"home", "elevator", "entryway", "fitting_room", "office"},
-    "undress": {"home", "car", "beach", "forest", "fitting_room", "office"},
-}
+# Compatibility names retain purchased credits and old callback routing.
+# Only reviewed, non-explicit romantic stories are selectable.
+INTIM_ARC_LENGTH = romantic_scenes.PARTS
+INTIM_SCENES = romantic_scenes.SCENES
+INTIM_LOCATIONS = romantic_scenes.LOCATIONS
+INTIM_DOMINANTS = romantic_scenes.INITIATORS
+INTIM_SCENE_LOCATIONS = romantic_scenes.SCENE_LOCATIONS
 
 
 def intim_compatible_locations(scene_type):
-    """Список ключей INTIM_LOCATIONS, подходящих под scene_type (включая 'any')."""
-    allowed = INTIM_SCENE_LOCATIONS.get(scene_type)
-    return [key for key in INTIM_LOCATIONS if key == "any" or allowed is None or key in allowed]
-
-# Кто ведёт сцену — это про темп, инициативу и то, ЧЬИ действия описываются как активные, а не про
-# модель согласия: ADULT_CONTENT_RULE (обоюдное согласие, без принуждения) действует одинаково при
-# любом выборе. dominant="user" должен реально читаться как действия собеседника над персонажем, а
-# не просто как "персонаж более отзывчив" — иначе выбор ничего не меняет в самом тексте сцены.
-INTIM_DOMINANTS = {
-    "any": {"emoji": "\U0001f3ad", "ru": "Не важно", "en": "Any", "de": "Egal",
-            "prompt": ("Инициативу в сцене можешь проявлять сама, по ситуации — то беря её в свои "
-                       "руки, то уступая собеседнику.")},
-    # ru/en/de-подписи НАРОЧНО в третьем/втором лице ("персонаж"/"ты"), а не "я"/"собеседник" —
-    # старые подписи были написаны от лица персонажа ("я" = персонаж, "собеседник" = игрок), но
-    # пользователь читает кнопку меню как обращённую К НЕМУ и естественно понимает "я" как себя,
-    # а "собеседник" как персонажа — то есть ровно наоборот. Отсюда были жалобы "выбрал одно,
-    # получил противоположное", хотя генерация сцены каждый раз честно следовала выбранному
-    # dominant — путаница была только в подписи кнопки, не в промпте ниже.
-    "character": {"emoji": "\U0001f525", "ru": "Инициативу проявляет персонаж", "en": "The character leads", "de": "Der Charakter führt",
-                  "prompt": ("В этой сцене инициативу и темп задаёшь ТЫ: именно твой персонаж действует "
-                             "первым — тянет, толкает, направляет, раздевает, командует. Пиши действия "
-                             "как свои собственные шаги («*Толкаю тебя к стене...*», «*Провожу губами "
-                             "по...*»). Собеседник — тот, на кого направлена инициатива: он в основном "
-                             "реагирует, подчиняется, отвечает на твои действия.")},
-    "user": {"emoji": "\U0001f60c", "ru": "Инициативу проявляешь ты", "en": "You take the lead", "de": "Du führst",
-              "prompt": ("В этой сцене инициативу задаёт СОБЕСЕДНИК: именно он действует первым — "
-                         "хватает, прижимает, раздевает, направляет тебя. Описывай его действия как "
-                         "совершающиеся над тобой и вокруг тебя, обращаясь к нему на «ты» («*Ты "
-                         "притягиваешь меня к себе...*», «*Твои руки скользят по...*»), а сама ты в "
-                         "основном откликаешься: выдыхаешь, стонешь, говоришь о том, что чувствуешь от "
-                         "его действий, но не описываешь свои активные действия первой.")},
-}
+    return romantic_scenes.locations(scene_type)
 
 # Сколько бесплатных сцен в день даёт подписка (обновляются вместе с дневным лимитом сообщений).
 FREE_INTIM_SCENES = {"pro": 1, "super_pro": 3, "elite": 5}
@@ -4860,8 +4776,8 @@ SPIN_PRIZES = [
     {"name": "100 XP", "name_en": "100 XP", "name_de": "100 XP", "value": 100, "type": "xp", "weight": 5, "wheel_label": "100 XP", "fx": "spark", "fx_power": 1},
     {"name": "150 XP", "name_en": "150 XP", "name_de": "150 XP", "value": 150, "type": "xp", "weight": 3, "wheel_label": "150 XP", "fx": "spark", "fx_power": 1},
     {"name": "250 XP", "name_en": "250 XP", "name_de": "250 XP", "value": 250, "type": "xp", "weight": 1.5, "wheel_label": "250 XP", "fx": "spark", "fx_power": 2},
-    {"name": "🔥 1 горячая сцена", "name_en": "🔥 1 hot scene", "name_de": "🔥 1 heiße Szene", "value": 1, "type": "intim_scenes", "weight": 3, "wheel_label": "🔥", "fx": "hearts", "fx_power": 1},
-    {"name": "🔥🔥 2 горячие сцены", "name_en": "🔥🔥 2 hot scenes", "name_de": "🔥🔥 2 heiße Szenen", "value": 2, "type": "intim_scenes", "weight": 1.5, "wheel_label": "🔥🔥", "fx": "hearts", "fx_power": 2},
+    {"name": "🔥 1 романтическая сцена", "name_en": "🔥 1 romantic scene", "name_de": "🔥 1 romantische Szene", "value": 1, "type": "intim_scenes", "weight": 3, "wheel_label": "🔥", "fx": "hearts", "fx_power": 1},
+    {"name": "🔥🔥 2 романтические сцены", "name_en": "🔥🔥 2 romantic scenes", "name_de": "🔥🔥 2 romantische Szenen", "value": 2, "type": "intim_scenes", "weight": 1.5, "wheel_label": "🔥🔥", "fx": "hearts", "fx_power": 2},
     {"name": "2⚡ энергетика", "name_en": "2⚡ energizers", "name_de": "2⚡ Energydrinks", "value": 2, "type": "energizers", "weight": 0.6, "wheel_label": "2⚡", "fx": "bolts", "fx_power": 1},
     {"name": "4⚡ энергетика", "name_en": "4⚡ energizers", "name_de": "4⚡ Energydrinks", "value": 4, "type": "energizers", "weight": 0.12, "wheel_label": "4⚡", "fx": "bolts", "fx_power": 2},
     {"name": "🎟 +1 доп. прокрут", "name_en": "🎟 +1 extra spin", "name_de": "🎟 +1 Extra-Dreh", "value": 1, "type": "extra_spin", "weight": 6, "wheel_label": "🎟+1", "fx": "spark", "fx_power": 2},
@@ -5997,7 +5913,7 @@ PLATEGA_MERCHANT_ID = os.getenv("PLATEGA_MERCHANT_ID", "")
 PLATEGA_SECRET = os.getenv("PLATEGA_SECRET", "")
 PLATEGA_API = os.getenv("PLATEGA_API", "https://app.platega.io")
 PLATEGA_RETURN_URL = os.getenv("PLATEGA_RETURN_URL", "https://t.me/role_duel_bot")
-# Что НЕ продаём через Platega: по умолчанию только горячие сцены (они только за звёзды); подписки и
+# Что НЕ продаём через Platega: по умолчанию только романтические сцены (они только за звёзды); подписки и
 # дефибриллятор -- картой можно (по решению владельца). Переопределить:
 # PLATEGA_RESTRICTED_PRODUCTS=ключ1,ключ2 (или "none", чтобы разрешить всё).
 PLATEGA_DEFAULT_RESTRICTED = {"intim_scene"}
@@ -6015,7 +5931,7 @@ PAYMENT_TIMEOUT_MINUTES = 60  # через сколько снимаем нео�
 # "якорь -> производное":
 #   - подписки/апгрейд — якорь rub (та цена, что уже настроена экономикой прошлых раундов),
 #     stars посчитаны от неё и округлены ВНИЗ до красивого числа;
-#   - горячая сцена, бандлы, платная прокрутка, разбудить сейчас — явно попросили звёзды
+#   - романтическая сцена, бандлы, платная прокрутка, разбудить сейчас — явно попросили звёзды
 #     оставить/вернуть как есть, так что здесь наоборот: якорь stars, rub/usd посчитаны от них.
 BUCKS_PACKS = {"bucks_5000": 5000, "bucks_15000": 15000, "bucks_50000": 50000}
 
@@ -6099,7 +6015,7 @@ def is_method_enabled(method):
 
 
 # Товары, открывающие откровенный контент (стили "Грубый"/"Соблазн" с adult=True, апгрейд до
-# них, горячая сцена) — по ним оплата через Lava недоступна: это НЕ маскировка (слова в текстах
+# них, романтическая сцена) — по ним оплата через Lava недоступна: это НЕ маскировка (слова в текстах
 # не меняются), а честное разведение каналов оплаты по тому, что товар реально даёт. PRO
 # (без adult-стилей) на Lava остаётся, т.к. там действует SAFE_CONTENT_RULE и явного контента
 # в принципе не бывает. Бандлы/энергетики/прокрутки/разбудить сейчас — нейтральные, сами по
@@ -6352,7 +6268,7 @@ FIRST_SUBSCRIPTION_BONUS_BUCKS = 1000  # было 150 — увеличено п�
 # покупки; вторая половина замены — тиерный множитель с заработка на работе, см.
 # work_earnings_multiplier/WORK_MULTIPLIER.
 FIRST_SUBSCRIPTION_BONUS_ENERGIZERS = 0  # по фидбэку "хотелось бы интереснее, чем просто баксы" —
-# добавили энергетики (мгновенно применимая плюшка) и бесплатную горячую сцену ниже, а не только
+# добавили энергетики (мгновенно применимая плюшка) и бесплатную романтическую сцену ниже, а не только
 # циферки баланса.
 FIRST_SUBSCRIPTION_BONUS_SCENES = 2
 
@@ -6951,7 +6867,7 @@ async def grant_cmd(message: types.Message):
     if len(args) < 2:
         await message.answer(
             "/grant @username — SUPER PRO\n/grant @username pro — PRO\n/grant @username elite — ELITE\n"
-            "/grant @username intim N — N горячих сцен\n/grant @username energizers N — N энергетиков\n"
+            "/grant @username intim N — N романтических сцен\n/grant @username energizers N — N энергетиков\n"
             "/grant @username bucks N — N баксов\n\n"
             "Отозвать подписку: /revoke_subscription @username"
         )
@@ -7068,7 +6984,7 @@ async def _grant_to(message, user_id, args):
                 return
         user["intim_scenes"] = user.get("intim_scenes", 0) + amount
         save_data(user_data)
-        await message.answer(f"✅ {args[1]} выдано горячих сцен: {amount}.")
+        await message.answer(f"✅ {args[1]} выдано романтических сцен: {amount}.")
         await notify_gift(user_id, user, get_text(user, "gift_note_scenes", n=amount))
         return
     if len(args) >= 3 and args[2].lower() in ("energizers", "bucks"):
@@ -7368,7 +7284,7 @@ def ai_model_settings_text():
     scene = model_routing.selected(settings, 'intim')
     same = (settings.get(model_routing.KEY) or {}).get('intim', 'same') == 'same'
     return (f"🧠 Модели бота\n\nОбычная переписка: {chat}\n"
-            f"Горячие сцены: {scene}{' (как в чате)' if same else ''}\n\n"
+            f"Романтические сцены: {scene}{' (как в чате)' if same else ''}\n\n"
             "Изменения действуют со следующего запроса и сохраняются после перезапуска. "
             "Уже начатый ответ завершится на прежней модели. Выбор в меню не запускает платный тест.")
 
@@ -7376,7 +7292,7 @@ def ai_model_settings_text():
 def ai_model_keyboard():
     return InlineKeyboardMarkup(inline_keyboard=[
         [InlineKeyboardButton(text='💬 Модель переписки', callback_data='ai_models:open:ai')],
-        [InlineKeyboardButton(text='🔥 Модель горячих сцен', callback_data='ai_models:open:intim')],
+        [InlineKeyboardButton(text='🔥 Модель романтических сцен', callback_data='ai_models:open:intim')],
         [InlineKeyboardButton(text='🔗 Для сцен — как в переписке', callback_data='ai_models:same')],
     ])
 
@@ -7437,7 +7353,7 @@ def ai_model_menu_page(token, page):
     if navigation:
         rows.append(navigation)
     rows.append([InlineKeyboardButton(text='К настройкам', callback_data='ai_models:status')])
-    route = 'переписки' if menu['route'] == 'ai' else 'горячих сцен'
+    route = 'переписки' if menu['route'] == 'ai' else 'романтических сцен'
     return (f'Модель {route} · страница {page+1}/{pages}\nВыбирай точную версию. Модель влияет на стоимость API.\n\n'
             + ai_model_settings_text(), InlineKeyboardMarkup(inline_keyboard=rows))
 
@@ -7527,7 +7443,7 @@ async def models_cmd(message: types.Message):
         lines.append("❌ Ни одной модели с «deepseek» в названии в каталоге не нашлось.")
     lines.append("")
     lines.append(f"Сейчас будет выбрано для обычного чата: {resolve_model('ai')}")
-    lines.append(f"Сейчас будет выбрано для /hot: {resolve_model('intim')}")
+    lines.append("/hot: подготовленные романтические эпизоды; прежний маршрут модели сохранён для совместимости.")
     await send_long_to_chat(message.chat.id, "\n".join(lines))
 
 
@@ -7705,7 +7621,7 @@ async def work_reply(message: types.Message):
 
 @dp.message(lambda m: is_button(m.text, "hot_btn"))
 async def hot_reply(message: types.Message):
-    """Кнопка "Горячие сцены" в get_full_kb — тот же вход, что и команда /hot, просто чтобы не
+    """Кнопка "Романтические сцены" в get_full_kb — тот же вход, что и команда /hot, просто чтобы не
     нужно было помнить команду (по фидбэку: хотелось отдельную кнопку)."""
     await safe_delete(message)
     await intim_cmd(message)
@@ -7741,7 +7657,7 @@ async def choose_intim_location(call: types.CallbackQuery):
 async def choose_intim_dominant(call: types.CallbackQuery):
     user = get_user(call.from_user.id)
     scene_type, location, dominant = call.data[len("intim_dom_"):].split(":", 2)
-    if scene_type not in INTIM_SCENES or location not in INTIM_LOCATIONS or dominant not in INTIM_DOMINANTS:
+    if scene_type not in INTIM_SCENES or location not in intim_compatible_locations(scene_type) or dominant not in INTIM_DOMINANTS:
         await call.answer()
         return
 
@@ -7778,197 +7694,9 @@ def refund_intim_scene(user, kind):
     save_data(user_data)
 
 
-def build_intim_prompt(user, scene_type, location, dominant="any", arc_position=1, arc_length=INTIM_ARC_LENGTH):
-    """Отдельный промпт для интим-сцен — НЕ через build_prompt(). Там SAFE/ADULT правило переключается
-    по обычному стилю чата (а не по праву на интим-сцену), плюс сдержанность по уровню близости и
-    медленный темп сближения — это заставляло ИИ уходить от темы вместо прямого показа выбранной сцены.
-    Здесь только личность персонажа, безусловный ADULT_CONTENT_RULE и сама сцена. scene_type
-    здесь уже конкретный (random разрешается в generate_intim_scene ДО вызова) — иначе
-    "продолжение" сцены каждый раз перевыбирало бы случайный тип заново.
-    arc_position/arc_length — см. INTIM_ARC_LENGTH: растягивают развязку на несколько покупок
-    подряд вместо одной сцены с мгновенным финалом (по фидбэку: хотелось бы оставить
-    предвкушение и повод вернуться, а не выдавать всё сразу)."""
-    scene = INTIM_SCENES[scene_type]
-    place = INTIM_LOCATIONS[location]
-    dominant_rule = INTIM_DOMINANTS.get(dominant, INTIM_DOMINANTS["any"])["prompt"]
-
-    if user.get("custom_character"):
-        # Для своего персонажа НЕ запрещаем называть себя по имени (в отличие от пресетных
-        # персон ниже) — иначе прямой конфликт с "Ты — Бэтмен" даёт обезличенный результат:
-        # модель не может опереться на единственный явный сигнал личности, который у неё есть.
-        identity = (
-            f"Ты — {user['custom_character']}. Полностью вживись в эту личность и её характер: если "
-            f"персонаж узнаваем, веди себя как он — с его характерными чертами и манерой речи, а не "
-            f"обезличенно. Можешь называть себя по имени, когда это естественно по ходу разговора.\n"
-        )
-        style_flavor = ""
-        name_ban = (
-            "Ты НИКОГДА не спрашиваешь имя собеседника и не используешь его имя, даже если оно было "
-            "названо. Обращайся к собеседнику ТОЛЬКО на «ты» — даже если в той же фразе упомянут предмет "
-            "(окно, чашка и т.п.), взгляд или действие в сторону самого собеседника называй "
-            "«тебя/тебе», а НЕ «него/неё» (пример ошибки: «перевожу взгляд с окна на него» — "
-            "правильно «...на тебя»).\n"
-        )
-    else:
-        world_desc = WORLDS[user["world"]]
-        gender_info = GENDERS[user["gender"]]
-        style_key = get_display_style(user)
-        style_desc = STYLES[style_key]["description"]
-        identity = (
-            f"Ты — {gender_info['name']}, тебе {gender_info['age']} лет. Ты живёшь в {world_desc} "
-            f"{style_desc}\n"
-        )
-        style_flavor = STYLE_INTIM_FLAVOR.get(style_key, "")
-        name_ban = (
-            "**ВАЖНЕЙШЕЕ ПРАВИЛО:** Ты НИКОГДА не называешь себя по имени, не представляешься, не говоришь "
-            "«меня зовут», не используешь своё имя. Ты также НИКОГДА не спрашиваешь имя собеседника и не "
-            "используешь его имя, даже если оно было названо. Обращайся к собеседнику ТОЛЬКО на «ты». Даже "
-            "если в той же фразе упомянут предмет (окно, чашка и т.п.), взгляд или действие в сторону "
-            "самого собеседника называй «тебя/тебе», а НЕ «него/неё» — местоимение должно указывать на "
-            "человека, а не на предмет рядом с ним (пример ошибки: «перевожу взгляд с окна на него» — "
-            "правильно «...на тебя»).\n"
-        )
-
-    user_gender = user.get("user_gender", "male")
-    if user_gender == "male":
-        gender_context = ("Ты обращаешься к нему в мужском роде («ты», «он», «ему», «его») — И ВАЖНО: "
-                           "прилагательные/причастия о нём тоже в мужском роде («ты способен», «ты готов», "
-                           "«ты был» — а не «способна», «готова», «была»).")
-        anatomy_rule = ("У собеседника есть половой член. Если в сцене есть оральный секс, направленный "
-                         "НА собеседника — это минет (оральная стимуляция члена), никогда не куни: у "
-                         "собеседника нет вульвы.\n")
-    else:
-        gender_context = ("Ты обращаешься к ней в женском роде («ты», «она», «ей», «её») — И ВАЖНО: "
-                           "прилагательные/причастия о ней тоже в женском роде («ты способна», «ты готова», "
-                           "«ты была» — а не «способен», «готов», «был»).")
-        anatomy_rule = ("У собеседницы нет полового члена — есть вульва. Если в сцене есть оральный секс, "
-                         "направленный НА собеседницу — это куни (оральная стимуляция клитора/влагалища), "
-                         "никогда не минет: собеседнице физически нечего сосать.\n")
-
-    if not user.get("custom_character"):
-        if user["gender"] == "male":
-            anatomy_rule += ("У тебя есть половой член. Если собеседник доставляет оральные ласки ТЕБЕ — это "
-                              "минет, никогда не куни: у тебя нет вульвы.\n")
-            anatomy_rule += ("ВАЖНО про себя: ты мужчина, поэтому глаголы и прилагательные о себе — в мужском "
-                              "роде («я думал», «я был готов» — а не «думала», «была готова»).\n")
-        else:
-            anatomy_rule += ("У тебя нет полового члена — есть вульва. Если собеседник доставляет оральные "
-                              "ласки ТЕБЕ — это куни, никогда не минет: тебе физически нечего сосать.\n")
-            anatomy_rule += ("ВАЖНО про себя: ты женщина, поэтому глаголы и прилагательные о себе — в женском "
-                              "роде («я думала», «я была готова» — а не «думал», «был готов»).\n")
-
-    char_name = (user.get("char_name") or "").strip()
-    if char_name:
-        name_ban = (f"Тебя зовут {char_name} — это твоё имя, можешь так себя называть. "
-                    + name_ban.replace("**ВАЖНЕЙШЕЕ ПРАВИЛО:** Ты НИКОГДА не называешь себя по имени, не представляешься, не говоришь "
-                                       "«меня зовут», не используешь своё имя. ", ""))
-    name_ban = name_ban + look_rule(user)
-    lang_code = user.get("lang", "ru")
-    lang_head = ""
-    if lang_code != "ru":
-        # Промпт сцены целиком на русском -- без жёсткого указания модель пишет сцену по-русски даже англоязычным.
-        lang_name = {"en": "English", "de": "German (Deutsch)"}.get(lang_code, "English")
-        lang_head = (f"**LANGUAGE — MOST IMPORTANT:** write the ENTIRE scene (actions and lines) ONLY in {lang_name}. "
-                     f"The instructions below are in Russian, but your answer must not contain a single Russian word.\n")
-    prompt = (
-        f"{lang_head}"
-        f"{name_ban}"
-        f"{identity}"
-        f"{gender_context}\n"
-        f"{anatomy_rule}"
-        f"{ADULT_CONTENT_RULE}"
-        "Твои обычные черты характера (сдержанность, стеснительность, неторопливость и т.п.) проявляются "
-        "только в интонациях, словах и жестах — но не в отказе от сцены и не в уходе от темы. Собеседник "
-        "уже выбрал эту сцену в меню и оплатил её, то есть точно этого хочет — ты не сдерживаешься и не "
-        "переключаешься на более лёгкую тему.\n"
-    )
-    if style_flavor:
-        prompt += f"{style_flavor}\n"
-    prompt += f"\n**СЦЕНА:** {scene['ru']}."
-    if location != "any":
-        prompt += f" Место: {place['ru']}."
-    prompt += f" {dominant_rule}\n"
-    tension = place.get("tension")
-    if tension:
-        prompt += f"{tension}\n"
-    prompt += (
-        f"Собеседник специально выбрал в меню именно «{scene['ru']}» — раскрывай сразу это действие, уже "
-        "в первой паре «действие + реплика», без вступления на постороннюю тему и без более мягкой замены "
-        "выбранного. Опиши сцену от лица своего персонажа как самостоятельный эпизод, начинающийся прямо "
-        "сейчас, без всякой связи с обычной перепиской — считай, что никакого предыдущего разговора не "
-        "было. Пиши развёрнуто и чувственно: передавай прикосновения, дыхание, взгляды, интонации голоса "
-        "— а не только факт действия.\n"
-        "**ФОРМАТ:** действие в *звёздочках* с новой строки, затем реплика с новой строки, между ними "
-        "пустая строка. Минимум 3 пары «действие + реплика». Не обрывай сцену на середине (это про "
-        "структуру — сцена должна дочитываться до завершающего бита, а не прерываться на полуслове; "
-        "дойдёт ли действие до разрядки — решает отдельное правило ниже).\n"
-    )
-    if arc_position >= arc_length:
-        prompt += (
-            "\n**РАЗВЯЗКА ИСТОРИИ:** Это кульминационная сцена во всей развивающейся истории — доведи "
-            "её до полной, яркой разрядки: собеседник (и/или ты) испытывает оргазм, самое чувственное и "
-            "насыщенное завершение. Сцена должна закончиться полным, удовлетворённым финалом, а не на "
-            "полпути к нему.\n"
-        )
-    elif arc_position > arc_length / 2:
-        prompt += (
-            f"\n**НАРАСТАНИЕ (сцена {arc_position} из {arc_length} в истории):** Напряжение и близость уже "
-            "заметно нарастают по сравнению с началом — действие более раскрытое и интенсивное. Но до "
-            "полной кульминации и разрядки ещё рано: заверши сцену на пике возбуждения, без разрядки, "
-            "оставляя явное желание продолжения.\n"
-        )
-    else:
-        prompt += (
-            f"\n**НАЧАЛО ИСТОРИИ (сцена {arc_position} из {arc_length}):** Это только начало — не доводи "
-            "сцену до кульминации и разрядки, даже если собеседник прямо просит об этом. Сосредоточься на "
-            "предвкушении, прикосновениях, растущем желании — и заверши сцену на пике напряжения или "
-            "многозначительной паузе, не разрешая его.\n"
-        )
-    prompt += "\n" + get_language_rule(user)
-    if lang_head:
-        prompt += "\n" + lang_head
-    return prompt
-
-
-def trim_to_last_sentence(text):
-    """Если ответ оборвался по лимиту токенов — отрезаем недописанный хвост по последнему
-    законченному предложению/действию, чтобы сцена не заканчивалась на полуслове."""
-    cut = max(text.rfind(ch) for ch in ".!?…*»\"")
-    if cut < len(text) * 0.5:
-        return text
-    return text[:cut + 1]
-
-
 async def intim_scene_core(user, scene_type, location="any", dominant="any", continue_text=None, arc_position=None):
-    """Генерация сцены без отправки: возвращает словарь last_hot_scene (текст, тип, место, кто ведёт, позиция в дуге).
-    Исключение ИИ пробрасывается. Общая для чата (generate_intim_scene) и мини-приложения (api_app_hot_*)."""
-    if arc_position is None:
-        arc_progress = user.get("intim_arc_progress", 0)
-        arc_position = (arc_progress % INTIM_ARC_LENGTH) + 1
-        user["intim_arc_progress"] = arc_progress + 1
-    if scene_type == "random":
-        pool = [key for key in INTIM_SCENES if key != "random" and location in intim_compatible_locations(key)]
-        scene_type = random.choice(pool)
-    if location == "any":
-        location = random.choice([k for k in intim_compatible_locations(scene_type) if k != "any"])
-    system_prompt = build_intim_prompt(user, scene_type, location, dominant, arc_position=arc_position)
-    if continue_text:
-        system_prompt += (
-            "\n**ПРОДОЛЖЕНИЕ:** Это продолжение уже идущей сцены — предыдущая часть дана следующим "
-            "сообщением. Не начинай сцену заново и не повторяй, что уже произошло: продолжай действие "
-            "дальше, развивая его, с того момента, на котором оно остановилось.")
-        messages = [{"role": "system", "content": system_prompt}, {"role": "assistant", "content": continue_text},
-                    {"role": "user", "content": "Продолжай." if user.get("lang", "ru") == "ru" else "Continue."}]
-    else:
-        messages = [{"role": "system", "content": system_prompt},
-                    {"role": "user", "content": "Начинай сцену." if user.get("lang", "ru") == "ru" else "Start the scene."}]
-    response = await asyncio.to_thread(call_ai, INTIM_MODEL, "intim", messages=messages, temperature=0.85, max_tokens=2400)
-    answer = response.choices[0].message.content or ""
-    _, clean_answer = extract_reaction_from_answer(answer)
-    if response.choices[0].finish_reason == "length":
-        clean_answer = trim_to_last_sentence(clean_answer)
-    scene = {"text": clean_answer, "scene_type": scene_type, "location": location, "dominant": dominant,
-             "arc_position": arc_position, "parts": ((user.get("last_hot_scene") or {}).get("parts", 1) + 1) if continue_text else 1}
+    """Compose a reviewed romantic episode; raw legacy text is never continued."""
+    scene = romantic_scenes.create(user, scene_type, location, dominant, continuing=bool(continue_text))
     user["last_activity"] = datetime.now().isoformat()
     user["last_hot_scene"] = scene
     save_data(user_data)
@@ -7976,95 +7704,21 @@ async def intim_scene_core(user, scene_type, location="any", dominant="any", con
 
 
 async def generate_intim_scene(call, user, scene_type, location="any", dominant="any", free=False, continue_text=None, arc_position=None):
-    """Возвращает True, если сцена сгенерирована и отправлена. Намеренно не читает и не
-    пишет в user["history"]: сцена — самостоятельный эпизод без всякой связи с обычным чатом
-    (ни в контексте генерации, ни в том, что персонаж "помнит" потом). continue_text — если
-    задан, это текст предыдущей части ЭТОЙ ЖЕ сцены (см. intim_continue_cb): модель продолжает
-    её, а не начинает заново.
-    arc_position — позиция в дуге (см. INTIM_ARC_LENGTH). None значит "новая сцена": берём и
-    продвигаем user["intim_arc_progress"] сами. "Продолжение" передаёт позицию ТОЙ ЖЕ сцены явно
-    (см. intim_continue_cb) — продолжение не двигает дугу дальше, это всё та же сцена."""
-    if arc_position is None:
-        arc_progress = user.get("intim_arc_progress", 0)
-        arc_position = (arc_progress % INTIM_ARC_LENGTH) + 1
-        user["intim_arc_progress"] = arc_progress + 1
-    if scene_type == "random":
-        pool = [key for key in INTIM_SCENES
-                if key != "random" and location in intim_compatible_locations(key)]
-        scene_type = random.choice(pool)
-    if location == "any":
-        # "не важно" -- сами выбираем реальное подходящее место, чтобы и текст, и подпись в конце
-        # сцены ("где") были конкретными, а не на усмотрение модели.
-        location = random.choice([k for k in intim_compatible_locations(scene_type) if k != "any"])
-    chat_id = call.message.chat.id
-    status_msg = await bot.send_message(chat_id, get_text(user, "intim_generating"))
-    typing_task = asyncio.create_task(_keep_typing(chat_id))
-    system_prompt = build_intim_prompt(user, scene_type, location, dominant, arc_position=arc_position)
-    if continue_text:
-        system_prompt += (
-            "\n**ПРОДОЛЖЕНИЕ:** Это продолжение уже идущей сцены — предыдущая часть дана следующим "
-            "сообщением. Не начинай сцену заново и не повторяй, что уже произошло: продолжай действие "
-            "дальше, развивая его, с того момента, на котором оно остановилось."
-        )
-        messages = [
-            {"role": "system", "content": system_prompt},
-            {"role": "assistant", "content": continue_text},
-            {"role": "user", "content": "Продолжай." if user.get("lang", "ru") == "ru" else "Continue."},
-        ]
-    else:
-        messages = [
-            {"role": "system", "content": system_prompt},
-            # Некоторые провайдеры отклоняют запрос с 400 INVALID_REQUEST, если в messages
-            # вообще нет non-system реплики — этот триггер ничего не значит по содержанию
-            # (вся суть сцены задана в system), он просто заставляет модель начать отвечать.
-            {"role": "user", "content": "Начинай сцену." if user.get("lang", "ru") == "ru" else "Start the scene."},
-        ]
+    """Telegram uses the same non-explicit episode engine as the Mini App."""
     try:
-        response = await asyncio.to_thread(
-            call_ai, INTIM_MODEL, "intim",
-            messages=messages,
-            # temperature была 0.95 — чуть снижена, чтобы уменьшить (не гарантированно убрать)
-            # случайные "склеенные" токены на смеси языков вроде "requestующий" в выдаче модели;
-            # причина не в промпте (в нём нет ни слова на английском рядом со сценой), это
-            # похоже на артефакт сэмплирования самой модели.
-            temperature=0.85,
-            max_tokens=2400,  # было 1200: у reasoning-моделей скрытые "мысли" входят в этот лимит, и
-                              # видимый текст сцены обрывался на полуслове
-        )
-        answer = response.choices[0].message.content
-        truncated = response.choices[0].finish_reason == "length"
-    except Exception as e:
-        await bot.send_message(chat_id, get_text(user, "generation_error", error=e))
+        scene = await intim_scene_core(user, scene_type, location, dominant, continue_text, arc_position)
+    except ValueError:
+        await bot.send_message(call.message.chat.id, get_text(user, "intim_new_required"))
         return False
-    finally:
-        typing_task.cancel()
-        await safe_delete(status_msg)
-
-    _, clean_answer = extract_reaction_from_answer(answer)
-    if truncated:
-        clean_answer = trim_to_last_sentence(clean_answer)
-    user["last_activity"] = datetime.now().isoformat()
-    user["last_hot_scene"] = {"text": clean_answer, "scene_type": scene_type, "location": location,
-                               "dominant": dominant, "arc_position": arc_position}
-    # Интим-сцены нарочно не тратят энергию/сытость: иначе платная сцена могла бы сама "усыпить"
-    # персонажа и заблокировать пользователю следующее обычное сообщение — а это ровно то ожидание,
-    # которого этот раздел должен избегать.
-    save_data(user_data)
-
     footer = get_text(user, "intim_scene_footer",
-                      scene=intim_option_label(INTIM_SCENES, scene_type, user),
-                      place=intim_option_label(INTIM_LOCATIONS, location, user))
-    await send_long_to_chat(chat_id, clean_answer + "\n\n" + footer, reply_markup=get_full_kb(user))
-
-    remaining = intim_scenes_available(user)
-    left_text = get_text(user, "intim_left", n=remaining)
-    continue_kb = None
-    if remaining > 0:
-        left_text += "\n" + get_text(user, "intim_left_cta")
-        continue_kb = InlineKeyboardMarkup(inline_keyboard=[
-            [InlineKeyboardButton(text=get_text(user, "intim_continue_btn"), callback_data="intim_continue", style="success")]
-        ])
-    await bot.send_message(chat_id, left_text, reply_markup=continue_kb)
+                      scene=intim_option_label(INTIM_SCENES, scene['scene_type'], user),
+                      place=intim_option_label(INTIM_LOCATIONS, scene['location'], user))
+    await send_long_to_chat(call.message.chat.id, scene['text'] + "\n\n" + footer, reply_markup=get_full_kb(user))
+    buttons = None
+    if intim_scenes_available(user) > 0 and romantic_scenes.can_continue(scene):
+        buttons = InlineKeyboardMarkup(inline_keyboard=[[
+            InlineKeyboardButton(text=get_text(user, 'intim_continue_btn'), callback_data='intim_continue')]])
+    await bot.send_message(call.message.chat.id, get_text(user, 'intim_left', n=intim_scenes_available(user)), reply_markup=buttons)
     return True
 
 
@@ -8072,8 +7726,8 @@ async def generate_intim_scene(call, user, scene_type, location="any", dominant=
 async def intim_continue_cb(call: types.CallbackQuery):
     user = get_user(call.from_user.id)
     last = user.get("last_hot_scene")
-    if not last:
-        await call.answer()
+    if not romantic_scenes.can_continue(last):
+        await call.answer(get_text(user, "intim_new_required"), show_alert=True)
         return
     if user.get("illness"):
         await call.answer(get_text(user, "intim_blocked_illness"), show_alert=True)
@@ -8618,7 +8272,7 @@ GAME_TEXTS = {
         "play_btn": "▶️ Играть",
         "start_btn": "▶️ Начать",
         "ex_desc_energizer": "Товар дня: +1 энергетик, чтобы продолжить общение. Один раз в день, завтра будет другой товар.",
-        "ex_desc_scene": "Товар дня: +1 горячая сцена (/hot). Один раз в день, завтра будет другой товар.",
+        "ex_desc_scene": "Товар дня: +1 романтическая сцена (/hot). Один раз в день, завтра будет другой товар.",
         "ex_limit_day": "На сегодня лимит исчерпан — завтра снова можно.",
         "ex_desc_defib": "Товар дня: спасёт персонажа, если он умрёт, — лежит в запасе, пока не понадобится. В запасе: {stock}",
         "ex_bought_today": "куплено, завтра новый товар",
@@ -8741,7 +8395,7 @@ GAME_TEXTS = {
         "play_btn": "▶️ Play",
         "start_btn": "▶️ Start",
         "ex_desc_energizer": "Item of the day: +1 energizer to keep chatting. Once a day, tomorrow there'll be something else.",
-        "ex_desc_scene": "Item of the day: +1 hot scene (/hot). Once a day, tomorrow there'll be something else.",
+        "ex_desc_scene": "Item of the day: +1 romantic scene (/hot). Once a day, tomorrow there'll be something else.",
         "ex_limit_day": "Today's limit is used up — come back tomorrow.",
         "ex_desc_defib": "Item of the day: saves your companion if they die — kept in stock until needed. In stock: {stock}",
         "ex_bought_today": "bought, new item tomorrow",
@@ -8825,11 +8479,11 @@ def pay_for_game(user, key):
 
 
 # «💎 За баксы»: цель, ради которой баксы хочется копить. Энергетики и прокрут сюда намеренно не входят --
-# их покупают только за звёзды (по решению владельца). Горячая сцена -- раз в неделю.
+# их покупают только за звёзды (по решению владельца). Романтическая сцена -- раз в неделю.
 BUCKS_EXCHANGE = {
     "energizer": {"emoji": "⚡", "ru": "1 энергетик", "en": "1 energizer", "price": 12000},
     "defib": {"emoji": "🔌", "ru": "Дефибриллятор", "en": "Defibrillator", "price": 20000},
-    "scene": {"emoji": "🔥", "ru": "Горячая сцена", "en": "Hot scene", "price": 30000},
+    "scene": {"emoji": "🔥", "ru": "Романтическая сцена", "en": "Romantic scene", "price": 30000},
     "photos": {"emoji":"📷","ru":"2 попытки фото","en":"2 photo attempts","price":18000},
 }
 # Что продаётся сегодня: каждый день что-то одно и купить можно один раз -- глоток бесплатного удовольствия,
@@ -14539,7 +14193,7 @@ def _site_price(key):
 
 
 def site_pricing_html():
-    # Горячие сцены (intim_scene) на сайт намеренно не выносим -- они продаются только за Stars в боте.
+    # Романтические сцены (intim_scene) на сайт намеренно не выносим -- они продаются только за Stars в боте.
     items = [
         ("PRO — 30 дней", "Память диалога 40 сообщений, дополнительные стили, +2 энергетика в день, бонус к опыту и заработку, 2 бесплатных прокрутки колеса в день.", "subscribe_pro"),
         ("SUPER PRO — 30 дней", "Память 60 сообщений, все стили, свой персонаж, +3 энергетика в день, 3 бесплатные сцены и прокрутки в день.", "subscribe_super"),
@@ -18327,7 +17981,7 @@ def cloth_names(items, lang="ru"):
 
 
 def play_strip_allowed(user):
-    """Раздевание -- тот же доступ, что у горячих сцен (/hot): возраст подтверждён, соглашение принято, не болен."""
+    """Раздевание -- тот же доступ, что у романтических сцен (/hot): возраст подтверждён, соглашение принято, не болен."""
     return bool(user.get("verified") and user.get("agreement_accepted") and not user.get("illness"))
 
 
@@ -19634,7 +19288,7 @@ APP_TEXTS = {
         "xp": "{p} / {c} XP",
         "stats_title": "Состояние",
         "energy": "Энергия", "satiety": "Сытость", "water": "Вода", "mood": "Настроение",
-        "bucks": "Баксы", "energizers": "Энергетики", "scenes": "Горячие сцены",
+        "bucks": "Баксы", "energizers": "Энергетики", "scenes": "Романтические сцены",
         "sub_title": "Подписка",
         "sub_none": "Без подписки",
         "sub_until": "до {date}",
@@ -19642,7 +19296,7 @@ APP_TEXTS = {
         "buy_card": "💳 {price}₽",
         "sub_active_note": "Подписка уже активна — новая оформляется после окончания текущей.",
         "upgrade": "⬆️ Апгрейд до SUPER PRO",
-        "hot_btn": "🔥 Горячая сцена",
+        "hot_btn": "🔥 Романтическая сцена",
         "hot_note": "Сцена откроется в чате с ботом",
         "guide_btn": "📖 Как всё устроено",
         "chat_btn": "💬 Чат в Telegram",
@@ -19652,7 +19306,7 @@ APP_TEXTS = {
                       "+2⚡ энергетика каждый день", "2 бесплатных прокрута колеса в день"],
         "perks_super": ["Все стили + 😤 Грубый 18+ и 😏 Соблазн 18+", "Память 60 сообщений, XP x2.5, работа x2",
                         "🎭 Свой уникальный персонаж", "🔥 Игра на раздевание 18+", "+3⚡ в день, 3 прокрута колеса"],
-        "perks_elite": ["Всё из SUPER PRO", "Память 80 сообщений, XP x3.5, работа x2.8", "🔥 5 горячих сцен в день",
+        "perks_elite": ["Всё из SUPER PRO", "Память 80 сообщений, XP x3.5, работа x2.8", "🔥 5 романтических сцен в день",
                         "+4⚡ в день, 5 прокрутов колеса", "Раз в неделю — бесплатное пробуждение"],
         "per_month": "/ мес",
         "coupon": "🎟 Твоя скидка −{n}% ещё {h} ч",
@@ -19688,7 +19342,7 @@ APP_TEXTS = {
         "set_mute": "🔕 Тихий режим (без напоминаний)",
         "set_immunity": "🛡 Иммунитет к болезням",
         "set_sound": "🔊 Звуки в приложении",
-        "hot_title": "🔥 Горячие сцены 18+",
+        "hot_title": "🔥 Романтические сцены",
         "hot_left": "Доступно сцен: {n}",
         "hot_type": "Что будет?",
         "hot_place": "Где?",
@@ -19740,7 +19394,7 @@ APP_TEXTS = {
         "xp": "{p} / {c} XP",
         "stats_title": "Status",
         "energy": "Energy", "satiety": "Satiety", "water": "Water", "mood": "Mood",
-        "bucks": "Bucks", "energizers": "Energizers", "scenes": "Hot scenes",
+        "bucks": "Bucks", "energizers": "Energizers", "scenes": "Romantic scenes",
         "sub_title": "Subscription",
         "sub_none": "No subscription",
         "sub_until": "until {date}",
@@ -19748,7 +19402,7 @@ APP_TEXTS = {
         "buy_card": "💳 {price}₽",
         "sub_active_note": "A subscription is already active — a new one can be bought after it ends.",
         "upgrade": "⬆️ Upgrade to SUPER PRO",
-        "hot_btn": "🔥 Hot scene",
+        "hot_btn": "🔥 Romantic scene",
         "hot_note": "The scene opens in the bot chat",
         "guide_btn": "📖 How it all works",
         "chat_btn": "💬 Telegram chat",
@@ -19758,7 +19412,7 @@ APP_TEXTS = {
                       "+2⚡ energizers every day", "2 free wheel spins a day"],
         "perks_super": ["All styles + 😤 Rough 18+ and 😏 Temptation 18+", "60-message memory, XP x2.5, work x2",
                         "🎭 Your own unique character", "🔥 Strip game 18+", "+3⚡ a day, 3 wheel spins"],
-        "perks_elite": ["Everything in SUPER PRO", "80-message memory, XP x3.5, work x2.8", "🔥 5 hot scenes a day",
+        "perks_elite": ["Everything in SUPER PRO", "80-message memory, XP x3.5, work x2.8", "🔥 5 romantic scenes a day",
                         "+4⚡ a day, 5 wheel spins", "A free wake-up once a week"],
         "per_month": "/ mo",
         "coupon": "🎟 Your −{n}% discount, {h}h left",
@@ -19794,7 +19448,7 @@ APP_TEXTS = {
         "set_mute": "🔕 Quiet mode (no reminders)",
         "set_immunity": "🛡 Illness immunity",
         "set_sound": "🔊 Sounds in the app",
-        "hot_title": "🔥 Hot scenes 18+",
+        "hot_title": "🔥 Romantic scenes",
         "hot_left": "Scenes available: {n}",
         "hot_type": "What happens?",
         "hot_place": "Where?",
@@ -19919,7 +19573,7 @@ APP_TEXTS['de'] = {**APP_TEXTS['en'], **{'tab_chat': 'Chat',
  'set_mute': '🔕 Ruhemodus',
  'set_immunity': '🛡 Immunität',
  'set_sound': '🔊 Töne',
- 'hot_title': '🔥 Szenen 18+',
+ 'hot_title': 'Romantische Szenen',
  'hot_left': 'Verfügbare Szenen: {n}',
  'hot_type': 'Was passiert?',
  'hot_place': 'Wo?',
@@ -19974,6 +19628,10 @@ APP_TEXTS['ru'].update({'quest_expired': 'Начался новый день. З
 APP_TEXTS['en'].update({'quest_expired': 'A new day has started. Quests refreshed.', 'quest_not_ready': 'Quest incomplete or reward already collected.', 'premium_reaction': 'This reaction requires a subscription.', 'quest_energy_full': 'Use some energy first. Your reward will wait.', 'asleep_title': '😴 Your companion is resting', 'asleep_text': 'Work and quests are still available. Complete them for free rewards.'})
 
 APP_TEXTS['de'].update({'quest_expired': 'Ein neuer Tag hat begonnen. Aufgaben aktualisiert.', 'quest_not_ready': 'Aufgabe noch offen oder Belohnung bereits abgeholt.', 'premium_reaction': 'Diese Reaktion erfordert ein Abo.', 'quest_energy_full': 'Verbrauche zuerst etwas Energie. Die Belohnung bleibt.', 'asleep_title': '😴 Dein Charakter ruht sich aus', 'asleep_text': 'Arbeit und Aufgaben sind weiter verfügbar. Verdiene kostenlose Belohnungen.'})
+
+for _romance_lang in SUPPORTED_LANGS:
+    APP_TEXTS[_romance_lang].update(romantic_scenes.APP_TEXTS[_romance_lang])
+
 
 def at(user, key, **kw):
     lang = user.get("lang", "ru")
@@ -20584,7 +20242,7 @@ async def api_app_invoice_handler(request):
 
 
 async def api_app_hot_handler(request):
-    """Горячие сцены остаются в чате (там длинные тексты и выбор сценария) -- присылаем меню туда."""
+    """Совместимый вход из старого приложения отправляет безопасное меню романтических сцен."""
     user_id, user, body, err = await _play_request(request)
     if err:
         return err
@@ -21296,6 +20954,10 @@ def refund_scene_photo(user, job_id):
 
 async def generate_scene_photo(user, scene, job_id):
     """One neutral portrait per successful generation; never forwards scene text to the image API."""
+    if not romantic_scenes.is_current(scene):
+        refund_scene_photo(user, job_id)
+        save_data(user_data)
+        return
     try:
         appearance=photo_appearance(user)
         gender=user.get('gender')
@@ -21303,7 +20965,7 @@ async def generate_scene_photo(user, scene, job_id):
             messages=[{'role':'system','content':scene_photos.INSTRUCTION},
                       {'role':'user','content':json.dumps({'text':scene.get('text','')[:12000]},ensure_ascii=False)}],
             temperature=0,max_tokens=90),timeout=35)
-        prompt=scene_photos.portrait_prompt(appearance,gender,response.choices[0].message.content,world=user.get('world'),outfit=profile_options.clothing_facts(user,get_intimacy_level(user)),race=user.get('race','human'),context=scene.get('text',''),allow_romance=not fandom_catalog.family_friendly(user))
+        prompt=scene_photos.portrait_prompt(appearance,gender,response.choices[0].message.content,world=user.get('world'),outfit='opaque everyday sweater or shirt and trousers',race=user.get('race','human'),context=scene.get('text',''),allow_romance=not fandom_catalog.family_friendly(user))
         raw,ext=await asyncio.wait_for(photo_generation.generate(prompt,world=user.get('world'),gender=gender,appearance=user.get('appearance'),race=user.get('race','human')),timeout=280)
         if (user.get('scene_photo_job') or {}).get('id')!=job_id:
             return
@@ -21326,8 +20988,9 @@ async def generate_scene_photo(user, scene, job_id):
 
 
 def serialize_hot(user):
-    """Раздел «Горячие сцены» в приложении: что доступно, варианты выбора и последняя сцена."""
-    last = user.get("last_hot_scene")
+    """Раздел «Романтические сцены» в приложении: что доступно, варианты выбора и последняя сцена."""
+    stored = user.get("last_hot_scene")
+    last = stored if romantic_scenes.is_current(stored) else None
     job=user.get('scene_photo_job')
     if job:
         try:
@@ -21355,7 +21018,7 @@ def serialize_hot(user):
         "locations": {t: opts(INTIM_LOCATIONS, intim_compatible_locations(t)) for t in INTIM_SCENES},
         "dominants": opts(INTIM_DOMINANTS, list(INTIM_DOMINANTS)),
         "price": str(product_stars("intim_scene", user)),
-        "last": {"text": last["text"], "parts": last.get("parts", 1), "photo":last.get("photo"), "photo_status":last.get("photo_status"),"photo_error":last.get("photo_error"),
+        "last": {"text": last["text"], "parts": last.get("parts", 1), "can_continue": romantic_scenes.can_continue(last), "photo":last.get("photo"), "photo_status":last.get("photo_status"),"photo_error":last.get("photo_error"),
                  "footer": get_text(user, "intim_scene_footer", scene=intim_option_label(INTIM_SCENES, last["scene_type"], user),
                                     place=intim_option_label(INTIM_LOCATIONS, last["location"], user))} if last else None,
     }
@@ -21389,16 +21052,16 @@ async def api_app_hot_start_handler(request):
     serialize_hot(user)
     if user.get("hot_pending") or user.get("scene_photo_job"):
         return web.json_response({"ok": False, "error": at(user, "wait_reply")})
-    cont = bool(body.get("continue"))
+    cont = body.get("continue") is True
     last = user.get("last_hot_scene")
     if cont:
-        if not last:
-            return web.json_response({"ok": False, "error": "Bad request"})
+        if not romantic_scenes.can_continue(last):
+            return web.json_response({"ok": False, "error": get_text(user, "intim_new_required")})
         kw = {"scene_type": last["scene_type"], "location": last["location"], "dominant": last["dominant"],
               "continue_text": last["text"], "arc_position": last.get("arc_position", 1)}
     else:
         t, loc, dom = body.get("type"), body.get("location") or "any", body.get("dominant") or "any"
-        if t not in INTIM_SCENES or loc not in intim_compatible_locations(t) or dom not in INTIM_DOMINANTS:
+        if not all(isinstance(value, str) for value in (t, loc, dom)) or t not in INTIM_SCENES or loc not in intim_compatible_locations(t) or dom not in INTIM_DOMINANTS:
             return web.json_response({"ok": False, "error": "Bad request"})
         kw = {"scene_type": t, "location": loc, "dominant": dom}
     if fandom_catalog.has_reference(user):return _app_reply(user,False,'Готовые герои доступны для обычного общения и приключений.')
@@ -21408,7 +21071,7 @@ async def api_app_hot_start_handler(request):
     if want_photo and not photo_generation.token():
         return web.json_response({'ok':False,'error':{'ru':'Фото пока недоступны для этого персонажа.','de':'Fotos sind für diesen Charakter noch nicht verfügbar.'}.get(user.get('lang'),'Photos are not available for this character yet.')})
     if want_photo and photo_wallet.balance(user)<1:
-        return web.json_response({'ok':False,'error':{'ru':'Для фото нужна 1 попытка.','de':'Für das Foto brauchst du 40 Energie.'}.get(user.get('lang'),'The photo requires 40 energy.')})
+        return web.json_response({'ok':False,'error':{'ru':'Для фото нужна 1 попытка.','de':'Für das Foto brauchst du 1 Fotoversuch.'}.get(user.get('lang'),'The photo requires 1 photo attempt.')})
     kind = consume_intim_scene(user)
     if kind is None:
         return web.json_response({"ok": False, "error": get_text(user, "intim_none"), "need_buy": True})
@@ -21852,7 +21515,7 @@ APP_PAGE_HTML = r"""<!doctype html>
   .hero.t-elite .tierline { color: #0b1020; background: linear-gradient(120deg, #a5f3fc, #c4b5fd, #f0abfc, #a5f3fc); background-size: 200% 100%;
     animation: shine 3s linear infinite; box-shadow: 0 0 18px rgba(165,243,252,.55); }
 
-  /* ---- hot scenes ---- */
+  /* ---- romantic scenes ---- */
   #view-hot { overflow-y: auto; padding: 14px 14px 22px; }
   .hot-hero { background: linear-gradient(150deg, rgba(239,68,68,.32), rgba(236,72,153,.2) 55%, var(--card)); border-color: rgba(239,68,68,.35); }
   .hot-hero .t { font-size: 19px; font-weight: 900; } .hot-hero .s { color: #fecdd3; font-size: 13.5px; margin-top: 3px; }
@@ -22280,7 +21943,7 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
     if (name === "chat") { scrollBottom(true); load(true); }
   }
   window.rdOpenTab = function (path) {
-    if (path === "chat" || path === "profile" || path === 'activities' || path === 'places') { setTab(path); return; }
+    if (path === "chat" || path === "hot" || path === "profile" || path === 'activities' || path === 'places') { setTab(path); return; }
     if(String(path).split('?')[0]==='/online'){setTab('games',path);return;}
     var base = String(path).split("?")[0];
     for (var k in FRAME_PATH) if (FRAME_PATH[k] === base) { setTab(k, path.indexOf("?") >= 0 ? path : null); return; }
@@ -22289,7 +21952,7 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
     return {state:state,api:api,navigate:setTab,receive:function(next){state=receiveChatState(next);renderHead();},propose:function(text){setTab('chat');$('input').value=text;send();}};
   }
   function renderNav() {
-    var current={games:'activities',work:'activities',spin:'activities',shop:'wardrobe',profile:'wardrobe'}[tab]||tab;
+    var current={games:'activities',work:'activities',spin:'activities',shop:'wardrobe',profile:'wardrobe',hot:'wardrobe'}[tab]||tab;
     document.body.dataset.section=tab;
     var nav=$('nav');nav.innerHTML='';nav.style.setProperty('--tab-index',Math.max(0,TABS.findIndex(function(t){return t[0]===current;})));
     TABS.forEach(function(t){var b=el('button',t[0]===current?'on':''),ic=el('span','ic');ic.appendChild(RDProduct.icon(t[0]));b.appendChild(ic);b.appendChild(el('span',null,tr(t[1],t[2],t[3])));b.dataset.tab=t[0];b.type='button';b.setAttribute('aria-current',t[0]===current?'page':'false');b.onclick=function(){haptic('select');setTab(t[0]);};nav.appendChild(b);});
@@ -22990,7 +22653,11 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
     renderSettings(v);
     var contentButton=el('button','btn ghost',tr('⚙️ Настройки контента','⚙️ Content settings','⚙️ Inhaltseinstellungen'));contentButton.id='content-settings';contentButton.onclick=showContentSettings;v.appendChild(contentButton);
     var more = el("div", "card");
-    var hb=el('button','pd-button profile-meeting',tr('Места и встречи','Places and meetings','Orte und Treffen'));hb.appendChild(RDProduct.icon('places'));hb.onclick=function(){setTab('places');};v.insertBefore(hb,hero.nextSibling);
+    var hb=el('button','pd-button profile-meeting',tr('Места и встречи','Places and meetings','Orte und Treffen'));
+    hb.appendChild(RDProduct.icon('places'));hb.onclick=function(){setTab('places');};v.insertBefore(hb,hero.nextSibling);
+    var romance=el('button','pd-button profile-meeting profile-romance',tr('Романтические сцены','Romantic scenes','Romantische Szenen'));
+    romance.id='profile-romance';romance.appendChild(RDProduct.icon('chat'));
+    romance.onclick=function(){setTab('hot');};v.insertBefore(romance,hb);
     var guide = el("button", "btn ghost", ui.guide_btn);
     guide.onclick = showGuide;
     more.appendChild(guide);
@@ -23095,13 +22762,14 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
     inp.click();
   }
 
-  // ---- горячие сцены ----
-  var hot = { type: null, location: "any", dominant: "any" };
+  // ---- романтические сцены ----
+  var hot = { type: null, location: "any", dominant: "any" }, hotBusy=false;
   function renderHot() {
     var h = state.hot, ui = state.ui, v = $("view-hot");
     v.innerHTML = "";
+    var back=el('button','pd-button romance-back',tr('Назад в профиль','Back to profile','Zurück zum Profil'));back.onclick=function(){setTab('profile');};v.appendChild(back);
     var hero = el("div", "card hot-hero"); hero.appendChild(el("div", "t", ui.hot_title));
-    hero.appendChild(el("div", "s", ui.hot_left.replace("{n}", h.available))); v.appendChild(hero);
+    hero.appendChild(el("div", "s", ui.hot_left.replace("{n}", h.available)));hero.appendChild(el("p","note",ui.hot_note)); v.appendChild(hero);
     var photoOption=h.photo_option||{};
     function photoChoice(card){
       if(!photoOption.enabled)return;
@@ -23113,7 +22781,7 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
     }
     photoChoice(hero);
     if (h.pending) {
-      var w = el("div", "card writing"); w.appendChild(el("div", "big", "🔥")); w.appendChild(el("div", null, ui.hot_writing)); v.appendChild(w); return;
+      var w = el("div", "card writing"); w.appendChild(el("div", null, ui.hot_writing)); v.appendChild(w); return;
     }
     if (h.sick) { v.appendChild(el("div", "card sick", ui.hot_sick)); return; }
     if (h.last) {
@@ -23122,8 +22790,8 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
       sc.appendChild(el("div", "scene-foot", h.last.footer));
       if(h.last.photo){var image=el('img','rd-scene-photo');image.src=h.last.photo;image.onclick=function(){openPhoto(h.last.photo);};image.alt=tr('Портрет персонажа по обстановке сцены','Character portrait in the scene setting','Charakterporträt in der Umgebung der Szene');image.style.cssText='display:block;width:100%;max-width:512px;margin:16px auto;border-radius:18px';sc.appendChild(image);}
       if(h.last.photo_status==='pending')sc.appendChild(el('p','note',tr('📷 Готовлю фото… Текст уже можно читать.','📷 Preparing the photo… You can read the text now.','📷 Foto wird erstellt… Du kannst den Text schon lesen.')));
-      if(h.last.photo_status==='error')sc.appendChild(el('p','note',tr('Фото не получилось — попытка возвращена.','The photo failed — energy refunded.','Foto fehlgeschlagen — Energie erstattet.')+' '+(h.last.photo_error||'')));
-      if (h.available > 0) { var c = el("button", "btn", ui.hot_continue); c.disabled=!!h.photo_pending;c.onclick = function () { hotStart(true); }; sc.appendChild(c); }
+      if(h.last.photo_status==='error')sc.appendChild(el('p','note',tr('Фото не получилось — попытка возвращена.','The photo failed — photo attempt refunded.','Foto fehlgeschlagen — Fotoversuch erstattet.')+' '+(h.last.photo_error||'')));
+      if (h.available > 0 && h.last.can_continue) { var c = el("button", "btn", ui.hot_continue); c.disabled=!!h.photo_pending;c.onclick = function () { hotStart(true); }; sc.appendChild(c); }
       v.appendChild(sc);
     }
     var pick = el("div", "card"); pick.appendChild(el("h4", null, h.last ? ui.hot_new : ui.hot_type));
@@ -23135,7 +22803,7 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
     function grid(items, key, title) {
       if (title) pick.appendChild(el("div", "hq", title));
       var g = el("div", "hgrid");
-      items.forEach(function (it) { var b = el("button", "hopt" + (hot[key] === it.key ? " on" : ""), it.label);
+      items.forEach(function (it) { var b = el("button", "hopt" + (hot[key] === it.key ? " on" : ""), it.label);b.type="button";b.setAttribute("aria-pressed",hot[key]===it.key?"true":"false");
         b.onclick = function () { hot[key] = it.key; if (key === "type") hot.location = "any"; haptic("select"); renderHot(); }; g.appendChild(b); });
       pick.appendChild(g);
     }
@@ -23145,14 +22813,16 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
     pick.appendChild(go); v.appendChild(pick);
   }
   function hotStart(cont) {
+    if(hotBusy)return;hotBusy=true;
     haptic("medium");
     var body = cont ? { "continue": true } : { type: hot.type, location: hot.location, dominant: hot.dominant };
     var option=state.hot.photo_option||{};body.photo=!!(hot.photo!==false&&option.enabled&&option.can_afford);
     api("/api/app/hot/start", body).then(function (res) {
+      hotBusy=false;
       if (res.state) state = receiveChatState(res.state);
       if (!res.ok) { toast(res.error || "Error"); if (res.need_buy) pay("intim_scene", "stars"); }
       render(); $("view-hot").scrollTop = 0; schedulePoll();
-    }).catch(function () { toast("Network error"); });
+    }).catch(function () { hotBusy=false;toast("Network error"); });
   }
   $("h-hot").onclick = function () { haptic("select"); setTab("hot"); };
 
@@ -23390,7 +23060,7 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
   load().then(function () {
     if (!state) return;
     if (!state.onboarding && FRAME_PATH[startTab]) setTab(startTab, startTab === "games" && startGame ? "/play?game=" + startGame : null);
-    else if (!state.onboarding && ['profile','activities','places'].indexOf(startTab)>=0) setTab(startTab);
+    else if (!state.onboarding && ['profile','activities','places','hot'].indexOf(startTab)>=0) setTab(startTab);
     schedulePoll();
   });
   }

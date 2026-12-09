@@ -7,7 +7,7 @@ import unittest
 from types import SimpleNamespace
 from unittest.mock import patch
 from datetime import datetime
-import scene_photos,profile_options
+import scene_photos,profile_options,romantic_scenes
 import photo_generation
 from test_core import load_functions
 
@@ -18,7 +18,8 @@ class ScenePhotoTests(unittest.IsolatedAsyncioTestCase):
                 ENERGY_MAX=150,photo_appearance=lambda u:'adult with brown hair',LOOKS={'test':{'en':'blue eyes, brown hair'}},AI_MODEL='mock',call_ai=lambda:None,
                 scene_photos=scene_photos,photo_generation=photo_generation,user_data={},save_data=lambda d:None)
         load_functions({'generate_scene_photo','refund_scene_photo','app_hot_generate'},ns)
-        scene={'text':'A quiet evening in a cafe.','photo_id':'job','photo_status':'pending'}
+        scene=romantic_scenes.create({'lang':'en'},'date','cafe')
+        scene.update(photo_id='job',photo_status='pending')
         user={'look':'test','gender':'female','energy':110,'scene_photo_job':{'id':'job','reserved':40},'last_hot_scene':scene}
         async def thread(*args,**kw):
             return SimpleNamespace(choices=[SimpleNamespace(message=SimpleNamespace(content='{"setting":"cafe","lighting":"evening"}'))])
@@ -54,7 +55,7 @@ class ScenePhotoTests(unittest.IsolatedAsyncioTestCase):
         with patch('asyncio.to_thread',thread),patch.object(photo_generation,'generate',fail):
             await ns['generate_scene_photo'](user,scene,'job')
         self.assertEqual(user['energy'],150)
-        self.assertEqual(scene['text'],'A quiet evening in a cafe.')
+        self.assertTrue(romantic_scenes.is_current(scene))
         self.assertEqual(scene['photo_status'],'error')
         self.assertFalse(ns['refund_scene_photo'](user,'job'))
         self.assertEqual(user['energy'],150)
@@ -69,6 +70,17 @@ class ScenePhotoTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(user['energy'],150)
         self.assertNotIn('photo',user['last_hot_scene'])
 
+    async def test_legacy_scene_photo_refunds_without_sending_prose_or_prompt(self):
+        ns,user,scene,thread=self.namespace()
+        scene.pop('romance_version')
+        calls=[]
+        async def image(*args,**kwargs):calls.append(args);return b'test','jpg'
+        with patch.object(photo_generation,'generate',image):
+            await ns['generate_scene_photo'](user,scene,'job')
+        self.assertFalse(calls)
+        self.assertEqual(user['energy'],150)
+        self.assertNotIn('scene_photo_job',user)
+
     async def test_text_is_available_while_photo_is_still_pending(self):
         ns,user,scene,thread=self.namespace();park=asyncio.Event();tasks=[]
         async def core(account,**kw):return scene
@@ -81,7 +93,7 @@ class ScenePhotoTests(unittest.IsolatedAsyncioTestCase):
         await ns['app_hot_generate'](1,user,'paid',photo_job_id='job')
         self.assertIsNone(user['hot_pending'])
         self.assertEqual(scene['photo_status'],'pending')
-        self.assertEqual(scene['text'],'A quiet evening in a cafe.')
+        self.assertTrue(romantic_scenes.is_current(scene))
         self.assertEqual(len(tasks),1)
         park.set();await asyncio.gather(*tasks)
 
