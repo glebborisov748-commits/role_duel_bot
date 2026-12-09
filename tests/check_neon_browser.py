@@ -18,7 +18,7 @@ with sync_playwright() as playwright:
         page.locator('#tab-farm').click()
         page.wait_for_selector('.neon-bed')
         assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
-        assert 'neon_garden.webp' in page.locator('#farm-plots').evaluate('(e)=>getComputedStyle(e).backgroundImage')
+        assert 'garden_courtyard.webp' in page.locator('#farm-plots').evaluate('(e)=>getComputedStyle(e).backgroundImage')
         for plant in page.locator('.farm-plant').all():
             root = plant.bounding_box()
             bed = plant.locator('..').bounding_box()

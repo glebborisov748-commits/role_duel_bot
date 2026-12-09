@@ -22,6 +22,14 @@ TREE = ast.parse(SOURCE.read_text())
 
 
 def load_functions(names, namespace):
+    names = set(names) | {'staff_settings','staff_can','work_pool_state','games_pool_state','sync_online_maintenance'}
+    for module in ('activity_pools','craft_jobs','staff_access'):
+        namespace.setdefault(module,__import__(module))
+    namespace.setdefault('maintenance_mode',False)
+    namespace.setdefault('user_data',{})
+    namespace.setdefault('MAIN_ADMIN_ID',literal('MAIN_ADMIN_ID'))
+    namespace.setdefault('daily_reset_timestamp',lambda:0)
+    namespace.setdefault('local_today',lambda:datetime.now().date())
     for module in ("fandom_catalog","roleplay_voice","scene_photos"):
         namespace.setdefault(module,__import__(module))
     namespace.setdefault("journeys",__import__("journeys"))

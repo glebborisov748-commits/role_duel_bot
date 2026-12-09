@@ -83,6 +83,8 @@ def expire(store, accounts, now):
             if now-room.get('finished',now) > 86400:
                 store.pop(room['id'],None)
             continue
+        if room.get('maintenance_paused_at') is not None:
+            continue
         if now <= room['deadline']:
             continue
         if room['status'] == 'waiting':
@@ -93,6 +95,24 @@ def expire(store, accounts, now):
             finish(room,winner,accounts,'timeout')
         else:
             finish(room,1-room['turn'],accounts,'timeout')
+
+
+def sync_maintenance(store, blocked, now=None):
+    """Freeze clocks if either human loses access; restore time when access returns."""
+    now = time.time() if now is None else now
+    for room in store.values():
+        if room['status'] in FINISHED:
+            continue
+        should_pause = any(uid != 'bot' and blocked(uid) for uid in room['players'])
+        paused = room.get('maintenance_paused_at')
+        if should_pause and paused is None:
+            room['maintenance_paused_at'] = now
+        elif not should_pause and paused is not None:
+            elapsed = max(0, now - paused)
+            for key in ('deadline', 'created', 'seen'):
+                if key in room:
+                    room[key] += elapsed
+            room.pop('maintenance_paused_at', None)
 
 
 def current(store, accounts, uid):
@@ -120,7 +140,7 @@ def start(store, accounts, uid, game, bet=0, kind='random', now=None):
     if accounts[uid].get('bucks',0) < bet:
         raise GameError('insufficient_bucks')
     if kind == 'random':
-        candidates = [r for r in store.values() if r['status']=='waiting' and r['kind']=='random' and r['game']==game and r['bet']==bet and uid not in r['players'] and now-r.get('seen',r['created'])<15]
+        candidates = [r for r in store.values() if r.get('maintenance_paused_at') is None and r['status']=='waiting' and r['kind']=='random' and r['game']==game and r['bet']==bet and uid not in r['players'] and now-r.get('seen',r['created'])<15]
         if candidates:
             room = min(candidates,key=lambda r:r['created'])
             join(store,accounts,uid,room['id'],now=now)
@@ -145,7 +165,7 @@ def join(store, accounts, uid, code, now=None):
     room = store.get(code)
     if room and uid in room['players']:
         return room
-    if not room or room['status']!='waiting' or len(room['players'])!=1:
+    if not room or room.get('maintenance_paused_at') is not None or room['status']!='waiting' or len(room['players'])!=1:
         raise GameError('room_unavailable')
     old = current(store,accounts,uid)
     if old and old['status'] not in FINISHED:
@@ -162,6 +182,8 @@ def join(store, accounts, uid, code, now=None):
 def move(room, accounts, uid, seq, action, now=None):
     now = time.time() if now is None else now
     seat = seat_of(room,uid)
+    if room.get('maintenance_paused_at') is not None:
+        raise GameError('Партия приостановлена на время техработ')
     expire({room['id']:room},accounts,now)
     if room['status']!='playing' or type(seq) is not int or seq != room['seq']:
         raise GameError('stale_move')
@@ -245,6 +267,8 @@ def move(room, accounts, uid, seq, action, now=None):
 
 
 def bot_turn(room, accounts, now):
+    if room.get('maintenance_paused_at') is not None:
+        return
     if 'bot' not in room['players'] or room['status']!='playing':
         return
     seat = room['players'].index('bot')
@@ -315,7 +339,7 @@ def view(room, uid):
     seat = seat_of(room,uid)
     game = room['game']
     data = {key:room.get(key) for key in ('id','game','bet','kind','status','turn','seq','deadline','winner','reason','round','scores','last','reveal','counts')}
-    data.update(seat=seat,opponent='bot' if 'bot' in room['players'] else 'player',players=len(room['players']))
+    data.update(seat=seat,opponent='bot' if 'bot' in room['players'] else 'player',players=len(room['players']),paused=room.get('maintenance_paused_at') is not None)
     if room['status']=='waiting':
         return data
     if game == 'dice':

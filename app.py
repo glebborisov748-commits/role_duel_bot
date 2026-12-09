@@ -1,3 +1,6 @@
+import staff_access
+import activity_pools
+import craft_jobs
 import journeys
 import chat_context
 import notification_pacing
@@ -3061,9 +3064,24 @@ def work_double_active(user):
     return bool(until) and datetime.now().isoformat() < until
 
 
+def work_pool_state(user=None):
+    settings = user_data.get('__settings__', {})
+    selected = activity_pools.mode(settings, 'work')
+    uid = (user or {}).get('_telegram_id',0) or 0
+    bypass = uid == MAIN_ADMIN_ID or bool((user or {}).get('_work_sandbox') and staff_access.can(staff_settings(),uid,MAIN_ADMIN_ID,'preview'))
+    result = work_rotation.state(local_today(), daily_reset_timestamp(), bypass=bypass or selected == 'all')
+    if selected == 'hidden': result['active'] = []
+    result.update(mode=selected, names={**work_rotation.NAMES, **{key: spec['name'] for key, spec in craft_jobs.JOBS.items()}})
+    return result
+
+
 def work_is_open(game, user=None):
-    bypass = (user or {}).get("_telegram_id") == MAIN_ADMIN_ID
-    return work_rotation.is_open(game, local_today(), bypass=bypass)
+    snapshot = work_pool_state(user)
+    return snapshot['mode'] != 'hidden' and (game == 'farm' or work_rotation.ALIASES.get(game, game) in snapshot['active'])
+
+
+def games_pool_state():
+    return activity_pools.games_state(user_data.get('__settings__', {}), local_today(), daily_reset_timestamp())
 
 
 def work_closed_reply(user):
@@ -6774,11 +6792,99 @@ async def reset_all_confirm(call: types.CallbackQuery):
     await call.answer()
 
 
+def staff_settings():
+    return user_data.setdefault('__settings__', {})
+
+
+def staff_can(uid, permission):
+    if permission == 'support' and str(uid) not in staff_settings().get('staff_roles', {}):
+        return uid == MAIN_ADMIN_ID or uid in SUPPORT_ADMIN_IDS
+    return staff_access.can(staff_settings(), uid, MAIN_ADMIN_ID, permission)
+
+
+@dp.update.outer_middleware()
+async def service_access_middleware(handler, event, data):
+    message = getattr(event,'message',None)
+    callback = getattr(event,'callback_query',None)
+    payload = callback or message
+    sender = getattr(payload,'from_user',None)
+    if not sender or sender.id == MAIN_ADMIN_ID:
+        return await handler(event,data)
+    # Payment completion must remain deliverable after a payment was initiated.
+    if getattr(event,'pre_checkout_query',None) or getattr(message,'successful_payment',None):
+        return await handler(event,data)
+    section = None
+    if callback:
+        value = callback.data or ''
+        if value.startswith(('game_','games_','rps_','cities_','tod_','movie_')): section='games'
+        elif value.startswith(('work_','farm_')): section='work'
+        elif value.startswith('spin_'): section='spin'
+        elif value.startswith(('wardrobe_','equip_')): section='wardrobe'
+    elif message:
+        command = (message.text or '').split(' ',1)[0].split('@',1)[0]
+        section = {'/games':'games','/work':'work','/spin':'spin','/wardrobe':'wardrobe','/shop':'shop'}.get(command)
+    blocked = maintenance_mode or section and not staff_access.section_open(staff_settings(),sender.id,MAIN_ADMIN_ID,section)
+    if blocked:
+        text = staff_settings().get('maintenance_reason') or ('Бот обновляется. Возвращайся немного позже.' if maintenance_mode else 'Этот раздел обновляется. Чат и профиль работают.')
+        if callback: await callback.answer(text[:180],show_alert=True)
+        elif message: await message.answer(text,parse_mode=None)
+        return None
+    return await handler(event,data)
+
+
+@dp.message(Command('staff'))
+async def staff_role_cmd(message: types.Message):
+    if message.from_user.id != MAIN_ADMIN_ID or message.chat.type != 'private': return
+    parts = (message.text or '').split()
+    if len(parts) != 3:
+        await message.answer('/staff Telegram_ID tester|developer|moderator|support|none', parse_mode=None)
+        return
+    try:
+        staff_access.assign(staff_settings(), message.from_user.id, MAIN_ADMIN_ID, int(parts[1]), parts[2])
+        save_data(user_data)
+        await message.answer('Роль сохранена. Изменение прав действует сразу.', parse_mode=None)
+    except (ValueError, PermissionError) as exc:
+        await message.answer(str(exc), parse_mode=None)
+
+
+@dp.message(Command('maintenance'))
+async def maintenance_sections_cmd(message: types.Message):
+    global maintenance_mode
+    if message.from_user.id != MAIN_ADMIN_ID or message.chat.type != 'private': return
+    parts = (message.text or '').split(maxsplit=2)
+    if len(parts) < 2 or parts[1] not in ('off','partial','full'):
+        await message.answer('/maintenance partial — закрыть работы, игры и гардероб\n/maintenance full — закрыть всё кроме главного админа\n/maintenance off — открыть всё', parse_mode=None)
+        return
+    staff_access.configure(staff_settings(), MAIN_ADMIN_ID, MAIN_ADMIN_ID, parts[1], ['work','games','wardrobe'] if parts[1]=='partial' else [], parts[2] if len(parts)>2 else '')
+    maintenance_mode = staff_settings()['maintenance_mode']
+    save_data(user_data)
+    await message.answer('Режим сохранён · '+parts[1], parse_mode=None)
+
+
+@dp.message(Command('work_pool', 'games_pool'))
+async def activity_pool_cmd(message: types.Message):
+    if message.from_user.id != MAIN_ADMIN_ID or message.chat.type != 'private': return
+    parts = (message.text or '').split()
+    pool = 'work' if parts[0].split('@')[0] == '/work_pool' else 'games'
+    options = {'on':'daily','daily':'daily','all':'all','off':'hidden'}
+    if len(parts) == 2 and parts[1] in options:
+        user_data.setdefault('__settings__', {})[pool+'_pool'] = options[parts[1]]
+        save_data(user_data)
+    elif len(parts) > 1:
+        await message.answer('/'+pool+'_pool on — ротация дня\n/'+pool+'_pool all — доступны все\n/'+pool+'_pool off — скрыть весь раздел', parse_mode=None)
+        return
+    from aiogram.types import InlineKeyboardMarkup, InlineKeyboardButton, CopyTextButton
+    selected = activity_pools.mode(user_data.get('__settings__', {}), pool)
+    label = {'daily':'ротация дня','all':'доступны все','hidden':'пул скрыт'}[selected]
+    buttons = [[InlineKeyboardButton(text=text,copy_text=CopyTextButton(text='/'+pool+'_pool '+option))] for option,text in [('on','Скопировать включение ротации'),('all','Скопировать открытие всех'),('off','Скопировать скрытие пула')]]
+    await message.answer(('Работы' if pool=='work' else 'Игры')+' · '+label+'\nНачатые заказы и партии можно завершить. Состояния сохраняются.', parse_mode=None, reply_markup=InlineKeyboardMarkup(inline_keyboard=buttons))
+
+
 @dp.message(Command('admin_help'))
 async def admin_help_cmd(message: types.Message):
     if message.from_user.id not in ADMIN_IDS and message.from_user.id!=MAIN_ADMIN_ID:return
     common='/admin_help — команды\n/stats — статистика\n/support_queue — очередь обращений\n/support — поддержка'
-    chief='\n/tehwork on причина | off — техработы\n/tehwork preview on | off — проверить экран только у себя\n/photos on | off причина — временно отключить фото\n/giveenergizers ID количество — энергетики\n/givebucks ID количество — баксы\n/grant ID тип количество — выдать ресурс или подписку\n/grant_me bucks 5000 energizers 10 — выдать себе сразу два ресурса\n/setlevel ID уровень — сближение\n/revoke_subscription ID — снять подписку\n/test_mode on|off|reset — тестовая работа с отдельным балансом\n/work_release on|off — новые игры для всех / откат\n/courier_release on|off — новый курьер для всех / откат\n/ai_models — переключение моделей без перезапуска\n/ai_model chat|hot ID — точный выбор модели\n/ai_model hot same — для сцен как в переписке\n/photo_model ID — модель распознавания внешности\n/models — список моделей\n/model_test — сравнить кандидатов (расчётный бюджет 15 ₽)\n/broadcast — рассылка\n/cancel_broadcast — отмена рассылки\n/giveaway_all — массовая выдача\n/reset_me — сброс своего профиля\n/reset_all — сброс всех профилей'
+    chief='\n/tehwork on причина | off — техработы\n/tehwork preview on | off — проверить экран только у себя\n/photos on | off причина — временно отключить фото\n/giveenergizers ID количество — энергетики\n/givebucks ID количество — баксы\n/grant ID тип количество — выдать ресурс или подписку\n/grant_me bucks 5000 energizers 10 — выдать себе сразу два ресурса\n/setlevel ID уровень — сближение\n/revoke_subscription ID — снять подписку\n/test_mode on|off|reset — тестовая работа с отдельным балансом\n/maintenance partial|full|off — частичные или полные техработы\n/staff ID tester|developer|moderator|support|none — роли команды\n/work_pool on|all|off — ротация, все работы или скрыть пул\n/games_pool on|all|off — ротация, все игры или скрыть пул\n/work_release on|off — прежние игры для всех / откат\n/courier_release on|off — новый курьер для всех / откат\n/ai_models — переключение моделей без перезапуска\n/ai_model chat|hot ID — точный выбор модели\n/ai_model hot same — для сцен как в переписке\n/photo_model ID — модель распознавания внешности\n/models — список моделей\n/model_test — сравнить кандидатов (расчётный бюджет 15 ₽)\n/broadcast — рассылка\n/cancel_broadcast — отмена рассылки\n/giveaway_all — массовая выдача\n/reset_me — сброс своего профиля\n/reset_all — сброс всех профилей'
     from aiogram.types import InlineKeyboardMarkup, InlineKeyboardButton, CopyTextButton
     commands = common + (chief if message.from_user.id == MAIN_ADMIN_ID else "")
     examples = [line.split(" — ")[0] for line in commands.strip().splitlines()]
@@ -6814,6 +6920,7 @@ async def maintenance_cmd(message: types.Message):
     elif args[1].lower() == "off":
         maintenance_mode = False
         user_data.setdefault("__settings__", {})["maintenance_mode"] = False
+        user_data["__settings__"]["maintenance_sections"] = []
         user_data["__settings__"].pop("maintenance_reason", None)
         save_data(user_data)
         await message.answer("✅ Техобслуживание ВЫКЛ.")
@@ -8926,6 +9033,7 @@ def game_is_stale(game):
 
 
 def games_gate_error(user):
+    if activity_pools.mode(staff_settings(),'games')=='hidden': return 'Пул игр временно скрыт. Начатую партию можно завершить.'
     """Текст причины, по которой играть сейчас нельзя, или None."""
     if not user.get("personality_ready"):
         return gt(user, "need_char")
@@ -9412,7 +9520,9 @@ async def submit_support(uid, user, text, ticket=None):
               f"Подписка: {get_subscription_level(user) or 'нет'}\n\n{text[:3000]}\n\n"
               "↩️ Ответь reply — ответ закроет обращение. /support_queue — очередь.")
     refs = _support_settings().setdefault('support_ticket_refs', {})
-    for admin_id in SUPPORT_ADMIN_IDS:
+    recipients = set(SUPPORT_ADMIN_IDS) | {int(uid) for uid,value in staff_settings().get('staff_roles',{}).items() if value.get('role')=='support'}
+    for admin_id in recipients:
+        if not staff_can(admin_id, 'support'): continue
         try:
             sent = await bot.send_message(admin_id, header)
             key = f'{admin_id}:{sent.message_id}'
@@ -9432,7 +9542,7 @@ async def submit_support(uid, user, text, ticket=None):
 
 @dp.message(Command('support_queue'))
 async def support_queue_cmd(message: types.Message):
-    if message.from_user.id not in SUPPORT_ADMIN_IDS:
+    if not staff_can(message.from_user.id, 'support'):
         return
     refresh_support_priorities()
     queue = support_queue.active(_support_settings())
@@ -9472,7 +9582,7 @@ async def forward_to_support(message: types.Message, user):
 
 
 @dp.message(lambda m: m.reply_to_message is not None and m.text is not None
-            and m.from_user.id in SUPPORT_ADMIN_IDS
+            and staff_can(m.from_user.id, 'support')
             and f"{m.from_user.id}:{m.reply_to_message.message_id}" in _support_threads())
 async def support_admin_reply(message: types.Message):
     key = f'{message.from_user.id}:{message.reply_to_message.message_id}'
@@ -13664,7 +13774,7 @@ del,.old-price,s.old-price{display:inline-block!important;width:max-content!impo
 
   function api(path, opts) {
     opts = opts || {};
-    opts.headers = Object.assign({"X-Telegram-Init-Data": initData()}, opts.headers || {});
+    opts.headers = Object.assign({"X-Telegram-Init-Data": initData(),"X-RoleDuel-Section":wardrobeOnly||activeTab==='wardrobe'?'wardrobe':'shop'}, opts.headers || {});
     // Без таймаута зависший fetch (сеть, зависший прокси и т.п.) оставлял страницу молча
     // висеть вечно без вообще какой-либо обратной связи — ни ошибки, ни данных. Теперь через
     // 10с запрос обрывается сам и уходит в .catch() у вызывающей стороны.
@@ -14969,7 +15079,7 @@ del{position:relative;text-decoration:none!important;opacity:.8}del:after{conten
   // Звуки (WebAudio, без файлов) и вибрация. Звук выключается кнопкой 🔊 в «Работе», выбор хранится в браузере.
   var sfxCtx = null;
   var sfxOn = true;
-  sfxOn=true;
+  try{sfxOn=localStorage.getItem('rd_sound')!=='off';}catch(e){sfxOn=true;}
   function sfxUnlock() {
     if (sfxCtx || !sfxOn) return;
     try { sfxCtx = window.RDSFX ? window.RDSFX.ctx() : new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { sfxCtx = null; }
@@ -15599,8 +15709,8 @@ def serialize_work_state(user):
         "hit_bucks": WORK_HIT_BUCKS,
         "failure_penalty": WORK_FAILURE_PENALTY_BUCKS,
         "courier_crash_penalty": COURIER_CRASH_PENALTY_BUCKS,
-        "rotation":{**work_rotation.state(local_today(), daily_reset_timestamp(), bypass=user.get("_telegram_id") == MAIN_ADMIN_ID),
-                    "names":{**work_rotation.NAMES,**({'mine':'Мозаика','dig':'Склад находок'} if work_v2(user) else {})}},
+        "rotation":work_pool_state(user),
+        "craft_jobs":{key:craft_jobs.snapshot(user,key) for key in craft_jobs.JOBS},
         "mine":mine.snapshot(user),
         "farm_market":farm_market(),
         "dig":archaeology.snapshot(user),
@@ -16664,6 +16774,7 @@ WORK_PAGE_HTML = r"""<!doctype html>
   // ---- Farm ----
   var farmSelectedSlot = 0;
   var farmDetailOpen = false;
+  var farmCollecting = false;
   var farmError = '';
   var farmPickingSlot = -1; // -1 = no crop picker shown; otherwise the empty slot being planted
 
@@ -16705,7 +16816,7 @@ WORK_PAGE_HTML = r"""<!doctype html>
   // Звуки (WebAudio, без файлов) и вибрация. Звук выключается кнопкой 🔊 в «Работе», выбор хранится в браузере.
   var sfxCtx = null;
   var sfxOn = true;
-  sfxOn=true;
+  try{sfxOn=localStorage.getItem('rd_sound')!=='off';}catch(e){sfxOn=true;}
   function sfxUnlock() {
     if (sfxCtx || !sfxOn) return;
     try { sfxCtx = window.RDSFX ? window.RDSFX.ctx() : new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { sfxCtx = null; }
@@ -17441,13 +17552,22 @@ WORK_PAGE_HTML = r"""<!doctype html>
     road.addEventListener('pointerdown',function(e){if(state&&state.courier_v2)return;e.preventDefault();start={x:e.clientX,y:e.clientY};try{road.setPointerCapture(e.pointerId);}catch(err){}});
     road.addEventListener('pointerup',function(e){if(state&&state.courier_v2)return;e.preventDefault();if(!start||!courierRun)return;var dx=e.clientX-start.x,dy=e.clientY-start.y;start=null;if(Math.max(Math.abs(dx),Math.abs(dy))>18){if(Math.abs(dx)>Math.abs(dy))setCourierDirection(dx>0?1:-1,0);else setCourierDirection(0,dy>0?1:-1);lastTap=0;}else{var now=Date.now();if(now-lastTap<360){pressCourierStopline();lastTap=0;}else lastTap=now;}});road.addEventListener('pointercancel',function(){start=null;});}
 
-  function jobOpen(name){return name==='farm'||!state||!state.rotation||state.rotation.active.indexOf(name)>=0;}
-  function canFinishJob(name){if(state&&name==='courier'&&state.courier_v2)return !!(state.courier&&state.courier.status==='active');if(state&&state.work_v2){var r=name==='mine'?state.puzzle.run:name==='dig'?state.warehouse.run:null,old=state[name]&&state[name].run;return !!(r&&(name==='mine'?r.status==='active':r.pending>0&&(r.status==='active'||r.status==='ready'))||old&&old.bag&&old.bag.length);}return !!(state&&(name==='dig'&&state.dig&&state.dig.run||name==='mine'&&state.mine&&state.mine.run));}
+  function jobOpen(name){return !state||!state.rotation||state.rotation.mode!=='hidden'&&(name==='farm'||state.rotation.active.indexOf(name)>=0);}
+  function canFinishJob(name){
+    if(!state)return false;
+    if(state.craft_jobs&&state.craft_jobs[name]){
+      var craft=state.craft_jobs[name].run,old=state[name]&&state[name].run,warehouse=name==='dig'&&state.warehouse&&state.warehouse.run;
+      return !!(craft&&(craft.status==='active'||craft.status==='ready')||old&&old.bag&&old.bag.length||warehouse&&warehouse.pending>0&&(warehouse.status==='active'||warehouse.status==='ready'));
+    }
+    if(name==='farm'&&state.rotation&&state.rotation.mode==='hidden')return state.farm.some(Boolean);
+    return false;
+  }
   function applyWorkSchedule(){
     if(!state)return;var jobs=['clicker','catch','courier','workshop','dig','mine','farm'];jobs.forEach(function(name){var tab=document.getElementById('tab-'+name);if(tab){tab.style.display=jobOpen(name)||canFinishJob(name)?'':'none';tab.classList.toggle('finish-only',!jobOpen(name));}});
     var banner=document.getElementById('work-schedule');if(!banner){banner=document.createElement('div');banner.id='work-schedule';document.getElementById('tabs').after(banner);}if(state.rotation){banner.textContent=(state.rotation.bypass?'Главный админ · доступны все работы. ':'Работы дня · смена в 00:00 МСК. ')+(state.rotation.next_active?'Завтра: '+state.rotation.next_active.map(function(k){return state.rotation.names[k]||k;}).join(', ')+'. ':'')+'Ферма доступна всегда.';}else banner.hidden=true;
-    if(state.sandbox&&banner)banner.textContent=courierWords('Доступны все работы · тестовые награды','All jobs available · test rewards','Alle Aufgaben verfügbar · Testbelohnungen');
-    if(activeGame&&!jobOpen(activeGame)&&!canFinishJob(activeGame))switchGame((state.rotation&&state.rotation.active[0])||'farm');
+    if(state.rotation&&state.rotation.mode==='hidden'&&banner)banner.textContent='Работы временно скрыты. Начатые заказы можно завершить.';
+    if(state.sandbox&&banner&&state.rotation.mode!=='hidden')banner.textContent=courierWords('Доступны все работы · тестовые награды','All jobs available · test rewards','Alle Aufgaben verfügbar · Testbelohnungen');
+    if(activeGame&&!jobOpen(activeGame)&&!canFinishJob(activeGame))switchGame(null);
   }
   var workArtCache={},mineSceneDraw=null,digSceneDraw=null,workHeld=null,mineAimTimer=null,mineAimBusy=false,mineAimLatest=90,mineSceneFrame=null,digSceneFrame=null;
   function workArt(key,draw){var image=workArtCache[key];if(!image){image=new Image();image.src='/assets/'+key+'.webp';image.onload=function(){if(mineSceneDraw)mineSceneDraw();if(digSceneDraw)digSceneDraw();};workArtCache[key]=image;}return image.complete&&image.naturalWidth?image:null;}
@@ -17598,7 +17718,7 @@ WORK_PAGE_HTML = r"""<!doctype html>
     farmError = '';
     document.querySelectorAll('#game-farm .farm-detail button').forEach(function(button){button.disabled=true;});
     var payload = extra ? Object.assign({ slot: slot }, extra) : { slot: slot };
-    api("/api/work/farm/" + action, {
+    return api("/api/work/farm/" + action, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(payload),
@@ -17658,7 +17778,16 @@ WORK_PAGE_HTML = r"""<!doctype html>
       return button;
     }
     panel.appendChild(node('h2', 'farm-heading', courierWords('Тихий сад', 'Quiet garden', 'Ruhiger Garten')));
-    panel.appendChild(node('p', 'farm-subtitle', courierWords('Выбери грядку, чтобы ухаживать за растением.', 'Choose a plot to care for a plant.', 'Wähle ein Beet, um die Pflanze zu pflegen.')));
+    panel.appendChild(node('p', 'farm-subtitle', courierWords('Посади, полей, загляни за урожаем. Твой сад живёт между встречами.', 'Plant, water, return for your harvest.', 'Pflanzen, gießen, später ernten.')));
+    var readySlots=state.farm.map(function(snap,index){return snap&&snap.ready?index:-1;}).filter(function(index){return index>=0;});
+    if(readySlots.length){
+      var collect=action(courierWords('Собрать урожай · ','Collect harvest · ','Ernte einsammeln · ')+readySlots.length,async function(){
+        if(farmCollecting)return;farmCollecting=true;collect.disabled=true;
+        try{for(var index of readySlots){await farmAction('harvest',index);if(state.farm[index]&&state.farm[index].ready){farmSelectedSlot=index;farmDetailOpen=true;break;}}}
+        finally{farmCollecting=false;renderFarm();}
+      },'pd-button farm-collect');collect.disabled=farmCollecting;
+      var basket=node('img');basket.src='/assets/activity_basket.webp';basket.alt='';collect.prepend(basket);panel.appendChild(collect);
+    }
     var plotsRow = node('div', 'garden-scene');
     plotsRow.id = 'farm-plots';
     plotsRow.dataset.plots = String(state.farm.length);
@@ -18003,8 +18132,21 @@ WORK_PAGE_HTML = r"""<!doctype html>
   document.addEventListener("visibilitychange", function () { if (document.hidden) pauseGames(); });
   window.__rdPause = pauseGames;
 
+  function renderCraftJob(name){
+    var panel=document.getElementById('game-'+name),ctx={state:state,api:api,open:jobOpen(name),receive:function(next){state=next;ctx.state=next;ctx.open=jobOpen(name);setBalance(state.bucks);}};
+    ctx.legacy=function(root){
+      var old=state[name]&&state[name].run,warehouse=name==='dig'&&state.warehouse&&state.warehouse.run;
+      var body=null,url='/api/work/'+name;
+      if(old&&old.bag&&old.bag.length)body={action:name==='mine'?'haul':'cashout',id:old.id};
+      else if(warehouse&&warehouse.pending>0&&(warehouse.status==='active'||warehouse.status==='ready')){url='/api/work/casual';body={game:'warehouse',action:'cashout',id:warehouse.id,revision:warehouse.revision};}
+      if(!body)return;
+      var b=document.createElement('button');b.className='pd-button secondary';b.textContent='Забрать прежний заработок';b.onclick=function(){b.disabled=true;api(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}).then(function(res){if(res.state){state=res.state;setBalance(state.bucks);renderCraftJob(name);}if(!res.ok&&window.Telegram&&Telegram.WebApp.showAlert)Telegram.WebApp.showAlert(res.error||'Не получилось забрать заработок.');}).catch(function(){b.disabled=false;b.textContent='Повторить получение заработка';});};root.appendChild(b);
+    };
+    if(!window.RDCraft){panel.classList.add('craft-live');var missing=panel.querySelector('.craft-job');if(!missing){missing=document.createElement('section');missing.className='craft-job';panel.appendChild(missing);}missing.innerHTML='';var note=document.createElement('p');note.textContent='Не удалось загрузить мастерскую. Обнови страницу — взятый заказ сохранён.';missing.appendChild(note);var retry=document.createElement('button');retry.className='pd-button';retry.textContent='Обновить';retry.onclick=function(){location.reload();};missing.appendChild(retry);return;}
+    RDCraft.render(panel,name,ctx);
+  }
   function switchGame(name) {
-    if(!jobOpen(name)&&!canFinishJob(name))name=(state.rotation&&state.rotation.active[0])||"farm";
+    if(!name||!jobOpen(name)&&!canFinishJob(name))name=['farm','clicker','catch','courier','workshop','dig','mine'].find(function(key){return jobOpen(key)||canFinishJob(key);})||null;
     activeGame = name;
     pausedGame = null;
     var pov = document.getElementById("pause-ov");
@@ -18014,6 +18156,8 @@ WORK_PAGE_HTML = r"""<!doctype html>
       document.getElementById("game-" + g).style.display = g === name ? "block" : "none";
       document.getElementById("tab-" + g).classList.toggle("active", g === name);
     });
+    document.body.dataset.job=name||'';
+    if(name&&state.craft_jobs&&state.craft_jobs[name]){renderCraftJob(name);return;}
     if (name === "clicker") startHacker();
     if (name === "catch") startCatch();
     if (name === "courier") startCourier();
@@ -18055,7 +18199,7 @@ WORK_PAGE_HTML = r"""<!doctype html>
     bindCatchDrag();
     bindCourierControls();
     document.getElementById("gameover-retry").onclick = retryAfterGameOver;
-
+    if(state.craft_jobs){document.getElementById('title').textContent='Мастерские';document.getElementById('tab-courier').textContent='Кофейня';document.getElementById('tab-mine').textContent='Цветочная';document.getElementById('tab-dig').textContent='Почта';document.getElementById('tab-farm').textContent='Сад';document.getElementById('tab-catch').textContent='Заказ';document.getElementById('tab-clicker').textContent='Взлом';}
     applyWorkSchedule();switchGame(activeGame);
   }
 
@@ -18072,7 +18216,7 @@ WORK_PAGE_HTML = r"""<!doctype html>
         render();
       } else {
         setBalance(state.bucks);
-        if (activeGame === "farm") renderFarm();if(activeGame==='mine')renderMine();if(activeGame==='dig')renderDig();
+        if (activeGame === "farm") renderFarm();else if(state.craft_jobs&&state.craft_jobs[activeGame])renderCraftJob(activeGame);else {if(activeGame==='mine')renderMine();if(activeGame==='dig')renderDig();}
       }
     }).catch(function (e) {
       showFullScreen("Network error: " + (e && (e.name === "AbortError" ? "timeout" : e.message) || "unknown") + "\n\n" + diag());
@@ -18257,6 +18401,13 @@ def online_adult_allowed(user):
     return bool(user.get('verified') and user.get('agreement_accepted') and get_subscription_level(user) in ('super_pro','elite'))
 
 
+def sync_online_maintenance(store, now=None):
+    def blocked(uid):
+        uid=int(uid)
+        return uid != MAIN_ADMIN_ID if maintenance_mode else not staff_access.section_open(staff_settings(),uid,MAIN_ADMIN_ID,'games')
+    online_games.sync_maintenance(store,blocked,now)
+
+
 async def expire_online_rooms():
     """Settle deadlines even when both clients closed the app."""
     while True:
@@ -18268,6 +18419,7 @@ async def expire_online_rooms():
             store=online_store()
             before=copy.deepcopy(store)
             wallets={uid:user_data[uid].get('bucks',0) for room in store.values() for uid in room['players'] if uid!='bot' and uid in user_data}
+            sync_online_maintenance(store)
             online_games.expire(store,user_data,time.time())
             if store!=before:
                 save_data(user_data)
@@ -18310,6 +18462,7 @@ async def api_online_handler(request):
     failure = None
     preview = None
     try:
+        sync_online_maintenance(store)
         online_games.expire(store,user_data,time.time())
         action = body.get('action','state')
         room = online_games.current(store,user_data,uid)
@@ -18322,6 +18475,8 @@ async def api_online_handler(request):
             user['online_skin']=skin
         if action == 'start':
             game = body.get('game')
+            if activity_pools.mode(staff_settings(),'games')=='hidden' or game in activity_pools.GAMES and not activity_pools.game_open(user_data.get('__settings__',{}),local_today(),game):
+                raise online_games.GameError('Эта игра сегодня закрыта. Выбери игру дня.')
             if game == 'rps18' and (not online_adult_allowed(user) or body.get('adult') is not True):
                 raise online_games.GameError('adult_required')
             # A queued player whose entitlement expired cannot be matched in 18+ mode.
@@ -18337,6 +18492,8 @@ async def api_online_handler(request):
             if action == 'preview':
                 preview = {k:candidate[k] for k in ('game','bet','id')}
             else:
+                if activity_pools.mode(staff_settings(),'games')=='hidden' or candidate['game'] in activity_pools.GAMES and not activity_pools.game_open(user_data.get('__settings__',{}),local_today(),candidate['game']):
+                    raise online_games.GameError('Эта игра сегодня закрыта.')
                 if type(body.get('bet')) is not int or body['bet'] != candidate['bet']:
                     raise online_games.GameError('invalid_request')
                 if candidate['game']=='rps18' and (body.get('adult') is not True or not online_adult_allowed(user) or not online_adult_allowed(user_data[candidate['players'][0]])):
@@ -18410,7 +18567,7 @@ def serialize_play_state(user):
                 "mine": items("mine", "pick_me") if play["mode"] == "strip" else [],
                 "her_removed": len(play.get("her_removed", [])), "mine_removed": len(play.get("mine_removed", []))}
     ui = {k: gt(user, k) for k in GAME_TEXTS["ru"] if k.startswith("play_") and isinstance(GAME_TEXTS["ru"][k], str)}
-    return {"lang": user.get("lang","ru"), "bucks": user.get("bucks", 0), "price": PLAY_RPS_PRICE, "wins": PLAY_RPS_WINS,
+    return {"pool":games_pool_state(), "lang": user.get("lang","ru"), "bucks": user.get("bucks", 0), "price": PLAY_RPS_PRICE, "wins": PLAY_RPS_WINS,
             "movie_price": GAME_OFFERS["movie"]["price"], "tod_labels": {"truth": gt(user, "tod_truth"), "dare": gt(user, "tod_dare")},
             "strip_allowed": play_strip_allowed(user), "strip_subscribed": play_strip_subscribed(user),
             "outfit": serialize_strip_outfit(user, lang) if play_strip_allowed(user) else None,
@@ -18462,6 +18619,8 @@ async def api_play_start_handler(request):
     if err:
         return err
     mode = body.get("mode")
+    if activity_pools.mode(staff_settings(),'games')=='hidden' or mode in activity_pools.GAMES and not activity_pools.game_open(user_data.get('__settings__',{}),local_today(),mode):
+        return _play_reply(user,False,'Сегодня доступны другие игры. Открой игры дня.')
     if mode not in ("rps", "strip") + PLAY_TALK_MODES:
         return _play_reply(user, False, "Bad request")
     if mode in PLAY_TALK_MODES:
@@ -19111,7 +19270,7 @@ PLAY_PAGE_HTML = r"""<!doctype html>
 
   // ---- звук и вибрация ----
   var sfxCtx = null, sfxOn = true;
-  sfxOn=true;
+  try{sfxOn=localStorage.getItem('rd_sound')!=='off';}catch(e){sfxOn=true;}
   function sfxUnlock() { if (sfxCtx || !sfxOn) return; try { sfxCtx = window.RDSFX ? window.RDSFX.ctx() : new (window.AudioContext || window.webkitAudioContext)(); } catch (e) {} }
   document.addEventListener("pointerdown", sfxUnlock, true);
   function tone(f, d, type, v, delay, to) {
@@ -19190,49 +19349,12 @@ PLAY_PAGE_HTML = r"""<!doctype html>
   }
 
   function renderMenu() {
-    var s = state, ui = s.ui, menu = document.getElementById("menu");
-    document.getElementById("outcome").textContent = "";
-    menu.innerHTML = "";
-    menu.style.display = "block";
-    document.getElementById("arena").style.display = "none";
-    var rps = el("div", "card");
-    var art=el("img","game-menu-art");art.src="/assets/game_menu_rps.webp";art.alt="";rps.appendChild(art);rps.classList.add("game-menu-card");rps.appendChild(el("h3", null, ui.play_rps_title));
-    rps.appendChild(el("p", null, ui.play_rps_desc.replace("{wins}", s.wins)));
-    var b1 = el("button", "btn", ui.play_start + " · " + (s.price ? s.price + "💵" : ui.play_free));
-    b1.onclick = function () { start("rps"); };
-    rps.appendChild(b1);
-    menu.appendChild(rps);
-    var st = el("div", "card strip-card");
-    st.appendChild(el("h3", null, ui.play_strip_title));
-    st.appendChild(el("p", null, ui.play_strip_desc));
-    if (s.strip_allowed && s.outfit) st.appendChild(outfitEditor(s));
-    if (!s.strip_allowed) {
-      st.appendChild(el("p", null, ui.play_strip_locked));
-    } else if (!s.strip_subscribed) {
-      st.appendChild(el("p", "locked-note", ui.play_need_super));
-    } else {
-      var b2 = el("button", "btn", ui.play_start + " · " + ui.play_strip_cost);
-      b2.onclick = function () { start("strip"); };
-      st.appendChild(b2);
-    }
-    menu.appendChild(st);
-    [['dice', "🎲 Liar’s Dice"], ['connect4', '🔴 '+gameLabel('4 в ряд','Connect Four','Vier gewinnt')], ['chess','♟ '+gameLabel('Шахматы','Chess','Schach')]].forEach(function(g){
-      var c=el('div','card game-menu-card');var art=el('img','game-menu-art');art.src='/assets/game_menu_'+g[0]+'.webp';art.alt='';c.appendChild(art);c.appendChild(el('h3',null,g[1]));
-      c.appendChild(el('p',null,gameLabel('С персонажем · онлайн · друг · бесплатно или на баксы','With companion · online · friends · free or bucks','Mit Charakter · online · Freunde · kostenlos oder Bucks')));
-      var b=el('button','btn',gameLabel('Играть','Play','Spielen'));b.onclick=function(){openOnline(g[0]);};c.appendChild(b);menu.appendChild(c);
-    });
-    var online=el('div','card');online.appendChild(el('h3',null,gameLabel('🌐 Онлайн · КНБ','🌐 Online · RPS','🌐 Online · Schere, Stein, Papier')));
-    online.appendChild(el('p',null,gameLabel('Поиск соперника или приглашение друга · игровые баксы','Find an opponent or invite a friend · in-game bucks','Gegner suchen oder Freund einladen · Spielwährung')));
-    var normal=el('button','btn',gameLabel('✊ КНБ онлайн','✊ Online RPS','✊ Online spielen'));normal.onclick=function(){openOnline('rps');};online.appendChild(normal);
-    var adult=el('button','btn secondary',gameLabel('✊ КНБ 18+ онлайн','✊ Online RPS 18+','✊ Online 18+'));adult.onclick=function(){openOnline('rps18');};online.appendChild(adult);menu.appendChild(online);
-    [["cities", ui.play_cities_title, ui.play_cities_desc, ui.play_start + " · " + ui.play_free],
-     ["tod", ui.play_tod_title, ui.play_tod_desc, ui.play_start + " · " + ui.play_free],
-     ["movie", ui.play_movie_title, ui.play_movie_desc, ui.play_movie_btn.replace("{price}", s.movie_price)]].forEach(function (g) {
-      var c = el("div", "card talk-card " + g[0] + "-card");
-      c.appendChild(el("h3", null, g[1])); c.appendChild(el("p", null, g[2]));
-      var b = el("button", "btn", g[3]); b.onclick = function () { start(g[0]); }; c.appendChild(b);
-      menu.appendChild(c);
-    });
+    var menu=document.getElementById('menu');menu.innerHTML='';menu.style.display='block';document.getElementById('arena').style.display='none';document.getElementById('outcome').textContent='';
+    var pool=state.pool||{active:['chess','connect4','dice','rps','cities']};
+    var title=el('header','pd-heading');title.appendChild(el('span','pd-eyebrow',gameLabel('ИГРАЕМ ВМЕСТЕ','PLAY TOGETHER','ZUSAMMEN SPIELEN')));title.appendChild(el('h1',null,gameLabel('Игровая','Game room','Spielzimmer')));title.appendChild(el('p','pd-caption',pool.mode==='hidden'?gameLabel('Пул игр временно скрыт. Начатую партию можно закончить.','Games are temporarily hidden. Finish an existing match.','Spiele vorübergehend ausgeblendet. Laufende Partien bleiben.'):gameLabel('Выбери небольшую партию по настроению.','A small game for your mood.','Ein kleines Spiel für deine Stimmung.')));menu.appendChild(title);
+    var titles={chess:gameLabel('Шахматы','Chess','Schach'),connect4:gameLabel('Четыре в ряд','Connect Four','Vier gewinnt'),dice:gameLabel('Кости','Liar’s Dice','Würfel'),rps:gameLabel('Камень, ножницы, бумага','Rock, paper, scissors','Schere, Stein, Papier'),cities:gameLabel('Города','Cities','Städte')};
+    (pool.active||[]).forEach(function(key){var card=el('section','card game-menu-card');var art=el('img','game-menu-art');art.src='/assets/game_menu_'+(key==='cities'?'chess':key)+'.webp';art.alt='';card.appendChild(art);card.appendChild(el('h3',null,titles[key]));card.appendChild(el('p',null,key==='cities'?gameLabel('Называйте города по последней букве.','Name a city by the last letter.','Städte nach dem letzten Buchstaben.'):gameLabel('С персонажем или другом. Бесплатный режим доступен.','Play with a companion or friend. Free mode available.','Mit Charakter oder Freunden. Kostenloser Modus verfügbar.')));var b=el('button','btn',gameLabel('Играть','Play','Spielen'));b.onclick=function(){if(key==='cities')start('cities');else openOnline(key);};card.appendChild(b);menu.appendChild(card);});
+    if(pool.mode==='daily')menu.appendChild(el('p','pd-caption',gameLabel('Игры дня обновляются в 00:00 МСК. Текущая партия сохраняется.','Daily games update at midnight Moscow time. Current matches remain.','Täglich um Mitternacht Moskauer Zeit. Laufende Partien bleiben.')));
   }
 
   // ---- разговорные игры: мини-чат партии ----
@@ -20020,6 +20142,10 @@ def serialize_app_state(user):
         coupon = at(user, "coupon", n=int(user["coupon"]["discount"] * 100), h=left)
     ui = {k: v for k, v in APP_TEXTS.get(lang, APP_TEXTS["en"]).items() if isinstance(v, str)}
     return {
+        "staff":staff_access.snapshot(staff_settings(),user.get('_telegram_id',0),MAIN_ADMIN_ID),
+        "service":staff_access.service(staff_settings(),maintenance_mode),
+        "activity_pools":{"work":work_pool_state(user),"games":games_pool_state()},
+        "destinations":[journeys.location(user,key) for key in ('cafe','park','museum','concert','street','paris','restaurant','beach','forest','cinema','rooftop','visit')],
         "photo_service":photo_service(),"conversation":chat_context.snapshot(user),"journey":journeys.snapshot(user),"dialogue_actions":journeys.actions(user),"purchase_offer":context_purchase(user),
         "free_spins":free_spins_left(user) if user.get("spin_reminder_enabled",True) else 0,
         "support":support_snapshot(user.get("_telegram_id",0)),
@@ -20929,14 +21055,14 @@ setTimeout(function () { if (window.__tgSdkOnSettle) window.__tgSdkOnSettle(); }
 _SDK_TAG_RE = re.compile(r'<script src="/tg-sdk\.js"[^>]*>\s*</script>', re.S)
 
 
-SFX_TAG = '<script src="/sfx.js?v=20261124a"></script>'
+SFX_TAG = '<script src="/sfx.js?v=20261209"></script>'
 
 
 async def sfx_js_handler(request):
     return web.Response(text=SFX_JS, content_type="application/javascript", headers={"Cache-Control": "public, max-age=3600"})
 
 
-SURFACE_TAG = '<link rel="stylesheet" href="/assets/surfaces.css?v=layout5"><script defer src="/assets/cloud_bubbles.js?v=1"></script>'
+SURFACE_TAG = '<link rel="stylesheet" href="/assets/surfaces.css?v=layout5"><link rel="stylesheet" href="/assets/product.css?v=district1"><script src="/assets/product.js?v=district1"></script><script src="/assets/craft_jobs.js?v=district1"></script><script defer src="/assets/cloud_bubbles.js?v=1"></script>'
 
 def with_sfx(html):
     if SFX_TAG not in html:
@@ -21390,7 +21516,7 @@ SFX_JS = r"""// Общий звуковой движок мини-приложе
     for (var ch = 0; ch < 2; ch++) { var d = b.getChannelData(ch); for (var i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, decay); }
     return b;
   }
-  function enabled() { return true; }
+  function enabled() { try{return localStorage.getItem('rd_sound')!=='off';}catch(e){return true;} }
   function init() {
     if (master) master.gain.value = enabled() ? .85 : 0;
     if (ctx) { if (ctx.state === "suspended") { try { ctx.resume(); } catch (e) {} } return ctx; }
@@ -22007,6 +22133,7 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
     <div class="chips"><span class="chip hot" id="h-hot">🔥</span><span class="chip" id="h-bucks">💵 0</span><span class="chip" id="h-en">⚡ 0</span></div>
   </div>
 
+  <div id="section-shortcuts" class="pd-shortcuts" hidden></div>
   <div id="views">
     <div class="view on" id="view-chat">
       <div id="msgs"></div>
@@ -22021,6 +22148,8 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
       </div>
     </div>
     <div class="view" id="view-profile"></div>
+    <div class="view pd-screen" id="view-activities"></div>
+    <div class="view pd-screen" id="view-places"></div>
     <div class="view frame" id="view-games"></div>
     <div class="view frame" id="view-shop"></div><div class="view frame" id="view-wardrobe"></div>
     <div class="view frame" id="view-spin"></div>
@@ -22053,6 +22182,21 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
   var state = null, tab = "chat", sending = false, pollTimer = null, lastCount = -1, lastPending = false;
   var $ = function (id) { return document.getElementById(id); };
   function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+  // Keep chat and navigation usable if a separate interface asset fails to load.
+  if(!window.RDProduct){
+    document.body.classList.add('pd-product');
+    var basicBlocked=function(s,key){return (s.service&&s.service.sections||[]).indexOf(key)>=0&&(s.staff&&s.staff.permissions||[]).indexOf('preview')<0;};
+    var basicLink=function(host,label,name,ctx,path){var b=el('button','pd-button',label);b.type='button';b.onclick=function(){ctx.navigate(name,path);};host.appendChild(b);return b;};
+    window.RDProduct={
+      icon:function(key){var span=el('span',null,{chat:'○',places:'⌖',activities:'▦',wardrobe:'◇'}[key]||'◇');span.setAttribute('aria-hidden','true');return span;},
+      isBlocked:basicBlocked,
+      guard:function(s,key){if(!basicBlocked(s,key))return true;toast('Раздел обновляется. Чат и профиль работают.');return false;},
+      shortcut:function(host,tab,ctx){host.innerHTML='';host.hidden=['chat','activities','places'].indexOf(tab)>=0;if(!host.hidden){basicLink(host,'Занятия','activities',ctx);basicLink(host,'Магазин','shop',ctx);basicLink(host,'Профиль','profile',ctx);}},
+      activities:function(host,ctx){host.innerHTML='';host.appendChild(el('p','pd-caption','Упрощённый режим. Основной интерфейс можно восстановить обновлением страницы.'));if(!basicBlocked(ctx.state,'work'))basicLink(host,'Работы и сад','work',ctx);if(!basicBlocked(ctx.state,'games'))basicLink(host,'Игры','games',ctx);basicLink(host,'Профиль','profile',ctx);},
+      places:function(host,ctx){host.innerHTML='';host.appendChild(el('h2',null,'Места для встречи'));(ctx.state.destinations||[]).forEach(function(place){var b=el('button','pd-button',place.label);b.onclick=function(){ctx.navigate('chat');$('input').value='Давай сходим: '+place.label+'?';};host.appendChild(b);});},
+      staff:function(){toast('Служебная панель не загрузилась. Обнови приложение; команды управления доступны в боте.');}
+    };
+  }
   function haptic(k) { if(window.RDSFX&&window.RDSFX.feedback){window.RDSFX.feedback(k);return;} if (!tg || !tg.HapticFeedback) return; safe(function () {
     if (k === "select") tg.HapticFeedback.selectionChanged(); else if (k === "success" || k === "error") tg.HapticFeedback.notificationOccurred(k);
     else tg.HapticFeedback.impactOccurred(k || "light"); }); }
@@ -22101,8 +22245,7 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
   }
 
   // ---- навигация ----
-  var TABS = [["chat", "💬", null, "nav_chat"], ["games", "🎮", "/play", "nav_games"], ["shop", "🛍", "/shop", "nav_shop"],
-              ["spin", "🎰", "/spin", "nav_wheel"], ["work", "💼", "/work", "nav_work"], ["wardrobe","👔","/shop?wardrobe=1","nav_wardrobe"],["profile", "👤", null, "nav_profile"]];
+  var TABS = [['chat','Чат','Chat','Chat'],['places','Места','Places','Orte'],['activities','Занятия','Activities','Aktivitäten'],['wardrobe','Образы','Looks','Outfits']];
   var FRAME_PATH = { games: "/play", shop: "/shop", spin: "/spin", work: "/work", wardrobe:"/shop?wardrobe=1" };
   var frames = {}, hiddenAt = {};
   // Раздел грузится один раз во вкладку (iframe) и дальше просто показывается -- без нового мини-приложения.
@@ -22119,6 +22262,8 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
     hiddenAt[name] = 0;
   }
   function setTab(name, path) {
+    if(state&&!RDProduct.guard(state,name))return;
+    var previous=tab;
     if (FRAME_PATH[tab] && tab !== name) {
       hiddenAt[tab] = Date.now();
       safe(function () { var w = frames[tab] && frames[tab].contentWindow; if (w && w.__rdPause) w.__rdPause(); });
@@ -22131,21 +22276,24 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
     try { sessionStorage.setItem("rd_tab", FRAME_PATH[name] ? "chat" : name); } catch (e) {}
     if (FRAME_PATH[name]) showFrame(name, path);
     render();
+    if(previous!==name&&!window.matchMedia('(prefers-reduced-motion: reduce)').matches){var target=$('view-'+name);if(target&&target.animate)target.animate([{opacity:.4,transform:'translateY(7px)'},{opacity:1,transform:'translateY(0)'}],{duration:210,easing:'cubic-bezier(.2,.8,.2,1)'});}
     if (name === "chat") { scrollBottom(true); load(true); }
   }
   window.rdOpenTab = function (path) {
-    if (path === "chat" || path === "profile") { setTab(path); return; }
+    if (path === "chat" || path === "profile" || path === 'activities' || path === 'places') { setTab(path); return; }
+    if(String(path).split('?')[0]==='/online'){setTab('games',path);return;}
     var base = String(path).split("?")[0];
     for (var k in FRAME_PATH) if (FRAME_PATH[k] === base) { setTab(k, path.indexOf("?") >= 0 ? path : null); return; }
   };
+  function productContext() {
+    return {state:state,api:api,navigate:setTab,receive:function(next){state=receiveChatState(next);renderHead();},propose:function(text){setTab('chat');$('input').value=text;send();}};
+  }
   function renderNav() {
-    var nav = $("nav"); nav.innerHTML = ""; nav.style.setProperty('--tab-index', Math.max(0,TABS.findIndex(function(t){return t[0]===tab;})));
-    TABS.forEach(function (t) {
-      var b = el("button", t[0] === tab ? "on" : "");
-      var ic = el("span", "ic"); if(t[0]==="wardrobe"){var wardrobeIcon=el("img");wardrobeIcon.src="/assets/nav_wardrobe.webp";wardrobeIcon.alt="";wardrobeIcon.style.cssText="width:28px;height:28px;object-fit:contain";ic.appendChild(wardrobeIcon);}else ic.appendChild(icon(t[3], t[1], "")); b.appendChild(ic); b.appendChild(el("span", null, t[0]==='wardrobe'?tr('Гардероб','Wardrobe','Kleidung'):state.ui["tab_" + t[0]]));
-      b.dataset.tab=t[0];b.onclick = function () { haptic("select"); setTab(t[0]); };
-      nav.appendChild(b);
-    });
+    var current={games:'activities',work:'activities',spin:'activities',shop:'wardrobe',profile:'wardrobe'}[tab]||tab;
+    document.body.dataset.section=tab;
+    var nav=$('nav');nav.innerHTML='';nav.style.setProperty('--tab-index',Math.max(0,TABS.findIndex(function(t){return t[0]===current;})));
+    TABS.forEach(function(t){var b=el('button',t[0]===current?'on':''),ic=el('span','ic');ic.appendChild(RDProduct.icon(t[0]));b.appendChild(ic);b.appendChild(el('span',null,tr(t[1],t[2],t[3])));b.dataset.tab=t[0];b.type='button';b.setAttribute('aria-current',t[0]===current?'page':'false');b.onclick=function(){haptic('select');setTab(t[0]);};nav.appendChild(b);});
+    RDProduct.shortcut($('section-shortcuts'),tab,productContext());
   }
 
   // ---- шапка ----
@@ -22212,7 +22360,7 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
 
   }
 
-  $('h-ava').onclick=function(){if(state.character.avatar_url)openPhoto(state.character.avatar_url);};
+  $('h-ava').onclick=function(){setTab('profile');};$('h-ava').setAttribute('role','button');$('h-ava').setAttribute('aria-label',tr('Профиль персонажа','Character profile','Charakterprofil'));$('h-ava').tabIndex=0;$('h-ava').onkeydown=function(e){if(e.key==='Enter'||e.key===' '){e.preventDefault();setTab('profile');}};
   $('h-bucks').onclick=function(){var box=$('sheet-box');box.innerHTML='';renderEconomy(box);$('sheet').classList.add('on');};
   // ---- чат ----
   function nearBottom() { var m = $("msgs"); return m.scrollHeight - m.scrollTop - m.clientHeight < 140; }
@@ -22360,7 +22508,7 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
     var cachedRows={};box.querySelectorAll(".row[data-render-key]").forEach(function(row){cachedRows[row.dataset.renderKey]=row;});box.innerHTML = "";
 
     if (!s.messages.length && !s.pending) box.appendChild(el("div", "empty", s.ui.empty));
-    if(!s.messages.length&&!s.pending){var discover=el('button','hot-feature');discover.appendChild(icon('icon_hot',''));discover.appendChild(el('strong',null,s.ui.hot_btn));discover.appendChild(el('span','feature-arrow','›'));discover.onclick=function(){setTab('hot');};box.appendChild(discover);}
+    if(!s.messages.length&&!s.pending){var discover=el('button','pd-button',tr('Выбрать место для встречи','Find a place to meet','Treffpunkt wählen'));discover.onclick=function(){setTab('places');};box.appendChild(discover);}
 
     var channel=document.getElementById('chat-channel');
     if(!channel){channel=el('button',null,'↗');channel.id='chat-channel';channel.type='button';channel.setAttribute('aria-label',tr('Канал','Channel','Kanal'));channel.onclick=function(){if(tg&&tg.openTelegramLink)tg.openTelegramLink(state.channel);else window.open(state.channel,'_blank','noopener');};$('h-name').after(channel);}
@@ -22700,27 +22848,25 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
   }
   var tourStarted=false,tourOpen=false;
   function startTour(){
-    if(tourOpen||!state||state.onboarding||state.dead)return;tourOpen=true;tourStarted=true;setTab('chat');
+    if(tourOpen||!state||state.onboarding||state.dead)return;if(state.service&&state.service.mode!=='off'&&(state.staff.permissions||[]).indexOf('preview')<0){toast(tr('Обучение доступно после обновления разделов.','The tutorial will return after maintenance.','Die Einführung ist nach der Wartung verfügbar.'));return;}tourOpen=true;tourStarted=true;setTab('chat');
     var overlay=el('div','rd-tour'),scrim=el('div','tour-scrim'),ring=el('div','rd-ring'),panel=el('div','rd-tour-panel'),finger=el('div','tour-pointer'),hand=el('img');hand.src='/assets/coach_finger.webp';hand.alt='';finger.appendChild(hand);overlay.appendChild(scrim);overlay.appendChild(ring);overlay.appendChild(finger);overlay.appendChild(panel);document.body.appendChild(overlay);
     function step(target,title,text,action,frame){return {target:target,title:title,text:text,action:action,frame:frame};}
     var steps=[
-      step('#h-en',tr('Энергия для общения','Energy for chatting','Energie zum Chatten'),tr('Сообщения расходуют энергию. Чтобы пополнить её, используй энергетик: встряхни банку и потяни кольцо. Текущий запас виден сверху.','Messages use energy. To restore it, use an energy drink: shake the can and pull the tab. Your balance is shown above.','Nachrichten verbrauchen Energie. Zum Auffüllen nutze einen Energydrink: Dose schütteln und Lasche ziehen. Oben siehst du deinen Vorrat.')),
-      step('#energy-action',tr('Если энергия закончилась','When energy runs out','Wenn die Energie ausgeht'),tr('Эта банка открывает энергетик из твоего запаса: встряхни, затем потяни кольцо. Сейчас тратить его не нужно.','This can uses an energizer from your stock: shake, then pull the tab. No need to spend one now.','Hier nutzt du einen Energydrink: schütteln, dann den Ring ziehen. Jetzt musst du keinen verbrauchen.')),
-      step('#nav [data-tab="shop"]',tr('Забота о персонаже','Care for your companion','Für deinen Charakter sorgen'),tr('Вода и еда пополняются в магазине. Открой его нижней кнопкой.','Food and water are in the shop. Open it below.','Essen und Wasser gibt es im Shop. Öffne ihn unten.'),'click'),
-      step('[data-category="drinks"]',tr('Найди напитки','Find drinks','Getränke finden'),tr('Нажми «Напитки»: они восстанавливают запас воды.','Tap Drinks to restore water.','Tippe auf Getränke, um Wasser aufzufüllen.'),'click','shop'),
-      step('#items .card:first-child',tr('Смотри на эффект и цену','Check the effect and price','Wirkung und Preis prüfen'),tr('В карточке указано, сколько воды добавится и чем оплатить. Покупка происходит только по кнопке «Купить» — в обучении покупать ничего не нужно.','The card shows the effect and currency. Only Buy makes a purchase; you need not buy anything in this tutorial.','Die Karte zeigt Wirkung und Währung. Nur Kaufen löst einen Kauf aus; im Tutorial musst du nichts kaufen.'),null,'shop'),
-      step('#nav [data-tab="work"]',tr('Заработай баксы','Earn bucks','Bucks verdienen'),tr('За рабочие задания начисляются баксы. Открой «Работа», чтобы посмотреть ещё и ферму.','Work tasks earn bucks. Open Work to see the farm too.','Arbeitsaufträge bringen Bucks. Öffne Arbeit, um auch die Farm zu sehen.'),'click'),
-      step('#tab-farm',tr('Открой ферму','Open the farm','Farm öffnen'),tr('Нажми «Ферма». Она растёт между твоими заходами.','Tap Farm. Crops grow between visits.','Tippe auf Farm. Pflanzen wachsen auch zwischen Besuchen.'),'click','work'),
-      step('#farm-plots .farm-plot:first-child',tr('Посади, полей, собери','Plant, water, harvest','Pflanzen, gießen, ernten'),tr('На пустой грядке выбирают растение. Полив ускоряет рост, готовый урожай приносит баксы. Следи за временем; прямо сейчас сажать не обязательно.','Choose a crop on an empty plot, water it to grow faster and collect bucks when ready. Planting now is optional.','Wähle eine Pflanze auf einem leeren Beet, gieße für schnelleres Wachstum und ernte Bucks. Pflanzen ist jetzt freiwillig.'),null,'work'),
-      step('#nav [data-tab="wardrobe"]',tr('Одежда меняет образ','Clothes shape the look','Kleidung bestimmt den Look'),tr('Ты можешь одевать персонажа по своему вкусу. Выбранные вещи учитываются при создании его фото. Дальше попробуем примерку.','Dress your companion to your taste. Equipped items are used in generated photos. Next, try a fitting.','Kleide deinen Charakter nach deinem Geschmack. Die Kleidung wird auf generierten Fotos berücksichtigt. Probiere es gleich aus.')),
-      step('#nav [data-tab="wardrobe"]',tr('Зайди в гардероб','Open Wardrobe','Garderobe öffnen'),tr('Нажми кнопку гардероба внизу.','Tap Wardrobe below.','Tippe unten auf Garderobe.'),'click'),
-      step('.outfit-picker > summary',tr('Открой категории одежды','Open clothing categories','Kleidungskategorien öffnen'),tr('Нажми «Выбрать одежду по категориям». Верх, низ и аксессуары выбираются отдельно.','Tap Choose clothing by category. Tops, bottoms and accessories have separate slots.','Öffne die Kleidungskategorien. Oberteil, Unterteil und Accessoires haben eigene Plätze.'),'click','wardrobe'),
-      step('.outfit-picker select',tr('Попробуй надеть вещь','Try equipping an item','Probiere ein Kleidungsstück'),tr('Открой подсвеченный список и выбери любую доступную вещь. Примерка уже купленной одежды бесплатна. Продолжим после успешного надевания.','Open the highlighted list and choose an available item. Trying on owned clothes is free. Continue after it is equipped.','Öffne die markierte Liste und wähle ein verfügbares Teil. Eigene Kleidung anzuprobieren ist kostenlos.'),'equip','wardrobe'),
-      step('#wardrobe-generate',tr('Фото в выбранной одежде','A photo in your outfit','Foto im gewählten Outfit'),tr('Эта кнопка создаёт фото персонажа в надетом образе. Стоимость написана на кнопке. Примерка выше бесплатна, а генерацию ты запускаешь отдельно.','This creates a photo in the equipped outfit. The button shows the cost. Fitting is free; generation is a separate action.','Hier entsteht ein Foto im gewählten Outfit. Der Preis steht auf der Taste. Anprobieren ist kostenlos, Generieren startest du separat.'),null,'wardrobe'),
-      step('#nav [data-tab="profile"]',tr('Задания и помощь','Quests and help','Aufgaben und Hilfe'),tr('Открой профиль: посмотрим, где забирать награды и обращаться за помощью.','Open Profile to find quest rewards and support.','Öffne das Profil für Aufgabenbelohnungen und Hilfe.'),'click'),
-      step('#daily-quests > .rd-quest:not(.channel-mission)',tr('Выполняй задания дня','Complete daily quests','Tagesaufgaben erledigen'),tr('Здесь виден прогресс и награда за каждое задание. Когда оно выполнено, награду нужно забрать его кнопкой.','See progress and rewards here. When a quest is complete, claim its reward with its button.','Hier siehst du Fortschritt und Belohnungen. Hole erledigte Aufgaben über ihre Taste ab.')),
-      step('#sup-text',tr('Если нужна помощь','When you need help','Wenn du Hilfe brauchst'),tr('Опиши проблему в этом поле и отправь обращение. После отправки здесь появится твоё место в очереди; подписчики получают приоритет.','Describe your issue and send a request. Your queue position appears here; subscribers receive priority.','Beschreibe dein Problem und sende die Anfrage. Dann erscheint dein Warteschlangenplatz; Abonnenten haben Vorrang.')),
-      step('#nav [data-tab="chat"]',tr('Вернись к персонажу','Back to your companion','Zurück zum Charakter'),tr('Нажми «Чат» — обучение закончится, а дальше решай сам, что делать.','Tap Chat to finish the tutorial. Then choose what to do next.','Tippe auf Chat, um das Tutorial abzuschließen. Danach entscheidest du selbst.'),'click')
+      step('#h-en',tr('Энергия для общения','Energy for chatting','Energie zum Chatten'),tr('Сообщения расходуют энергию. Чтобы пополнить её, используй энергетик: встряхни банку и потяни кольцо. Текущий запас виден сверху.','Messages use energy. Shake an energy drink and pull its tab to replenish it.','Nachrichten verbrauchen Energie. Energydrink schütteln und Lasche ziehen.')),
+      step('#energy-action',tr('Банка из твоего запаса','Your energy drink','Dein Energydrink'),tr('Готовность видна по полоскам над банкой. Можно открыть её кнопкой без жеста. Во время обучения тратить ничего не нужно.','Readiness is shown above the can. A button can open it without gestures. No purchase is needed here.','Die Anzeige zeigt die Bereitschaft. Öffnen geht auch per Taste. Hier musst du nichts ausgeben.')),
+      step('#nav [data-tab="places"]',tr('Места и встречи','Places and meetings','Orte und Treffen'),tr('Открой «Места». Здесь выбирают, куда сходить вместе.','Open Places to choose somewhere to meet.','Öffne Orte für gemeinsame Treffen.'),'click'),
+      step('.pd-place-card',tr('Договоритесь о встрече','Plan a meeting','Treffen planen'),tr('Время дороги видно до поездки. Сначала предложи встречу персонажу, затем выбери подходящее время в чате.','Travel time is shown beforehand. Suggest a meeting, then agree on a time in chat.','Die Reisezeit siehst du vorher. Schlage zuerst ein Treffen vor.')),
+      step('#nav [data-tab="activities"]',tr('Занятия','Activities','Aktivitäten'),tr('Работы и игры собраны здесь. Открой раздел.','Work and games are here. Open Activities.','Arbeit und Spiele sind hier. Öffne Aktivitäten.'),'click'),
+      step('#view-activities',tr('Работы и игры дня','Daily work and games','Tägliche Arbeit und Spiele'),tr('На вкладке «Работы» выбирай мастерскую или сад. В мастерских выполняют короткие заказы за баксы. На вкладке «Игры» можно выбрать партию с персонажем или другом.','Choose a workshop or garden under Work. Games offers a match with a companion or friend.','Wähle Werkstatt oder Garten. Unter Spiele findest du gemeinsame Partien.')),
+      step('#nav [data-tab="wardrobe"]',tr('Твой образ','Your look','Dein Look'),tr('Открой «Образы». Здесь можно примерить свою одежду.','Open Looks to try on your clothes.','Öffne Outfits und probiere Kleidung an.'),'click'),
+      step('.wardrobe-photo',tr('Примерка и фотография','Fitting and a photo','Anprobe und Foto'),tr('Примерка купленных вещей бесплатна. Создание фото запускается отдельно — стоимость видна на кнопке.','Trying on owned clothes is free. Photo generation is separate; its cost is on the button.','Eigene Kleidung anzuprobieren ist kostenlos. Der Fotopreis steht auf der Taste.'),null,'wardrobe'),
+      step('#section-shortcuts [data-destination="shop"]',tr('Магазин рядом','The shop is nearby','Der Shop ist nah'),tr('Открой магазин этой кнопкой.','Open the shop using this button.','Öffne den Shop mit dieser Taste.'),'click'),
+      step('[data-category="drinks"]',tr('Забота о персонаже','Care for your companion','Für deinen Charakter sorgen'),tr('Нажми «Напитки». Вода и еда пополняются покупками из магазина.','Tap Drinks. Food and water are replenished with shop items.','Tippe auf Getränke. Essen und Wasser findest du im Shop.'),'click','shop'),
+      step('#items .card:first-child',tr('Эффект и стоимость','Effect and price','Wirkung und Preis'),tr('Смотри на эффект и цену до покупки. Обучение ничего не покупает.','Read the effect and price before buying. The tutorial makes no purchases.','Lies Wirkung und Preis. Das Tutorial kauft nichts.'),null,'shop'),
+      step('#section-shortcuts [data-destination="profile"]',tr('Профиль и настройки','Profile and settings','Profil und Einstellungen'),tr('Здесь состояние персонажа, задания, настройки и поддержка. Открой профиль.','Open Profile for status, quests, settings and support.','Öffne das Profil für Status, Aufgaben, Einstellungen und Hilfe.'),'click'),
+      step('#daily-quests',tr('Задания дня','Daily quests','Tagesaufgaben'),tr('Прогресс сохраняется. Выполнив задание, забери награду его кнопкой.','Progress is saved. Claim a completed quest with its button.','Fortschritt bleibt erhalten. Hole Belohnungen per Taste ab.')),
+      step('#sup-text',tr('Если нужна помощь','When you need help','Wenn du Hilfe brauchst'),tr('Опиши проблему и отправь обращение. Место в очереди видно в профиле.','Describe the issue and send a request. Queue position appears in your profile.','Beschreibe dein Problem. Deinen Warteschlangenplatz siehst du im Profil.')),
+      step('#nav [data-tab="chat"]',tr('Возвращаемся в чат','Back to chat','Zurück zum Chat'),tr('Нажми «Чат», чтобы закончить обучение.','Tap Chat to finish the tutorial.','Tippe auf Chat, um das Tutorial abzuschließen.'),'click')
     ],index=0,target=null,frame=null,frameId=0,advanceTimer=0,startedAt=0,waiting=false,scrolled=null,watchedDocs=new Set([document]);
     function doc(){frame=steps[index].frame&&frames[steps[index].frame];try{return frame?frame.contentDocument:document;}catch(e){return null;}}
     function locate(){var d=doc();if(!d)return null;if(!watchedDocs.has(d)){['pointerdown','click','keydown','focusin'].forEach(function(type){d.addEventListener(type,guard,true);});d.addEventListener('click',onClick,true);watchedDocs.add(d);}var list=d.querySelectorAll(steps[index].target);if(steps[index].action==='equip')return Array.from(list).find(function(n){return !n.disabled&&Array.from(n.options).some(function(o){return o.value&&!o.disabled;});})||null;return list[0]||null;}
@@ -22844,9 +22990,7 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
     renderSettings(v);
     var contentButton=el('button','btn ghost',tr('⚙️ Настройки контента','⚙️ Content settings','⚙️ Inhaltseinstellungen'));contentButton.id='content-settings';contentButton.onclick=showContentSettings;v.appendChild(contentButton);
     var more = el("div", "card");
-    var hb = el("button", "hot-feature");hb.type="button";var hotIcon=el("img");hotIcon.src="/assets/icon_hot.webp";hotIcon.alt="";hb.appendChild(hotIcon);var hotTitle=el("span");hotTitle.appendChild(el("strong",null,ui.hot_btn));hotTitle.appendChild(el("small",null,tr("Выбери сюжет и обстановку","Choose a setting and story","Wähle Geschichte und Umgebung")));hb.appendChild(hotTitle);hb.appendChild(el("span","feature-arrow","›"));
-    hb.onclick = function () { setTab("hot"); };
-    v.insertBefore(hb,hero.nextSibling);
+    var hb=el('button','pd-button profile-meeting',tr('Места и встречи','Places and meetings','Orte und Treffen'));hb.appendChild(RDProduct.icon('places'));hb.onclick=function(){setTab('places');};v.insertBefore(hb,hero.nextSibling);
     var guide = el("button", "btn ghost", ui.guide_btn);
     guide.onclick = showGuide;
     more.appendChild(guide);
@@ -23013,7 +23157,7 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
   $("h-hot").onclick = function () { haptic("select"); setTab("hot"); };
 
   // ---- настройки: тихий режим, иммунитет, звук ----
-  function sndOn() { return true; }
+  function sndOn() { try{return localStorage.getItem('rd_sound')!=='off';}catch(e){return true;} }
   function renderSettings(v) {
     var ui = state.ui, st = state.settings, c = el("div", "card");
     c.appendChild(el("h4", null, ui.set_title));
@@ -23025,6 +23169,7 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
       var t = el("button", "tg" + (on ? " on" : "") + (locked ? " locked" : "")); t.onclick = fn;
       r.appendChild(l); r.appendChild(t); c.appendChild(r);
     }
+    row(tr('Звуки интерфейса','Interface sounds','Oberflächentöne'),sndOn(),false,'',function(){try{localStorage.setItem('rd_sound',sndOn()?'off':'on');}catch(e){}render();});
     row(tr('Сообщения от персонажа','Companion follow-ups','Nachrichten vom Charakter'),state.initiative_enabled!==false,!st.can_initiative,'ELITE',function(){updateSetting({initiative_enabled:state.initiative_enabled===false});});
     function toggle(what) { haptic("select"); api("/api/app/toggle", { what: what }).then(function (res) {
       if (res.state) state = receiveChatState(res.state); toast(res.toast || res.error || ""); render(); }); }
@@ -23155,17 +23300,24 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
     var root = $("root");
     if(state.dead){renderRecovery();return;}if(!maintenanceVisible)$("full").style.display="none";
     root.classList.toggle("onb", !!state.onboarding);
-    ["chat", "profile", "games", "shop", "spin", "work", "wardrobe", "onb", "hot"].forEach(function (n) { $("view-" + n).classList.remove("on"); });
+    ["chat", "profile", "games", "shop", "spin", "work", "wardrobe", "onb", "hot", "places", "activities"].forEach(function (n) { $("view-" + n).classList.remove("on"); });
     if (state.onboarding) { $("view-onb").classList.add("on"); renderOnb(); return; }
     root.classList.toggle("framed", !!FRAME_PATH[tab]);
     if (FRAME_PATH[tab]) { renderNav(); $("view-" + tab).classList.add("on"); renderHead(); return; }
     renderHead(); renderNav();
     $("view-" + tab).classList.add("on");
-    if (tab === "chat") renderChat(); else if (tab === "hot") renderHot(); else renderProfile();
+    if(tab==='activities')RDProduct.activities($('view-activities'),productContext());
+    else if(tab==='places')RDProduct.places($('view-places'),productContext());
+    else if (tab === "chat") renderChat(); else if (tab === "hot") renderHot(); else {
+      renderProfile();
+      if(state.staff&&(state.staff.role||(state.staff.permissions||[]).length)){
+        var staffButton=el('button','pd-button',tr('Команда и разработка','Team and development','Team und Entwicklung'));staffButton.id='staff-panel-open';staffButton.onclick=function(){RDProduct.staff(productContext());};$('view-profile').prepend(staffButton);
+      }
+    }
     if (state.notices && state.notices.length) { flushNotices(); haptic("success"); state.notices = []; }
     if (lastPending && !state.pending) { haptic("light"); if (sndOn() && window.RDSFX) window.RDSFX.received(); }
     lastPending = state.pending;
-    if (!tourStarted && !state.settings.tour_seen) { tourStarted = true; setTimeout(startTour, 700); }
+    if (!tourStarted && !state.settings.tour_seen && (!state.service||state.service.mode==='off'||(state.staff.permissions||[]).indexOf('preview')>=0)) { tourStarted = true; setTimeout(startTour, 700); }
   }
 
   // ---- опрос: часто, пока персонаж печатает; редко -- чтобы подтянуть ответы из чата Telegram ----
@@ -23179,7 +23331,7 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
     if (!s) return '';
     var trip=s.journey||{};
     return JSON.stringify([s.messages,s.reply_choices,s.quests,s.support,s.server_day,s.hot,
-      s.character,s.photo_pending,s.conversation,s.dialogue_actions,trip.active&&trip.active.id,
+      s.character,s.photo_pending,s.conversation,s.dialogue_actions,s.activity_pools,s.service,s.staff,trip.active&&trip.active.id,
       trip.deferred&&trip.deferred.id,s.pending,s.stats,s.photos,s.settings,s.purchase_offer]);
   }
   function load(quiet) {
@@ -23191,6 +23343,7 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
       var wasOnboarding = !!(state && state.onboarding), wasDead = !!(state && state.dead);
       var before = viewStateKey(state);
       state = receiveChatState(res.state);
+      if(FRAME_PATH[tab]&&RDProduct.isBlocked(state,tab)){setTab('chat');toast(tr('Раздел временно обновляется','This section is being updated','Dieser Bereich wird aktualisiert'));return;}
       if(avatarAfterPayment&&state.character&&state.character.avatar_credits>0&&!state.character.avatar_pending){avatarAfterPayment=false;requestProfileAvatar();}
       document.documentElement.lang = (state.settings && state.settings.lang) || (state.onboarding && state.onboarding.lang) || 'ru';
       if (state.onboarding) { if (!quiet || !wasOnboarding) render(); return; }
@@ -23237,7 +23390,7 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
   load().then(function () {
     if (!state) return;
     if (!state.onboarding && FRAME_PATH[startTab]) setTab(startTab, startTab === "games" && startGame ? "/play?game=" + startGame : null);
-    else if (!state.onboarding && startTab === "profile") setTab("profile");
+    else if (!state.onboarding && ['profile','activities','places'].indexOf(startTab)>=0) setTab(startTab);
     schedulePoll();
   });
   }
@@ -23355,7 +23508,10 @@ async def api_spin_paid_result_handler(request):
 
 
 def work_profile(user):
-    return work_preview.profile(user, MAIN_ADMIN_ID)
+    uid = user.get('_telegram_id',0)
+    testing = staff_access.role(staff_settings(),uid,MAIN_ADMIN_ID) in ('tester','developer')
+    if testing: user['work_preview_enabled'] = True
+    return work_preview.profile(user, uid if testing else MAIN_ADMIN_ID)
 
 
 def work_v2(user):
@@ -23457,12 +23613,29 @@ async def api_work_courier_handler(request):
                                   'bucks':user.get('bucks',0),'sandbox':bool(user.get('_work_sandbox')),'courier_v2':True})
 
 
+async def api_work_craft_handler(request):
+    uid, user, body, err = await _work_request(request)
+    if err: return err
+    job = body.get('job')
+    if job not in craft_jobs.JOBS:
+        return web.json_response({'ok':False,'error':'Неизвестный заказ'})
+    run = user.get('craft_orders', {}).get(job)
+    finishing = run and run['status'] in ('active','ready','paid') and body.get('action') in ('place','claim')
+    if not work_is_open(job,user) and not finishing: return work_closed_reply(user)
+    try:
+        payout = craft_jobs.action(user,job,body)
+        awarded = credit_work_bucks(user,payout) if payout else 0
+        if payout: quest_event(user,job,3)
+        save_data(user_data)
+        return web.json_response({'ok':True,'awarded':awarded,'state':serialize_work_state(user)})
+    except craft_jobs.JobError as exc:
+        return web.json_response({'ok':False,'error':str(exc),'state':serialize_work_state(user)})
+
+
 async def api_work_casual_handler(request):
     uid, user, error=resolve_workapp_user(request.headers.get('X-Telegram-Init-Data',''),request)
     if error:
         return web.json_response(error,status=401 if error['error']=='auth' else 200)
-    if not work_v2(user):
-        return web.json_response({'ok':False,'code':'work_version_changed','error':'Новые задания пока не опубликованы.','state':serialize_work_state(user)})
     try:
         body=await request.json()
         if not isinstance(body,dict):raise casual_work.GameError('Неверный запрос')
@@ -23471,6 +23644,8 @@ async def api_work_casual_handler(request):
         job={'puzzle':'mine','warehouse':'dig'}[game]
         run=user.get(str(game)+'_job') or {}
         finishing=(game=='puzzle' and body.get('action')=='move' and run.get('status')=='active') or (game=='warehouse' and body.get('action')=='cashout' and run.get('pending',0)>0)
+        if not work_v2(user) and not finishing:
+            return web.json_response({'ok':False,'code':'work_version_changed','error':'Эти задания заменены. Прежний заработок сохранён.','state':serialize_work_state(user)})
         if not job or not work_is_open(job,user) and not finishing:return work_closed_reply(user)
         payout=casual_work.action(user,game,body)
         amount=credit_work_bucks(user,payout) if payout else 0
@@ -23631,6 +23806,7 @@ async def api_work_farm_plant_handler(request):
     user_id, user, error = resolve_workapp_user(init_data,request)
     if error:
         return web.json_response(error, status=401 if error["error"] == "auth" else 200)
+    if not work_is_open('farm', user): return work_closed_reply(user)
     try:
         body = await request.json()
     except Exception:
@@ -23671,6 +23847,7 @@ async def api_work_farm_buy_slot_handler(request):
     user_id, user, error = resolve_workapp_user(init_data,request)
     if error:
         return web.json_response(error, status=401 if error["error"] == "auth" else 200)
+    if not work_is_open('farm', user): return work_closed_reply(user)
     farm_buy_slot(user)
     return web.json_response({"ok": True, "state": serialize_work_state(user)})
 
@@ -23713,8 +23890,99 @@ async def api_work_fertilizer_handler(request):
     return web.json_response({'ok':True,'state':serialize_work_state(user)})
 
 
+def staff_panel_snapshot(uid):
+    result = staff_access.snapshot(staff_settings(),uid,MAIN_ADMIN_ID)
+    result.update(service=staff_access.service(staff_settings(),maintenance_mode), release='district-v3',
+                  pools={'work':activity_pools.mode(staff_settings(),'work'),'games':activity_pools.mode(staff_settings(),'games')})
+    if uid == MAIN_ADMIN_ID:
+        result['members'] = [{'id':key,**value} for key,value in staff_settings().get('staff_roles',{}).items() if value.get('role')]
+        result['audit'] = list(reversed(staff_settings().get('staff_audit',[])[-20:]))
+    if staff_can(uid,'support'):
+        refresh_support_priorities()
+        result['tickets'] = support_queue.active(staff_settings())[:30]
+    if staff_can(uid,'moderation') or uid == MAIN_ADMIN_ID:
+        result['reports'] = list(reversed(staff_settings().get('tester_reports',[])[-50:]))
+    return result
+
+
+async def api_staff_handler(request):
+    global maintenance_mode
+    uid, user, body, err = await _play_request(request)
+    if err: return err
+    if not staff_access.role(staff_settings(),uid,MAIN_ADMIN_ID) and not staff_can(uid,'support'):
+        return web.json_response({'ok':False,'error':'Нет доступа к служебному разделу'},status=403)
+    kind = body.get('action','state')
+    try:
+        if kind == 'maintenance':
+            staff_access.configure(staff_settings(),uid,MAIN_ADMIN_ID,body.get('mode'),body.get('sections',[]),body.get('reason',''))
+            maintenance_mode = staff_settings()['maintenance_mode']
+        elif kind == 'role':
+            staff_access.assign(staff_settings(),uid,MAIN_ADMIN_ID,body.get('user_id'),body.get('role'))
+        elif kind == 'pool':
+            if uid != MAIN_ADMIN_ID: raise PermissionError('Только главный администратор управляет пулами')
+            pool = body.get('pool');mode = body.get('mode')
+            if pool not in ('work','games') or mode not in activity_pools.MODES: raise ValueError('Неверные параметры пула')
+            staff_settings()[pool+'_pool'] = mode
+            staff_access.audit(staff_settings(),uid,'pool',pool+':'+mode)
+        elif kind == 'report':
+            if not staff_can(uid,'reports'): raise PermissionError('Нет доступа к отчётам')
+            text = body.get('text')
+            if not isinstance(text,str) or not 5 <= len(text.strip()) <= 1500: raise ValueError('Опиши проблему от 5 до 1500 символов')
+            if time.time()-user.get('tester_report_at',0)<20: raise ValueError('Предыдущий отчёт сохранён. Подожди немного')
+            reports = staff_settings().setdefault('tester_reports',[])
+            reports.append(dict(id=secrets.token_hex(8),user_id=uid,text=text.strip(),status='open',at=time.time()))
+            del reports[:-200];user['tester_report_at']=time.time()
+        elif kind == 'resolve_report':
+            if not staff_can(uid,'moderation'): raise PermissionError('Нет доступа к модерации')
+            report = next((r for r in staff_settings().get('tester_reports',[]) if r['id']==body.get('id')),None)
+            if not report: raise ValueError('Отчёт не найден')
+            report.update(status='resolved',resolved_by=uid)
+        elif kind in ('claim_ticket','reply_ticket'):
+            if not staff_can(uid,'support'): raise PermissionError('Нет доступа к поддержке')
+            ident = body.get('id')
+            if not isinstance(ident,str) or not support_queue.claim(staff_settings(),ident,uid): raise ValueError('Обращение уже взял другой сотрудник или оно закрыто')
+            if kind == 'reply_ticket':
+                text=body.get('text')
+                if not isinstance(text,str) or not 1<=len(text.strip())<=3000: raise ValueError('Введи ответ до 3000 символов')
+                if ident in SUPPORT_REPLY_IN_FLIGHT: raise ValueError('Ответ уже отправляется')
+                ticket=staff_settings()['support_tickets_v1'][ident]
+                SUPPORT_REPLY_IN_FLIGHT.add(ident)
+                save_data(user_data)
+                try:
+                    await bot.send_message(ticket['user_id'],get_text(get_user(ticket['user_id']),'support_reply',text=text.strip()),
+                        reply_markup=InlineKeyboardMarkup(inline_keyboard=[[InlineKeyboardButton(text='Проблема не решена',callback_data='support_reopen:'+ident)]]))
+                    support_queue.resolve(staff_settings(),ident,uid)
+                finally: SUPPORT_REPLY_IN_FLIGHT.discard(ident)
+        elif kind != 'state': raise ValueError('Неизвестное действие')
+        if kind != 'state': save_data(user_data)
+        return web.json_response({'ok':True,'staff':staff_panel_snapshot(uid),'state':serialize_app_state(user)})
+    except (PermissionError,ValueError) as exc:
+        return web.json_response({'ok':False,'error':str(exc)},status=403 if isinstance(exc,PermissionError) else 200)
+    except Exception:
+        logging.exception('Staff action failed')
+        return web.json_response({'ok':False,'error':'Не удалось выполнить действие. Проверь состояние и повтори.'})
+
+
+@web.middleware
+async def section_maintenance_middleware(request, handler):
+    settings = staff_settings()
+    if not settings.get('maintenance_sections') or not request.path.startswith('/api/'):
+        return await handler(request)
+    path=request.path
+    section = 'work' if path.startswith('/api/work/') else 'games' if path.startswith('/api/play/') or path=='/api/online' else 'wardrobe' if path.startswith('/api/wardrobe') else 'spin' if path.startswith('/api/spin/') else 'shop' if path.startswith('/api/shop/') or path=='/api/state' else None
+    if request.headers.get('X-RoleDuel-Section')=='wardrobe' and (path=='/api/state' or path.startswith('/api/app/avatar')): section='wardrobe'
+    if path=='/api/buy':
+        try: body=await request.json();section='wardrobe' if body.get('category')=='wardrobe' else 'shop'
+        except (ValueError,AttributeError): pass
+    if not section or section not in settings['maintenance_sections']: return await handler(request)
+    parsed=validate_webapp_init_data(request.headers.get('X-Telegram-Init-Data',''))
+    uid=((parsed or {}).get('user') or {}).get('id')
+    if uid and staff_access.section_open(settings,int(uid),MAIN_ADMIN_ID,section): return await handler(request)
+    return web.json_response({'ok':False,'error':'section_maintenance','section':section,'message':settings.get('maintenance_reason') or 'Этот раздел обновляется. Чат и профиль доступны.','lang':'ru'})
+
+
 async def run_webapp_server():
-    app_web = web.Application()
+    app_web = web.Application(middlewares=[section_maintenance_middleware])
     app_web.router.add_get("/guide", guide_page_handler)
     for _p in ("/", "/offer", "/agreement", "/privacy", "/refund", "/contacts"):
         app_web.router.add_get(_p, site_page_handler)
@@ -23754,6 +24022,8 @@ async def run_webapp_server():
     app_web.router.add_post("/api/app/hot", api_app_hot_handler)
     app_web.router.add_post("/api/app/hot/start", api_app_hot_start_handler)
     app_web.router.add_post("/api/app/journey", api_app_journey_handler)
+    app_web.router.add_get("/api/staff", api_staff_handler)
+    app_web.router.add_post("/api/staff", api_staff_handler)
     app_web.router.add_post("/api/app/support", api_app_support_handler)
     app_web.router.add_post("/api/app/toggle", api_app_toggle_handler)
     app_web.router.add_post("/api/app/rename", api_app_rename_handler)
@@ -23786,6 +24056,7 @@ async def run_webapp_server():
     app_web.router.add_post("/api/work/workshop", api_work_workshop_handler)
     app_web.router.add_get("/work", work_page_handler)
     app_web.router.add_post("/api/work/courier", api_work_courier_handler)
+    app_web.router.add_post("/api/work/craft", api_work_craft_handler)
     app_web.router.add_post("/api/work/casual", api_work_casual_handler)
     app_web.router.add_get("/api/work/state", api_work_state_handler)
     app_web.router.add_post("/api/work/hit", api_work_hit_handler)
@@ -24148,7 +24419,7 @@ def daily_reset_timestamp():
 
 def ensure_quests(user):
     # Late arrivals never receive farming missions they cannot finish before midnight.
-    changed = daily_quests.ensure(user, local_today().isoformat(), allow_farm=local_now().hour < 16,allowed_events=work_rotation.events(local_today()))
+    changed = daily_quests.ensure(user, local_today().isoformat(), allow_farm=local_now().hour < 16,allowed_events=({'chat','share'} if activity_pools.mode(user_data.get('__settings__',{}),'work')=='hidden' else work_rotation.events(local_today()) if activity_pools.mode(user_data.get('__settings__',{}),'work')=='daily' else set(work_rotation.EVENTS.values())|{'chat','share','plant','water','harvest'}))
     return changed
 
 

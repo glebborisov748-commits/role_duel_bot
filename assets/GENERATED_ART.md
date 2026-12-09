@@ -84,3 +84,12 @@ The black/pink/violet direction uses `neon_garden.webp` as an empty courtyard fl
 The quality revision replaces the deep atlas planter with a dedicated shallow bed, generated as `exec-bde60674-7639-4836-b901-95bc970c7527.png`. `garden_bed.webp` is its technical alpha-bounds crop, resized within 640×480 and exported at WebP quality 88, method 6. The original remains in `/workspace/generated_images`. The runtime preserves its proportions and places each plant between the soil and foreground rim. The compact five-plot layout uses two rows; care controls open in a separate dialog.
 
 `cloud_bubbles.js` builds decorative SVG masks around live message dimensions. Fixed-size scallops remain proportional during wrapping, font changes and window resizing for both participants. The translucent fill and blur use CSS; no message content is copied into the SVG. The generated `meeting_cloud.webp` remains the fallback if the geometry helper is unavailable. Source generations for the courtyard, metal panel and original cloud remain in the design workspace.
+
+
+## District interface, 9 December 2026
+
+`garden_courtyard.webp` comes from `exec-9a160ae0-411a-4351-ae33-826ea9f4898e.png`, an original violet/green miniature evening garden with an empty growing area. Interactive beds and plants remain separate layers.
+
+Six ordinary workshop objects were generated in `exec-37292aa3-5aed-464f-8958-bea9b749be0d.png` and corrected for transparency with the image generator as `exec-261d73fb-c921-452f-82bc-49307de16a52.png`. Only the corrected source is exported. Its 3×2 cells supply `activity_{coffee,flowers,parcels,pipes,terminal,basket}.webp`, resized within 440×440 with alpha retained. The garden is resized within 900×1125. `scripts/export_district_art.py` reproduces these technical crops and exports without painting or background editing.
+
+The original generations remain in `/workspace/generated_images`. Product art is pre-rendered; buttons, ingredient symbols, drop targets, recipes, motion and payment controls remain live DOM/SVG. Public reference material and interface decisions are documented in `docs/DESIGN_V3.md`.

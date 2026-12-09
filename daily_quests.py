@@ -5,8 +5,8 @@ import secrets
 
 # key, event, target, reward kind, amount, RU/EN/DE title
 CATALOG = (
- ('courier10','courier',10,'bucks',300,('Доставь 10 заказов','Deliver 10 orders','Liefere 10 Bestellungen')),
- ('courier20','courier',20,'energy',40,('Доставь 20 заказов','Deliver 20 orders','Liefere 20 Bestellungen')),
+ ('courier10','courier',10,'bucks',300,('Приготовь 10 напитков','Deliver 10 orders','Liefere 10 Bestellungen')),
+ ('courier20','courier',20,'energy',40,('Приготовь 20 напитков','Deliver 20 orders','Liefere 20 Bestellungen')),
  ('hack3','hack',3,'bucks',300,('Выполни 3 взлома','Complete 3 hacks','Schaffe 3 Hacks')),
  ('hack5','hack',5,'energizers',1,('Выполни 5 взломов','Complete 5 hacks','Schaffe 5 Hacks')),
  ('catch20','catch',20,'energy',40,('Поймай 20 денежных предметов','Catch 20 money items','Fange 20 Geldobjekte')),
@@ -17,7 +17,7 @@ CATALOG = (
  ('chat4','chat',4,'bucks',200,('Напиши 4 содержательных сообщения','Write 4 meaningful messages','Schreibe 4 gehaltvolle Nachrichten')),
  ('chat8','chat',8,'scenes',1,('Напиши 8 содержательных сообщений','Write 8 meaningful messages','Schreibe 8 gehaltvolle Nachrichten')),
  ('share1','share',1,'bucks',300,('Поделись ботом с другом','Share the bot with a friend','Teile den Bot mit einem Freund')),
- ('courier40','courier',40,'bucks',700,('Доставь 40 заказов','Deliver 40 orders','Liefere 40 Bestellungen')),
+ ('courier40','courier',40,'bucks',700,('Приготовь 40 напитков','Deliver 40 orders','Liefere 40 Bestellungen')),
  ('hack12','hack',12,'energy',60,('Выполни 12 взломов','Complete 12 hacks','Schaffe 12 Hacks')),
  ('catch100','catch',100,'scenes',1,('Поймай 100 денежных предметов','Catch 100 money items','Fange 100 Geldobjekte')),
  ('chat20','chat',20,'bucks',500,('Напиши 20 содержательных сообщений','Write 20 meaningful messages','Schreibe 20 gehaltvolle Nachrichten')),
@@ -25,8 +25,8 @@ CATALOG = (
  ('harvest5','harvest',5,'bucks',650,('Собери урожай с 5 грядок','Harvest 5 plots','Ernte 5 Beete')),
 
  ('pipes3','pipes',3,'bucks',300,('Соедини 3 трубопровода','Connect 3 pipelines','Verbinde 3 Rohrleitungen')),
- ('dig4','dig',4,'bucks',350,('Принеси 4 находки из раскопок','Bring back 4 finds','Bringe 4 Fundstücke zurück')),
- ('mine6','mine',6,'bucks',400,('Подними 6 находок из шахты','Haul out 6 ore finds','Bringe 6 Erzfundstücke hoch')),
+ ('dig4','dig',4,'bucks',350,('Выполни 4 почтовых заказа','Bring back 4 finds','Bringe 4 Fundstücke zurück')),
+ ('mine6','mine',6,'bucks',400,('Собери 6 букетов','Haul out 6 ore finds','Bringe 6 Erzfundstücke hoch')),
 
 )
 BY_ID = {q[0]:q for q in CATALOG}

@@ -7,6 +7,7 @@ from test_core import load_functions,literal
 class OnlineAPITests(unittest.IsolatedAsyncioTestCase):
     def setUp(self):
         self.users={'1':{'bucks':1000,'lang':'ru'},'2':{'bucks':1000,'lang':'ru'},'3':{'bucks':1000,'lang':'ru'}}
+        self.users['__settings__']={'games_pool':'all'}
         self.store={};self.uid='1';self.body={};self.saved=0
         async def request(r):return int(self.uid),self.users[self.uid],self.body,None
         def save(d):self.saved+=1
