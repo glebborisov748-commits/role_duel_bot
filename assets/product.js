@@ -23,6 +23,7 @@
       settings: "M4 7h16M8 3v8M4 17h16m-5-4v8",
       store: "M4 8h16l-2 13H6zM9 8V5a3 3 0 016 0v3",
       channel: "M3 11l18-7-4 16-6-5-3 3v-4zm5 3l8-6",
+      forward: "M9 5l7 7-7 7",
       refresh: "M19 11a7 7 0 1 0-2 6m2-11v5h-5",
       close: "M6 6l12 12M18 6L6 18",
     };
@@ -228,7 +229,7 @@
         var art = node("img", "pd-object");
         art.src =
           key === "cities"
-            ? "/assets/location_street.webp"
+            ? "/assets/game_menu_cities.webp"
             : "/assets/game_menu_" + key + ".webp";
         if (key === "cities") art.classList.add("pd-city-cover");
         art.alt = "";
@@ -301,7 +302,7 @@
               needsTicket ? "К билетам в магазине" : "Поехать сейчас",
               function () {
                 d.close();
-                if (needsTicket) ctx.navigate("shop", "/shop?category=tickets");
+                if (needsTicket) ctx.navigate("shop", "/shop?category=event");
                 else ctx.go(place.key);
               },
             ),

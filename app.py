@@ -9710,7 +9710,7 @@ def serialize_shop_state(user):
         "asleep": is_asleep(user),
         "exchange_clock": {"server_time":time.time(),"reset_at":time.time()+exchange_reset_seconds(),"period":exchange_period()},
         "categories": categories + [{"key":"tickets", "name":{"ru":"Билеты","de":"Tickets"}.get(lang,"Tickets"),
-            "items":[dict(category="tickets",key=key,name=journeys.label(user,key),image=journeys.location(user,key)["background"],
+            "items":[dict(category="tickets",key=key,name=journeys.label(user,key),image="/assets/ticket_"+key+".webp", duration=journeys.DESTINATIONS[key][1],
                           price=price,owned_label={"ru":"Билет есть","de":"Ticket vorhanden"}.get(lang,"Ticket owned"),
                           owned=journeys.location(user,key)["has_ticket"] or (user.get("journey") or {}).get("destination")==key,
                           effects={"ru":"Одна поездка","de":"Eine Reise"}.get(lang,"One trip"))
@@ -13448,7 +13448,9 @@ del,.old-price,s.old-price{display:inline-block!important;width:max-content!impo
 
   var state = null;
   var wardrobeOnly=new URLSearchParams(location.search).get("wardrobe")==="1";
-  var activeTab = wardrobeOnly?"wardrobe":new URLSearchParams(location.search).get("category");
+  var requestedCategory = new URLSearchParams(location.search).get("category");
+  var activeTab = wardrobeOnly ? "wardrobe" : ["tickets", "date"].includes(requestedCategory) ? "event" : requestedCategory;
+  document.body.dataset.catalog = wardrobeOnly ? "wardrobe" : "shop";
   var busyKeys = {};
 
   function initData() { return tg ? tg.initData : ""; }
@@ -13493,7 +13495,29 @@ del,.old-price,s.old-price{display:inline-block!important;width:max-content!impo
   }
 
   var statsValues=[];
-  function renderStats(s){var holder=document.getElementById('stats');holder.innerHTML='';var values=[s.bucks,s.energy,s.satiety,s.water,s.mood_value],icons=['icon_bucks','icon_energy','icon_food','icon_water','icon_heart'],suffix=['','/'+s.energy_max,'/'+s.satiety_max,'/'+s.water_max,''];values.forEach(function(value,i){var span=document.createElement('span'),count=document.createElement('span');if(statsValues[i]!=null)count.dataset.value=statsValues[i];var img=document.createElement('img');img.src='/assets/'+icons[i]+'.webp';img.alt='';span.appendChild(img);window.RDUI.number(count,'shop-'+i,value,'');span.appendChild(count);span.appendChild(document.createTextNode(suffix[i]));holder.appendChild(span);});statsValues=values;}
+  function renderStats(s){
+    var holder=document.getElementById('stats');holder.replaceChildren();
+    var entries=[
+      ['bucks','icon_bucks',s.bucks,'','Баксы','Bucks','Bucks'],
+      ['energy','icon_energy',s.energy,'/'+s.energy_max,'Энергия','Energy','Energie'],
+      ['food','icon_food',s.satiety,'/'+s.satiety_max,'Сытость','Food','Sättigung'],
+      ['water','icon_water',s.water,'/'+s.water_max,'Вода','Water','Wasser'],
+      ['mood','icon_heart',s.mood_value,'','Настроение','Mood','Stimmung']
+    ];
+    entries.forEach(function(entry,i){
+      var tile=document.createElement('span'),count=document.createElement('span'),img=document.createElement('img');
+      var label=entry[s.lang==='ru'?4:s.lang==='de'?6:5];
+      tile.className='store-stat';tile.dataset.stat=entry[0];tile.title=label;
+      tile.setAttribute('aria-label',label+' '+entry[2]+entry[3]);
+      count.className='store-stat-value';
+      if(statsValues[i]!=null)count.dataset.value=statsValues[i];
+      img.src='/assets/'+entry[1]+'.webp';img.alt='';tile.appendChild(img);
+      window.RDUI.number(count,'shop-'+i,entry[2],'');tile.appendChild(count);
+      if(entry[3]){var max=document.createElement('small');max.textContent=entry[3];tile.appendChild(max);}
+      holder.appendChild(tile);
+    });
+    statsValues=entries.map(function(entry){return entry[2];});
+  }
 
   function categoryList(s) {
     // Энергетики -- первой вкладкой (и выделены отдельным стилем, см. .tab-energizer/.card-energizer
@@ -13510,12 +13534,21 @@ del,.old-price,s.old-price{display:inline-block!important;width:max-content!impo
         })
       });
     }
+    var tickets=s.categories.find(function(category){return category.key==='tickets';});
+    var dates=s.categories.find(function(category){return category.key==='date';});
     s.categories.forEach(function(c){
-      if(c.key==='wardrobe'||c.key==='adult_shop'||c.key==='exchange')return;
-      if(c.key!=='food'){list.push({key:c.key,name:c.name,items:c.items});return;}
-      var groups=[['drinks','💧 Напитки','💧 Drinks',['water','sparkling_water','coconut_water','beer','fine_wine']],['food','🍽 Еда','🍽 Food',null]];
-      groups.forEach(function(g){var items=c.items.filter(function(i){return g[3]?g[3].indexOf(i.key)>=0:groups[0][3].indexOf(i.key)<0;});if(items.length)list.push({key:g[0],name:s.lang==='ru'?g[1]:(s.lang==='de'?({'drinks':'💧 Getränke','food':'🍽 Essen'}[g[0]]):g[2]),items:items});});
+      if(['wardrobe','adult_shop','exchange','tickets','date'].includes(c.key))return;
+      if(c.key!=='food'){list.push(c);return;}
+      var groups=[['drinks','Напитки','Drinks','Getränke',['water','sparkling_water','coconut_water','beer','fine_wine']],['food','Еда','Food','Essen',null]];
+      groups.forEach(function(g){
+        var items=c.items.filter(function(i){return g[4]?g[4].includes(i.key):!groups[0][4].includes(i.key);});
+        if(items.length)list.push({key:g[0],name:s.lang==='ru'?g[1]:s.lang==='de'?g[3]:g[2],items:items});
+      });
     });
+    if(tickets||dates){
+      list.push({key:'event',name:s.lang==='ru'?'Свидания и встречи':s.lang==='de'?'Treffen und Ausflüge':'Dates and outings',
+        items:(tickets?tickets.items:[]).concat(dates?dates.items:[])});
+    }
     if (s.custom_gift) {
       list.push({key: "custom", name: s.ui.shop_category_custom, items: [], custom: true});
     }
@@ -13542,7 +13575,12 @@ del,.old-price,s.old-price{display:inline-block!important;width:max-content!impo
     cats.forEach(function (c) {
       var btn = document.createElement("button");
       btn.className = "tab" + (c.key === activeTab ? " active" : "") + (c.key === "energizer" ? " tab-energizer" : "")+(c.key === "wardrobe" ? " tab-wardrobe" : "");
-      btn.dataset.category=c.key;btn.textContent = c.name;
+      btn.dataset.category=c.key;
+      btn.type='button';
+      btn.setAttribute('aria-pressed',String(c.key===activeTab));
+      var art={energizer:'icon_energy',drinks:'icon_water',food:'icon_food',event:'gift_date',gift:'nav_shop',custom:'gift_flowers',medicine:'icon_heart',wardrobe:'nav_wardrobe'}[c.key];
+      if(art){var img=document.createElement('img');img.src='/assets/'+art+'.webp';img.alt='';btn.appendChild(img);}
+      btn.appendChild(document.createTextNode(c.name.replace(/[\p{Extended_Pictographic}\uFE0F]/gu,'').trim()));
       btn.onclick = function () { activeTab = c.key; render(); };
       el.appendChild(btn);
     });
@@ -13600,6 +13638,7 @@ del,.old-price,s.old-price{display:inline-block!important;width:max-content!impo
     var card = document.createElement("div");
     card.className = "card" + (item.old_price ? " card-deal" : "") + (item.category === "energizer" ? " card-energizer" : "");
 
+    if(item.category==='tickets')card.classList.add('ticket-card');
     var mannequinCard=!!item.slot&&(item.category==='wardrobe'||item.category==='adult_shop');if(mannequinCard)card.classList.add('mannequin-card');
     var top = document.createElement("div");
     top.className = "card-top";
@@ -13609,7 +13648,7 @@ del,.old-price,s.old-price{display:inline-block!important;width:max-content!impo
       var img = document.createElement("img");
       img.className = "card-img";
       img.src = item.image;
-      img.alt = mannequinCard?item.name:item.emoji;img.loading='lazy';
+      img.alt = mannequinCard ? item.name : (item.emoji || '');img.loading='lazy';
       if(mannequinCard)img.onclick=function(){window.RDPhotoViewer.open(item.image);};
       emoji.appendChild(img);
     } else {
@@ -13646,6 +13685,10 @@ del,.old-price,s.old-price{display:inline-block!important;width:max-content!impo
     var effects = document.createElement("div");
     effects.className = "card-effects";
     effects.textContent = item.effects || "";
+    if(item.category==='tickets'&&item.duration){
+      var minutes=Math.floor(item.duration/60),seconds=item.duration%60;
+      effects.textContent+=(s.lang==='ru'?' · В пути ':s.lang==='de'?' · Fahrt ':' · Travel ')+(minutes ? minutes + (s.lang==='ru'?' мин':' min') : '') + (seconds ? (minutes?' ':'') + seconds + (s.lang==='ru'?' с':' s') : '');
+    }
     if (!item.effects) effects.style.display = "none";
     card.appendChild(effects);
 
@@ -13715,7 +13758,11 @@ del,.old-price,s.old-price{display:inline-block!important;width:max-content!impo
         price.appendChild(document.createTextNode(item.price + " " + (s.lang==="ru"?"баксов":"bucks")));
         card.classList.add("card-deal");
       } else {
-        price.textContent = item.price_label || (item.price + "💵");
+        price.textContent = item.price_label || String(item.price);
+        if(!item.price_label){
+          var coin=document.createElement('img');coin.className='shop-price-icon';coin.src='/assets/icon_bucks.webp';coin.alt='';
+          price.appendChild(coin);
+        }
       }
       footer.appendChild(price);
 
@@ -14408,7 +14455,7 @@ def serialize_spin_state(user):
         "luck": {"left": spin_luck_seconds_left(user), "elite": has_active_subscription(user) and get_subscription_level(user) == "elite"},
         "coupon_note": coupon_note(user),
         "prizes": [
-            {"index": i, "wheel_label": p["wheel_label"], "name": prize_name(p, user),
+            {"index": i, "kind":p["type"], "value":p["value"], "wheel_label": p["wheel_label"], "name": prize_name(p, user),
              "fx": p.get("fx", "none"), "fx_power": p.get("fx_power", 1),"chance":round(spin_weights(user)[i]/sum(spin_weights(user))*100,3)}
             for i, p in enumerate(SPIN_PRIZES)
         ],
@@ -14844,7 +14891,7 @@ del{position:relative;text-decoration:none!important;opacity:.8}del:after{conten
   })();
 
   var currentRotation = 0;
-  var colors = ["#243944", "#426059", "#51463b", "#374757", "#294944", "#514453"];
+  var colors = ["#20595f", "#573474", "#76445d", "#30558a", "#316859", "#83553f", "#514483"];
 
   function initData() { return tg ? tg.initData : ""; }
 
@@ -14886,6 +14933,32 @@ del{position:relative;text-decoration:none!important;opacity:.8}del:after{conten
     el.textContent = text;
   }
 
+  function cleanWheelCopy(text) {
+    return String(text||'').replace(/[\p{Extended_Pictographic}\uFE0F*]/gu,'').replace(/\s+/g,' ').trim();
+  }
+  function wheelArt(prize) {
+    var asset={bucks:'icon_bucks',xp:'icon_star',intim_scenes:'icon_hot',energizers:'icon_energy',
+      extra_spin:'nav_wheel',care_package:'icon_food',work_boost:'nav_work',subscription_pro:'icon_star',
+      subscription_super:'icon_star',photos:'photo_pack_1',wardrobe:'nav_wardrobe',
+      water_small:'icon_water',museum_ticket:'ticket_museum'}[prize.kind];
+    if(!asset)return null;
+    var img=document.createElement('img');img.src='/assets/'+asset+'.webp';img.alt='';
+    return img;
+  }
+  function wheelText(prize) {
+    switch(prize.kind){
+      case 'bucks':return prize.value>=10000?'10K':String(prize.value);
+      case 'xp':return prize.value+' XP';
+      case 'care_package':return '+100';
+      case 'work_boost':return '×5';
+      case 'subscription_pro':return 'PRO';
+      case 'subscription_super':return 'SUPER';
+      case 'extra_spin':return '+1';
+      case 'water_small':return '25';
+      case 'museum_ticket':case 'wardrobe':return '';
+      default:return cleanWheelCopy(prize.wheel_label)||String(prize.value||'');
+    }
+  }
   function buildWheel(prizes) {
     var wheel = document.getElementById("wheel");
     wheel.innerHTML = "";
@@ -14910,7 +14983,11 @@ del{position:relative;text-decoration:none!important;opacity:.8}del:after{conten
       slot.className = "wheel-slot";
       slot.style.transform = "rotate(" + mid + "deg)";
       var label = document.createElement("span");
-      label.textContent = prizes[j].wheel_label;
+      label.className = 'wheel-prize';
+      var picture = wheelArt(prizes[j]);
+      if(picture)label.appendChild(picture);
+      label.appendChild(document.createTextNode(wheelText(prizes[j])));
+      slot.style.setProperty('--sector',String(j));
       label.style.transform = "translate(-50%, -50%) rotate(" + (-mid) + "deg)";
       slot.appendChild(label);
       wheel.appendChild(slot);
@@ -14976,8 +15053,10 @@ del{position:relative;text-decoration:none!important;opacity:.8}del:after{conten
   }
 
   function renderStats(s) {
-    document.getElementById("stats").textContent = "💵 " + s.bucks;
-    document.getElementById("title").textContent = s.ui.spin_title.replace(/\*/g, "");
+    var balance=document.getElementById("stats");balance.replaceChildren();
+    var money=wheelArt({kind:'bucks'});if(money)balance.appendChild(money);
+    balance.appendChild(document.createTextNode(String(s.bucks)));
+    document.getElementById("title").textContent = cleanWheelCopy(s.ui.spin_title);
     document.getElementById("spin-hint").textContent = s.ui.spin_hint;
   }
 
@@ -15020,11 +15099,11 @@ del{position:relative;text-decoration:none!important;opacity:.8}del:after{conten
     var freeBtn = document.createElement("button");
     freeBtn.className = "action-btn";
     if (s.free_left > 0) {
-      freeBtn.textContent = s.ui.free_label;
+      freeBtn.textContent = cleanWheelCopy(s.ui.free_label);
       freeBtn.disabled = spinning;
       freeBtn.onclick = spinFree;
     } else {
-      freeBtn.textContent = s.ui.tomorrow_label;
+      freeBtn.textContent = cleanWheelCopy(s.ui.tomorrow_label);
       freeBtn.disabled = true;
     }
     el.appendChild(freeBtn);
@@ -15038,7 +15117,7 @@ del{position:relative;text-decoration:none!important;opacity:.8}del:after{conten
 
     var paidBtn = document.createElement("button");
     paidBtn.className = "action-btn secondary";
-    paidBtn.textContent = paidStatusText || s.ui.paid_label;
+    paidBtn.textContent = cleanWheelCopy(paidStatusText || s.ui.paid_label);
     if(!paidStatusText&&s.price_refs&&s.price_refs.spin_paid_webapp.old>s.price_refs.spin_paid_webapp.now){var old=document.createElement('del');old.textContent=s.price_refs.spin_paid_webapp.old+' ⭐';paidBtn.prepend(old,document.createTextNode(' → '));}
     paidBtn.disabled = spinning;
     paidBtn.onclick = spinPaid;
@@ -15048,13 +15127,13 @@ del{position:relative;text-decoration:none!important;opacity:.8}del:after{conten
     luckBtn.className = "action-btn secondary";
     var luck = s.luck || {};
     if (luck.elite) {
-      luckBtn.textContent = s.ui.luck_elite;
+      luckBtn.textContent = cleanWheelCopy(s.ui.luck_elite);
       luckBtn.disabled = true;
     } else if (luck.left > 0) {
-      luckBtn.textContent = s.ui.luck_active.replace("{time}", formatLuck(luck.left));
+      luckBtn.textContent = cleanWheelCopy(s.ui.luck_active.replace("{time}", formatLuck(luck.left)));
       luckBtn.disabled = true;
     } else {
-      luckBtn.textContent = s.ui.luck_btn;
+      luckBtn.textContent = cleanWheelCopy(s.ui.luck_btn);
       if(s.price_refs&&s.price_refs.spin_luck.old>s.price_refs.spin_luck.now){var old=document.createElement('del');old.textContent=s.price_refs.spin_luck.old+' ⭐';luckBtn.prepend(old,document.createTextNode(' → '));}
       luckBtn.disabled = spinning;
       luckBtn.onclick = buyLuck;
@@ -15063,7 +15142,7 @@ del{position:relative;text-decoration:none!important;opacity:.8}del:after{conten
 
     var reminderBtn = document.createElement("button");
     reminderBtn.className = "action-btn secondary";
-    reminderBtn.textContent = s.reminder_enabled ? s.ui.reminder_on_label : s.ui.reminder_off_label;
+    reminderBtn.textContent = cleanWheelCopy(s.reminder_enabled ? s.ui.reminder_on_label : s.ui.reminder_off_label);
     reminderBtn.onclick = function(){if(s.can_disable_reminder===false){alert('Отключение напоминаний доступно с PRO');return;}toggleReminder();};
     el.appendChild(reminderBtn);
   }
@@ -15094,7 +15173,8 @@ del{position:relative;text-decoration:none!important;opacity:.8}del:after{conten
     el.innerHTML = "";
     s.prizes.forEach(function (p) {
       var row = document.createElement("div");row.className='prize-row';
-      row.textContent = p.name;
+      var art=wheelArt(p);if(art)row.appendChild(art);
+      row.appendChild(document.createTextNode(cleanWheelCopy(p.name)));
       el.appendChild(row);
     });
   }
@@ -16732,6 +16812,8 @@ WORK_PAGE_HTML = r"""<!doctype html>
   }
 
   function stopAllGames() {
+    var fertilizerDialog=document.getElementById('farm-fertilizer-dialog');
+    if(fertilizerDialog&&fertilizerDialog.open)fertilizerDialog.close();
     stopCityCourier();
     stopWorkInput(true);mineSceneDraw=null;digSceneDraw=null;
     courierRun=null;
@@ -17426,15 +17508,15 @@ WORK_PAGE_HTML = r"""<!doctype html>
   }
   function fertilizerCard(panel){
     if(fertilizerClock)clearInterval(fertilizerClock);var stock=state.fertilizer;if(!stock)return;
-    var dock=document.createElement('details');dock.className='fertilizer-dock';var toggle=document.createElement('summary');toggle.setAttribute('aria-label','Удобрение');var icon=document.createElement('span');icon.className='neon-sprite neon-fertilizer';icon.setAttribute('aria-hidden','true');toggle.appendChild(icon);dock.appendChild(toggle);panel.appendChild(dock);var card=document.createElement('dialog');card.className='fertilizer-card';
+    var dock=document.createElement('details');dock.className='fertilizer-dock';var toggle=document.createElement('summary');toggle.setAttribute('aria-label','Удобрение');var icon=document.createElement('span');icon.className='neon-sprite neon-fertilizer';icon.setAttribute('aria-hidden','true');toggle.appendChild(icon);dock.appendChild(toggle);panel.appendChild(dock);var card=document.createElement('dialog');card.id='farm-fertilizer-dialog';card.className='fertilizer-card farm-fertilizer-dialog';document.body.appendChild(card);
     card.setAttribute('aria-label',courierWords('Удобрение','Fertilizer','Dünger'));
     dock.ontoggle=function(){if(!dock.isConnected)return;if(dock.open&&!card.open)card.showModal();else if(!dock.open&&card.open)card.close();};
-    var dismiss=document.createElement('button');dismiss.type='button';dismiss.className='fertilizer-close';dismiss.textContent='×';dismiss.setAttribute('aria-label',courierWords('Закрыть','Close','Schließen'));dismiss.onclick=function(){card.close();};card.onclose=function(){dock.open=false;};card.appendChild(dismiss);
+    var dismiss=document.createElement('button');dismiss.type='button';dismiss.className='fertilizer-close';dismiss.textContent='×';dismiss.setAttribute('aria-label',courierWords('Закрыть','Close','Schließen'));dismiss.onclick=function(){card.close();};card.onclose=function(){if(dock.isConnected){dock.open=false;toggle.focus();}};card.appendChild(dismiss);
     var art=document.createElement('span');art.className='neon-sprite neon-fertilizer';art.setAttribute('aria-hidden','true');card.appendChild(art);
     var detail=document.createElement('div'),title=document.createElement('strong');title.textContent=courierWords('Удобрение · одна порция','Fertilizer · one charge','Dünger · eine Portion');detail.appendChild(title);
     var text=document.createElement('p');text.textContent=courierWords('Уменьшает оставшееся время роста одной грядки вдвое. Один раз на растение.','Halves remaining growth time on one plot. Once per plant.','Halbiert die restliche Wachstumszeit eines Beetes. Einmal je Pflanze.');detail.appendChild(text);
     var clock=document.createElement('div');clock.id='fertilizer-clock';detail.appendChild(clock);card.appendChild(detail);
-    var actions=document.createElement('div');actions.className='fertilizer-actions';var buy=document.createElement('button');buy.textContent=stock.price+' 💵';buy.onclick=function(){fertilizerAction('buy');};var stars=document.createElement('button');stars.textContent=state.sandbox?courierWords('Тест 5 ⭐','Test 5 ⭐','Test 5 ⭐'):'5 ⭐';stars.onclick=function(){fertilizerAction(state.sandbox?'test_stars':'invoice');};actions.appendChild(buy);actions.appendChild(stars);card.appendChild(actions);if(stock.owned){var slots=document.createElement('div');slots.className='fertilizer-plots';state.farm.forEach(function(plot,i){if(!plot||plot.ready||plot.fertilized)return;var target=document.createElement('button');target.type='button';target.textContent=courierWords('Удобрить грядку ','Fertilize plot ','Beet düngen ')+(i+1);target.onclick=function(){fertilizerAction('use',i);};slots.appendChild(target);});card.appendChild(slots);}dock.appendChild(card);if(state.sandbox){var debug=document.createElement('details');debug.className='farm-test';var summary=document.createElement('summary');summary.textContent='🧪 Проверить ферму';debug.appendChild(summary);[['test_ready','Готовый урожай на первой грядке'],['test_restock','Сбросить тестовое удобрение']].forEach(function(pair){var b=document.createElement('button');b.textContent=pair[1];b.onclick=function(){fertilizerAction(pair[0],0);};debug.appendChild(b);});panel.appendChild(debug);}
+    var actions=document.createElement('div');actions.className='fertilizer-actions';var buy=document.createElement('button');buy.textContent=stock.price+' 💵';buy.onclick=function(){fertilizerAction('buy');};var stars=document.createElement('button');stars.textContent=state.sandbox?courierWords('Тест 5 ⭐','Test 5 ⭐','Test 5 ⭐'):'5 ⭐';stars.onclick=function(){fertilizerAction(state.sandbox?'test_stars':'invoice');};actions.appendChild(buy);actions.appendChild(stars);card.appendChild(actions);if(stock.owned){var slots=document.createElement('div');slots.className='fertilizer-plots';state.farm.forEach(function(plot,i){if(!plot||plot.ready||plot.fertilized)return;var target=document.createElement('button');target.type='button';target.textContent=courierWords('Удобрить грядку ','Fertilize plot ','Beet düngen ')+(i+1);target.onclick=function(){fertilizerAction('use',i);};slots.appendChild(target);});card.appendChild(slots);}if(state.sandbox){var debug=document.createElement('details');debug.className='farm-test';var summary=document.createElement('summary');summary.textContent='🧪 Проверить ферму';debug.appendChild(summary);[['test_ready','Готовый урожай на первой грядке'],['test_restock','Сбросить тестовое удобрение']].forEach(function(pair){var b=document.createElement('button');b.textContent=pair[1];b.onclick=function(){fertilizerAction(pair[0],0);};debug.appendChild(b);});panel.appendChild(debug);}
     var started=Date.now();function tick(){var left=Math.max(0,stock.ready_in-Math.floor((Date.now()-started)/1000));clock.textContent=stock.owned?courierWords('В запасе 1/1 · выбери грядку','In stock 1/1 · choose a plot','Vorrat 1/1 · Beet wählen'):left?courierWords('Новая порция через ','Restock in ','Neue Portion in ')+[Math.floor(left/3600),Math.floor(left/60)%60,left%60].map(function(n){return String(n).padStart(2,'0');}).join(':'):courierWords('Доступно · восстановление 2 ч. после использования','Available · restocks 2h after use','Verfügbar · Nachschub 2 Std. nach Verwendung');buy.disabled=stars.disabled=fertilizerBusy||stock.owned||left>0;}tick();fertilizerClock=setInterval(tick,1000);
   }
   function farmAction(action, slot, extra) {
@@ -17454,7 +17536,7 @@ WORK_PAGE_HTML = r"""<!doctype html>
       if (res.state) state = res.state;
       if (res.ok && res.state) {
         if (action === 'harvest') { fx('harvest'); if (window.RDSFX) { var plot = document.querySelectorAll('.farm-plot')[slot]; window.RDSFX.effect('✦', plot ? plot.getBoundingClientRect().left+plot.offsetWidth/2 : innerWidth/2, plot ? plot.getBoundingClientRect().top+plot.offsetHeight/2 : innerHeight/2); } }
-        if (action === 'water') { fx('waterplant'); if (window.RDSFX) { var target = document.querySelectorAll('.farm-plot')[slot]; if (target) window.RDSFX.impact(target); } }
+        if (action === 'water') fx('waterplant');
         setBalance(state.bucks);
       } else {
         farmError = res.error || courierWords('Не удалось выполнить действие. Попробуй ещё раз.', 'Could not complete the action. Please try again.', 'Aktion fehlgeschlagen. Bitte erneut versuchen.');
@@ -17488,7 +17570,9 @@ WORK_PAGE_HTML = r"""<!doctype html>
   function renderFarm() {
     stopFarmCountdown();
     var panel = document.getElementById('game-farm');
-    var restoreFertilizer = !!panel.querySelector('.fertilizer-card[open]');
+    var oldFertilizer = document.getElementById('farm-fertilizer-dialog');
+    var restoreFertilizer = !!(oldFertilizer && oldFertilizer.open);
+    if(oldFertilizer)oldFertilizer.remove();
     panel.innerHTML = '';
     panel.classList.add('farm-board');
     function node(tag, name, text) {
@@ -17611,7 +17695,7 @@ WORK_PAGE_HTML = r"""<!doctype html>
     fertilizerCard(panel);
     var fertilizerDock = panel.querySelector('.fertilizer-dock');
     if (fertilizerDock) tools.appendChild(fertilizerDock);
-    if (restoreFertilizer) panel.querySelector('.fertilizer-dock').open = true;
+    if (restoreFertilizer && fertilizerDock) fertilizerDock.open = true;
     if (state.farm_market) {
       var market = state.farm_market;
       panel.appendChild(node('p', 'farm-demand', courierWords('Сегодня повышен спрос · ', 'In demand today · ', 'Heute gefragt · ') + market.name + ' · +50%'));
@@ -19075,7 +19159,29 @@ PLAY_PAGE_HTML = r"""<!doctype html>
     var pool=state.pool||{active:['chess','connect4','dice','rps','cities']};
     var title=el('header','pd-heading');title.appendChild(el('span','pd-eyebrow',gameLabel('ИГРАЕМ ВМЕСТЕ','PLAY TOGETHER','ZUSAMMEN SPIELEN')));title.appendChild(el('h1',null,gameLabel('Игровая','Game room','Spielzimmer')));title.appendChild(el('p','pd-caption',pool.mode==='hidden'?gameLabel('Пул игр временно скрыт. Начатую партию можно закончить.','Games are temporarily hidden. Finish an existing match.','Spiele vorübergehend ausgeblendet. Laufende Partien bleiben.'):gameLabel('Выбери небольшую партию по настроению.','A small game for your mood.','Ein kleines Spiel für deine Stimmung.')));menu.appendChild(title);
     var titles={chess:gameLabel('Шахматы','Chess','Schach'),connect4:gameLabel('Четыре в ряд','Connect Four','Vier gewinnt'),dice:gameLabel('Кости','Liar’s Dice','Würfel'),rps:gameLabel('Камень, ножницы, бумага','Rock, paper, scissors','Schere, Stein, Papier'),cities:gameLabel('Города','Cities','Städte')};
-    (pool.active||[]).forEach(function(key){var card=el('section','card game-menu-card');var art=el('img','game-menu-art');art.src=key==='cities'?'/assets/location_street.webp':'/assets/game_menu_'+key+'.webp';if(key==='cities')art.classList.add('pd-city-cover');art.alt='';card.appendChild(art);card.appendChild(el('h3',null,titles[key]));card.appendChild(el('p',null,key==='cities'?gameLabel('Называйте города по последней букве.','Name a city by the last letter.','Städte nach dem letzten Buchstaben.'):gameLabel('С персонажем или другом. Бесплатный режим доступен.','Play with a companion or friend. Free mode available.','Mit Charakter oder Freunden. Kostenloser Modus verfügbar.')));var b=el('button','btn',gameLabel('Играть','Play','Spielen'));b.onclick=function(){if(key==='cities')start('cities');else openOnline(key);};card.appendChild(b);menu.appendChild(card);});
+    var shelf = el('div', 'game-shelf');
+    (pool.active || []).forEach(function (key) {
+      var card = el('section', 'card game-menu-card');
+      card.dataset.game = key;
+      var art = el('img', 'game-menu-art');
+      art.src = '/assets/game_menu_' + key + '.webp';
+      art.alt = '';
+      card.appendChild(art);
+      card.appendChild(el('h3', null, titles[key]));
+      var detail = key === 'cities'
+        ? gameLabel('По последней букве', 'By the last letter', 'Nach dem letzten Buchstaben')
+        : gameLabel('С персонажем или другом', 'With a character or friend', 'Mit Charakter oder Freunden');
+      card.appendChild(el('p', null, detail));
+      var play = el('button', 'btn', gameLabel('Играть', 'Play', 'Spielen'));
+      play.setAttribute('aria-label', play.textContent + ' · ' + titles[key]);
+      play.onclick = function () {
+        if (key === 'cities') start('cities');
+        else openOnline(key);
+      };
+      card.appendChild(play);
+      shelf.appendChild(card);
+    });
+    menu.appendChild(shelf);
     if(pool.mode==='daily')menu.appendChild(el('p','pd-caption',gameLabel('Игры дня обновляются в 00:00 МСК. Текущая партия сохраняется.','Daily games update at midnight Moscow time. Current matches remain.','Täglich um Mitternacht Moskauer Zeit. Laufende Partien bleiben.')));
   }
 
@@ -19205,7 +19311,7 @@ PLAY_PAGE_HTML = r"""<!doctype html>
   }
 
   function render() {
-    document.getElementById("title").textContent = state.ui.play_title;
+    document.getElementById("title").textContent = gameLabel('Игры', 'Games', 'Spiele');
     document.getElementById("bucks").textContent = "💵 " + state.bucks;
     document.getElementById("talkv").style.display = "none";
     if (state.game && TALK[state.game.mode]) { renderTalk(); return; }
@@ -20792,7 +20898,7 @@ async def sfx_js_handler(request):
     return web.Response(text=SFX_JS, content_type="application/javascript", headers={"Cache-Control": "public, max-age=3600"})
 
 
-SURFACE_TAG = '<link rel="stylesheet" href="/assets/surfaces.css?v=layout5"><link rel="stylesheet" href="/assets/product.css?v=district2"><script src="/assets/product.js?v=district2"></script><script src="/assets/craft_jobs.js?v=district2"></script><script defer src="/assets/cloud_bubbles.js?v=1"></script>'
+SURFACE_TAG = '<link rel="stylesheet" href="/assets/surfaces.css?v=layout5"><link rel="stylesheet" href="/assets/product.css?v=district3"><script src="/assets/product.js?v=district3"></script><script src="/assets/craft_jobs.js?v=district3"></script><script defer src="/assets/cloud_bubbles.js?v=1"></script>'
 
 def with_sfx(html):
     if SFX_TAG not in html:
@@ -22070,14 +22176,14 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
     var signature=JSON.stringify([trip&&trip.id,saved&&saved.id,state.settings&&state.settings.lang]);
     if(signature===journeySignature){journeyTick();return;}journeySignature=signature;journeyPanel.innerHTML='';journeyAwaiting=null;
     if(trip){journeyPanel.appendChild(el('strong',null,'🚗 '+tr('Едем: ','On our way: ','Unterwegs: ')+trip.label));var progress=el('progress');progress.max=1;progress.value=trip.progress;progress.setAttribute('aria-label',tr('Прогресс поездки','Journey progress','Reisefortschritt'));journeyPanel.appendChild(progress);journeyPanel.appendChild(el('span','journey-clock'));var cancel=el('button',null,tr('Отменить поездку','Cancel journey','Reise abbrechen'));cancel.onclick=function(){journeyAction(trip.id,'cancel');};journeyPanel.appendChild(cancel);journeyTick();}
-    else if(saved){journeyPanel.appendChild(el('span',null,tr('Отложено: ','Saved for later: ','Vorgemerkt: ')+saved.label+' · '+durationLabel(saved.seconds)));var resume=el('button',null,tr('Поехать сейчас','Go now','Jetzt los'));if(saved.ticket_price&&!saved.has_ticket){resume.textContent=tr('Купить билет','Get ticket','Ticket kaufen');resume.onclick=function(){setTab('shop','/shop?category=tickets');};}else resume.onclick=function(){journeyAction(saved.id,'resume');};journeyPanel.appendChild(resume);}
+    else if(saved){journeyPanel.appendChild(el('span',null,tr('Отложено: ','Saved for later: ','Vorgemerkt: ')+saved.label+' · '+durationLabel(saved.seconds)));var resume=el('button',null,tr('Поехать сейчас','Go now','Jetzt los'));if(saved.ticket_price&&!saved.has_ticket){resume.textContent=tr('Купить билет','Get ticket','Ticket kaufen');resume.onclick=function(){setTab('shop','/shop?category=event');};}else resume.onclick=function(){journeyAction(saved.id,'resume');};journeyPanel.appendChild(resume);}
   }
   setInterval(journeyTick,250);
   function renderDialogueActions(parent,message){
     var offer=state.dialogue_actions;if(!offer||String(offer.message_id)!==String(message.id))return;
     var box=el('section','dialogue-actions');box.dataset.offerId=offer.id;box.setAttribute('aria-label',tr('Выбери продолжение','Choose what happens next','Fortsetzung wählen'));
     if(offer.kind==='outing'){
-      offer.destinations.forEach(function(place){var line=el('div','outing-option');line.appendChild(el('span',null,'📍 '+place.label+' · '+tr('дорога около ','about ','Fahrt etwa ')+durationLabel(place.seconds)));var buttons=el('div','dialogue-buttons');[['now',tr('Сейчас','Now','Jetzt')],['later',tr('Попозже','Later','Später')]].forEach(function(pair){var b=el('button',null,pair[1]);b.type='button';b.disabled=state.pending||journeyBusy;if(pair[0]==='now'&&place.ticket_price&&!place.has_ticket){b.textContent=tr('Билет · ','Ticket · ','Ticket · ')+place.ticket_price;b.onclick=function(){setTab('shop','/shop?category=tickets');};}else b.onclick=function(){journeyAction(offer.id,pair[0],place.key);};buttons.appendChild(b);});line.appendChild(buttons);box.appendChild(line);});
+      offer.destinations.forEach(function(place){var line=el('div','outing-option');line.appendChild(el('span',null,'📍 '+place.label+' · '+tr('дорога около ','about ','Fahrt etwa ')+durationLabel(place.seconds)));var buttons=el('div','dialogue-buttons');[['now',tr('Сейчас','Now','Jetzt')],['later',tr('Попозже','Later','Später')]].forEach(function(pair){var b=el('button',null,pair[1]);b.type='button';b.disabled=state.pending||journeyBusy;if(pair[0]==='now'&&place.ticket_price&&!place.has_ticket){b.textContent=tr('Билет · ','Ticket · ','Ticket · ')+place.ticket_price;b.onclick=function(){setTab('shop','/shop?category=event');};}else b.onclick=function(){journeyAction(offer.id,pair[0],place.key);};buttons.appendChild(b);});line.appendChild(buttons);box.appendChild(line);});
     }else{
       var buttons=el('div','dialogue-buttons');offer.choices.forEach(function(text){var b=el('button',null,text);b.type='button';b.disabled=state.pending||sending;b.onclick=function(){if(state.pending||sending)return;if($('input').value.trim()){toast(tr('Сначала отправь или очисти черновик','Send or clear your draft first','Entwurf zuerst senden oder leeren'));return;}$('input').value=text;send();};buttons.appendChild(b);});box.appendChild(buttons);box.appendChild(el('small',null,tr('Или напиши свой ответ','Or write your own reply','Oder selbst antworten')));
     }
@@ -22138,9 +22244,36 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
   }
 
   function energyGainAnimation(amount){
-    var chip=$('h-en');chip.classList.remove('energy-flash');void chip.offsetWidth;chip.classList.add('energy-flash');
-    var r=chip.getBoundingClientRect();if(window.RDSFX)RDSFX.effect('+'+amount,r.left+r.width/2,r.bottom+12);
-    var can=el('img','energy-drink-fx');can.src='/assets/ui_energizer.webp';document.body.appendChild(can);setTimeout(function(){can.remove();chip.classList.remove('energy-flash');},1000);
+    if(amount<=0)return;
+    var chip=$('h-en'), previous=chip.querySelector('.energy-gain-label');
+    if(previous)previous.remove();
+    var label=el('span','energy-gain-label','+'+amount);
+    label.setAttribute('aria-hidden','true');
+    chip.appendChild(label);
+    chip.classList.remove('energy-flash');void chip.offsetWidth;chip.classList.add('energy-flash');
+    setTimeout(function(){label.remove();chip.classList.remove('energy-flash');},1000);
+  }
+  function animateCanOpening(wrap){
+    if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+    var spray=el('div','energy-spray');
+    spray.setAttribute('aria-hidden','true');
+    wrap.appendChild(spray);
+    wrap.animate([
+      {transform:'translateY(0) rotate(0)'},
+      {transform:'translateY(5px) rotate(-5deg) scale(1.025,.98)',offset:.18},
+      {transform:'translateY(-13px) rotate(3deg)',offset:.48},
+      {transform:'translateY(0) rotate(0)'}
+    ],{duration:570,easing:'cubic-bezier(.15,.7,.25,1)'});
+    for(var i=0;i<17;i++){
+      var drop=el('i','energy-spray-drop'), direction=i%2?-1:1, lateral=direction*(8+i%6*8), height=32+i%5*11;
+      spray.appendChild(drop);
+      drop.animate([
+        {transform:'translate(0,0) scale(.5,1.9)',opacity:0},
+        {transform:'translate('+lateral*.65+'px,'+-height+'px) scale(.75,1.6)',opacity:.95,offset:.46},
+        {transform:'translate('+lateral+'px,'+(-height*.18)+'px) scale(.55,.65)',opacity:0}
+      ],{duration:470+i%4*50,delay:i*8,easing:'ease-out',fill:'both'});
+    }
+    setTimeout(function(){spray.remove();},800);
   }
   function useComposerEnergy(){
     if(energizerBusy||state.stats.energizers<1||state.stats.energy>=state.stats.energy_max)return;
@@ -22185,11 +22318,11 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
     ring.onpointerup=release;ring.onpointercancel=function(){pull=0;release();};
     function openCan(){if(ring.disabled||finished)return;finished=true;direct.disabled=true;direct.hidden=true;marks.hidden=true;shakeCaption.hidden=true;ring.disabled=true;ring.style.display='none';close.disabled=true;if(enable)enable.remove();guide.remove();if(hintAnimation)hintAnimation.cancel();ring.classList.add('ring-open');canWrap.classList.add('can-opened');hint.textContent=tr('Пш-ш…','Psshh…','Psssch…');haptic('medium');
       if(sndOn()&&window.RDSFX){RDSFX.tone(2200,.055,'triangle',.055,0,1100);RDSFX.noise(.08,.07,3400,0,900,'bandpass');RDSFX.noise(1.1,.045,6200,.055,1700,'highpass');}
-      var foam=el('div','energy-foam');for(var i=0;i<14;i++){var bubble=el('i');bubble.style.setProperty('--x',(Math.random()*100-50)+'px');bubble.style.setProperty('--y',(-20-Math.random()*65)+'px');bubble.style.setProperty('--size',(8+Math.random()*15)+'px');bubble.style.animationDelay=(Math.random()*.18)+'s';foam.appendChild(bubble);}canWrap.appendChild(foam);
+      animateCanOpening(canWrap);
       var before=state.stats.energy;
       later(function(){layer.classList.add('ritual-finish');api('/api/app/wake',{method:'energizer'}).then(function(res){cleanup();if(res.state)state=receiveChatState(res.state);render();if(res.ok){energyGainAnimation(state.stats.energy-before);if(sndOn()&&window.RDSFX)RDSFX.care('drink','sparkling_water');toast(tr('Персонаж выпил энергетик','Your companion had an energy drink','Dein Charakter hat den Energydrink getrunken'));}else toast(res.error);}).catch(function(){cleanup();toast('Network error');load(true);});},850);
     }
-    close.onclick=cleanup;layer.appendChild(close);canWrap.appendChild(can);canWrap.appendChild(opened);canWrap.appendChild(ring);layer.appendChild(canWrap);layer.appendChild(hint);document.body.appendChild(layer);tensionFrame=requestAnimationFrame(tension);
+    close.type='button';close.setAttribute('aria-label',tr('Закрыть','Close','Schließen'));close.onclick=cleanup;layer.appendChild(close);canWrap.appendChild(can);canWrap.appendChild(opened);canWrap.appendChild(ring);layer.appendChild(canWrap);layer.appendChild(hint);document.body.appendChild(layer);tensionFrame=requestAnimationFrame(tension);
     function allowMotion(){return DeviceMotionEvent.requestPermission().then(function(answer){if(answer==='granted'){try{localStorage.setItem('rd_motion','granted');}catch(e){}window.addEventListener('devicemotion',motion);if(enable)enable.remove();}else{try{localStorage.removeItem('rd_motion');}catch(e){}}}).catch(function(){});}
     if(window.DeviceMotionEvent&&typeof DeviceMotionEvent.requestPermission==='function'){
       var remembered=false;try{remembered=localStorage.getItem('rd_motion')==='granted';}catch(e){}
@@ -22329,19 +22462,17 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
     $("input").placeholder = s.ui.placeholder;
   }
 
-  function animateOutgoing(){
-    if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;
-    var bubbles=$('msgs').querySelectorAll('.row.me .bub'), bubble=bubbles[bubbles.length-1];
-    if(!bubble||!bubble.animate)return;
+  function animateOutgoing(bubble){
+    if(!bubble||!bubble.isConnected||!bubble.animate||matchMedia('(prefers-reduced-motion: reduce)').matches)return;
     bubble.animate([
-      {transform:'translateY(17px) scale(.15,.55)',borderRadius:'80% 75% 55% 60%',opacity:.2},
-      {transform:'translateY(5px) scale(.72,.86)',borderRadius:'55% 55% 45% 45%',opacity:.95,offset:.46},
-      {transform:'translateY(-2px) scale(1.025,.98)',opacity:1,offset:.78},
+      {transform:'translateY(12px) scale(.1,.45)',borderRadius:'80% 75% 55% 60%',opacity:0},
+      {transform:'translateY(2px) scale(.6,.9)',borderRadius:'48% 54% 46% 52%',opacity:.7,offset:.34},
+      {transform:'translateY(-2px) scale(1.025,.98)',opacity:1,offset:.75},
       {transform:'none',opacity:1}
-    ],{duration:480,easing:'cubic-bezier(.18,.7,.25,1)'});
+    ],{duration:430,easing:'cubic-bezier(.22,.72,.26,1)'});
   }
   $('send').addEventListener('pointerdown',function(e){if(document.activeElement===$('input'))e.preventDefault();});
-  var messageArrival=null,readPhaseTimer=null;
+  var readPhaseTimer=null;
   var CHAT_ENTER_MS=1800,CHAT_READ_MS=3200,CHAT_TYPE_MS=4300,CHAT_REPLY_MS=4800,CHAT_IDLE_MS=45000;
   var chatTurn=null,chatDeferred=null,chatReleaseTimer=null,chatMutation=0,chatActivity=Date.now(),chatLastSignature=null,chatScrollFrame=null;
   function readElapsed(){return chatTurn?Math.max(0,Date.now()-chatTurn.started):Math.max(0,Date.now()-(window.rdReadSince||0));}
@@ -22358,7 +22489,7 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
   function updatePresence(){
     if(!state||state.onboarding||!state.character)return;
     var s=state,c=s.character,online=characterOnline(),phase=s.pending?(online?(readElapsed()>=CHAT_TYPE_MS?'typing':readElapsed()>=CHAT_READ_MS?'reading':'online'):'offline'):(online?'online':'offline');
-    var away=online&&!s.pending&&!s.photo_pending&&!c.avatar_pending&&Date.now()-chatActivity>=15000;var ava=$('h-ava'),status=$('h-status');ava.classList.toggle('away',away);ava.classList.toggle('offline',!online);ava.dataset.presence=online?'online':'offline';status.dataset.phase=phase;status.className='status'+(phase==='typing'?' typing':'');
+    var away=online&&!s.pending&&!s.photo_pending&&!c.avatar_pending&&Date.now()-chatActivity>=15000;var ava=$('h-ava'),status=$('h-status');ava.classList.toggle('away',away);ava.classList.toggle('offline',!online);ava.dataset.presence=away?'away':online?'online':'offline';status.dataset.phase=phase;status.className='status'+(phase==='typing'?' typing':'');
     if(s.journey&&s.journey.active){ava.classList.add('in-person');status.textContent=tr('В дороге','On our way','Unterwegs');return;}
     if(s.conversation&&s.conversation.mode==='meeting'){ava.classList.add('in-person');status.textContent=s.conversation.label;return;}ava.classList.remove('in-person');
     var text=c.avatar_pending?tr('создаёт аватарку…','creating avatar…','Avatar entsteht…'):s.photo_pending?tr('отправляет фото…','sending a photo…','sendet ein Foto…'):s.asleep?s.ui.asleep:!online?tr('не в сети','offline','offline'):away?tr('отошёл','away','kurz weg').replace('отошёл',c.gender==='female'?'отошла':'отошёл'):phase==='typing'?s.ui.typing:(s.illness&&!s.pending?s.illness+' · '+s.ui.sick:s.ui.online);
@@ -22403,14 +22534,14 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
     var inp = $("input"), text = inp.value.trim();
     if (!text || sending || state.pending) return;
     chatMutation++;var sendVersion=chatMutation;cancelChatTurn();chatTurn={started:Date.now(),text:text,wasOffline:!characterOnline(),baseline:new Set(state.messages.map(function(m){return String(m.id);}))};chatActivity=Date.now();
-    messageArrival={text:text,until:performance.now()+700};
 
     window.rdReadSince=Date.now();document.dispatchEvent(new CustomEvent('rd-tutorial-send'));
     sending = true; haptic("light"); if (sndOn() && window.RDSFX) window.RDSFX.sent();
     // Сразу показываем отправленное сообщение; этапы прочтения не задерживают ответ сервера.
     state.messages.push({ role: "user", text: text }); state.pending = true; state.can_reroll = false;
     inp.value = ""; autosize();ghostComplete(); renderChat(); renderHead(); scrollBottom(true);
-    setTimeout(function(){animateOutgoing(text);},120);
+    var outgoing=$('msgs').querySelectorAll('.row.me .bub');
+    animateOutgoing(outgoing[outgoing.length-1]);
     api("/api/app/send", { text: text }).then(function (res) {
       if(sendVersion!==chatMutation)return;
       sending = false;
@@ -22692,6 +22823,24 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
     channel.prepend(channelPicture);
     channel.onclick=function(e){if(tg&&tg.openTelegramLink){e.preventDefault();tg.openTelegramLink(channel.href);}};
     identity.appendChild(channel);v.appendChild(identity);
+    var featured=el('div','profile-feature-grid');
+    function feature(id, cls, art, title, caption, action){
+      var button=el('button','profile-feature '+cls), copy=el('span','profile-feature-copy');
+      button.type='button';
+      button.id=id;
+      button.appendChild(icon(art,'','profile-feature-art'));
+      copy.appendChild(el('strong',null,title));
+      copy.appendChild(el('small',null,caption));
+      button.appendChild(copy);
+      button.appendChild(RDProduct.icon('forward'));
+      button.onclick=action;
+      featured.appendChild(button);
+    }
+    feature('profile-romance','profile-romance','icon_hot',tr('Романтические сцены','Romantic scenes','Romantische Szenen'),
+      tr('Выбрать историю','Choose a story','Geschichte wählen'),function(){setTab('hot');});
+    feature('profile-premium','premium-store-entry','icon_star',tr('Премиум-магазин','Premium store','Premium-Shop'),
+      tr('Подписки и фото','Subscriptions and photos','Abos und Fotos'),openPurchases);
+    v.appendChild(featured);
     var tier = s.subscription.level;
     var hero = el("div", "card hero" + (tier ? " t-" + tier : ""));
     if (tier === "super_pro" || tier === "elite") {
@@ -22766,14 +22915,10 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
     v.appendChild(sc);
 
 
-    var purchaseLink=el('button','btn',tr('Премиум-магазин','Premium store','Premium-Shop'));purchaseLink.classList.add('premium-store-entry');purchaseLink.onclick=openPurchases;v.appendChild(purchaseLink);
     renderQuests(v);
     renderSettings(v);
     var contentButton=el('button','btn ghost',tr('⚙️ Настройки контента','⚙️ Content settings','⚙️ Inhaltseinstellungen'));contentButton.id='content-settings';contentButton.onclick=showContentSettings;v.appendChild(contentButton);
     var more = el("div", "card");
-    var romance=el('button','pd-button profile-meeting profile-romance',tr('Романтические сцены','Romantic scenes','Romantische Szenen'));
-    romance.id='profile-romance';romance.appendChild(RDProduct.icon('chat'));
-    romance.onclick=function(){setTab('hot');};v.insertBefore(romance,hero.nextSibling);
     var guide = el("button", "btn ghost", ui.guide_btn);
     guide.onclick = showGuide;
     more.appendChild(guide);
@@ -22796,29 +22941,39 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
   window.addEventListener('message',function(e){if(e.origin===location.origin&&e.data){if(e.data.type==='rd-open-purchases')openPurchases();if(e.data.type==='rd-generate-avatar')requestProfileAvatar();}});
   function openPurchases(){
     var s=state,ui=s.ui,tier=s.subscription.level,v=$('sheet-box');v.innerHTML='';
-    var close=el('button','btn ghost',tr('Назад в профиль','Back to profile','Zurück'));close.onclick=function(){$('sheet').classList.remove('on');};v.appendChild(close);
-    v.appendChild(el('h3',null,tr('Премиум-магазин','Premium store','Premium-Shop')));
+    v.scrollTop=0;
+    var heading=el('div','premium-heading');
+    heading.appendChild(icon('icon_star','','premium-heading-art'));
+    heading.appendChild(el('h3',null,tr('Премиум-магазин','Premium store','Premium-Shop')));
+    var close=el('button','pd-icon-button',null);
+    close.type='button';
+    close.setAttribute('aria-label',tr('Закрыть','Close','Schließen'));
+    close.appendChild(RDProduct.icon('close'));
+    close.onclick=function(){$('sheet').classList.remove('on');};
+    heading.appendChild(close);v.appendChild(heading);
     if(!s.ever_subscribed)v.appendChild(el('div','banner',tr('За первую покупку любой подписки — 1000 баксов и 2 сцены в подарок','First subscription: 1000 bucks + 2 scenes','Erstes Abo: 1000 Bucks + 2 Szenen')));
     var sub = el("div", "card"); sub.appendChild(el("h4", null, tr('Подписки','Subscriptions','Abonnements')));
     if (s.sale) sub.appendChild(el("div", "banner", s.sale));
     if (s.coupon) sub.appendChild(el("div", "banner", s.coupon));
     var cur = el("div", "subcur"); cur.appendChild(el("b", null, s.subscription.title || ""));
-    var currentOffer = s.offers.filter(function (o) { return o.payload === ({pro:'subscribe_pro',super_pro:'subscribe_super',elite:'subscribe_elite'}[tier]); })[0];
 
     if (s.subscription.until) cur.appendChild(el("span", null, ui.sub_until.replace("{date}", s.subscription.until)));
-    sub.appendChild(cur);
+    if(tier){
+      sub.appendChild(cur);
+      sub.appendChild(el('p','note premium-plan-note',tr('Новый срок можно купить после окончания текущей подписки. Сейчас доступны сравнение и улучшение плана.', 'Compare plans or upgrade now. A new term can be bought after the current subscription ends.', 'Tarife vergleichen oder jetzt upgraden. Eine neue Laufzeit ist nach Ablauf des aktuellen Abos verfügbar.')));
+    }
     if (s.upgrade) {
       var up = el("div", "tier super"); up.appendChild(el('div','tt',s.upgrade.target==='elite'?'Улучшить до ELITE':'Улучшить до SUPER PRO'));
       up.appendChild(el('p','note',tr('Срок сохраняется до ','Current expiry preserved: ','Laufzeit bleibt: ')+s.subscription.until));up.appendChild(payRow(s.upgrade.payload, s.upgrade)); sub.appendChild(up);
     }
-    s.offers.filter(function(o){return !tier&&!o.payload.endsWith('_week');}).forEach(function (o) {
+    s.offers.filter(function(o){return !o.payload.endsWith('_week');}).forEach(function (o) {
       var t = el("div", "tier" + (o.payload === "subscribe_super" ? " super" : o.payload === "subscribe_elite" ? " elite" : ""));
       if(o.payload==='subscribe_pro')t.appendChild(el('span','tag',tr('Популярно','Popular','Beliebt')));if(o.payload==='subscribe_super')t.appendChild(el('span','tag',tr('Выгодно','Best value','Preiswert')));
-      t.appendChild(el("div", "tt", o.emoji + " " + o.title));
+      t.appendChild(el("div", "tt", o.title));
       t.appendChild(el('p','note',o.photos+tr(' фото на 30 дней',' photos for 30 days',' Fotos für 30 Tage')));
       var ul = el("ul"); o.perks.forEach(function (p) { ul.appendChild(el("li", null, p)); }); t.appendChild(ul);
       var week=s.offers.find(function(w){return w.payload===o.payload+'_week';});
-      t.appendChild(week?subscriptionTerms(week,o):payRow(o.payload,o));sub.appendChild(t);
+      t.appendChild(week?subscriptionTerms(week,o,!!tier):payRow(o.payload,o));sub.appendChild(t);
     });
 
 
@@ -22828,10 +22983,11 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
     (s.purchase_products||[]).forEach(function(o){var card=el('div','photo-pack');var im=el('img');im.src=o.image;im.alt='';im.onerror=function(){im.hidden=true;};card.appendChild(im);card.appendChild(el('b',null,o.amount+tr(' фото',' photos',' Fotos')));card.appendChild(payRow(o.payload,{stars_label:o.stars,rub:o.rub}));v.appendChild(card);});
     renderEconomy(v);$('sheet').classList.add('on');
   }
-  function subscriptionTerms(week,month){
+  function subscriptionTerms(week,month,readOnly){
     var row=el('div','rd-sub-terms');
     [[week,tr('7 дней','7 days','7 Tage')],[month,tr('30 дней','30 days','30 Tage')]].forEach(function(pair){
       var offer=pair[0],button=el('button','btn',pair[1]+' · '+offer.photos+tr(' фото',' photos',' Fotos')+'\n'+offer.stars+' ⭐'+(offer.rub?' / '+offer.rub+' ₽':''));if(offer.old_stars>offer.stars){var old=el('del',null,offer.old_stars+' ⭐'+(offer.rub&&offer.old_rub?' / '+offer.old_rub+' ₽':''));button.prepend(old,document.createTextNode(' → '));}button.dataset.payload=offer.payload;if(!offer.payload.endsWith('_week'))button.classList.add('monthly-best');
+      button.disabled=!!readOnly;
       button.onclick=function(){if(offer.rub&&tg&&tg.showPopup){tg.showPopup({title:offer.title,message:pair[1],buttons:[{id:'stars',type:'default',text:offer.stars+' ⭐'},{id:'platega',type:'default',text:offer.rub+' ₽'},{type:'cancel'}]},function(method){if(method)pay(offer.payload,method);});}else pay(offer.payload,'stars');};row.appendChild(button);
     });return row;
   }
