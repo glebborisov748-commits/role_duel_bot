@@ -20977,8 +20977,7 @@ button:focus-visible {outline:2px solid #e9b7ff;outline-offset:3px;}
 @keyframes rd-shine {0%{transform:translateX(-120%) skewX(-20deg)}55%,100%{transform:translateX(360%) skewX(-20deg)}}
 .rd-tour-panel{overflow:auto;}.rd-tour-panel p{margin:10px 0;font-size:14px;}.rd-tour-footer{display:flex;gap:12px;}.rd-tour-footer .btn{flex:1;padding:7px;background:transparent!important;box-shadow:none!important;border:0!important;font-size:12px;}
 .rd-quest{padding:14px 0;border-top:1px solid #ffffff12;}.rd-quest-info{margin:7px 0;font-size:13px;color:#c5bbd5;}.rd-quest progress{width:100%;height:6px;accent-color:#c084fc;}.rd-quests>.note{text-align:left;font-size:11px;}
-.rd-premium{animation:rd-reaction 1.1s ease-in-out 2;}.rd-premium-picker{margin-top:8px;}.rd-premium-picker .locked{opacity:.45;}
-@keyframes rd-reaction{0%,100%{transform:scale(1)}35%{transform:scale(1.45) rotate(-12deg);filter:drop-shadow(0 0 7px #e879f9)}65%{transform:scale(1.2) rotate(8deg)}}
+.rd-premium-picker{margin-top:8px;}.rd-premium-picker .locked{opacity:.45;}
 .rd-spark{position:fixed;pointer-events:none;z-index:9999;width:6px;height:6px;border-radius:2px;background:#ffc884;animation:rd-burst .42s ease-out forwards;}
 @keyframes rd-burst{to{transform:translate(var(--dx),var(--dy)) rotate(160deg) scale(.2);opacity:0}}
 @media(prefers-reduced-motion:reduce){.btn::after,.buy-btn::after,.action-btn::after,.rd-premium,.rd-spark{animation:none!important;}}
@@ -21213,7 +21212,7 @@ def serialize_referral(user):
 
 
 async def app_page_handler(request):
-    return web.Response(text=with_sfx(APP_PAGE_HTML.replace("</head>", SURFACE_TAG+"</head>",1)), content_type="text/html",headers={"Cache-Control":"no-store","X-RoleDuel-Release":"20261124a"})
+    return web.Response(text=with_sfx(APP_PAGE_HTML.replace("</head>", SURFACE_TAG + '<script src="/assets/reactions.js?v=1"></script></head>', 1)), content_type="text/html",headers={"Cache-Control":"no-store","X-RoleDuel-Release":"20261124a"})
 
 # Нативная кнопка «Назад» Telegram на внутренних страницах (магазин, колесо, игры, работа, гайд) --
 # возвращает в главное приложение /app, так что всё выглядит как одно мини-приложение.
@@ -21768,8 +21767,7 @@ button:focus-visible {outline:2px solid #e9b7ff;outline-offset:3px;}
 @keyframes rd-shine {0%{transform:translateX(-120%) skewX(-20deg)}55%,100%{transform:translateX(360%) skewX(-20deg)}}
 .rd-tour-panel{overflow:auto;}.rd-tour-panel p{margin:10px 0;font-size:14px;}.rd-tour-footer{display:flex;gap:12px;}.rd-tour-footer .btn{flex:1;padding:7px;background:transparent!important;box-shadow:none!important;border:0!important;font-size:12px;}
 .rd-quest{padding:14px 0;border-top:1px solid #ffffff12;}.rd-quest-info{margin:7px 0;font-size:13px;color:#c5bbd5;}.rd-quest progress{width:100%;height:6px;accent-color:#c084fc;}.rd-quests>.note{text-align:left;font-size:11px;}
-.rd-premium{animation:rd-reaction 1.1s ease-in-out 2;}.rd-premium-picker{margin-top:8px;}.rd-premium-picker .locked{opacity:.45;}
-@keyframes rd-reaction{0%,100%{transform:scale(1)}35%{transform:scale(1.45) rotate(-12deg);filter:drop-shadow(0 0 7px #e879f9)}65%{transform:scale(1.2) rotate(8deg)}}
+.rd-premium-picker{margin-top:8px;}.rd-premium-picker .locked{opacity:.45;}
 .rd-spark{position:fixed;pointer-events:none;z-index:9999;width:6px;height:6px;border-radius:2px;background:#ffc884;animation:rd-burst .42s ease-out forwards;}
 @keyframes rd-burst{to{transform:translate(var(--dx),var(--dy)) rotate(160deg) scale(.2);opacity:0}}
 @media(prefers-reduced-motion:reduce){.btn::after,.buy-btn::after,.action-btn::after,.rd-premium,.rd-spark{animation:none!important;}}
@@ -21857,6 +21855,15 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
 
 #view-chat{position:absolute;inset:0;isolation:isolate}.location-backdrop{position:absolute;inset:0;pointer-events:none;background-size:cover;background-position:center;opacity:0;transition:opacity .55s ease;z-index:-1}.location-backdrop.visible{opacity:1}.location-backdrop:after{content:'';position:absolute;inset:0;background:linear-gradient(#0b0c1a8c,#10101b99)}#view-chat.has-location #msgs{background:transparent}#view-chat.has-location .row.ai .bub{background:#1b1b2bed;backdrop-filter:blur(4px)}.journey-panel{flex:none;padding:10px 14px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 12px;background:#1b1a2bee;border-bottom:1px solid #6f568877;font-size:12px}.journey-panel[hidden]{display:none}.journey-panel strong{grid-column:1;overflow-wrap:anywhere}.journey-panel progress{grid-column:1;grid-row:2;width:100%;height:7px;accent-color:#ba89db;border:0;border-radius:8px;overflow:hidden}.journey-clock{grid-column:2;grid-row:2;font-variant-numeric:tabular-nums;min-width:45px;text-align:right}.journey-panel button{grid-column:2;grid-row:1;border:1px solid #92749f66;background:#45304f44;color:#dfcbe8;border-radius:10px;font:inherit;padding:5px 9px;min-height:30px}.dialogue-actions{margin-top:9px;max-width:100%;border:1px solid #9a76b45c;border-radius:15px;padding:9px;background:#242033e8;animation:context-pop .2s ease-out}.dialogue-actions small{display:block;color:#b5a3c6;font-size:10px;margin-top:8px}.outing-option{display:grid;gap:7px;margin:0 0 8px;font-size:12px;line-height:1.4}.outing-option:last-child{margin-bottom:0}.dialogue-buttons{display:flex;flex-wrap:wrap;gap:6px}.dialogue-buttons button{flex:1 1 95px;min-width:0;max-width:100%;border:1px solid #9675b077;border-radius:11px;background:linear-gradient(140deg,#61436e,#40324e);color:#f3e8fa;font:inherit;font-size:12px;line-height:1.35;padding:9px 10px;overflow-wrap:anywhere;min-height:36px;transition:transform .18s,filter .18s}.dialogue-buttons button:active{transform:scale(.97)}.dialogue-buttons button:disabled{opacity:.5}.journey-panel+.view{min-height:0}#toast{position:fixed!important;bottom:auto!important;left:50%!important;right:auto!important;width:min(410px,calc(100vw - 24px));max-width:calc(100vw - 24px);box-sizing:border-box;display:flex;align-items:flex-start;gap:8px;padding:12px 13px;border:1px solid #a48ab16b;border-radius:17px;background:#252033f5;color:#f0e8f7;box-shadow:0 8px 28px #0005;font-size:13px;line-height:1.45;text-align:left;transform:translate(-50%,-24px)!important;opacity:0;transition:opacity .22s,transform .22s!important;pointer-events:none!important;max-height:40vh;overflow:auto;white-space:pre-wrap}#toast.on{transform:translate(-50%,0)!important;opacity:1;pointer-events:auto!important}#toast>span{flex:1;min-width:0;overflow-wrap:anywhere}#toast>button{flex:none;border:0;background:#ffffff0b;color:#e3cce9;border-radius:50%;width:26px;height:26px;font-size:20px;line-height:1;padding:0;cursor:pointer}@media(prefers-reduced-motion:reduce){.location-backdrop,.dialogue-actions,.dialogue-buttons button,#toast{animation:none!important;transition:none!important}}
 
+
+  .reaction-vector { position:relative; isolation:isolate; overflow:visible !important; }
+  .reaction-vector .reaction-art { display:block; width:24px; height:24px; pointer-events:none; }
+  .reaction-vector .reaction-burst {
+    position:absolute; z-index:4; left:50%; top:50%; width:144px; height:144px;
+    transform:translate(-50%, -50%); pointer-events:none;
+  }
+  .message-reactions .reaction-vector:has(.reaction-burst) { z-index:8; }
+  @media (prefers-reduced-motion: reduce) { .reaction-burst { display:none; } }
 </style>
 <script src="/assets/photo_viewer.js"></script><script src="/assets/ui_motion.js"></script></head>
 <body>
@@ -22236,7 +22243,11 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
   }
   function openPhoto(url){window.RDPhotoViewer.open(url);}
 
-  function reactionArt(button,emoji){var names={'💖':'heart','✨':'star','🔥':'flame','🎉':'party'},name=names[emoji];if(!name)return;button.textContent='';button.setAttribute('aria-label',emoji);var image=el('img','reaction-art reaction-'+name);image.src='/assets/reaction_'+name+'.webp?v=20261124a';image.alt=emoji;button.appendChild(image);}
+  var reactionPlayback = null;
+  function reactionArt(button, emoji, options) {
+    if (window.RDReactions) window.RDReactions.mount(button, emoji, options);
+  }
+
   var seenReplies=new Set(),chatInitialized=false;
   function renderChat() {
     var s = state, box = $("msgs"), previousScroll=box.scrollTop;
@@ -22269,7 +22280,17 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
       }
       if (m.edited) w.appendChild(el("div", "rd-edited", tr("изменено", "edited")));
       var reactionBar=el('div','message-reactions');
-      if (m.user_reaction) { var ur = el("button", "rd-user-react"+(m.reaction_animated?" rd-premium":""), m.user_reaction); ur.onclick = function () { messageAction(m, "react", {emoji: m.user_reaction}); }; if(m.reaction_animated)reactionArt(ur,m.user_reaction);reactionBar.appendChild(ur); }
+      if (m.user_reaction) {
+        var ur = el('button', 'rd-user-react', m.user_reaction);
+        ur.type = 'button';
+        ur.onclick = function () { messageAction(m, 'react', {emoji: m.user_reaction}); };
+        if (m.reaction_animated) {
+          var animate = reactionPlayback && reactionPlayback.id === m.id && reactionPlayback.emoji === m.user_reaction;
+          if (animate) reactionPlayback = null;
+          reactionArt(ur, m.user_reaction, {animate: !!animate});
+        }
+        reactionBar.appendChild(ur);
+      }
       if (m.reaction) reactionBar.appendChild(el("span", "react", m.reaction));
       if(reactionBar.childNodes.length){w.classList.add('has-reactions');w.appendChild(reactionBar);}
       row.dataset.messageId=m.id;row.dataset.renderKey=renderKey;
@@ -22470,6 +22491,14 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
     var body = Object.assign({id: m.id, action: action}, extra || {});
     return api('/api/app/message', body).then(function (res) {
       if (!res.ok) { toast(res.error || 'Error'); return; }
+      if (action === 'react') {
+        var updated = res.state.messages.find(function (message) { return message.id === m.id; });
+        if (updated && updated.reaction_animated && updated.user_reaction !== m.user_reaction) {
+          reactionPlayback = {id: updated.id, emoji: updated.user_reaction};
+        } else {
+          reactionPlayback = null;
+        }
+      }
       state = res.state; closeMessageMenu(); render();
     }).catch(function () { toast(tr('Не удалось сохранить. Попробуй ещё раз.', 'Could not save. Please retry.')); });
   }
@@ -22520,7 +22549,7 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
       }); box.appendChild(reactions);
       var premium=el('div','rd-reactions rd-premium-picker');
       ['💖','✨','🔥','🎉'].forEach(function(emoji){
-        var b=el('button','btn ghost',emoji);reactionArt(b,emoji);b.title='PRO';b.setAttribute('aria-label',emoji+' PRO');
+        var b=el('button','btn ghost',emoji);reactionArt(b,emoji,{preview:true});b.title='PRO';b.setAttribute('aria-label',emoji+' PRO');
         b.classList.toggle('locked',!state.animated_reactions);
         b.onclick=function(){if(state.animated_reactions)messageAction(m,'react',{emoji:emoji});else (closeMessageMenu(),toast(tr('Анимированные реакции доступны с PRO. Подписки — в профиле.','Animated reactions require PRO. See subscriptions in Profile.','Animierte Reaktionen ab PRO. Abos im Profil.')));};
         premium.appendChild(b);
