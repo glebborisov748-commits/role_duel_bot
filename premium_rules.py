@@ -2,7 +2,7 @@
 from datetime import datetime
 import math
 NEXT={'pro':('super_pro','upgrade_to_super'),'super_pro':('elite','upgrade_to_elite')}
-STAR_PRICES={7:{'pro':100,'super_pro':225,'elite':542},30:{'pro':292,'super_pro':667,'elite':1667}}
+STAR_PRICES={7:{'pro':79,'super_pro':169,'elite':339},30:{'pro':179,'super_pro':399,'elite':799}}
 PHOTO_LIMITS={7:{'pro':10,'super_pro':20,'elite':45},30:{'pro':45,'super_pro':90,'elite':200}}
 def upgrade(user,now=None):
  now=now or datetime.now();sub=user.get('subscription') or {};tier=sub.get('level')

@@ -34,6 +34,16 @@ def configure(body):
 def character_name(user):
  return user.get('char_name') or (selected(user) or {}).get('ru' if user.get('lang','ru')=='ru' else 'en') or ({'ru':('Он' if user.get('gender')=='male' else 'Она'),'de':('Er' if user.get('gender')=='male' else 'Sie')}.get(user.get('lang','ru'),'He' if user.get('gender')=='male' else 'She'))
 
+
+def display_name(user):
+ name = user.get('char_name')
+ if name and name.casefold() not in ('она', 'он', 'she', 'he', 'sie', 'er'):
+  return name
+ canonical = (selected(user) or {}).get('ru' if user.get('lang','ru')=='ru' else 'en')
+ if canonical:return canonical
+ if user.get('lang','ru')=='ru':return 'Марк' if user.get('gender')=='male' else 'Мира'
+ return 'Mark' if user.get('gender')=='male' else 'Mira'
+
 def avatar_url(user):
  key=user.get('avatar_preset');key=key if key in AVATARS else ('male_1' if user.get('gender')=='male' else 'female_1')
  return '/assets/default_avatar_'+key+'.webp'

@@ -3,12 +3,13 @@ import secrets
 import time
 
 JOBS = {
-    'courier': dict(name='Кофейня', reward=120, items=('coffee', 'milk', 'foam', 'ice', 'syrup'),
-                    recipes=(('coffee', 'milk', 'foam'), ('ice', 'coffee', 'milk'), ('coffee', 'syrup', 'milk'))),
-    'mine': dict(name='Цветочная', reward=130, items=('rose', 'tulip', 'daisy', 'leaf', 'ribbon'),
-                 recipes=(('rose', 'leaf', 'ribbon'), ('tulip', 'daisy', 'ribbon'), ('daisy', 'rose', 'leaf'))),
-    'dig': dict(name='Почта', reward=110, items=('a', 'b', 'c'),
-                recipes=(('a', 'c', 'b'), ('b', 'a', 'c'), ('c', 'b', 'a'))),
+    'courier': dict(name='Кофейня', reward=120, items=('beans', 'milk', 'foam', 'ice', 'syrup'),
+                    recipes=(('beans', 'milk', 'foam'), ('beans', 'ice', 'milk'), ('beans', 'syrup', 'milk'))),
+    'mine': dict(name='Конвейер', reward=130, items=('frame', 'board', 'switch', 'bulb', 'lens'),
+                 recipes=(('frame', 'switch', 'bulb'), ('frame', 'board', 'lens'), ('board', 'bulb', 'lens'))),
+    'dig': dict(name='Почта', reward=110,
+                items=('box_s', 'box_m', 'box_l', 'tape_blue', 'tape_pink', 'tape_gold', 'tag_90', 'tag_130', 'tag_180'),
+                recipes=(('box_s', 'tape_blue', 'tag_90'), ('box_m', 'tape_pink', 'tag_130'), ('box_l', 'tape_gold', 'tag_180'))),
 }
 MIN_SECONDS = 8
 REST_SECONDS = 20
@@ -27,6 +28,9 @@ def snapshot(user, job, now=None):
     if run:
         result['run'] = {k: run[k] for k in ('id', 'revision', 'status', 'orders', 'cursor')}
         result['run']['claim_in'] = max(0, round(run['started'] + MIN_SECONDS - now, 2))
+        # Older orders can still be finished with their original parts.
+        result['items'] = list(dict.fromkeys([*result['items'], *(item for order in run['orders'] for item in order)]))
+        result['run']['legacy'] = job == 'dig' and run['orders'][0][0] in ('a', 'b', 'c')
         result['run']['total'] = sum(len(order) for order in run['orders'])
     return result
 

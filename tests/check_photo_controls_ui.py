@@ -10,7 +10,7 @@ with sync_playwright() as p:
         state=copy.deepcopy(initial);state['subscription']={'level':None,'title':None,'until':None}
         state['stats'].update(energy=150,energy_max=150,energizers=2,energizer_restore=78)
         state['offers']=[]
-        for payload,name,price,week in [('subscribe_pro','PRO',220,75),('subscribe_super','SUPER PRO',500,170),('subscribe_elite','ELITE',1000,340)]:
+        for payload,name,price,week in [('subscribe_pro','PRO',179,79),('subscribe_super','SUPER PRO',399,169),('subscribe_elite','ELITE',1000,340)]:
             base={'payload':payload,'title':name,'perks':['Test benefit'],'stars':price,'stars_label':str(price),'rub':None,'emoji':'✨'}
             state['offers'].extend([base,{**base,'payload':payload+'_week','title':name+' · 7 дней','stars':week,'stars_label':str(week)}])
         state['hot']={'available':2,'allowed':True,'sick':False,'pending':False,'photo_pending':False,'photo_option':{'enabled':True,'can_afford':True,'cost':40},'last':None,'price':'60','types':[{'key':'test','label':'Спокойный вечер'}],'locations':{'test':[{'key':'any','label':'Любое место'}]},'dominants':[{'key':'any','label':'Любой'}]}

@@ -23,14 +23,32 @@ class JourneyTests(unittest.TestCase):
   with self.assertRaises(ValueError):j.choose(u,offer['id'],'now','paris',1000)
   self.assertNotIn('journey',u);u['history'].append({'id':'a2','role':'assistant','content':'Пойдём в музей?'})
   with self.assertRaises(ValueError):j.choose(u,offer['id'],'now','cafe',1000)
-  current=j.actions(u);j.choose(u,current['id'],'now','museum',1000)
+  u['bucks']=200;j.buy_ticket(u,'museum');current=j.actions(u);j.choose(u,current['id'],'now','museum',1000)
   with self.assertRaises(ValueError):j.choose(u,current['id'],'now','museum',1001)
  def test_text_cannot_teleport_during_trip(self):
   u=user();j.choose(u,j.actions(u)['id'],'now','cafe',1000)
   with patch('journeys.time.time',return_value=1001):self.assertFalse(chat_context.apply(u,'Мы уже сидим в кафе'))
   self.assertNotIn('chat_location',u)
  def test_background_catalog_complete_and_paris_takes_longer(self):
-  self.assertEqual(len(j.DESTINATIONS),12);self.assertGreater(j.DESTINATIONS['paris'][1],j.DESTINATIONS['cafe'][1]);self.assertTrue(all(j.location(user(),k)['background'].endswith(k+'.webp') for k in j.DESTINATIONS))
+  self.assertEqual(len(j.DESTINATIONS),13);self.assertGreater(j.DESTINATIONS['paris'][1],j.DESTINATIONS['cafe'][1]);self.assertTrue(all(j.location(user(),k)['background'].endswith(k+'.webp') for k in j.DESTINATIONS))
+ def test_catalog_paris_uses_exactly_one_ticket_and_cancellation_returns_it(self):
+  u=user('Париж пока только мечта.');u['bucks']=2000
+  with self.assertRaises(ValueError):j.choose(u,'catalog','catalog','paris',1000)
+  self.assertFalse(chat_context.apply(u,'Мы уже приехали в Париж'))
+  j.buy_ticket(u,'paris')
+  self.assertEqual(u['bucks'],800)
+  with self.assertRaises(ValueError):j.buy_ticket(u,'paris')
+  j.choose(u,'catalog','catalog','paris',1000)
+  self.assertFalse(j.location(u,'paris')['has_ticket'])
+  self.assertEqual(u['journey']['ends_at'],1900)
+  with self.assertRaises(ValueError):j.buy_ticket(u,'paris')
+  j.choose(u,u['journey']['id'],'cancel',now=1100)
+  self.assertTrue(j.location(u,'paris')['has_ticket'])
+  j.choose(u,u['journey_deferred']['id'],'resume',now=1200)
+  self.assertTrue(j.advance(u,2100))
+  self.assertEqual(u['chat_location'],'paris')
+  self.assertFalse(j.location(u,'paris')['has_ticket'])
+  self.assertEqual(u['bucks'],800)
 class InitiativeTests(unittest.TestCase):
  def make(self):return {'history':[{'role':'user','content':'Завтра иду в музей'}],'last_activity':(datetime.now()-timedelta(hours=7)).isoformat()}
  def test_success_only_marks_one_daily_send(self):

@@ -4,8 +4,8 @@ import time
 ROLES = ('tester', 'developer', 'moderator', 'support')
 SECTIONS = ('work', 'games', 'wardrobe', 'shop', 'spin')
 PERMISSIONS = {
-    'tester': {'preview', 'reports'},
-    'developer': {'preview', 'reports'},
+    'tester': {'preview', 'reports', 'pools'},
+    'developer': {'preview', 'reports', 'pools', 'test_grants'},
     'moderator': {'moderation', 'reports'},
     'support': {'support'},
 }
@@ -68,4 +68,4 @@ def section_open(settings, uid, chief, section):
 
 def snapshot(settings, uid, chief):
     value = role(settings, uid, chief)
-    return dict(role=value, permissions=['manage', 'preview', 'support', 'moderation', 'reports'] if value == 'chief' else sorted(PERMISSIONS.get(value, set())))
+    return dict(role=value, permissions=['manage', 'preview', 'support', 'moderation', 'reports', 'pools', 'test_grants'] if value == 'chief' else sorted(PERMISSIONS.get(value, set())))

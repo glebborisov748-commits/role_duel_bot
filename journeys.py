@@ -11,12 +11,25 @@ DESTINATIONS={
  'restaurant':(('Ресторан','Restaurant','Restaurant'),90,r'ресторан\w*|restaurant'),
  'beach':(('Пляж','Beach','Strand'),180,r'пляж\w*|beach|strand'),
  'forest':(('Лес','Forest','Wald'),150,r'в лес\w*|forest|wald'),
+ 'circus':(('Цирк','Circus','Zirkus'),150,r'цирк\w*|circus|zirkus'),
  'cinema':(('Кинотеатр','Cinema','Kino'),120,r'кино(?:театр)?\w*|cinema|kino'),
  'rooftop':(('Терраса','Terrace','Terrasse'),75,r'террас\w*|крыш\w*|terrace|rooftop'),
 }
+TICKET_PRICES = {'museum': 180, 'concert': 450, 'paris': 1200, 'cinema': 240, 'circus': 320}
 
 def label(user,key):return DESTINATIONS[key][0][{'ru':0,'en':1,'de':2}.get(user.get('lang'),0)]
-def location(user,key):return dict(key=key,label=label(user,key),seconds=DESTINATIONS[key][1],background='/assets/location_'+key+'.webp')
+def location(user,key):
+ return dict(key=key,label=label(user,key),seconds=DESTINATIONS[key][1],background='/assets/location_'+key+'.webp',
+             ticket_price=TICKET_PRICES.get(key,0),has_ticket=bool((user.get('travel_tickets') or {}).get(key)))
+
+def buy_ticket(user,destination):
+ price=TICKET_PRICES.get(destination)
+ if price is None:raise ValueError('Билет для этого места не нужен')
+ if (user.get('travel_tickets') or {}).get(destination) or (user.get('journey') or {}).get('destination')==destination:
+  raise ValueError('Билет уже есть')
+ if user.get('bucks',0)<price:raise ValueError('Недостаточно баксов для билета')
+ user['bucks']-=price
+ user.setdefault('travel_tickets',{})[destination]=1
 def _last(user):
  for m in reversed(user.get('history',[])):
   if m.get('role') in ('user','assistant'):return m if m['role']=='assistant' and not m.get('photo') and not m.get('card') else None
@@ -70,21 +83,33 @@ def choose(user,offer_id,action,destination=None,now=None):
  if action=='cancel':
   trip=user.get('journey')
   if not trip or trip['id']!=offer_id:raise ValueError('Поездка уже завершена или недоступна')
-  user.pop('journey',None);user['journey_deferred']={'id':trip['offer_id'],'destination':trip['destination']};return 'cancelled'
+  user.pop('journey',None)
+  if trip.get('ticket'):user.setdefault('travel_tickets',{})[trip['destination']]=1
+  user['journey_deferred']={'id':trip['offer_id'],'destination':trip['destination']};return 'cancelled'
  if user.get('journey'):raise ValueError('Поездка уже идёт')
  if user.get('app_pending'):raise ValueError('Дождись ответа персонажа')
  offer=actions(user);saved=user.get('journey_deferred')
- if action=='resume' and saved and saved['id']==offer_id:destination=saved['destination']
+ if action=='catalog':
+  if destination not in DESTINATIONS:raise ValueError('Место недоступно')
+  if user.get('chat_location')==destination:raise ValueError('Вы уже на месте')
+  offer_id='catalog:'+uuid.uuid4().hex
+ elif action=='resume' and saved and saved['id']==offer_id:destination=saved['destination']
  else:
   if action not in ('now','later') or not offer or offer['kind']!='outing' or offer['id']!=offer_id:raise ValueError('Предложение уже изменилось')
   allowed=[v['key'] for v in offer['destinations']]
   if destination not in allowed:raise ValueError('Выбери место из предложения')
   if user.get('journey_handled_offer')==offer_id:raise ValueError('Это предложение уже выбрано')
+ ticket=destination in TICKET_PRICES
+ if action!='later' and ticket and not (user.get('travel_tickets') or {}).get(destination):
+  raise ValueError('Сначала купи билет в магазине')
  user['journey_handled_offer']=offer_id
  if action=='later':user['journey_deferred']={'id':offer_id,'destination':destination};return 'deferred'
- if action not in ('now','resume'):raise ValueError('Неизвестное действие')
+ if action not in ('now','resume','catalog'):raise ValueError('Неизвестное действие')
  duration=DESTINATIONS[destination][1]
  user['journey']={'id':uuid.uuid4().hex,'offer_id':offer_id,'destination':destination,'origin':user.get('chat_location'),'started_at':now,'ends_at':now+duration}
+ if ticket:
+  user['travel_tickets'].pop(destination,None)
+  user['journey']['ticket']=True
  user.pop('journey_deferred',None);return 'started'
 
 def instruction(user,now=None):

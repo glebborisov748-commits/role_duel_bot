@@ -12,6 +12,8 @@ GAMES = ('chess', 'connect4', 'dice', 'rps', 'cities')
 
 def mode(settings, pool):
     value = settings.get(pool + '_pool', 'daily')
+    if pool == 'games':
+        return 'hidden' if value == 'hidden' else 'all'
     return value if value in MODES else 'daily'
 
 

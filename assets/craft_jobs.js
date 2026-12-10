@@ -1,6 +1,21 @@
 (function () {
   "use strict";
   var names = {
+    beans: "Зёрна",
+    frame: "Корпус",
+    board: "Плата",
+    switch: "Кнопка",
+    bulb: "Лампа",
+    lens: "Плафон",
+    box_s: "Коробка S",
+    box_m: "Коробка M",
+    box_l: "Коробка L",
+    tape_blue: "Синяя лента",
+    tape_pink: "Розовая лента",
+    tape_gold: "Золотая лента",
+    tag_90: "Бирка · 90",
+    tag_130: "Бирка · 130",
+    tag_180: "Бирка · 180",
     coffee: "Кофе",
     milk: "Молоко",
     foam: "Пена",
@@ -16,6 +31,21 @@
     c: "C · Треугольник",
   };
   var colors = {
+    beans: "#a96a46",
+    frame: "#bca5a1",
+    board: "#65c8a9",
+    switch: "#ed91bd",
+    bulb: "#f6d794",
+    lens: "#a4b9e8",
+    box_s: "#d4ab77",
+    box_m: "#bc8a61",
+    box_l: "#b97557",
+    tape_blue: "#81b7e5",
+    tape_pink: "#e58cb9",
+    tape_gold: "#e8c572",
+    tag_90: "#dfded3",
+    tag_130: "#b1d0c3",
+    tag_180: "#dcb6e9",
     coffee: "#a96a46",
     milk: "#f2e4cd",
     foam: "#fff5e3",
@@ -30,22 +60,22 @@
     b: "#a0cfc6",
     c: "#c4b1e6",
   };
-  var art = { courier: "coffee", mine: "flowers", dig: "parcels" };
+  var art = { courier: "coffee", mine: "assembly", dig: "parcels" };
   var intro = {
     courier: [
       "Кофейня",
       "Собери три напитка по рецептам.",
-      "Переноси ингредиенты в чашку или нажимай на них по порядку.",
+      "Засыпь зёрна в кофемашину, затем добавь ингредиенты по заказу.",
     ],
     mine: [
-      "Цветочная",
-      "Три букета для хорошего дня.",
-      "Переноси цветы в букет или нажимай на них по порядку.",
+      "Конвейер",
+      "Собери три изделия по схеме.",
+      "Переноси детали на рабочую площадку или выбирай их по порядку.",
     ],
     dig: [
       "Почта",
-      "У каждой посылки свой адрес.",
-      "Перетаскивай посылку в ячейку с таким же знаком. Можно нажать на ячейку.",
+      "Упакуй три посылки по образцу.",
+      "Выбери размер коробки, цвет ленты и бирку с нужной ценой.",
     ],
   };
   function node(tag, cls, text) {
@@ -67,19 +97,29 @@
     var svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
     svg.setAttribute("viewBox", "0 0 64 64");
     var shape =
-      token === "a"
-        ? '<circle cx="32" cy="30" r="17"/>'
-        : token === "b"
-          ? '<rect x="16" y="14" width="32" height="32" rx="5"/>'
-          : token === "c"
-            ? '<path d="M32 12L53 48H11Z"/>'
-            : token === "ribbon"
-              ? '<path d="M32 30C4 0 3 48 32 30C61 0 61 48 32 30M29 32L18 55M35 32L45 55"/>'
-              : token === "leaf"
-                ? '<path d="M17 49C6 16 32 10 51 12C50 37 36 51 17 49ZM17 49L43 21"/>'
-                : ["rose", "tulip", "daisy"].indexOf(token) >= 0
-                  ? '<path d="M32 32V57M32 47Q13 33 16 45Q23 54 32 49"/><circle cx="32" cy="22" r="16"/><circle cx="32" cy="22" r="6" fill="#fff7"/>'
-                  : '<path d="M14 18H43L40 48Q28 58 17 48Z"/><path d="M43 23Q61 20 52 37H42" fill="none"/><path d="M22 9V3M34 10V4" fill="none"/>';
+      token === "beans"
+        ? '<ellipse cx="22" cy="33" rx="8" ry="15" transform="rotate(32 22 33)"/><ellipse cx="43" cy="27" rx="8" ry="14" transform="rotate(32 43 27)"/>'
+        : token.startsWith("box_")
+          ? '<path d="M12 21l20-9 20 9v24l-20 9-20-9zM12 21l20 9 20-9M32 30v24"/>'
+          : token.startsWith("tape_")
+            ? '<circle cx="32" cy="31" r="20"/><circle cx="32" cy="31" r="9" fill="#23202c"/>'
+            : token.startsWith("tag_")
+              ? '<path d="M12 19h26l14 13-14 13H12z"/><circle cx="20" cy="32" r="3" fill="#23202c"/>'
+              : ["frame", "board", "switch", "bulb", "lens"].includes(token)
+                ? '<rect x="14" y="13" width="36" height="38" rx="8"/><path d="M22 30h20M32 22v20" fill="none"/>'
+                : token === "a"
+                  ? '<circle cx="32" cy="30" r="17"/>'
+                  : token === "b"
+                    ? '<rect x="16" y="14" width="32" height="32" rx="5"/>'
+                    : token === "c"
+                      ? '<path d="M32 12L53 48H11Z"/>'
+                      : token === "ribbon"
+                        ? '<path d="M32 30C4 0 3 48 32 30C61 0 61 48 32 30M29 32L18 55M35 32L45 55"/>'
+                        : token === "leaf"
+                          ? '<path d="M17 49C6 16 32 10 51 12C50 37 36 51 17 49ZM17 49L43 21"/>'
+                          : ["rose", "tulip", "daisy"].indexOf(token) >= 0
+                            ? '<path d="M32 32V57M32 47Q13 33 16 45Q23 54 32 49"/><circle cx="32" cy="22" r="16"/><circle cx="32" cy="22" r="6" fill="#fff7"/>'
+                            : '<path d="M14 18H43L40 48Q28 58 17 48Z"/><path d="M43 23Q61 20 52 37H42" fill="none"/><path d="M22 9V3M34 10V4" fill="none"/>';
     svg.innerHTML =
       '<g fill="var(--token-color)" stroke="#fff8" stroke-width="2.5" stroke-linejoin="round">' +
       shape +
@@ -232,7 +272,10 @@
       "Заказ " +
       (orderIndex + 1) +
       " из 3 · " +
-      (job === "dig" ? "Посылка " + (step + 1) : "Шаг " + (step + 1) + " из 3");
+      (job === "dig"
+        ? ["Размер коробки", "Цвет ленты", "Бирка с ценой"][step]
+        : "Шаг " + (step + 1) + " из 3");
+    var sorting = job === "dig" && run.legacy;
     var card = node("div", "craft-recipe");
     card.setAttribute("aria-label", "Заказ");
     recipe.forEach(function (token, index) {
@@ -256,11 +299,20 @@
           ? "Текущая посылка"
           : "Чашка",
     );
-    if (job === "dig") {
+    if (sorting) {
       stage.appendChild(symbol(recipe[step]));
       stage.appendChild(node("strong", "", "Посылка " + names[recipe[step]]));
     } else {
-      var vessel = node("div", job === "mine" ? "craft-wrap" : "craft-cup");
+      var vessel = node(
+        "div",
+        job === "courier" && step > 0 ? "craft-cup" : "craft-wrap",
+      );
+      if (job === "courier" && step === 0) {
+        var machine = node("img", "craft-machine");
+        machine.src = "/assets/activity_coffee.webp";
+        machine.alt = "";
+        vessel.appendChild(machine);
+      }
       for (var i = 0; i < step; i++) vessel.appendChild(symbol(recipe[i]));
       stage.appendChild(vessel);
     }
@@ -268,7 +320,7 @@
     var rack = node("div", "craft-rack");
     rack.setAttribute(
       "aria-label",
-      job === "dig" ? "Адресные ячейки" : "Ингредиенты",
+      sorting ? "Адресные ячейки" : "Детали заказа",
     );
     root.appendChild(rack);
     function hit(e, element) {
@@ -325,7 +377,12 @@
       });
       source.addEventListener("pointercancel", clear);
     }
-    data.items.forEach(function (token) {
+    var choices = data.items;
+    if (job === "dig" && !sorting)
+      choices = choices.filter(function (token) {
+        return token.startsWith(["box_", "tape_", "tag_"][step]);
+      });
+    choices.forEach(function (token) {
       var b = button(
         "",
         function () {
@@ -342,9 +399,9 @@
       b.appendChild(symbol(token));
       b.appendChild(node("span", "", names[token]));
       rack.appendChild(b);
-      if (job !== "dig") bindDrag(b, token, false);
+      if (!sorting) bindDrag(b, token, false);
     });
-    if (job === "dig") bindDrag(stage, recipe[step], true);
+    if (sorting) bindDrag(stage, recipe[step], true);
     root.appendChild(node("p", "pd-caption", copy[2]));
   }
   window.RDCraft = { render: render };

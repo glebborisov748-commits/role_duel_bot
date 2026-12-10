@@ -12,8 +12,8 @@ with sync_playwright() as pw:
     page.goto(BASE+'/app?tab=chat')
     page.wait_for_selector('.rd-tour[data-step="0"]')
     actions={2:('#nav [data-tab="places"]',None),4:('#nav [data-tab="activities"]',None),
-             6:('#nav [data-tab="wardrobe"]',None),8:('#section-shortcuts [data-destination="shop"]',None),
-             9:('[data-category="drinks"]','#view-shop iframe'),11:('#section-shortcuts [data-destination="profile"]',None),
+             6:('#nav [data-tab="shop"]',None),7:('#section-shortcuts [data-destination="wardrobe"]',None),8:('#section-shortcuts [data-destination="shop"]',None),
+             9:('[data-category="drinks"]','#view-shop iframe'),11:('#nav [data-tab="profile"]',None),
              14:('#nav [data-tab="chat"]',None)}
     for step in range(15):
         page.wait_for_selector('.rd-tour[data-step="'+str(step)+'"]')

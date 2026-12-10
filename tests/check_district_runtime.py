@@ -47,6 +47,14 @@ assert call('/api/app/state', uid=43)[1]['error'] == 'maintenance'
 assert call('/api/app/state')[1]['ok']
 assert call('/api/staff', {'action': 'maintenance', 'mode': 'off', 'sections': []})[1]['ok']
 
+# Testers and developers can configure pools. Only developers may fund a staff sandbox.
+assert call('/api/staff', {'action': 'pool', 'pool': 'games', 'mode': 'hidden'}, uid=42)[1]['ok']
+assert call('/api/staff', {'action': 'pool', 'pool': 'games', 'mode': 'all'}, uid=42)[1]['ok']
+assert call('/api/staff', {'action': 'test_grant', 'user_id': 42}, uid=42)[0] == 403
+assert call('/api/staff', {'action': 'role', 'user_id': 45, 'role': 'developer'})[1]['ok']
+assert call('/api/staff', {'action': 'test_grant', 'user_id': 42}, uid=45)[1]['ok']
+assert not call('/api/staff', {'action': 'test_grant', 'user_id': 43}, uid=45)[1]['ok']
+
 # Role revocation invalidates stale sandbox tabs before a live wallet mutation.
 assert call('/api/staff', {'action': 'role', 'user_id': 42, 'role': 'support'})[1]['ok']
 stale = call('/api/work/craft', {'job': 'courier', 'action': 'start'}, uid=42, work_mode='sandbox')[1]

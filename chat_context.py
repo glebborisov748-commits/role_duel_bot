@@ -16,7 +16,9 @@ def apply(user,text):
  for key,value in journeys.DESTINATIONS.items():
   if key not in patterns:patterns[key]=r'(?:мы (?:уже )?(?:встретились|пришли|заходим|приехали)|я (?:уже )?(?:приш[её]л|пришла|приехал|приехала)).{0,30}(?:'+value[2]+')'
  for place,pattern in patterns.items():
-  if re.search(pattern,t):changed=user.get('chat_location')!=place;user.update(chat_location=place,scene='live');return changed
+  if re.search(pattern,t):
+   if place in journeys.TICKET_PRICES and user.get('chat_location')!=place:return False
+   changed=user.get('chat_location')!=place;user.update(chat_location=place,scene='live');return changed
  return False
 
 def instruction(user):

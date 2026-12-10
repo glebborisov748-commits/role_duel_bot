@@ -8,12 +8,12 @@ class PremiumRuleTests(unittest.TestCase):
   now=datetime(2026,11,19,12)
   for term in (7,30):
    u={'subscription':{'active':True,'level':'pro','term_days':term,'expires_at':(now+timedelta(days=term)).isoformat()}}
-   q=premium_rules.upgrade(u,now);self.assertEqual(q['stars'],125 if term==7 else 375);self.assertEqual(q['expires_at'],u['subscription']['expires_at'])
+   q=premium_rules.upgrade(u,now);self.assertEqual(q['stars'],90 if term==7 else 220);self.assertEqual(q['expires_at'],u['subscription']['expires_at'])
    u['subscription']['level']='super_pro';self.assertEqual(premium_rules.upgrade(u,now)['target'],'elite')
    u['subscription']['level']='elite';self.assertIsNone(premium_rules.upgrade(u,now))
  def test_long_existing_term_is_not_upgraded_at_a_single_month_price(self):
   now=datetime(2026,11,19);u={'subscription':{'active':True,'level':'pro','term_days':30,'expires_at':(now+timedelta(days=60)).isoformat()}}
-  self.assertEqual(premium_rules.upgrade(u,now)['stars'],750)
+  self.assertEqual(premium_rules.upgrade(u,now)['stars'],440)
  def test_photo_packs_discount_volume_and_keep_old_receipts(self):
   self.assertEqual([x[0] for x in photo_wallet.PACKS.values()],[3,8,20])
   ratios=[price/n for n,price in photo_wallet.PACKS.values()]

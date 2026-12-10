@@ -22,6 +22,8 @@
       back: "M15 5l-7 7 7 7",
       settings: "M4 7h16M8 3v8M4 17h16m-5-4v8",
       store: "M4 8h16l-2 13H6zM9 8V5a3 3 0 016 0v3",
+      channel: "M3 11l18-7-4 16-6-5-3 3v-4zm5 3l8-6",
+      refresh: "M19 11a7 7 0 1 0-2 6m2-11v5h-5",
       close: "M6 6l12 12M18 6L6 18",
     };
     var s = document.createElementNS("http://www.w3.org/2000/svg", "svg");
@@ -69,7 +71,7 @@
   var jobInfo = {
     farm: ["Тихий сад", "Урожай между встречами", "garden"],
     courier: ["Кофейня", "Три напитка по рецепту", "coffee"],
-    mine: ["Цветочная", "Собери букеты", "flowers"],
+    mine: ["Конвейер", "Собери изделие по схеме", "assembly"],
     dig: ["Почта", "Посылки по адресам", "parcels"],
     clicker: ["Взлом", "Коды, кабели и замки", "terminal"],
     workshop: ["Трубы", "Проведи поток", "pipes"],
@@ -117,6 +119,30 @@
       "Чем займёмся?",
       "Короткая смена, маленький сад или партия вдвоём.",
     );
+    var wheel = button(
+      "",
+      function () {
+        ctx.navigate("spin");
+      },
+      "pd-wheel-feature",
+    );
+    var wheelArt = node("img");
+    wheelArt.src = "/assets/nav_wheel.webp";
+    wheelArt.alt = "";
+    wheel.appendChild(wheelArt);
+    var wheelCopy = node("span");
+    wheelCopy.appendChild(node("strong", "", "Колесо находок"));
+    wheelCopy.appendChild(
+      node(
+        "small",
+        "",
+        ctx.state.free_spins
+          ? "Бесплатных вращений: " + ctx.state.free_spins
+          : "Призы и вращения",
+      ),
+    );
+    wheel.appendChild(wheelCopy);
+    host.appendChild(wheel);
     var tabs = node("div", "pd-segment");
     [
       ["work", "Работы"],
@@ -201,7 +227,10 @@
           );
         var art = node("img", "pd-object");
         art.src =
-          "/assets/game_menu_" + (key === "cities" ? "chess" : key) + ".webp";
+          key === "cities"
+            ? "/assets/location_street.webp"
+            : "/assets/game_menu_" + key + ".webp";
+        if (key === "cities") art.classList.add("pd-city-cover");
         art.alt = "";
         b.appendChild(art);
         var copy = node("span", "pd-card-copy");
@@ -221,26 +250,6 @@
         ),
       );
     }
-    var extras = node("div", "pd-small-actions");
-    extras.appendChild(
-      button(
-        "Колесо находок",
-        function () {
-          ctx.navigate("spin");
-        },
-        "pd-button secondary",
-      ),
-    );
-    extras.appendChild(
-      button(
-        "Магазин",
-        function () {
-          ctx.navigate("shop");
-        },
-        "pd-button secondary",
-      ),
-    );
-    host.appendChild(extras);
   }
   function duration(seconds) {
     return (
@@ -255,7 +264,7 @@
       host,
       "ВСТРЕЧИ И МЕСТА",
       "Куда пойдём?",
-      "Время дороги видно заранее. Сначала договоритесь о встрече.",
+      "Выбери место и посмотри время в пути.",
     );
     var grid = node("div", "pd-place-grid");
     host.appendChild(grid);
@@ -275,35 +284,27 @@
               "Дорога в игре · " + duration(place.seconds),
             ),
           );
+          var needsTicket = place.ticket_price > 0 && !place.has_ticket;
           d.appendChild(
             node(
               "p",
-              "",
-              "Предложи встречу персонажу. Поездка начнётся после согласованного выбора в чате.",
+              "pd-caption",
+              needsTicket
+                ? "Билет · " + place.ticket_price + " баксов"
+                : place.has_ticket
+                  ? "Билет в запасе"
+                  : "Свободный вход",
             ),
           );
           d.appendChild(
-            button("Предложить встречу", function () {
-              d.close();
-              ctx.propose(
-                "Давай сходим " +
-                  ({
-                    cafe: "в кафе",
-                    park: "в парк",
-                    museum: "в музей",
-                    concert: "на рок-концерт",
-                    paris: "в Париж",
-                    street: "на прогулку",
-                    visit: "в гости",
-                    restaurant: "в ресторан",
-                    beach: "на пляж",
-                    forest: "в лес",
-                    cinema: "в кино",
-                    rooftop: "на террасу",
-                  }[place.key] || place.label) +
-                  "?",
-              );
-            }),
+            button(
+              needsTicket ? "К билетам в магазине" : "Поехать сейчас",
+              function () {
+                d.close();
+                if (needsTicket) ctx.navigate("shop", "/shop?category=tickets");
+                else ctx.go(place.key);
+              },
+            ),
           );
         },
         "pd-place-card" + (index === 0 ? " featured" : ""),
@@ -315,7 +316,19 @@
       b.appendChild(img);
       var label = node("span");
       label.appendChild(node("strong", "", place.label));
-      label.appendChild(node("small", "", duration(place.seconds) + " в пути"));
+      label.appendChild(
+        node(
+          "small",
+          "",
+          duration(place.seconds) +
+            " в пути" +
+            (place.has_ticket
+              ? " · билет есть"
+              : place.ticket_price
+                ? " · " + place.ticket_price + " баксов"
+                : ""),
+        ),
+      );
       b.appendChild(label);
       grid.appendChild(b);
     });
@@ -346,7 +359,6 @@
       spin: "activities",
       shop: "wardrobe",
       wardrobe: "wardrobe",
-      profile: "wardrobe",
     }[tab];
     host.hidden = !group;
     host.dataset.group = group || "";
@@ -356,7 +368,7 @@
         button(
           "",
           function () {
-            ctx.navigate(group === "activities" ? "activities" : "wardrobe");
+            ctx.navigate(group === "activities" ? "activities" : "shop");
           },
           "pd-icon-button",
         ),
@@ -366,7 +378,7 @@
       .querySelector(".pd-icon-button")
       .setAttribute(
         "aria-label",
-        group === "activities" ? "Назад к занятиям" : "Назад к образам",
+        group === "activities" ? "Назад к занятиям" : "Назад в магазин",
       );
     var labels = {
       work: "Мастерские",
@@ -379,14 +391,15 @@
     host.appendChild(node("strong", "", labels[tab] || ""));
     if (group === "wardrobe") {
       [
-        ["wardrobe", "Образы"],
-        ["shop", "Магазин"],
-        ["profile", "Профиль"],
+        ["shop", "Товары"],
+        ["wardrobe", "Гардероб"],
+        ["premium", "Премиум"],
       ].forEach(function (pair) {
         var control = button(
           pair[1],
           function () {
-            ctx.navigate(pair[0]);
+            if (pair[0] === "premium") ctx.premium();
+            else ctx.navigate(pair[0]);
           },
           tab === pair[0] ? "on" : "",
         );
@@ -583,25 +596,6 @@
         (data.members || []).forEach(function (m) {
           roles.appendChild(node("p", "pd-member", m.id + " · " + m.role));
         });
-        var pools = group("Пулы работ и игр");
-        [
-          ["work", "Работы"],
-          ["games", "Игры"],
-        ].forEach(function (pair) {
-          var mode = select(
-            pools,
-            pair[1],
-            [
-              ["daily", "Ротация дня"],
-              ["all", "Открыть все"],
-              ["hidden", "Скрыть весь пул"],
-            ],
-            data.pools[pair[0]],
-          );
-          submit(pools, "Сохранить · " + pair[1], function () {
-            return { action: "pool", pool: pair[0], mode: mode.value };
-          });
-        });
         var audit = group("Последние изменения");
         (data.audit || []).forEach(function (item) {
           audit.appendChild(
@@ -611,6 +605,40 @@
               item.actor + " · " + item.kind + " · " + item.detail,
             ),
           );
+        });
+      }
+      if ((data.permissions || []).includes("pools")) {
+        var pools = group("Пулы работ и игр");
+        [
+          ["work", "Работы"],
+          ["games", "Игры"],
+        ].forEach(function (pair) {
+          var mode = select(
+            pools,
+            pair[1],
+            [
+              ...(pair[0] === "work" ? [["daily", "Ротация дня"]] : []),
+              ["all", "Открыть все"],
+              ["hidden", "Скрыть весь пул"],
+            ],
+            data.pools[pair[0]],
+          );
+          submit(pools, "Сохранить · " + pair[1], function () {
+            return { action: "pool", pool: pair[0], mode: mode.value };
+          });
+        });
+      }
+      if ((data.permissions || []).includes("test_grants")) {
+        var grants = group("Выдача в песочницу");
+        var target = input(
+          grants,
+          "Telegram ID тестера или разработчика",
+          "",
+          "text",
+        );
+        target.inputMode = "numeric";
+        submit(grants, "Пополнить тестовый баланс до 10 000", function () {
+          return { action: "test_grant", user_id: Number(target.value) };
         });
       }
       if ((data.permissions || []).indexOf("reports") >= 0) {

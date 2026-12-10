@@ -23,7 +23,7 @@ with sync_playwright() as pw:
         reset(farm_full_fixture=True, fertilizer_fixture=True)
         page.goto(BASE+'/app?tab=chat')
         page.wait_for_selector('#nav button')
-        assert page.locator('#nav button').all_inner_texts() == ['Чат', 'Места', 'Занятия', 'Образы']
+        assert page.locator('#nav button').all_inner_texts() == ['Чат', 'Места', 'Досуг', 'Магазин', 'Профиль']
         for label in page.locator('#nav button>span:last-child').all():
             box = label.bounding_box()
             assert box['y'] >= 0 and box['y'] + box['height'] <= 844
@@ -31,7 +31,7 @@ with sync_playwright() as pw:
             page.screenshot(path=str(OUT/'chat.png'))
         page.locator('#nav [data-tab="places"]').click()
         page.wait_for_selector('.pd-place-card')
-        assert page.locator('.pd-place-card').count() == 12
+        assert page.locator('.pd-place-card').count() == 13
         assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
         if width == 390:
             page.wait_for_timeout(250)
@@ -48,9 +48,11 @@ with sync_playwright() as pw:
         page.locator('.pd-segment button[data-pool="games"]').click()
         assert page.locator('.pd-activity-card').count() == 5
         assert not page.locator('.pd-activity-card[data-job]').count()
-        page.locator('#nav [data-tab="wardrobe"]').click()
+        page.locator('#nav [data-tab="shop"]').click()
+        page.wait_for_selector('#view-shop iframe')
+        page.locator('#section-shortcuts [data-destination="wardrobe"]').click()
         page.wait_for_selector('#view-wardrobe iframe')
-        page.locator('#section-shortcuts button').filter(has_text='Профиль').click()
+        page.locator('#nav [data-tab="profile"]').click()
         page.wait_for_selector('#staff-panel-open')
         if width == 390:
             page.screenshot(path=str(OUT/'profile.png'))
@@ -72,8 +74,8 @@ with sync_playwright() as pw:
             page.wait_for_selector('.craft-recipe-item.current')
             snapshot = page.request.get(BASE+'/audit/report').json()['work']['craft_jobs'][job]['run']
             token = snapshot['orders'][0][0]
-            source = page.locator('.craft-dropzone') if job == 'dig' else page.locator('.craft-ingredient[data-item="'+token+'"]')
-            target = page.locator('.craft-ingredient[data-item="'+token+'"]') if job == 'dig' else page.locator('.craft-dropzone')
+            source = page.locator('.craft-ingredient[data-item="'+token+'"]')
+            target = page.locator('.craft-dropzone')
             a, b = source.bounding_box(), target.bounding_box()
             page.mouse.move(a['x']+a['width']/2, a['y']+a['height']/2)
             page.mouse.down()
@@ -86,13 +88,44 @@ with sync_playwright() as pw:
                 page.wait_for_timeout(300)
                 page.screenshot(path=str(OUT/('work-'+job+'.png')))
         page.goto(BASE+'/work?game=farm')
-        page.wait_for_selector('.farm-collect')
-        page.locator('.farm-collect').click()
-        page.wait_for_function("!document.querySelector('.farm-collect')")
+        for slot in (0, 1):
+            page.locator(f'.farm-plot[data-slot="{slot}"]').click()
+            page.wait_for_selector(f'.farm-plot.empty-bed[data-slot="{slot}"]')
         report = page.request.get(BASE+'/audit/report').json()
         assert report['work']['farm'][0] is None and report['work']['farm'][1] is None
         if width == 390:
             page.locator('#game-farm').screenshot(path=str(OUT/'farm-after-harvest.png'))
+
+    # Catalogue tickets purchase and direct travel, with no companion-generated invitation.
+    reset()
+    page.goto(BASE+'/app?tab=places')
+    page.locator('.pd-place-card').filter(has_text='Париж').click()
+    page.get_by_role('button', name='К билетам в магазине').click()
+    shop = page.frame_locator('#view-shop iframe')
+    paris_ticket = shop.locator('.card').filter(has=shop.get_by_text('Париж', exact=True))
+    paris_ticket.get_by_role('button', name='Купить', exact=True).click()
+    paris_ticket.get_by_role('button', name='Билет есть').wait_for()
+    report = page.request.get(BASE+'/audit/report').json()
+    assert report['app']['stats']['bucks'] == 98800
+    page.locator('#nav [data-tab="places"]').click()
+    page.locator('.pd-place-card').filter(has_text='Париж').filter(has_text='билет есть').click()
+    page.get_by_role('button', name='Поехать сейчас').click()
+    page.wait_for_selector('#journey-panel progress')
+    report = page.request.get(BASE+'/audit/report').json()
+    assert report['app']['journey']['active']['destination'] == 'paris'
+    assert report['app']['stats']['bucks'] == 98800
+    assert len(report['history']) == 2
+
+    # A growing bed takes one watering tap. The next one requires a new growth window.
+    reset(farm_fixture=True, fertilizer_fixture=True)
+    page.goto(BASE+'/work?game=farm')
+    plot=page.locator('.farm-plot[data-slot="0"]')
+    plot.locator('.farm-thirsty-badge').wait_for()
+    plot.click()
+    page.wait_for_function("!document.querySelector('.farm-plot[data-slot=\"0\"] .farm-thirsty-badge')")
+    farm = page.request.get(BASE+'/audit/report').json()['work']['farm']
+    assert farm[0]['watered_slots'] == 1 and not farm[0]['can_water']
+    assert not auth('/api/work/farm/water', {'slot':0})['ok']
 
     # Old unpaid earnings remain visible in the replacement, even with no new orders.
     reset(work_release=True, work_fixture=True)
@@ -140,7 +173,8 @@ with sync_playwright() as pw:
     visitor_page = visitor.new_page()
     visitor_page.goto(BASE+'/app?tab=chat')
     visitor_page.wait_for_selector('#nav button')
-    visitor_page.locator('#nav [data-tab="wardrobe"]').click()
+    visitor_page.locator('#nav [data-tab="shop"]').click()
+    visitor_page.locator('#section-shortcuts [data-destination="wardrobe"]').click()
     visitor_page.wait_for_selector('.pd-sheet:modal')
     assert 'Раздел обновляется' in visitor_page.locator('.pd-sheet').inner_text()
     visitor_page.get_by_role('button',name='Закрыть',exact=True).click()
@@ -168,4 +202,4 @@ with sync_playwright() as pw:
     assert 'Упрощённый режим' in page.locator('#view-activities').inner_text()
     assert not errors, errors
     browser.close()
-    print('District browser passed: 320/390/430 navigation/places/hubs/profile; three real job drags; bulk harvest; in-app role/maintenance controls and isolated tester preview.')
+    print('District browser passed: 320/390/430 navigation/places/hubs/profile; three real job drags; one-tap farm care, ticket purchase and Paris travel; in-app role/maintenance controls and isolated tester preview.')
