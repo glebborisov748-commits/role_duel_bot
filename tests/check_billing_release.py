@@ -20,8 +20,8 @@ async def run():
  await app.grant_product(u,'subscribe_pro',910);assert u['bucks']==101000 and u['intim_scenes']==2
  assert photo_wallet.balance(u)==initial+5+45
  await app.grant_product(u,'scene_photo',910);assert u['intim_scenes']==3 and photo_wallet.balance(u)==initial+5+45+1
- assert app.product_rub('subscribe_pro',u)==300 and app.product_rub('subscribe_super',u)==800
- assert app.product_rub('subscribe_pro_week',u)==120
+ assert app.product_rub('subscribe_pro',u)==219 and app.product_rub('subscribe_super',u)==479
+ assert app.product_rub('subscribe_pro_week',u)==95
  assert app.PRODUCTS['intim_scene']['stars']==15 and app.PRODUCTS['scene_photo']['stars']==25
  # One shared calendar offer, one purchase per 48h period.
  for key in (app.exchange_today(),):

@@ -2,6 +2,7 @@ import staff_access
 import activity_pools
 import craft_jobs
 import romantic_scenes
+import winter_event
 import ai_budget
 import journeys
 import chat_context
@@ -4007,6 +4008,27 @@ async def start_cmd(message: types.Message):
     await proceed_flow(message.from_user.id, message.chat.id)
 
 
+@dp.message(Command("winter"))
+async def winter_command(message: types.Message):
+    user = get_user(message.from_user.id)
+    lang = user.get("lang", "ru")
+    current = local_today()
+    if not winter_event.PREVIEW <= current < winter_event.END:
+        before = current < winter_event.START
+        text = {
+            "ru": ("Зимний календарь откроется 11 декабря.", "Зимний календарь закончился."),
+            "de": ("Der Winterkalender öffnet am 11. Dezember.", "Der Winterkalender ist beendet."),
+        }.get(lang, ("The winter calendar opens on December 11.", "The winter calendar has ended."))
+        await message.answer(text[not before])
+        return
+    label = {"ru": "Зимний календарь", "de": "Winterkalender"}.get(lang, "Winter calendar")
+    keyboard = None
+    if WEBAPP_URL and message.chat.type == "private":
+        keyboard = InlineKeyboardMarkup(inline_keyboard=[[InlineKeyboardButton(
+            text=label, web_app=WebAppInfo(url=WEBAPP_URL + "/app?tab=winter"))]])
+    await message.answer(label, reply_markup=keyboard)
+
+
 @dp.message(Command("language"))
 async def language_cmd(message: types.Message):
     """Смена языка в любой момент — на случай, если при регистрации выбрали не тот
@@ -6060,15 +6082,9 @@ def platega_restricted_products():
 
 
 def available_payment_methods(payload=None):
-    if payload in ("avatar_generate","upgrade_to_super","upgrade_to_elite"):return ["stars"] if is_method_enabled("stars") else []
-    if payload in BUCKS_PACKS:
-        return ["stars"] if is_method_enabled("stars") else []
-    methods = [m for m in ("stars", "platega", "crypto", "lava") if is_method_enabled(m)]
-    if payload in LAVA_RESTRICTED_PRODUCTS or payload in ("subscribe_super_week", "subscribe_elite_week"):
-        methods = [m for m in methods if m != "lava"]
-    if payload in platega_restricted_products():
-        methods = [m for m in methods if m != "platega"]
-    return methods
+    # All callers of this function are Telegram surfaces selling digital goods.
+    return ["stars"] if is_method_enabled("stars") else []
+
 
 
 def product_invoice_texts(user, payload):
@@ -6208,27 +6224,42 @@ def _platega_headers():
     return {"X-MerchantId": PLATEGA_MERCHANT_ID, "X-Secret": PLATEGA_SECRET, "Content-Type": "application/json"}
 
 
-async def create_platega_invoice(user, user_id, payload, description):
+PLATEGA_METHODS = {"card": 11, "sbp": 2}
+
+
+async def create_platega_invoice(user, user_id, payload, description, *, method=None, amount=None, return_url=None):
     body = {
-        "paymentDetails": {"amount": product_rub(payload, user), "currency": "RUB"},
+        "paymentDetails": {"amount": amount if amount is not None else product_rub(payload, user), "currency": "RUB"},
         "description": description[:250],
-        "return": PLATEGA_RETURN_URL,
-        "failedUrl": PLATEGA_RETURN_URL,
+        "return": return_url or PLATEGA_RETURN_URL,
+        "failedUrl": return_url or PLATEGA_RETURN_URL,
         "payload": f"{user_id}:{payload}",
         "metadata": {"userId": str(user_id), "userName": str(user.get("username") or user_id)},
     }
+    path = "/v2/transaction/process"
+    if method:
+        body["paymentMethod"] = PLATEGA_METHODS[method]
+        path = "/transaction/process"
     async with httpx.AsyncClient(timeout=20) as client:
-        response = await client.post(f"{PLATEGA_API}/v2/transaction/process", json=body, headers=_platega_headers())
+        response = await client.post(f"{PLATEGA_API.rstrip('/')}{path}", json=body, headers=_platega_headers())
+        response.raise_for_status()
     data = response.json()
-    if not data.get("url") or not data.get("transactionId"):
-        raise RuntimeError(f"Platega transaction/process {response.status_code}: {data}")
-    return data["transactionId"], data["url"]
+    transaction_id, url = data.get("transactionId"), data.get("redirect") or data.get("url")
+    parsed_url = urlparse(url or "")
+    if not transaction_id or parsed_url.scheme != "https" or not parsed_url.netloc:
+        raise RuntimeError("Platega response has no usable checkout link")
+    return str(transaction_id), url
+
+
+async def platega_transaction(transaction_id):
+    async with httpx.AsyncClient(timeout=20) as client:
+        response = await client.get(f"{PLATEGA_API.rstrip('/')}/transaction/{transaction_id}", headers=_platega_headers())
+        response.raise_for_status()
+    return response.json()
 
 
 async def check_platega_invoice(transaction_id):
-    async with httpx.AsyncClient(timeout=20) as client:
-        response = await client.get(f"{PLATEGA_API}/transaction/{transaction_id}", headers=_platega_headers())
-    return (response.json() or {}).get("status")
+    return (await platega_transaction(transaction_id)).get("status")
 
 
 async def finish_external_payment(user, user_id, item):
@@ -6252,12 +6283,21 @@ async def platega_callback_handler(request):
         body = await request.json()
     except (json.JSONDecodeError, ValueError):
         return web.Response(status=400)
-    transaction_id = body.get("id")
-    status = (body.get("status") or "").lower()
+    if not isinstance(body, dict) or not isinstance(body.get("id"), str):
+        return web.Response(status=400)
+    transaction_id = body["id"]
+    status = str(body.get("status") or "").lower()
     for user_id, user in list(user_data.items()):
         for item in list(user.get("pending_payments") or []):
             if item.get("provider") != "platega" or item.get("invoice_id") != transaction_id:
                 continue
+            if item.get("website"):
+                try:
+                    await settle_website_payment(user, int(user_id), item, await platega_transaction(transaction_id))
+                except Exception:
+                    logging.exception("Could not reconcile Platega order %s", transaction_id)
+                    return web.Response(status=503)
+                return web.Response(text="ok")
             user["pending_payments"].remove(item)  # до await -- повтор колбэка/опрос не выдадут товар дважды
             save_data(user_data)
             if status in PAID_STATUSES:
@@ -6317,7 +6357,7 @@ def grant_first_subscription_bonus(user):
     user["intim_scenes"] = user.get("intim_scenes", 0) + FIRST_SUBSCRIPTION_BONUS_SCENES
 
 
-async def grant_product(user, payload, chat_id):
+async def grant_product(user, payload, chat_id, *, notify=True):
     """Единая выдача товара: и для Stars, и для внешних платёжек.
     Раньше эта логика жила прямо в payment_success и работала только для Stars."""
     user["has_purchased"] = True
@@ -6332,64 +6372,36 @@ async def grant_product(user, payload, chat_id):
         photo_wallet.grant(user,photo_wallet.ALL_PACKS[payload][0] if payload in photo_wallet.ALL_PACKS else 1)
         if payload=='scene_photo':user['intim_scenes']=user.get('intim_scenes',0)+1
         save_data(user_data)
-    elif payload in WEEKLY_SUBSCRIPTIONS:
-        grant_subscription_days(user, WEEKLY_SUBSCRIPTIONS[payload][0], 7)
-        user['last_daily_reset'] = None
-        _reset_daily_quota_if_needed(user)
-        if not user.get('ever_subscribed'):
-            grant_first_subscription_bonus(user)
-        user['ever_subscribed'] = True
-        save_data(user_data)
-        await bot.send_message(chat_id, WEEKLY_SUBSCRIPTIONS[payload][0].replace('_', ' ').upper() + ' · 7 ' + ('дней' if user.get('lang') == 'ru' else 'days'))
     elif payload in BUCKS_PACKS:
         user["bucks"] = user.get("bucks", 0) + BUCKS_PACKS[payload]
         save_data(user_data)
     elif payload in ENERGIZER_PACKS:
-        # Покупается только из Shop Mini App через openInvoice (см. api_shop_energizer_invoice_handler) —
-        # как и spin_paid_webapp, не дублируем отдельным сообщением в чат: обновлённый баланс
-        # и так виден прямо в магазине после обновления состояния.
         user["energizers"] = user.get("energizers", 0) + ENERGIZER_PACKS[payload]["amount"]
         save_data(user_data)
-    elif payload == "subscribe_pro":
-        grant_subscription_days(user, "pro", 30)
-        # Форсируем полный пересчёт дневных плюшек (сообщения, баксы, энергетики, бесплатные
-        # сцены) прямо сейчас, а не только с завтрашнего дня — раньше здесь просто вручную
-        # проставлялись daily_messages/last_daily_reset, и бонус баксов/энергетиков в день
-        # покупки просто пропадал.
+    elif payload in WEEKLY_SUBSCRIPTIONS or payload in ("subscribe_pro", "subscribe_super", "subscribe_elite"):
+        tiers = {
+            "subscribe_pro": ("pro", "payment_pro_success"),
+            "subscribe_super": ("super_pro", "payment_super_success"),
+            "subscribe_elite": ("elite", "payment_elite_success"),
+        }
+        weekly = payload in WEEKLY_SUBSCRIPTIONS
+        tier, notice = (WEEKLY_SUBSCRIPTIONS[payload][0], None) if weekly else tiers[payload]
+        grant_subscription_days(user, tier, 7 if weekly else 30)
         user["last_daily_reset"] = None
         _reset_daily_quota_if_needed(user)
-        first_time_sub = not user.get("ever_subscribed")
+        first = not user.get("ever_subscribed")
         user["ever_subscribed"] = True
-        if first_time_sub:
+        if first:
             grant_first_subscription_bonus(user)
         save_data(user_data)
-        await bot.send_message(chat_id, get_text(user, "payment_pro_success"))
-        if first_time_sub:
-            await bot.send_message(chat_id, get_text(user, "first_subscription_bonus_alert", bucks=FIRST_SUBSCRIPTION_BONUS_BUCKS, energizers=FIRST_SUBSCRIPTION_BONUS_ENERGIZERS, scenes=FIRST_SUBSCRIPTION_BONUS_SCENES))
-    elif payload == "subscribe_super":
-        grant_subscription_days(user, "super_pro", 30)
-        user["last_daily_reset"] = None
-        _reset_daily_quota_if_needed(user)
-        first_time_sub = not user.get("ever_subscribed")
-        user["ever_subscribed"] = True
-        if first_time_sub:
-            grant_first_subscription_bonus(user)
-        save_data(user_data)
-        await bot.send_message(chat_id, get_text(user, "payment_super_success"))
-        if first_time_sub:
-            await bot.send_message(chat_id, get_text(user, "first_subscription_bonus_alert", bucks=FIRST_SUBSCRIPTION_BONUS_BUCKS, energizers=FIRST_SUBSCRIPTION_BONUS_ENERGIZERS, scenes=FIRST_SUBSCRIPTION_BONUS_SCENES))
-    elif payload == "subscribe_elite":
-        grant_subscription_days(user, "elite", 30)
-        user["last_daily_reset"] = None
-        _reset_daily_quota_if_needed(user)
-        first_time_sub = not user.get("ever_subscribed")
-        user["ever_subscribed"] = True
-        if first_time_sub:
-            grant_first_subscription_bonus(user)
-        save_data(user_data)
-        await bot.send_message(chat_id, get_text(user, "payment_elite_success"))
-        if first_time_sub:
-            await bot.send_message(chat_id, get_text(user, "first_subscription_bonus_alert", bucks=FIRST_SUBSCRIPTION_BONUS_BUCKS, energizers=FIRST_SUBSCRIPTION_BONUS_ENERGIZERS, scenes=FIRST_SUBSCRIPTION_BONUS_SCENES))
+        if notify:
+            if weekly:
+                days = "дней" if user.get("lang") == "ru" else "days"
+                await bot.send_message(chat_id, f"{tier.replace('_', ' ').upper()} · 7 {days}")
+            else:
+                await bot.send_message(chat_id, get_text(user, notice))
+                if first:
+                    await bot.send_message(chat_id, get_text(user, "first_subscription_bonus_alert", bucks=FIRST_SUBSCRIPTION_BONUS_BUCKS, energizers=FIRST_SUBSCRIPTION_BONUS_ENERGIZERS, scenes=FIRST_SUBSCRIPTION_BONUS_SCENES))
     elif payload in ('upgrade_to_super','upgrade_to_elite'):
         quote=premium_rules.upgrade(user)
         if quote and quote['payload']==payload:
@@ -6466,6 +6478,9 @@ async def check_pending_payments():
                         elif provider == "lava":
                             status = await check_lava_invoice(item["invoice_id"])
                         elif provider == "platega":
+                            if item.get("website"):
+                                await settle_website_payment(user, int(user_id), item, await platega_transaction(item["invoice_id"]))
+                                continue
                             status = await check_platega_invoice(item["invoice_id"])
                         else:
                             status = None
@@ -6473,6 +6488,8 @@ async def check_pending_payments():
                         logging.warning(f"Проверка платежа {provider} {item.get('invoice_id')}: {e}")
                         continue
 
+                    if item not in user.get("pending_payments", []):
+                        continue
                     expired = False
                     try:
                         created = datetime.fromisoformat(item["created_at"])
@@ -14255,7 +14272,8 @@ def _seller_lines():
 
 
 def render_site_page(title, body_html):
-    nav = "".join(f'<a href="{href}">{label}</a>' for href, label in SITE_NAV)
+    pages = SITE_NAV + ([("/pay", "Оплата")] if website_payment_origin() and website_login_client_id() and is_method_enabled("platega") else [])
+    nav = "".join(f'<a href="{href}">{label}</a>' for href, label in pages)
     footer = "<br>".join(html_lib.escape(line) for line in _seller_lines())
     return (
         '<!doctype html><html lang="ru"><head><meta charset="utf-8">'
@@ -14272,10 +14290,9 @@ def _price_rub(key):
 
 
 def _site_price(key):
-    """Цена на сайте: картой -- как в боте; товары, которые картой не продаются, -- честно «только Telegram Stars»."""
-    if key in platega_restricted_products():
-        return f"{product_stars(key)} ⭐ · только Telegram Stars"
-    return f"{product_rub(key)} ₽"
+    if website_payment_origin() and website_login_client_id() and is_method_enabled("platega") and key in website_payment_catalog():
+        return f"{product_rub(key)} ₽"
+    return f"{product_stars(key)} ⭐"
 
 
 def site_pricing_html():
@@ -14335,7 +14352,7 @@ def site_offer_html():
 <h2>3. Возраст и допустимое использование</h2>
 <p>Сервис предназначен для лиц, достигших 18 лет. Пользователь подтверждает совершеннолетие при регистрации. Запрещено использовать Сервис для сцен с несовершеннолетними, насилия, принуждения, а также для противоправных целей. Исполнитель вправе ограничить доступ при нарушении правил.</p>
 <h2>4. Оплата и предоставление услуги</h2>
-<p>Оплата производится способами, доступными в боте. Услуга считается оказанной с момента зачисления подписки или предмета на аккаунт Пользователя — как правило, сразу после подтверждения платежа. Подписки не продлеваются автоматически.</p>
+<p>Оплата производится в Stars внутри Telegram или через платёжный сервис на сайте Role Duel при доступности оплаты в рублях. Услуга считается оказанной с момента зачисления подписки или предмета на аккаунт Пользователя — как правило, сразу после подтверждения платежа. Подписки не продлеваются автоматически.</p>
 <h2>5. Характер сервиса и ответственность</h2>
 <p>Ответы персонажа генерируются искусственным интеллектом и носят развлекательный характер; они не являются советом, в том числе медицинским, юридическим или финансовым. Внутриигровая валюта и предметы не имеют денежного эквивалента и не подлежат обмену на деньги. Исполнитель не гарантирует бесперебойную работу Сервиса и вправе изменять его функции.</p>
 <h2>6. Интеллектуальная собственность</h2>
@@ -14401,6 +14418,218 @@ def site_contacts_html():
 
 async def site_verify_file_handler(request):
     return web.Response(text=SITE_VERIFY_FILE_CONTENT, content_type="text/plain" if not SITE_VERIFY_FILE_NAME.endswith(".html") else "text/html")
+
+
+def website_payment_origin():
+    if STAGING_MODE:
+        return None
+    parts = urlparse(os.getenv("PLATEGA_SITE_URL") or WEBAPP_URL)
+    if parts.scheme != "https" or not parts.hostname or parts.username or parts.password:
+        return None
+    return f"https://{parts.netloc}"
+
+
+def website_payment_catalog():
+    allowed = ("subscribe_pro", "subscribe_super", "subscribe_elite", *WEEKLY_SUBSCRIPTIONS,
+               *ENERGIZER_PACKS, *BUCKS_PACKS, *photo_wallet.PACKS)
+    return [key for key in allowed if key not in platega_restricted_products()]
+
+
+def website_login_client_id():
+    client_id = os.getenv("TELEGRAM_LOGIN_CLIENT_ID", "").strip()
+    return client_id if re.fullmatch(r"[0-9]{5,24}", client_id) else None
+
+
+_telegram_login_keys = None
+
+
+async def website_login_id(token, client_id, nonce):
+    if not isinstance(token, str) or len(token) > 8192 or not nonce:
+        return None
+    import jwt
+    global _telegram_login_keys
+    try:
+        if jwt.get_unverified_header(token).get("alg") != "RS256":
+            return None
+        if _telegram_login_keys is None:
+            _telegram_login_keys = jwt.PyJWKClient("https://oauth.telegram.org/.well-known/jwks.json", timeout=5)
+        signing_key = await asyncio.to_thread(_telegram_login_keys.get_signing_key_from_jwt, token)
+        claims = jwt.decode(token, signing_key.key, algorithms=["RS256"], audience=client_id,
+                            issuer="https://oauth.telegram.org", leeway=30,
+                            options={"require": ["exp", "sub", "iat", "nonce"]})
+        if claims["nonce"] != nonce or time.time() - claims["iat"] > 600:
+            return None
+        identity = claims.get("id")
+        return int(identity) if type(identity) in (str, int) and str(identity).isdigit() and int(identity) > 0 else None
+    except (jwt.PyJWTError, TypeError, ValueError):
+        return None
+
+
+async def website_checkout_page(request):
+    origin = website_payment_origin()
+    client_id = website_login_client_id()
+    nonce = None
+    headings = '<h1>Оплата картой и СБП</h1>'
+    if not origin or not client_id or not is_method_enabled("platega"):
+        page = headings + '<p>Оплата в рублях пока недоступна.</p>'
+    else:
+        nonce = secrets.token_urlsafe(24)
+        cards = []
+        for key in website_payment_catalog():
+            title, _, _ = product_invoice_texts({"lang": "ru"}, key)
+            if key in ("subscribe_pro", "subscribe_super", "subscribe_elite"):
+                title = key.removeprefix("subscribe_").upper() + " · 30 дней"
+            price = product_rub(key)
+            cards.append(
+                f'<label class="card pay-item"><input type="radio" name="product" value="{key}"'
+                f' data-price="{price}" required><span><b>{html_lib.escape(title)}</b>'
+                f'<span class="price">{price} ₽</span></span></label>'
+            )
+        page = headings + '''
+          <p>Войди через Telegram, чтобы покупка попала в твой аккаунт Role Duel.</p>
+          <p id="pay-login"><button type="button" class="btn">Войти через Telegram</button></p>
+          <p id="pay-status" role="status" aria-live="polite"></p>
+          <form id="website-pay">
+          <fieldset id="pay-products" disabled><legend>Товар</legend><div class="grid">
+        ''' + "".join(cards) + '''
+          </div></fieldset>
+          <fieldset id="pay-methods" disabled><legend>Способ оплаты</legend>
+          <label><input type="radio" name="method" value="card" checked> Банковская карта</label>
+          <label><input type="radio" name="method" value="sbp"> СБП</label></fieldset>
+          <p class="muted">Перед оплатой ознакомься с <a href="/offer">офертой</a> и
+          <a href="/refund">условиями возврата</a>. Подписка не продлевается автоматически.</p>
+          <button type="submit" class="btn" disabled>Перейти к оплате</button></form>
+          <style>
+            fieldset {margin:12px 0;padding:0;border:0}
+            legend {font-weight:700;margin-bottom:8px}
+            .pay-item {display:flex;align-items:flex-start;gap:8px;cursor:pointer}
+            .pay-item:has(input:checked) {outline:2px solid var(--accent)}
+            #pay-methods label {display:inline-flex;gap:4px;padding:8px}
+            #website-pay .btn {border:0;cursor:pointer}
+            #website-pay .btn:disabled {opacity:.55;cursor:default}
+          </style>
+          <script defer src="https://telegram.org/js/telegram-login.js?6"></script>
+        ''' + (f'<script defer src="/assets/website_pay.js?v=1" id="website-pay-script" '
+               f'data-client-id="{client_id}" data-nonce="{nonce}"></script>')
+    response = web.Response(text=render_site_page("Оплата", page), content_type="text/html",
+                            headers={"Cache-Control": "no-store", "Referrer-Policy": "strict-origin-when-cross-origin",
+                                     "X-Frame-Options": "DENY", "Cross-Origin-Opener-Policy": "same-origin-allow-popups"})
+    if nonce:
+        response.set_cookie("rd_checkout_nonce", nonce, max_age=600, secure=True, httponly=True, samesite="Strict")
+    return response
+
+
+_WEBSITE_PAYMENT_IN_FLIGHT = set()
+
+
+async def website_checkout_invoice(request):
+    origin = website_payment_origin()
+    def error(message, status):
+        return web.json_response({"ok": False, "error": message}, status=status)
+
+    client_id = website_login_client_id()
+    if not origin or not client_id or not is_method_enabled("platega"):
+        return error("Оплата в рублях пока недоступна.", 503)
+    if request.headers.get("Origin") != origin or request.content_type != "application/json":
+        return error("Открой платёжную страницу на сайте Role Duel.", 403)
+    try:
+        body = await request.json()
+    except ValueError:
+        return error("Не удалось прочитать заказ.", 400)
+    if not isinstance(body, dict):
+        return error("Не удалось прочитать заказ.", 400)
+    uid = await website_login_id(body.get("login"), client_id, request.cookies.get("rd_checkout_nonce"))
+    if uid is None:
+        return error("Войди через Telegram ещё раз и открой оплату.", 401)
+    sync_data()
+    user = user_data.get(str(uid))
+    if not user or not user.get("personality_ready") or not user.get("agreement_accepted"):
+        return error("Сначала закончи настройку персонажа в боте.", 400)
+    payload, method = body.get("product"), body.get("method")
+    if payload not in website_payment_catalog() or not isinstance(method, str) or method not in PLATEGA_METHODS:
+        return error("Выбери товар и способ оплаты.", 400)
+    amount = product_rub(payload)
+    if body.get("amount") != amount:
+        return error("Цена обновилась. Обнови страницу перед оплатой.", 409)
+    blocked = payment_blocked_reason(user, payload)
+    if blocked:
+        return error(blocked, 409)
+    if uid in _WEBSITE_PAYMENT_IN_FLIGHT:
+        return error("Предыдущий счёт ещё создаётся. Попробуй через несколько секунд.", 409)
+    now = datetime.now()
+    for item in reversed(user.get("pending_payments") or []):
+        if (item.get("website") and item.get("payload") == payload and item.get("method") == method
+                and item.get("amount") == amount and now.isoformat() < item.get("reuse_until", "")):
+            return web.json_response({"ok": True, "url": item["url"]})
+    _WEBSITE_PAYMENT_IN_FLIGHT.add(uid)
+    try:
+        title, _, _ = product_invoice_texts(user, payload)
+        transaction_id, url = await create_platega_invoice(
+            user, uid, payload, title, method=method, amount=amount, return_url=origin + "/pay?returned=1")
+        order = {
+            "website": True, "provider": "platega", "invoice_id": transaction_id, "payload": payload,
+            "method": method, "amount": amount, "url": url, "created_at": now.isoformat(),
+            "reuse_until": (now + timedelta(minutes=5)).isoformat(),
+        }
+        pending = user.setdefault("pending_payments", [])
+        pending.append(order)
+        try:
+            save_data(user_data)
+        except Exception:
+            pending.remove(order)
+            raise
+        return web.json_response({"ok": True, "url": url})
+    except Exception as exc:
+        logging.warning("Platega website invoice failed (%s)", type(exc).__name__)
+        return error("Сервис оплаты не создал счёт. Попробуй позже.", 502)
+    finally:
+        _WEBSITE_PAYMENT_IN_FLIGHT.discard(uid)
+
+
+async def settle_website_payment(user, uid, item, transaction):
+    pending = user.get("pending_payments", [])
+    if item not in pending or str(transaction.get("id")) != item["invoice_id"]:
+        return
+    status = str(transaction.get("status", "")).lower()
+    if status in DEAD_STATUSES:
+        pending.remove(item)
+        try:
+            save_data(user_data)
+        except Exception:
+            pending.append(item)
+            raise
+        return
+    if status not in PAID_STATUSES:
+        return
+    details = transaction.get("paymentDetails") or {}
+    if (details.get("currency") != "RUB" or details.get("amount") != item["amount"]
+            or transaction.get("payload") != f"{uid}:{item['payload']}"):
+        logging.error("Platega order %s does not match the stored order", item["invoice_id"])
+        return
+    from copy import deepcopy
+    previous = deepcopy(user)
+    first = not user.get("first_purchase_done")
+    try:
+        pending.remove(item)
+        user.setdefault("website_payment_receipts", {})[item["invoice_id"]] = {
+            "product": item["payload"], "amount": item["amount"], "currency": "RUB",
+            "method": item["method"], "confirmed_at": datetime.now().isoformat(),
+        }
+        if first:
+            user["first_purchase_done"] = True
+            user["coupon"] = {"discount": FIRST_BUY_COUPON,
+                              "until": (datetime.now() + timedelta(hours=FIRST_BUY_COUPON_HOURS)).isoformat()}
+        # Eligible products synchronously persist inventory and the removed order in a single save.
+        await grant_product(user, item["payload"], uid, notify=False)
+    except Exception:
+        user.clear()
+        user.update(previous)
+        raise
+    label, _, _ = product_invoice_texts(user, item["payload"])
+    try:
+        await bot.send_message(uid, "Оплата подтверждена. Начислено: " + label, parse_mode=None)
+    except Exception as exc:
+        logging.warning("Could not send website purchase receipt (%s)", type(exc).__name__)
 
 
 async def site_page_handler(request):
@@ -19974,6 +20203,8 @@ def serialize_app_state(user):
         coupon = at(user, "coupon", n=int(user["coupon"]["discount"] * 100), h=left)
     ui = {k: v for k, v in APP_TEXTS.get(lang, APP_TEXTS["en"]).items() if isinstance(v, str)}
     return {
+        "winter": winter_event.snapshot(user, local_today()),
+        "winter_badge": bool(user.get("winter_badge")),
         "staff":staff_access.snapshot(staff_settings(),user.get('_telegram_id',0),MAIN_ADMIN_ID),
         "service":staff_access.service(staff_settings(),maintenance_mode),
         "activity_pools":{"work":work_pool_state(user),"games":games_pool_state()},
@@ -21318,7 +21549,7 @@ def serialize_referral(user):
 
 
 async def app_page_handler(request):
-    return web.Response(text=with_sfx(APP_PAGE_HTML.replace("</head>", SURFACE_TAG + '<script src="/assets/reactions.js?v=1"></script></head>', 1)), content_type="text/html",headers={"Cache-Control":"no-store","X-RoleDuel-Release":"20261124a"})
+    return web.Response(text=with_sfx(APP_PAGE_HTML.replace("</head>", SURFACE_TAG + '<script src="/assets/reactions.js?v=1"></script><link rel="stylesheet" href="/assets/winter.css?v=1"><script src="/assets/winter.js?v=1"></script></head>', 1)), content_type="text/html",headers={"Cache-Control":"no-store","X-RoleDuel-Release":"20261124a"})
 
 # Нативная кнопка «Назад» Telegram на внутренних страницах (магазин, колесо, игры, работа, гайд) --
 # возвращает в главное приложение /app, так что всё выглядит как одно мини-приложение.
@@ -21984,6 +22215,7 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
   <div id="section-shortcuts" class="pd-shortcuts" hidden></div>
   <div id="views">
     <div class="view on" id="view-chat">
+      <button id="winter-chat" class="winter-chat" type="button" hidden></button>
       <div id="msgs"></div>
       <div id="sleep"></div>
       <button id="jump-latest" type="button" aria-label="Последнее сообщение" hidden>↓</button>
@@ -21996,6 +22228,7 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
       </div>
     </div>
     <div class="view" id="view-profile"></div>
+    <div class="view pd-screen" id="view-winter"></div>
     <div class="view pd-screen" id="view-activities"></div>
     <div class="view pd-screen" id="view-places"></div>
     <div class="view frame" id="view-games"></div>
@@ -22138,7 +22371,7 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
     return {state:state,api:api,navigate:setTab,premium:openPurchases,go:function(place){setTab('chat');return journeyAction('catalog','catalog',place);},receive:function(next){state=receiveChatState(next);renderHead();},propose:function(text){setTab('chat');$('input').value=text;send();}};
   }
   function renderNav() {
-    var current={games:'activities',work:'activities',spin:'activities',wardrobe:'shop',hot:'profile'}[tab]||tab;
+    var current={games:'activities',work:'activities',spin:'activities',wardrobe:'shop',hot:'profile',winter:'profile'}[tab]||tab;
     document.body.dataset.section=tab;
     var nav=$('nav');nav.innerHTML='';nav.style.setProperty('--tab-index',Math.max(0,TABS.findIndex(function(t){return t[0]===current;})));
     TABS.forEach(function(t){var b=el('button',t[0]===current?'on':''),ic=el('span','ic');ic.appendChild(RDProduct.icon(t[0]));b.appendChild(ic);b.appendChild(el('span',null,tr(t[1],t[2],t[3])));b.dataset.tab=t[0];b.type='button';b.setAttribute('aria-current',t[0]===current?'page':'false');b.onclick=function(){haptic('select');setTab(t[0]);};nav.appendChild(b);});
@@ -22841,6 +23074,9 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
     feature('profile-premium','premium-store-entry','icon_star',tr('Премиум-магазин','Premium store','Premium-Shop'),
       tr('Подписки и фото','Subscriptions and photos','Abos und Fotos'),openPurchases);
     v.appendChild(featured);
+    if(s.winter&&window.RDWinter) v.appendChild(RDWinter.entry(s.winter,tr,function(){setTab('winter');}));
+    if(s.winter_badge&&window.RDWinter) identity.classList.add('winter-avatar-frame');
+    if(s.winter_badge) accountText.appendChild(el('small','winter-owned',tr('Зимнее сияние','Winter Glow','Winterglanz')));
     var tier = s.subscription.level;
     var hero = el("div", "card hero" + (tier ? " t-" + tier : ""));
     if (tier === "super_pro" || tier === "elite") {
@@ -23238,15 +23474,32 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
   }
   function render() {
     var root = $("root");
+    var winterChat=$('winter-chat');
+    winterChat.hidden=!state.winter;
+    if(state.winter&&window.RDWinter) RDWinter.chat(winterChat,state.winter,tr,function(){setTab('winter');});
+    if(tab==='winter'&&(!state.winter||!window.RDWinter)) tab='profile';
     if(state.dead){renderRecovery();return;}if(!maintenanceVisible)$("full").style.display="none";
     root.classList.toggle("onb", !!state.onboarding);
-    ["chat", "profile", "games", "shop", "spin", "work", "wardrobe", "onb", "hot", "places", "activities"].forEach(function (n) { $("view-" + n).classList.remove("on"); });
+    ["chat", "profile", "games", "shop", "spin", "work", "wardrobe", "onb", "hot", "places", "activities", "winter"].forEach(function (n) { $("view-" + n).classList.remove("on"); });
     if (state.onboarding) { $("view-onb").classList.add("on"); renderOnb(); return; }
     root.classList.toggle("framed", !!FRAME_PATH[tab]);
     if (FRAME_PATH[tab]) { renderNav(); $("view-" + tab).classList.add("on"); renderHead(); return; }
     renderHead(); renderNav();
     $("view-" + tab).classList.add("on");
     if(tab==='activities')RDProduct.activities($('view-activities'),productContext());
+    else if(tab==='winter'&&window.RDWinter) RDWinter.render($('view-winter'),{
+      event:state.winter,tr:tr,back:function(){setTab('profile');},
+      claim:function(day){
+        chatMutation++;
+        return api('/api/app/winter',{day:day}).then(function(res){
+          if(res.state)state=receiveChatState(res.state);
+          if(!res.ok){toast(res.error||res.message);render();return;}
+          haptic('success');render();
+          var delivered=document.querySelector('#view-winter [data-day="'+day+'"]');
+          if(delivered)delivered.focus({preventScroll:true});
+        }).catch(function(){toast(tr('Не удалось забрать подарок. Попробуй ещё раз.','Could not claim the gift. Try again.','Geschenk konnte nicht abgeholt werden. Versuche es erneut.'));render();});
+      }
+    });
     else if(tab==='places')RDProduct.places($('view-places'),productContext());
     else if (tab === "chat") renderChat(); else if (tab === "hot") renderHot(); else {
       renderProfile();
@@ -23272,7 +23525,7 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
     var trip=s.journey||{};
     return JSON.stringify([s.messages,s.reply_choices,s.quests,s.support,s.server_day,s.hot,
       s.character,s.photo_pending,s.conversation,s.dialogue_actions,s.destinations,s.activity_pools,s.service,s.staff,trip.active&&trip.active.id,
-      trip.deferred&&trip.deferred.id,s.pending,s.stats,s.photos,s.settings,s.purchase_offer]);
+      trip.deferred&&trip.deferred.id,s.pending,s.stats,s.photos,s.settings,s.purchase_offer,s.winter,s.winter_badge]);
   }
   function load(quiet) {
     var requestVersion=chatMutation;
@@ -23335,7 +23588,7 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
   load().then(function () {
     if (!state) return;
     if (!state.onboarding && FRAME_PATH[startTab]) setTab(startTab, startTab === "games" && startGame ? "/play?game=" + startGame : null);
-    else if (!state.onboarding && ['profile','activities','places','hot'].indexOf(startTab)>=0) setTab(startTab);
+    else if (!state.onboarding && ['profile','activities','places','hot','winter'].indexOf(startTab)>=0) setTab(startTab);
     schedulePoll();
   });
   }
@@ -23943,6 +24196,8 @@ async def section_maintenance_middleware(request, handler):
 async def run_webapp_server():
     app_web = web.Application(middlewares=[section_maintenance_middleware])
     app_web.router.add_get("/guide", guide_page_handler)
+    app_web.router.add_get("/pay", website_checkout_page)
+    app_web.router.add_post("/api/pay", website_checkout_invoice)
     for _p in ("/", "/offer", "/agreement", "/privacy", "/refund", "/contacts"):
         app_web.router.add_get(_p, site_page_handler)
     warn_missing_site_details()
@@ -23975,6 +24230,7 @@ async def run_webapp_server():
     app_web.router.add_get("/api/appearance-preview.svg", appearance_preview_handler)
     app_web.router.add_post("/api/app/settings", api_app_settings_handler)
     app_web.router.add_post("/api/app/task", api_app_task_handler)
+    app_web.router.add_post("/api/app/winter", api_app_winter_handler)
     app_web.router.add_post("/api/app/reroll", api_app_reroll_handler)
     app_web.router.add_post("/api/app/wake", api_app_wake_handler)
     app_web.router.add_post("/api/app/invoice", api_app_invoice_handler)
@@ -24413,6 +24669,45 @@ def daily_quest_state(user):
             'items':items}
 
 
+async def api_app_winter_handler(request):
+    _, user, body, err = await _app_request(request)
+    if err:
+        return err
+    day = body.get("day")
+    if not winter_event.claimable(user, local_today(), day):
+        return _app_reply(user, False, {
+            "ru": "Этот подарок пока закрыт, уже получен или событие завершилось.",
+            "de": "Dieses Geschenk ist gesperrt, abgeholt oder das Event ist beendet.",
+        }.get(user.get("lang"), "This gift is locked, already claimed, or the event has ended."))
+    from copy import deepcopy
+    previous = deepcopy(user)
+    # No await between eligibility, granting and saving: simultaneous claims cannot grant twice.
+    try:
+        for kind, amount in winter_event.REWARDS[day - 1]:
+            if kind in ("bucks", "energizers"):
+                user[kind] = user.get(kind, 0) + amount
+            elif kind == "photos":
+                photo_wallet.ensure(user)
+                photo_wallet.grant(user, amount)
+            elif kind == "pro":
+                grant_subscription_days(user, "pro", amount)
+            elif kind == "badge":
+                user["winter_badge"] = True
+            elif kind in journeys.TICKET_PRICES:
+                tickets = user.setdefault("travel_tickets", {})
+                if tickets.get(kind) or (user.get("journey") or {}).get("destination") == kind:
+                    user["bucks"] = user.get("bucks", 0) + journeys.TICKET_PRICES[kind]
+                else:
+                    tickets[kind] = 1
+        winter_event.record_claim(user, day)
+        save_data(user_data)
+    except Exception:
+        user.clear()
+        user.update(previous)
+        raise
+    return _app_reply(user)
+
+
 async def api_app_task_handler(request):
     _, user, body, err = await _play_request(request)
     if err:
@@ -24598,6 +24893,7 @@ async def main():
         BotCommand(command="start", description="Открыть приложение"),
         BotCommand(command="help", description="Справка"),
         BotCommand(command="support", description="Поддержка"),
+        BotCommand(command="winter", description="Зимний календарь"),
     ])
 
     if WEBAPP_URL:
