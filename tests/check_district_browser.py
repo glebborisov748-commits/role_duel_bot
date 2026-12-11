@@ -23,7 +23,7 @@ with sync_playwright() as pw:
         reset(farm_full_fixture=True, fertilizer_fixture=True)
         page.goto(BASE+'/app?tab=chat')
         page.wait_for_selector('#nav button')
-        assert page.locator('#nav button > span:last-child').all_inner_texts() == ['Чат', 'Места', 'Досуг', 'Магазин', 'Профиль']
+        assert page.locator('#nav button > span:last-child').all_inner_texts() == ['Чат', 'Места', 'Развлечения', 'Магазин', 'Профиль']
         for label in page.locator('#nav button>span:last-child').all():
             box = label.bounding_box()
             assert box['y'] >= 0 and box['y'] + box['height'] <= 844

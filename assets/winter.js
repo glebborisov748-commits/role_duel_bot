@@ -109,7 +109,8 @@
       flake.style.left = 7 + ((i * 19) % 93) + "%";
       flake.style.animationDuration = 14 + (i % 5) * 2 + "s";
       flake.style.animationDelay = -i * 1.53 + "s";
-      flake.style.setProperty("--flake-size", 2 + (i % 3) + "px");
+      flake.style.setProperty("--flake-size", 2 + (i % 4) + "px");
+      flake.style.setProperty("--flake-y", ((i * 37) % 97) + "%");
       layer.appendChild(flake);
     }
     return layer;
@@ -289,7 +290,7 @@
       document.body.classList.toggle("winter-season", active);
       var ambient = document.getElementById("chat-snow");
       if (active && !ambient) {
-        ambient = snow(18);
+        ambient = snow(32);
         ambient.id = "chat-snow";
         document.getElementById("view-chat").prepend(ambient);
       } else if (!active && ambient) ambient.remove();
@@ -300,7 +301,7 @@
         decor.setAttribute("aria-hidden", "true");
         var lights = el("div", "winter-lights");
         for (var n = 0; n < 11; n++) lights.appendChild(el("i"));
-        decor.append(lights, el("div", "winter-tree"));
+        decor.appendChild(lights);
         document.getElementById("view-chat").prepend(decor);
       } else if (!active && decor) decor.remove();
 

@@ -7,7 +7,15 @@ from test_core import load_functions
 
 class RouteTests(unittest.TestCase):
  def test_first_migration_pins_chat_and_inherits_scene(self):
-  settings={};self.assertTrue(routes.initialize(settings));self.assertEqual(routes.selected(settings,'ai'),'deepseek-v3.2');self.assertEqual(routes.selected(settings,'intim'),'deepseek-v3.2')
+  settings={};self.assertTrue(routes.initialize(settings));self.assertEqual(routes.selected(settings,'ai'),routes.DEFAULT_MODEL);self.assertEqual(routes.selected(settings,'intim'),routes.DEFAULT_MODEL)
+ def test_existing_expensive_route_is_migrated_once(self):
+  settings={routes.KEY:{'ai':'grok-old','intim':'same'}}
+  self.assertTrue(routes.initialize(settings))
+  self.assertEqual(routes.selected(settings,'ai'),routes.DEFAULT_MODEL)
+  routes.update(settings,'ai','later-admin-choice')
+  restored=json.loads(json.dumps(settings))
+  self.assertFalse(routes.initialize(restored))
+  self.assertEqual(routes.selected(restored,'ai'),'later-admin-choice')
  def test_explicit_legacy_scene_preserved_and_migration_idempotent(self):
   settings={};routes.initialize(settings,'configured-scene-model');self.assertEqual(routes.selected(settings,'intim'),'configured-scene-model')
   routes.update(settings,'ai','selected-chat-model');before=copy.deepcopy(settings);self.assertFalse(routes.initialize(settings,'different-env-model'));self.assertEqual(settings,before)
@@ -42,7 +50,7 @@ class AdminTests(unittest.IsolatedAsyncioTestCase):
   ns=self.namespace();await ns['ai_models_cmd'](self.message('/ai_model hot test-scene'));await ns['ai_models_cmd'](self.message('/ai_model chat test-chat'))
   self.assertEqual(routes.selected(self.state,'ai'),'test-chat');self.assertEqual(routes.selected(self.state,'intim'),'test-scene');self.assertEqual(len(self.saved),2)
  async def test_hot_same_needs_no_catalog_or_paid_call(self):
-  ns=self.namespace();await ns['ai_models_cmd'](self.message('/ai_model hot same'));ns['ai_model_catalog'].assert_not_awaited();self.assertEqual(routes.selected(self.state,'intim'),'deepseek-v3.2')
+  ns=self.namespace();await ns['ai_models_cmd'](self.message('/ai_model hot same'));ns['ai_model_catalog'].assert_not_awaited();self.assertEqual(routes.selected(self.state,'intim'),routes.DEFAULT_MODEL)
  async def test_missing_catalog_model_does_not_mutate_state(self):
   ns=self.namespace();before=copy.deepcopy(self.state);await ns['ai_models_cmd'](self.message('/ai_model chat not-listed'));self.assertEqual(self.state,before);self.assertFalse(self.saved)
  async def test_network_failure_keeps_previous_routes(self):

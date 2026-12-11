@@ -13,10 +13,10 @@ def reply(text='Проверка ответа'):
 
 async def main():
  assert app.AI_MODEL=='old-flash-config'
- assert app.resolve_model('ai')==app.resolve_model('intim')=='deepseek-v3.2'
+ assert app.resolve_model('ai')==app.resolve_model('intim')==routes.DEFAULT_MODEL
  app.client.chat.completions.create=Mock(side_effect=lambda **kwargs:reply())
  app.call_ai(app.AI_MODEL,'ai',messages=[dict(role='user',content='Проверка',reaction='ignored')])
- assert app.client.chat.completions.create.call_args.kwargs['model']=='deepseek-v3.2'
+ assert app.client.chat.completions.create.call_args.kwargs['model']==routes.DEFAULT_MODEL
  assert app.client.chat.completions.create.call_args.kwargs['messages']==[dict(role='user',content='Проверка')]
  assert app.client.max_retries == 0
  from httpx import Request
@@ -28,25 +28,25 @@ async def main():
  app.client.chat.completions.create=Mock(side_effect=lambda **kwargs:reply())
  for _ in range(2):app.call_ai(app.AI_MODEL,'ai',messages=[dict(role='user',content='Кэш тест')],temperature=0)
  assert app.client.chat.completions.create.call_count == 1
- entries=[SimpleNamespace(id='deepseek-v3.2',canonical_slug='deepseek/deepseek-v3.2',available=True),SimpleNamespace(id='test-scene',canonical_slug='test/scene',available=True)]+[SimpleNamespace(id=f'candidate-{i:02}',available=True) for i in range(12)]
+ entries=[SimpleNamespace(id=routes.DEFAULT_MODEL,canonical_slug='qwen/'+routes.DEFAULT_MODEL,available=True),SimpleNamespace(id='test-scene',canonical_slug='test/scene',available=True)]+[SimpleNamespace(id=f'candidate-{i:02}',available=True) for i in range(12)]
  app.client.models.list=Mock(return_value=SimpleNamespace(data=entries))
  app.client.chat.completions.create.reset_mock()
  message=SimpleNamespace(text='',reply_markup=None,chat=SimpleNamespace(type='private'),answer=AsyncMock(),edit_text=AsyncMock())
  call=SimpleNamespace(from_user=SimpleNamespace(id=app.MAIN_ADMIN_ID),message=message,data='ai_models:open:intim',answer=AsyncMock())
  await app.ai_models_cb(call);assert len(app.AI_MODEL_MENUS)==1
- token,menu=next(iter(app.AI_MODEL_MENUS.items()));assert menu['entries'][0]['id']=='deepseek-v3.2'
+ token,menu=next(iter(app.AI_MODEL_MENUS.items()));assert menu['entries'][0]['id']==routes.DEFAULT_MODEL
  page_text,kb=app.ai_model_menu_page(token,1);assert '2/2' in page_text
  for row in kb.inline_keyboard:
   for button in row:assert len(button.callback_data.encode())<=64
  index=next(i for i,e in enumerate(menu['entries']) if e['id']=='test-scene')
  call.data=f'ai_models:pick:{token}:{index}';await app.ai_models_cb(call)
  app.client.chat.completions.create.assert_not_called()
- assert app.resolve_model('ai')=='deepseek-v3.2';assert app.resolve_model('intim')=='test-scene'
+ assert app.resolve_model('ai')==routes.DEFAULT_MODEL;assert app.resolve_model('intim')=='test-scene'
  saved=json.loads(Path(app.DATA_FILE).read_text());assert routes.selected(saved['__settings__'],'intim')=='test-scene'
  app.call_ai(app.INTIM_MODEL,'intim',messages=[dict(role='user',content='Проверка маршрута')])
  assert app.client.chat.completions.create.call_args.kwargs['model']=='test-scene'
  app.call_ai(app.AI_MODEL,'ai',messages=[dict(role='user',content='Проверка чата')])
- assert app.client.chat.completions.create.call_args.kwargs['model']=='deepseek-v3.2'
+ assert app.client.chat.completions.create.call_args.kwargs['model']==routes.DEFAULT_MODEL
  # No hidden provider/version fallback on failure of a pinned route.
  class Missing(Exception):status_code=404
  app.client.chat.completions.create=Mock(side_effect=Missing('model not found'))
@@ -67,7 +67,7 @@ async def main():
  original=app._call_ai_raw;app._call_ai_raw=raw
  app.call_ai(app.AI_MODEL,'ai',messages=[dict(role='user',content='Проверка')])
  app._call_ai_raw=original
- assert used==['deepseek-v3.2','deepseek-v3.2'],used
+ assert used==[routes.DEFAULT_MODEL,routes.DEFAULT_MODEL],used
  os.environ.pop('AI_LANGUAGE_RETRIES',None)
  used.clear();app._call_ai_raw=raw
  app.call_ai(app.AI_MODEL,'ai',messages=[dict(role='user',content='Проверка')])
@@ -84,5 +84,5 @@ async def main():
  # Returning to the already-selected inheritance setting does not report an edit error.
  message.text=app.ai_model_settings_text();message.reply_markup=app.ai_model_keyboard();message.edit_text.reset_mock()
  await app.ai_models_cb(call);message.edit_text.assert_not_awaited()
- print('Model routing: pinned V3.2 despite old env, independent hot route, persistent live menu, pagination, stale/auth guards, no paid selection, no 404 fallback and frozen retry model passed')
+ print('Model routing: fast chat profile despite old env, independent hot route, persistent live menu, pagination, stale/auth guards, no paid selection, no 404 fallback and frozen retry model passed')
 asyncio.run(main())

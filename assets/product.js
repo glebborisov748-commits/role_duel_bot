@@ -108,7 +108,7 @@
   function activities(host, ctx) {
     host.innerHTML = "";
     host.classList.add("pd-screen");
-    heading(host, "Досуг");
+    heading(host, "Развлечения");
     var wheel = button(
       "",
       function () {

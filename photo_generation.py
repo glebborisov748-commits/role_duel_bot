@@ -5,7 +5,7 @@ import httpx
 import profile_options
 
 BASE_URL = os.getenv('PROBLEMBO_BASE_URL', 'https://problembo.com/apis/v1/client').rstrip('/')
-MODEL = 'waifu-studio-2.6'
+MODEL = os.getenv('PROBLEMBO_ANIME_MODEL_ID', 'waifu-studio-2.6')
 REAL_MODEL = os.getenv('PROBLEMBO_REAL_MODEL_ID','velvet-render-v5')
 MALE_ANIME_MODEL = os.getenv('PROBLEMBO_MALE_ANIME_MODEL_ID','velvet-render-v5-anime')
 

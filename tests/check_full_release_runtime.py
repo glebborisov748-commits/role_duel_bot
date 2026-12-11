@@ -26,7 +26,7 @@ async def run():
  assert not (await call(app.api_app_settings_handler,needs_disabled=True))['ok']
  assert (await call(app.api_spin_reminder_handler,enabled=False))['ok'] and not u['spin_reminder_enabled']
  await app.grant_product(u,'subscribe_pro_week',960);expiry=u['subscription']['expires_at'];before=photo_wallet.balance(u)
- q=premium_rules.upgrade(u);assert q['stars']==125 and q['term_days']==7
+ q=premium_rules.upgrade(u);assert q['stars']==90 and q['term_days']==7
  await app.grant_product(u,'upgrade_to_super',960);assert u['subscription']['expires_at']==expiry and photo_wallet.balance(u)==before+10
  await app.grant_product(u,'upgrade_to_elite',960);assert u['subscription']['expires_at']==expiry and u['subscription']['level']=='elite'
  assert (await call(app.api_app_settings_handler,initiative_enabled=False,needs_disabled=True))['ok']

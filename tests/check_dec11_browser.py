@@ -22,7 +22,7 @@ with sync_playwright() as pw:
     page.goto(BASE + "/app?tab=chat")
     page.locator('#h-hot').wait_for()
     assert page.locator('#chat-channel').count() == 0
-    assert page.locator('#chat-snow i').count() == 18
+    assert page.locator('#chat-snow i').count() == 32
     assert page.locator('#h-hot .scene-chip-label').inner_text() == '+'
     assert page.locator('#h-hot .scene-chip-label').count() == 1
     page.evaluate("""() => {

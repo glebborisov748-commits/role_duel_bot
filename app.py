@@ -1403,7 +1403,7 @@ async def staging_payment_guard(make_request, bot, method):
 bot.session.middleware.register(staging_payment_guard)
 
 # Legacy environment values: hot-scene configuration is migrated once.
-# Persisted model routes now control both channels; normal chat starts on DeepSeek V3.2.
+# Persisted model routes now control both channels; normal chat uses the current economical instruction model.
 AI_MODEL = os.getenv("AI_MODEL", "")
 INTIM_MODEL = os.getenv("INTIM_MODEL", "")
 
@@ -3672,7 +3672,7 @@ def build_prompt(user):
             f"самого собеседника называй «тебя/тебе», а НЕ «него/неё» (пример ошибки: «перевожу взгляд с "
             f"окна на него» — правильно «...на тебя»). "
             f"Ты всегда отвечаешь как настоящий человек, с эмоциями, сомнениями и чувствами. "
-            f"Пиши естественно, обычно 3–6 предложений, живой разговорный сленг по ситуации; эмодзи необязательны.\n"
+            f"Пиши естественно и соразмерно реплике собеседника. Разговорные слова используй по характеру и ситуации.\n"
             f"{no_explicit_rule}"
             # своему персонажу тоже нужно указание языка, иначе модель отвечает наугад
             f"\n{get_language_rule(user)}"
@@ -7452,7 +7452,7 @@ async def ai_models_cb(call: types.CallbackQuery):
                 return
             catalog = await ai_model_catalog()
             entries = sorted({e['id']:e for e in catalog if e.get('available', True) is not False}.values(),
-                             key=lambda e:(e['id']!='deepseek-v3.2', e['id'].lower()))
+                             key=lambda e:(e['id']!=model_routing.DEFAULT_MODEL, e['id'].lower()))
             if not entries:
                 await call.message.answer('Каталог недоступен. Текущие модели сохранены.', parse_mode=None)
                 return
@@ -8005,11 +8005,6 @@ async def ai_chat_answer(user, *, replace_answer=None):
         reaction = None
     if reaction and history and history[-1].get("role") == "user":
         history[-1]["reaction"] = reaction  # в приложении -- эмодзи-реакция персонажа на твоё сообщение
-    if reaction and user.get('app_pending'):
-        save_data(user_data)
-        await asyncio.sleep(1.6)
-        if pending != user.get("app_pending"):
-            return None, ""
     reply = {"role": "assistant", "content": clean_answer}
     if replace_answer is None:
         user["history"].append(reply)
@@ -20425,7 +20420,37 @@ def app_sub_offers(user):
     return offers
 
 
-CHANNEL_URL = "https://t.me/duel_dev_channel"
+CHANNEL_URL = os.getenv("CHANNEL_URL", "https://t.me/duel_dev_channel").strip() or "https://t.me/duel_dev_channel"
+
+
+def channel_chat_id():
+    value = os.getenv('CHANNEL_CHAT_ID', '').strip() or CHANNEL_URL
+    if re.fullmatch(r'-?\d+', value) and int(value):
+        return int(value)
+    if value.startswith(('https://', 'http://')):
+        parsed = urlparse(value)
+        if parsed.hostname not in ('t.me', 'telegram.me'):
+            raise ValueError('CHANNEL_CHAT_ID должен содержать ID или публичный адрес Telegram-канала.')
+        value = parsed.path.strip('/')
+    value = value.removeprefix('@')
+    if not re.fullmatch(r'[A-Za-z][A-Za-z0-9_]{3,31}', value):
+        raise ValueError('Укажи CHANNEL_CHAT_ID: @имя_канала или числовой ID -100… Для закрытого канала нужен числовой ID.')
+    return '@' + value
+
+
+async def channel_membership(channel, user_id):
+    try:
+        member = await bot.get_chat_member(channel, user_id)
+    except TelegramBadRequest:
+        # A channel's verified admin list can also confirm its owner or administrator.
+        admins = await bot.get_chat_administrators(channel)
+        if any(admin.user.id == user_id for admin in admins):
+            return True
+        raise
+    status = member.status.value if hasattr(member.status, 'value') else str(member.status)
+    return status in ('creator', 'administrator', 'member') or (
+        status == 'restricted' and bool(getattr(member, 'is_member', False))
+    )
 
 
 def context_purchase(user):
@@ -21434,7 +21459,7 @@ async def sfx_js_handler(request):
     return web.Response(text=SFX_JS, content_type="application/javascript", headers={"Cache-Control": "public, max-age=3600"})
 
 
-SURFACE_TAG = '<link rel="stylesheet" href="/assets/surfaces.css?v=balloons1"><link rel="stylesheet" href="/assets/product.css?v=mobile3"><script src="/assets/product.js?v=mobile3"></script><script src="/assets/craft_jobs.js?v=balloons1"></script>'
+SURFACE_TAG = '<link rel="stylesheet" href="/assets/surfaces.css?v=release6"><link rel="stylesheet" href="/assets/product.css?v=winter6"><script src="/assets/product.js?v=winter6"></script><script src="/assets/craft_jobs.js?v=balloons1"></script>'
 
 def with_sfx(html):
     if SFX_TAG not in html:
@@ -21854,7 +21879,7 @@ def serialize_referral(user):
 
 
 async def app_page_handler(request):
-    return web.Response(text=with_sfx(APP_PAGE_HTML.replace("</head>", SURFACE_TAG + '<script src="/assets/reactions.js?v=1"></script><link rel="stylesheet" href="/assets/winter.css?v=festive3"><script src="/assets/winter.js?v=festive3"></script><link rel="stylesheet" href="/assets/chat.css?v=scene4"></head>', 1)), content_type="text/html",headers={"Cache-Control":"no-store","X-RoleDuel-Release":"20261124a"})
+    return web.Response(text=with_sfx(APP_PAGE_HTML.replace("</head>", SURFACE_TAG + '<script src="/assets/reactions.js?v=1"></script><link rel="stylesheet" href="/assets/winter.css?v=scene6"><script src="/assets/winter.js?v=scene6"></script><link rel="stylesheet" href="/assets/chat.css?v=scene4"></head>', 1)), content_type="text/html",headers={"Cache-Control":"no-store","X-RoleDuel-Release":"20261124a"})
 
 # Нативная кнопка «Назад» Telegram на внутренних страницах (магазин, колесо, игры, работа, гайд) --
 # возвращает в главное приложение /app, так что всё выглядит как одно мини-приложение.
@@ -22154,9 +22179,7 @@ APP_PAGE_HTML = r"""<!doctype html>
 
   /* ---- иконки и внешность ---- */
   .ii { width: 1.25em; height: 1.25em; object-fit: contain; vertical-align: -0.28em; filter: drop-shadow(0 2px 3px rgba(0,0,0,.35)); }
-  #nav button .ic img { width: 26px; height: 26px; object-fit: contain; display: block; filter: grayscale(.85) brightness(.85); opacity: .7; transition: all .2s ease; }
-  #nav button.on .ic img { filter: drop-shadow(0 0 8px rgba(196,181,253,.55)); opacity: 1; }
-  #nav button .ic { filter: none !important; opacity: 1 !important; }
+  #nav button .ic img { width: 26px; height: 26px; object-fit: contain; display: block; filter: none; opacity: 1; }
   .chip .ii { margin-right: 2px; }
   .looks { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
   .look { border: 2px solid var(--line); background: var(--card); border-radius: 20px; padding: 10px 8px 9px; color: var(--fg); text-align: center;
@@ -22641,7 +22664,7 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
   }
 
   // ---- навигация ----
-  var TABS = [['chat','Чат','Chat','Chat'],['places','Места','Places','Orte'],['activities','Досуг','Leisure','Freizeit'],['shop','Магазин','Shop','Shop'],['profile','Профиль','Profile','Profil']];
+  var TABS = [['chat','Чат','Chat','Chat'],['places','Места','Places','Orte'],['activities','Развлечения','Activities','Unterhaltung'],['shop','Магазин','Shop','Shop'],['profile','Профиль','Profile','Profil']];
   var FRAME_PATH = { games: "/play", shop: "/shop", spin: "/spin", work: "/work", wardrobe:"/shop?wardrobe=1" };
   var frames = {}, hiddenAt = {};
   // Раздел грузится один раз во вкладку (iframe) и дальше просто показывается -- без нового мини-приложения.
@@ -22689,22 +22712,39 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
   function renderNav() {
     var current={games:'activities',work:'activities',spin:'activities',wardrobe:'shop',hot:'profile',winter:'profile'}[tab]||tab;
     document.body.dataset.section=tab;
-    var nav=$('nav');nav.innerHTML='';nav.style.setProperty('--tab-index',Math.max(0,TABS.findIndex(function(t){return t[0]===current;})));
+    var nav=$('nav');
+    nav.style.setProperty('--tab-index',Math.max(0,TABS.findIndex(function(t){return t[0]===current;})));
+    var account=tg&&tg.initDataUnsafe&&tg.initDataUnsafe.user||{};
     TABS.forEach(function(t){
-      var b=el('button',t[0]===current?'on':''),ic=el('span','ic');
-      ic.setAttribute('aria-hidden','true');
-      var account=tg&&tg.initDataUnsafe&&tg.initDataUnsafe.user;
-      var initial=t[0]==='profile'&&account&&Array.from(account.first_name||account.username||'')[0];
-      function profileIcon(){return initial?el('span','nav-account-fallback',initial.toUpperCase()):RDProduct.icon(t[0]);}
-      if(t[0]==='profile'&&account&&/^https:\/\//.test(account.photo_url||'')){
-        var avatar=el('img','nav-account-avatar');
-        avatar.src=account.photo_url;avatar.alt='';avatar.onerror=function(){avatar.replaceWith(profileIcon());};
-        ic.appendChild(avatar);
-      }else ic.appendChild(profileIcon());
-      b.append(ic,el('span',null,tr(t[1],t[2],t[3])));b.dataset.tab=t[0];b.type='button';
-      b.setAttribute('aria-current',t[0]===current?'page':'false');
-      b.onclick=function(){haptic('select');setTab(t[0]);};
-      nav.appendChild(b);
+      var button=nav.querySelector('[data-tab="'+t[0]+'"]');
+      if(!button){
+        button=el('button');
+        button.type='button';
+        button.dataset.tab=t[0];
+        var symbol=el('span','ic');
+        symbol.setAttribute('aria-hidden','true');
+        button.append(symbol,el('span','nav-label'));
+        button.onclick=function(){haptic('select');setTab(t[0]);};
+        nav.appendChild(button);
+      }
+      var initial=t[0]==='profile'&&Array.from(account.first_name||account.username||'')[0];
+      var photo=t[0]==='profile'&&/^https:\/\//.test(account.photo_url||'')?account.photo_url:'';
+      var iconKey=JSON.stringify([t[0],photo,initial]);
+      var symbol=button.querySelector('.ic');
+      if(symbol.dataset.identity!==iconKey){
+        symbol.replaceChildren();
+        var fallback=initial?el('span','nav-account-fallback',initial.toUpperCase()):RDProduct.icon(t[0]);
+        if(photo){
+          var avatar=el('img','nav-account-avatar');
+          avatar.src=photo;avatar.alt='';
+          avatar.onerror=function(){avatar.replaceWith(fallback);};
+          symbol.appendChild(avatar);
+        }else symbol.appendChild(fallback);
+        symbol.dataset.identity=iconKey;
+      }
+      button.querySelector('.nav-label').textContent=tr(t[1],t[2],t[3]);
+      button.classList.toggle('on',t[0]===current);
+      button.setAttribute('aria-current',t[0]===current?'page':'false');
     });
     RDProduct.shortcut($('section-shortcuts'),tab,productContext());
   }
@@ -23120,8 +23160,8 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
   if(window.visualViewport)window.visualViewport.addEventListener('resize',finishOutgoing);
   $('send').addEventListener('pointerdown',function(e){if(document.activeElement===$('input'))e.preventDefault();});
   var readPhaseTimer=null;
-  var CHAT_ENTER_MS=1800,CHAT_READ_MS=3200,CHAT_TYPE_MS=4300,CHAT_REPLY_MS=4800,CHAT_IDLE_MS=45000;
-  var chatTurn=null,chatDeferred=null,chatReleaseTimer=null,chatMutation=0,chatActivity=Date.now(),chatLastSignature=null,chatScrollFrame=null;
+  var CHAT_ENTER_MS=300,CHAT_READ_MS=500,CHAT_TYPE_MS=800,CHAT_IDLE_MS=45000;
+  var chatTurn=null,chatMutation=0,chatActivity=Date.now(),chatLastSignature=null,chatScrollFrame=null;
   function readElapsed(){return chatTurn?Math.max(0,Date.now()-chatTurn.started):Math.max(0,Date.now()-(window.rdReadSince||0));}
   function recordChatActivity(s){
     var rows=s.messages||[],last=rows[rows.length-1],key=last?last.role+'|'+(last.text||'')+'|'+(last.photo||''):'';
@@ -23142,7 +23182,7 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
     var text=c.avatar_pending?tr('создаёт аватарку…','creating avatar…','Avatar entsteht…'):s.photo_pending?tr('отправляет фото…','sending a photo…','sendet ein Foto…'):s.asleep?s.ui.asleep:!online?tr('не в сети','offline','offline'):away?tr('отошёл','away','kurz weg').replace('отошёл',c.gender==='female'?'отошла':'отошёл'):phase==='typing'?s.ui.typing:(s.illness&&!s.pending?s.illness+' · '+s.ui.sick:s.ui.online);
     if(status.textContent!==text)status.textContent=text;
   }
-  function cancelChatTurn(){clearTimeout(chatReleaseTimer);chatReleaseTimer=null;chatDeferred=null;chatTurn=null;}
+  function cancelChatTurn(){chatTurn=null;}
   function receiveChatState(incoming){
     if(!incoming)return incoming;
     if(incoming.journey)incoming.journey.client_received_at=performance.now();
@@ -23150,16 +23190,7 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
     if(chatTurn){
       var hasOwn=(incoming.messages||[]).some(function(m){return m.role==='user'&&m.text===chatTurn.text;});
       if(!hasOwn){cancelChatTurn();recordChatActivity(incoming);return incoming;}
-      var fresh=(incoming.messages||[]).some(function(m){return m.role==='assistant'&&!chatTurn.baseline.has(String(m.id));});
-      if(fresh&&!incoming.pending&&readElapsed()<CHAT_REPLY_MS){
-        chatDeferred=incoming;clearTimeout(chatReleaseTimer);
-        chatReleaseTimer=setTimeout(function(){
-          var ready=chatDeferred;if(!ready)return;cancelChatTurn();
-          if(!state||state.onboarding||state.dead)return;
-          state=Object.assign({},state,{messages:ready.messages,pending:ready.pending,photo_pending:ready.photo_pending,can_reroll:ready.can_reroll,reply_choices:ready.reply_choices,journey:ready.journey,dialogue_actions:ready.dialogue_actions,conversation:ready.conversation});recordChatActivity(state);render();schedulePoll();
-        },Math.max(1,CHAT_REPLY_MS-readElapsed()));
-        incoming=Object.assign({},incoming,{messages:incoming.messages.filter(function(m){return m.role!=='assistant'||chatTurn.baseline.has(String(m.id));}),pending:true,can_reroll:false,reply_choices:[]});
-      }else if(!incoming.pending){cancelChatTurn();}
+      if(!incoming.pending)cancelChatTurn();
     }
     recordChatActivity(incoming);return incoming;
   }
@@ -23181,7 +23212,7 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
     var inp = $("input"), text = inp.value.trim();
     if (!text || sending || state.pending) return;
     var origin=$('composer').querySelector('.input-shell').getBoundingClientRect();
-    chatMutation++;var sendVersion=chatMutation;cancelChatTurn();chatTurn={started:Date.now(),text:text,wasOffline:!characterOnline(),baseline:new Set(state.messages.map(function(m){return String(m.id);}))};chatActivity=Date.now();
+    chatMutation++;var sendVersion=chatMutation;cancelChatTurn();chatTurn={started:Date.now(),text:text,wasOffline:!characterOnline()};chatActivity=Date.now();
 
     window.rdReadSince=Date.now();document.dispatchEvent(new CustomEvent('rd-tutorial-send'));
     sending = true; haptic("light"); if (sndOn() && window.RDSFX) window.RDSFX.sent();
@@ -23790,7 +23821,7 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
       r.appendChild(l); r.appendChild(t); c.appendChild(r);
     }
     row(tr('Звуки интерфейса','Interface sounds','Oberflächentöne'),sndOn(),false,'',function(){try{localStorage.setItem('rd_sound',sndOn()?'off':'on');}catch(e){}render();});
-    row(tr('Сообщения от персонажа','Companion follow-ups','Nachrichten vom Charakter'),state.initiative_enabled!==false,!st.can_initiative,'PRO+',function(){updateSetting({initiative_enabled:state.initiative_enabled===false});});
+    row(tr('Сообщения от персонажа','Companion follow-ups','Nachrichten vom Charakter'),state.initiative_enabled!==false,false,'',function(){updateSetting({initiative_enabled:state.initiative_enabled===false});});
     function toggle(what) { haptic("select"); api("/api/app/toggle", { what: what }).then(function (res) {
       if (res.state) state = receiveChatState(res.state); toast(res.toast || res.error || ""); render(); }); }
     row(ui.set_immunity, st.immunity, !st.can_immunity, 'ELITE', function(){toggle('immunity');});
@@ -24008,7 +24039,7 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
     if(tab==='winter'&&(!state.winter||!window.RDWinter)) tab='profile';
     if(state.dead){renderRecovery();return;}if(!maintenanceVisible)$("full").style.display="none";
     root.classList.toggle("onb", !!state.onboarding);
-    ["chat", "profile", "games", "shop", "spin", "work", "wardrobe", "onb", "hot", "places", "activities", "winter"].forEach(function (n) { $("view-" + n).classList.remove("on"); });
+    ["chat", "profile", "games", "shop", "spin", "work", "wardrobe", "onb", "hot", "places", "activities", "winter"].forEach(function (n) { $("view-" + n).classList.toggle("on", n === (state.onboarding ? "onb" : tab)); });
     if (state.onboarding) { $("view-onb").classList.add("on"); renderOnb(); return; }
     root.classList.toggle("framed", !!FRAME_PATH[tab]);
     if (FRAME_PATH[tab]) { renderNav(); $("view-" + tab).classList.add("on"); renderHead(); return; }
@@ -24045,7 +24076,7 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
     clearTimeout(pollTimer);
     if (state && state.onboarding) return;
     var fast = state && (state.journey&&state.journey.active || state.pending || (state.hot && (state.hot.pending||state.hot.photo_pending))||(state.character&&(state.character.portrait_pending||state.character.avatar_pending)));
-    pollTimer = setTimeout(function () { load(true).then(schedulePoll, schedulePoll); }, fast ? 1500 : 12000);
+    pollTimer = setTimeout(function () { load(true).then(schedulePoll, schedulePoll); }, fast ? 700 : 12000);
   }
   function viewStateKey(s) {
     if (!s) return '';
@@ -25242,17 +25273,17 @@ async def api_app_task_handler(request):
     if err:
         return err
     if body.get('action')=='channel_check':
-        channel=os.getenv('CHANNEL_CHAT_ID', '').strip() or '@'+urlparse(CHANNEL_URL).path.strip('/')
-        if channel.lstrip('-').isdigit():channel=int(channel)
         try:
-            member=await bot.get_chat_member(channel,int(_))
-            status=str(member.status.value if hasattr(member.status,'value') else member.status)
-            joined=status in ('creator','administrator','member') or status=='restricted' and bool(getattr(member,'is_member',False))
+            channel = channel_chat_id()
+            joined = await channel_membership(channel, int(_))
+        except ValueError as exc:
+            logging.warning('Invalid channel configuration: %s', exc)
+            return _app_reply(user, False, 'Адрес канала настроен неверно. Администратору нужно проверить CHANNEL_CHAT_ID.')
         except TelegramBadRequest as exc:
-            logging.warning('Channel membership lookup failed: %s',type(exc).__name__)
+            logging.warning('Channel membership lookup failed: %s', exc)
             return _app_reply(user,False,'Проверка канала недоступна. Администратору нужно проверить права бота и ID канала.')
         except Exception as exc:
-            logging.warning('Channel membership lookup failed: %s',type(exc).__name__)
+            logging.warning('Channel membership lookup failed: %s', exc)
             return _app_reply(user,False,'Не удалось проверить подписку. Попробуй позже.')
         if not joined:return _app_reply(user,False,'Подписка пока не найдена. Открой канал и подпишись.')
         if not user.get('channel_reward_claimed'):
@@ -25333,8 +25364,6 @@ async def api_app_settings_handler(request):
             return _app_reply(user, False, "Unsupported mode")
         changes["scene"] = body["scene"]
     if preferences is not None:changes['preferences']=preferences
-    if changes.get('initiative_enabled') is False and user.get('initiative_enabled') is not False and not get_subscription_level(user):
-        return _app_reply(user,False,'Настройка доступна с PRO')
     user.update(changes)
     if setting is not None:
         starter_scenarios.apply_setting(user, setting)

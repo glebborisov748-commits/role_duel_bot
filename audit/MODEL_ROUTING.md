@@ -1,10 +1,10 @@
-# Model routing — November 24, 2026
+# Model routing — December 11, 2026
 
-Normal chat starts on the exact `deepseek-v3.2` ID used in the supplied comparison.
-A one-time saved migration overrides an old normal-chat environment setting.
-Existing explicitly configured scene models are preserved; without one, scenes
-inherit normal chat until a separate model is selected. No new premium scene
-model, new prompt, content-filter bypass or paid comparison was activated.
+Normal chat uses the exact `qwen3-30b-a3b-instruct-2507` ID, verified as available
+in the public provider catalog on December 11. The saved `2026-12-11-fast` profile
+migrates existing chat selections once on startup. Later administrator selections
+persist across restarts. Explicit scene selections are retained. The model has
+no reasoning mode. Live response quality and latency require a configured API key.
 
 Chief-only controls, in the chief's private bot chat:
 

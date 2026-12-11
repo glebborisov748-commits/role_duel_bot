@@ -17,12 +17,12 @@ def setting(name, default, minimum, maximum):
 
 
 def reply_limit(user):
-    return setting('AI_LIVE_MAX_TOKENS', 520, 160, 1500) if user.get('scene') == 'live' else setting('AI_CHAT_MAX_TOKENS', 360, 120, 1500)
+    return setting('AI_LIVE_MAX_TOKENS', 440, 160, 1500) if user.get('scene') == 'live' else setting('AI_CHAT_MAX_TOKENS', 320, 120, 1500)
 
 
 def chat_messages(system, history):
     """Keep the safety/personality prompt intact; trim only the outgoing history copy."""
-    budget = setting('AI_CHAT_CONTEXT_CHARS', 18000, 6000, 100000)
+    budget = setting('AI_CHAT_CONTEXT_CHARS', 12000, 6000, 100000)
     selected = []
     used = 0
     messages = [m for m in history if m.get('role') in ('user', 'assistant') and isinstance(m.get('content'), str)]

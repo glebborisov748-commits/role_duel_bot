@@ -259,6 +259,13 @@ body.keyboard-open .winter-chat {
   .winter-snow {
     display: none;
   }
+  #chat-snow {
+    display: block;
+  }
+  #chat-snow i {
+    animation: none;
+    top: var(--flake-y);
+  }
   .winter-hero > img {
     animation: none;
   }
@@ -313,14 +320,18 @@ body.keyboard-open .winter-chat {
 }
 #chat-snow {
   z-index: 0;
-  opacity: 0.63;
-  inset: 0 0 40px;
-  --snow-travel: 72dvh;
+  opacity: .9;
+  inset: 30px 0 64px;
+  --snow-travel: 85dvh;
 }
 #chat-snow i {
-  animation-duration: 14s;
-  box-shadow: none;
-  filter: blur(0.25px);
+  background: #f2fcff;
+  opacity: .9;
+  box-shadow: 0 0 2px #cdebf566;
+}
+#chat-snow i:nth-child(3n) {
+  opacity: .5;
+  filter: blur(.4px);
 }
 .winter-season #msgs {
   position: relative;
@@ -372,18 +383,6 @@ body.keyboard-open .winter-chat {
   }
 }
 
-#chat-snow {
-  opacity: .48;
-  --snow-travel: 85dvh;
-}
-#chat-snow i {
-  opacity: .65;
-  filter: none;
-}
-#chat-snow i:nth-child(3n) {
-  opacity: .28;
-  filter: blur(.7px);
-}
 .winter-decor {
   position: absolute;
   inset: 0;
@@ -420,28 +419,49 @@ body.keyboard-open .winter-chat {
   color: #d29cac;
   animation-delay: -1s;
 }
-.winter-tree {
-  position: absolute;
-  right: 12px;
-  bottom: 110px;
-  width: 48px;
-  height: 77px;
-  background: linear-gradient(125deg,#4b8572,#224a40);
-  clip-path: polygon(50% 0,74% 27%,66% 27%,90% 55%,77% 55%,100% 89%,56% 89%,56% 100%,44% 100%,44% 89%,0 89%,23% 55%,10% 55%,34% 27%,26% 27%);
-  opacity: .65;
-}
-.winter-tree::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background: radial-gradient(circle at 50% 9%,#ffe6ad 2px,transparent 3px),
-    radial-gradient(circle at 40% 40%,#efd2bc 1px,transparent 2px),
-    radial-gradient(circle at 62% 65%,#e0adbc 1px,transparent 2px),
-    radial-gradient(circle at 28% 78%,#d1e4dc 1px,transparent 2px);
-}
 @keyframes winter-lamp {
   to { opacity: .55; box-shadow: 0 0 3px currentColor; }
 }
 @media (prefers-reduced-motion: reduce) {
   .winter-lights i { animation: none; }
+}
+
+
+.winter-season #bgfx::before,
+.winter-season #bgfx::after {
+  content: "";
+  position: absolute;
+  inset: -10px;
+}
+.winter-season #bgfx::before {
+  background: linear-gradient(#11132530, #11132550), url("/assets/winter_courtyard.webp") center / cover;
+  animation: winter-courtyard-drift 24s ease-in-out infinite alternate;
+  transform-origin: 50% 70%;
+}
+.winter-season #bgfx::after {
+  background: radial-gradient(ellipse at 86% 76%, #ffd39e35, transparent 26%),
+    radial-gradient(ellipse at 12% 54%, #ffd6a529, transparent 24%),
+    radial-gradient(ellipse at 50% 12%, #ffdeb51c, transparent 34%);
+  animation: winter-courtyard-light 5s ease-in-out infinite alternate;
+}
+.winter-season #view-profile {
+  background: #10121acf;
+}
+.winter-season #view-activities,
+.winter-season #view-places {
+  background: linear-gradient(#111522a6, #111522cf);
+}
+@keyframes winter-courtyard-drift {
+  from { transform: scale(1.025) translate(-2px, 0); }
+  to { transform: scale(1.06) translate(3px, -4px); }
+}
+@keyframes winter-courtyard-light {
+  from { opacity: .35; }
+  to { opacity: .95; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .winter-season #bgfx::before,
+  .winter-season #bgfx::after {
+    animation: none;
+  }
 }

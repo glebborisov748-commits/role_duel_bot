@@ -28,7 +28,6 @@ body .card-footer button.buy-btn{flex:0 0 auto!important;min-height:44px!importa
 #nav{--tab-width:calc(100% / 7)}
 #nav::after{content:"";position:absolute;top:0;left:calc(var(--tab-width) * var(--tab-index,0) + var(--tab-width) / 2 - 13px);width:26px;height:3px;border-radius:5px;background:#ff68b1;box-shadow:0 0 9px #ff4fa266;transition:left .32s cubic-bezier(.2,.8,.2,1);pointer-events:none}
 #nav button.on::before{display:none!important}
-#nav .ic img{filter:grayscale(1)!important}
 body .keyboard-dismiss{gap:6px;border-radius:22px;border:1px solid #89969e55;background:linear-gradient(#30383caa,#14181cef);color:#e2e8eb}
 .keyboard-dismiss span:last-child{width:88px;height:9px;background:#c4cdd3;clip-path:polygon(0 0,50% 62%,100% 0,100% 27%,50% 100%,0 27%)}
 body .dialogue-actions{background:#16191df2;border:1px solid #34393e;border-radius:16px;padding:5px 12px}
@@ -51,8 +50,7 @@ body .card,body .photo-pack,.rd-pack,.journey-panel,.context-purchase-card{backg
 body .btn,body .buy-btn,body .action-btn,#courier-controls button{border:1px solid #e67bb3a6!important;background:linear-gradient(170deg,#48324e,#23152b 65%,#160d20)!important;box-shadow:inset 0 1px #ffd5ef4d,0 3px 0 #09060f,0 5px 13px #0005!important;color:#fff4fb!important;min-height:44px;font-weight:650;transition:box-shadow .18s,transform .15s,filter .15s!important}
 body .btn:active,body .buy-btn:active,#courier-controls button:active{transform:translateY(2px)!important;box-shadow:inset 0 2px 6px #0005,0 0 10px #ff4fa239!important}
 body .tab-btn,body .category-btn{background:linear-gradient(#37243b,#1b1225)!important;border-color:#ab6b9866!important;box-shadow:inset 0 1px #fff1!important}
-body .tab-btn.active,body .tab-btn.on,body .category-btn.active,#nav button.on{color:#ffd7ed!important;border-color:#ff68b1!important;text-shadow:0 0 12px #ff4fa244}
-#nav button.on .ic img{filter:drop-shadow(0 0 5px #ff4fa244)!important}
+body .tab-btn.active,body .tab-btn.on,body .category-btn.active{color:#ffd7ed!important;border-color:#ff68b1!important;text-shadow:0 0 12px #ff4fa244}
 #toast{background:linear-gradient(145deg,#57334fcf,#201528ed)!important;border-color:#efa0cc66!important;box-shadow:inset 0 1px #fff3,0 8px 24px #0007!important;backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px)}
 #toast button,.rd-photo-viewer>button,.picker-close{min-width:44px;min-height:44px}
 #view-chat .row.me .bub{background:linear-gradient(145deg,#5a2951,#33203f)!important;box-shadow:inset 0 1px #ffcfe630,0 4px 10px #0003!important;border-color:#d97eae60!important}

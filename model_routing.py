@@ -2,20 +2,21 @@
 import re
 
 KEY = 'ai_model_routes_v1'
-DEFAULT_MODEL = 'deepseek-v3.2'
+DEFAULT_MODEL = 'qwen3-30b-a3b-instruct-2507'
+CHAT_PROFILE = '2026-12-11-fast'
 ROUTES = ('ai', 'intim')
 
 
 def initialize(settings, legacy_hot=''):
-    """One migration pins normal chat to the requested tested model.
-
-    Keep an explicitly configured legacy scene model; otherwise scenes follow chat.
-    Later deployments must never overwrite an administrator's saved selections.
-    """
+    """Apply the requested fast chat profile once, then retain later admin choices."""
     current = settings.get(KEY)
     if isinstance(current, dict) and all(isinstance(current.get(k), str) and current[k] for k in ROUTES):
-        return False
-    settings[KEY] = {'ai': DEFAULT_MODEL, 'intim': legacy_hot.strip() or 'same'}
+        if settings.get('ai_chat_profile') == CHAT_PROFILE:
+            return False
+        settings[KEY] = {**current, 'ai': DEFAULT_MODEL}
+    else:
+        settings[KEY] = {'ai': DEFAULT_MODEL, 'intim': legacy_hot.strip() or 'same'}
+    settings['ai_chat_profile'] = CHAT_PROFILE
     return True
 
 
