@@ -18779,8 +18779,11 @@ def serialize_play_state(user):
                  if uid in room.get("players", ()) and room.get("status") in ("waiting", "playing")
                  and room.get("game") != "rps18"), None)
     owned_fleet = user.get("fleet_match")
+    resumable = [room["game"]] if room else []
+    if owned_fleet and owned_fleet["phase"] != "done":
+        resumable.append("fleet")
     return {"pool":games_pool_state(), "lang": user.get("lang","ru"),
-            "resumable": room.get("game") if room else "fleet" if owned_fleet and owned_fleet["phase"] != "done" else None,
+            "resumable_games": resumable,
             "companion":user.get("char_name") or None, "bucks": user.get("bucks", 0), "price": PLAY_RPS_PRICE, "wins": PLAY_RPS_WINS,
             "movie_price": GAME_OFFERS["movie"]["price"], "tod_labels": {"truth": gt(user, "tod_truth"), "dare": gt(user, "tod_dare")},
             "strip_allowed": play_strip_allowed(user), "strip_subscribed": play_strip_subscribed(user),
@@ -19617,14 +19620,14 @@ PLAY_PAGE_HTML = r"""<!doctype html>
       else if(key==='fleet')openFleet();
       else openOnline(key);
     }
-    if(titles[state.resumable]){
+    (state.resumable_games||[]).filter(function(key){return titles[key];}).forEach(function(key){
       var resume=el('button','arcade-resume');
-      resume.type='button';
-      resume.append(el('span','arcade-beacon','●'),el('strong',null,titles[state.resumable]),
+      resume.type='button';resume.dataset.resume=key;
+      resume.append(el('span','arcade-beacon','●'),el('strong',null,titles[key]),
         el('span',null,gameLabel('Продолжить','Resume','Fortsetzen')));
-      resume.onclick=function(){open(state.resumable);};
+      resume.onclick=function(){open(key);};
       menu.appendChild(resume);
-    }
+    });
     if(!(pool.active||[]).length)return;
     var filters=el('div','arcade-filters');
     [['all',gameLabel('Все','All','Alle')],['board',gameLabel('Настольные','Board games','Brettspiele')],
@@ -19877,7 +19880,7 @@ PLAY_PAGE_HTML = r"""<!doctype html>
       if (state.game && state.game.busy) pollBusy();
       var want = (location.search.match(/game=(\w+)/) || [])[1];
       if ({ cities: 1, tod: 1, movie: 1 }[want] && (!state.game || state.game.mode !== want)) start(want);
-      if(want==='fleet'&&!fleetOpen&&(state.resumable==='fleet'||(state.pool.active||[]).includes('fleet'))){
+      if(want==='fleet'&&!fleetOpen&&((state.resumable_games||[]).includes('fleet')||(state.pool.active||[]).includes('fleet'))){
         history.replaceState(null,'',location.pathname+(new URLSearchParams(location.search).has('embed')?'?embed=1':''));
         openFleet();
       }
@@ -21382,7 +21385,7 @@ async def sfx_js_handler(request):
     return web.Response(text=SFX_JS, content_type="application/javascript", headers={"Cache-Control": "public, max-age=3600"})
 
 
-SURFACE_TAG = '<link rel="stylesheet" href="/assets/surfaces.css?v=layout5"><link rel="stylesheet" href="/assets/product.css?v=dec11"><script src="/assets/product.js?v=dec11"></script><script src="/assets/craft_jobs.js?v=dec11"></script><script defer src="/assets/cloud_bubbles.js?v=1"></script>'
+SURFACE_TAG = '<link rel="stylesheet" href="/assets/surfaces.css?v=layout5"><link rel="stylesheet" href="/assets/product.css?v=dec11b"><script src="/assets/product.js?v=dec11"></script><script src="/assets/craft_jobs.js?v=dec11"></script><script defer src="/assets/cloud_bubbles.js?v=1"></script>'
 
 def with_sfx(html):
     if SFX_TAG not in html:

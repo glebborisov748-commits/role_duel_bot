@@ -115,8 +115,12 @@ with sync_playwright() as pw:
     page.locator('.craft-note').get_by_text('Заказ 2', exact=False).wait_for()
 
     configure()
+    page.goto(BASE + '/online?game=chess')
+    page.locator('.online-primary').click()
+    page.locator('.board.chess').wait_for()
     page.goto(BASE + "/play")
     page.locator('.arcade-tile[data-game="fleet"]').wait_for()
+    assert page.locator('[data-resume="chess"]').is_visible()
     page.screenshot(path=str(OUT / "games.png"), animations="disabled")
     page.locator('.arcade-tile[data-game="fleet"]').click()
     page.get_by_role('button', name='Начать партию').wait_for()
@@ -127,7 +131,9 @@ with sync_playwright() as pw:
     page.locator('.fleet-last').wait_for()
     page.screenshot(path=str(OUT / "fleet.png"), animations="disabled")
     page.locator('.fleet-back').click()
-    page.get_by_role('button', name='Продолжить', exact=False).click()
+    page.locator('[data-resume="fleet"]').wait_for()
+    assert page.locator('[data-resume="chess"]').is_visible()
+    page.locator('[data-resume="fleet"]').click()
     page.wait_for_function("document.querySelectorAll('button.fleet-cell:disabled').length === 1")
 
     configure(mode='onboarding')
@@ -159,4 +165,4 @@ with sync_playwright() as pw:
 
     assert not errors, errors
     browser.close()
-    print("Dec 11 browser passed: flight geometry, profile, renewal, shop, wires, memory, café and resumable fleet game.")
+    print("Dec 11 browser passed: flight geometry, profile, renewal, shop, wires, memory, café, resumable games and starter stories.")
