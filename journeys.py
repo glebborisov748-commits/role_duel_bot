@@ -15,7 +15,7 @@ DESTINATIONS={
  'cinema':(('Кинотеатр','Cinema','Kino'),120,r'кино(?:театр)?\w*|cinema|kino'),
  'rooftop':(('Терраса','Terrace','Terrasse'),75,r'террас\w*|крыш\w*|terrace|rooftop'),
 }
-TICKET_PRICES = {'museum': 180, 'concert': 450, 'paris': 1200, 'cinema': 240, 'circus': 320}
+TICKET_PRICES = {'museum': 300, 'concert': 750, 'paris': 6000, 'cinema': 400, 'circus': 500}
 
 def label(user,key):return DESTINATIONS[key][0][{'ru':0,'en':1,'de':2}.get(user.get('lang'),0)]
 def location(user,key):

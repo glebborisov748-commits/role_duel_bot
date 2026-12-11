@@ -201,7 +201,7 @@ class CoreTests(unittest.IsolatedAsyncioTestCase):
 
     def test_exact_bucks_pack_prices(self):
         products = literal('PRODUCTS')
-        self.assertEqual([(literal('BUCKS_PACKS')[key], products[key]['stars']) for key in literal('BUCKS_PACKS')], [(5000, 40), (15000, 100), (50000, 280)])
+        self.assertEqual([(literal('BUCKS_PACKS')[key], products[key]['stars']) for key in literal('BUCKS_PACKS')], [(5000, 8), (15000, 15), (50000, 29)])
 
     def test_wheel_energy_probability_reduced(self):
         prizes = literal('SPIN_PRIZES')

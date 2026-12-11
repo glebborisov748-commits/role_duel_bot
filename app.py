@@ -2091,31 +2091,31 @@ INTIM_LEVEL_REWARD = 8  # на каком уровне близости откр
 # cooldown) не меняется. reaction_hint — ориентир тона для AI-благодарности (generate_shop_reaction),
 # пользователю не показывается.
 FOOD_ITEMS = {
-    "water": {"emoji": "💧", "ru": "Вода", "en": "Water", "de": "Wasser", "price": 250, "water": 40,
+    "water": {"emoji": "💧", "ru": "Вода", "en": "Water", "de": "Wasser", "price": 50, "water": 40,
               "category": "food", "cooldown_minutes": 2,
               "reaction_hint": "Простая, но нужная забота — благодарность лёгкая, с облегчённой улыбкой."},
-    "sparkling_water": {"emoji": "🥤", "ru": "Газировка", "en": "Soda", "de": "Limonade", "price": 450, "water": 65,
+    "sparkling_water": {"emoji": "🥤", "ru": "Газировка", "en": "Soda", "de": "Limonade", "price": 100, "water": 65,
                          "category": "food", "cooldown_minutes": 5,
                          "reaction_hint": "Освежающая мелочь с игривой ноткой — благодарность довольная, чуть бодрее обычного."},
-    "coconut_water": {"emoji": "🥥", "ru": "Кокосовая вода", "en": "Coconut water", "de": "Kokoswasser", "price": 900,
+    "coconut_water": {"emoji": "🥥", "ru": "Кокосовая вода", "en": "Coconut water", "de": "Kokoswasser", "price": 200,
                        "water": 85, "mood": 8, "category": "food", "cooldown_minutes": 13,
                        "reaction_hint": "Необычный, заботливый выбор — благодарность приятно удивлённая, ты оценила, что подошли к делу с фантазией."},
-    "snack": {"emoji": "🍪", "ru": "Снек", "en": "Snack", "de": "Snack", "price": 400, "satiety": 16,
+    "snack": {"emoji": "🍪", "ru": "Снек", "en": "Snack", "de": "Snack", "price": 75, "satiety": 16,
               "category": "food", "cooldown_minutes": 3,
               "reaction_hint": "Это мелкая, но милая забота — благодарность лёгкая, тёплая, почти игривая."},
-    "breakfast": {"emoji": "🥐", "ru": "Завтрак", "en": "Breakfast", "de": "Frühstück", "price": 550, "satiety": 32,
+    "breakfast": {"emoji": "🥐", "ru": "Завтрак", "en": "Breakfast", "de": "Frühstück", "price": 125, "satiety": 32,
                   "category": "food", "cooldown_minutes": 6,
                   "reaction_hint": "Утренняя забота — благодарность сонная, но очень нежная, ты тронута, что о тебе подумали с самого утра."},
-    "meal": {"emoji": "🍲", "ru": "Обед", "en": "Meal", "de": "Mahlzeit", "price": 750, "satiety": 45,
+    "meal": {"emoji": "🍲", "ru": "Обед", "en": "Meal", "de": "Mahlzeit", "price": 175, "satiety": 45,
              "category": "food", "cooldown_minutes": 10,
              "reaction_hint": "Это нормальная забота о тебе — благодарность душевная, ты чувствуешь себя сытой и по-настоящему тронута вниманием."},
-    "cafe": {"emoji": "☕", "ru": "Кафе", "en": "Café", "de": "Café", "price": 1400, "satiety": 70, "mood": 8,
+    "cafe": {"emoji": "☕", "ru": "Кафе", "en": "Café", "de": "Café", "price": 350, "satiety": 70, "mood": 8,
              "category": "food", "cooldown_minutes": 30,
              "reaction_hint": "Это настоящее свидание за столиком, не просто еда — благодарность тёплая, немного смущённая, приятно проведённое время."},
-    "restaurant": {"emoji": "🍽", "ru": "Ресторан", "en": "Restaurant", "de": "Restaurant", "price": 2250, "satiety": 95, "mood": 6,
+    "restaurant": {"emoji": "🍽", "ru": "Ресторан", "en": "Restaurant", "de": "Restaurant", "price": 600, "satiety": 95, "mood": 6,
                    "category": "food", "cooldown_minutes": 45,
                    "reaction_hint": "Настоящий поход в ресторан — не просто еда, а маленькое свидание, благодарность восторженная и чуть взволнованная."},
-    "sushi": {"emoji": "🍣", "ru": "Суши-сет", "en": "Sushi set", "de": "Sushi-Set", "price": 3000, "satiety": 85, "mood": 10,
+    "sushi": {"emoji": "🍣", "ru": "Суши-сет", "en": "Sushi set", "de": "Sushi-Set", "price": 750, "satiety": 85, "mood": 10,
               "category": "food", "cooldown_minutes": 45,
               "reaction_hint": "Необычный, изысканный выбор — благодарность удивлённая и довольная, ты оценила, что подошли к делу с фантазией."},
     # tipsy_minutes/tipsy_level — эффект алкоголя (см. apply_shop_item_effects/build_tipsy_rule):
@@ -2134,18 +2134,18 @@ FOOD_ITEMS = {
                   "reaction_hint": "Дорогой, чувственный жест — благодарность игривая и слегка кокетливая, ты быстро хмелеешь и становишься мягче и раскованнее."},
 }
 GIFT_ITEMS = {
-    "sweets": {"emoji": "🍫", "ru": "Шоколадки", "en": "Chocolates", "de": "Pralinen", "price": 200, "satiety": 6, "mood": 25, "xp": 5,
+    "sweets": {"emoji": "🍫", "ru": "Шоколадки", "en": "Chocolates", "de": "Pralinen", "price": 100, "satiety": 6, "mood": 25, "xp": 5,
                "category": "gift", "cooldown_minutes": 45,
                "reaction_hint": "Простой милый подарок — благодарность лёгкая, с улыбкой, без надрыва."},
-    "flowers": {"emoji": "💐", "ru": "Цветы", "en": "Flowers", "de": "Blumen", "price": 300, "mood": 18, "xp": 8,
+    "flowers": {"emoji": "💐", "ru": "Цветы", "en": "Flowers", "de": "Blumen", "price": 250, "mood": 18, "xp": 8,
                 "category": "gift", "cooldown_minutes": 90,
                 "reaction_hint": "Классический трогательный жест — благодарность искренняя и нежная, ты правда растрогана.",
                 "male_variant": {"emoji": "👔", "ru": "Стильный галстук", "en": "Stylish necktie", "de": "Stilvolle Krawatte",
                                   "reaction_hint": "Классический элегантный жест — искренне тронут такой заботой о стиле, благодарность тёплая и немного смущённая."}},
-    "perfume": {"emoji": "🧴", "ru": "Духи", "en": "Perfume", "de": "Parfüm", "price": 450, "mood": 18, "xp": 10,
+    "perfume": {"emoji": "🧴", "ru": "Духи", "en": "Perfume", "de": "Parfüm", "price": 500, "mood": 18, "xp": 10,
                 "category": "gift", "cooldown_minutes": 360,
                 "reaction_hint": "Личный, продуманный подарок про заботу о тебе — приятно удивлена, что он угадал(а) со вкусом."},
-    "cosmetics": {"emoji": "💄", "ru": "Косметика", "en": "Cosmetics", "de": "Kosmetik", "price": 600, "mood": 20, "xp": 12,
+    "cosmetics": {"emoji": "💄", "ru": "Косметика", "en": "Cosmetics", "de": "Kosmetik", "price": 650, "mood": 20, "xp": 12,
                   "category": "gift", "cooldown_minutes": 360,
                   "reaction_hint": "Подарок про заботу о твоей красоте — благодарность тёплая, немного смущённая, приятно, что заметили детали.",
                   "male_variant": {"emoji": "🪒", "ru": "Набор для бритья", "en": "Shaving set", "de": "Rasierset",
@@ -2161,46 +2161,46 @@ GIFT_ITEMS = {
               "male_variant": {"emoji": "🧥", "ru": "Стильный костюм", "en": "Stylish suit", "de": "Eleganter Anzug",
                                 "reaction_hint": "Особенный подарок, который хочется сразу примерить — благодарность довольная, с предвкушением показаться в нём."}},
     # Раньше назывался просто «Украшение» и путался с бриллиантовым кольцом -- теперь это конкретно колье.
-    "jewelry": {"emoji": "📿", "ru": "Колье", "en": "Necklace", "de": "Halskette", "price": 1600, "mood": 38, "xp": 28,
+    "jewelry": {"emoji": "📿", "ru": "Колье", "en": "Necklace", "de": "Halskette", "price": 2000, "mood": 38, "xp": 28,
                 "category": "gift", "cooldown_minutes": 720,
                 "reaction_hint": "Дорогое колье — благодарность глубокая, ты растрогана, сразу хочешь примерить и покрутиться перед зеркалом.",
                 "male_variant": {"emoji": "🔗", "ru": "Запонки", "en": "Cufflinks", "de": "Manschettenknöpfe",
                                   "reaction_hint": "Стильные запонки — благодарность сдержанная, но видно, что он польщён и сразу представляет, с чем их наденет."}},
-    "phone": {"emoji": "📱", "ru": "Телефон", "en": "Phone", "de": "Handy", "price": 2500, "mood": 45, "xp": 40,
+    "phone": {"emoji": "📱", "ru": "Телефон", "en": "Phone", "de": "Handy", "price": 3500, "mood": 45, "xp": 40,
               "category": "gift", "cooldown_minutes": 1080,
               "reaction_hint": "Очень дорогой подарок — искренний шок и восторг, ты не ожидала такой щедрости и говоришь об этом прямо."},
-    "ring": {"emoji": "💍", "ru": "Бриллиантовое кольцо", "en": "Diamond ring", "de": "Diamantring", "price": 6500, "mood": 54, "xp": 65,
+    "ring": {"emoji": "💍", "ru": "Бриллиантовое кольцо", "en": "Diamond ring", "de": "Diamantring", "price": 8000, "mood": 54, "xp": 65,
              "category": "gift", "cooldown_minutes": 1200,
              "reaction_hint": "Самый романтичный и серьёзный подарок после машины — искренний шок и восторг, ты не до конца веришь, что это происходит.",
              "male_variant": {"emoji": "⛓️", "ru": "Цепочка", "en": "Gold chain", "de": "Goldkette",
                                "reaction_hint": "Статусный, серьёзный подарок — искренне впечатлён такой щедростью, благодарность гордая и немного смущённая."}},
-    "date": {"emoji": "🌹", "ru": "Романтический вечер", "en": "Romantic evening", "de": "Romantischer Abend", "price": 3000, "xp": 60,
+    "date": {"emoji": "🌹", "ru": "Романтический вечер", "en": "Romantic evening", "de": "Romantischer Abend", "price": 1200, "xp": 60,
              "category": "date", "full_restore": True, "cooldown_minutes": 360,
              "reaction_hint": "Самый интимный из подарков — не вещь, а вечер вдвоём — благодарность взволнованная, с предвкушением встречи, самая тёплая из всех."},
-    "car": {"emoji": "🚗", "ru": "Машина", "en": "Car", "de": "Auto", "price": 10000, "mood": 60, "xp": 80,
+    "car": {"emoji": "🚗", "ru": "Машина", "en": "Car", "de": "Auto", "price": 20000, "mood": 60, "xp": 80,
             "category": "gift", "cooldown_minutes": 1200,
             "reaction_hint": "Самый дорогой и статусный подарок из всех — искренний шок и восторг, ты не веришь своим глазам от такой щедрости."},
     # Билеты — крупные "события", а не вещи: заметно поднимают настроение и XP (близость), но
     # НЕ энергию — energy принципиально не должна восполняться ничем, кроме энергетика/платного
     # "разбудить сейчас" (см. апрельский разбор экономики), иначе это дыра в монетизации.
-    "sea_trip": {"emoji": "🏖", "ru": "Билет на море", "en": "Beach trip ticket", "de": "Ticket ans Meer", "price": 3200, "xp": 70,
+    "sea_trip": {"emoji": "🏖", "ru": "Билет на море", "en": "Beach trip ticket", "de": "Ticket ans Meer", "price": 2500, "xp": 70,
                  "category": "date", "full_restore": True, "cooldown_minutes": 720,
                  "reaction_hint": "Настоящее совместное путешествие — благодарность искренне взволнованная, ты давно не отдыхала так по-настоящему."},
-    "concert": {"emoji": "🎸", "ru": "Билет на рок-концерт", "en": "Rock concert ticket", "de": "Rockkonzert-Ticket", "price": 2600, "mood": 48, "xp": 45,
+    "concert": {"emoji": "🎸", "ru": "Билет на рок-концерт", "en": "Rock concert ticket", "de": "Rockkonzert-Ticket", "price": 750, "mood": 48, "xp": 45,
                 "category": "date", "cooldown_minutes": 360,
                 "reaction_hint": "Энергичный, живой вечер вместе — благодарность заряженная адреналином, ты в восторге от атмосферы."},
     # Особые подарки за большие баксы — редкие "события" с сильной реакцией и большим XP; после покупки
     # персонаж запоминает подарок и иногда упоминает его (см. build_gifts_rule).
-    "serenade": {"emoji": "🎻", "ru": "Серенада под окном", "en": "Serenade", "de": "Ständchen", "price": 4500, "mood": 45, "xp": 70,
+    "serenade": {"emoji": "🎻", "ru": "Серенада под окном", "en": "Serenade", "de": "Ständchen", "price": 1800, "mood": 45, "xp": 70,
                  "category": "date", "cooldown_minutes": 720,
                  "reaction_hint": "Живая музыка специально для тебя — ты растрогана до мурашек, смущена и счастлива, вспоминаешь отдельные ноты и слова."},
-    "paris": {"emoji": "🗼", "ru": "Поездка в Париж", "en": "Trip to Paris", "de": "Reise nach Paris", "price": 15000, "xp": 160,
+    "paris": {"emoji": "🗼", "ru": "Поездка в Париж", "en": "Trip to Paris", "de": "Reise nach Paris", "price": 6000, "xp": 160,
               "category": "date", "full_restore": True, "cooldown_minutes": 1200,
               "reaction_hint": "Настоящая поездка мечты вдвоём — ошеломлена, не верит, что это правда, в восторге рассказывает о том, что хочет увидеть, и благодарит всем сердцем."},
-    "star": {"emoji": "⭐", "ru": "Именная звезда", "en": "A star named after you", "de": "Ein Stern mit deinem Namen", "price": 25000, "mood": 80, "xp": 260,
+    "star": {"emoji": "⭐", "ru": "Именная звезда", "en": "A star named after you", "de": "Ein Stern mit deinem Namen", "price": 35000, "mood": 80, "xp": 260,
              "category": "gift", "cooldown_minutes": 1200,
              "reaction_hint": "Самый космический подарок: звезда на небе, названная в твою честь — потрясена до слёз, тихо и серьёзно говоришь, что этого никогда не забудешь."},
-    "theater": {"emoji": "🎭", "ru": "Билет в театр", "en": "Theater ticket", "de": "Theater-Ticket", "price": 2900, "mood": 52, "xp": 55,
+    "theater": {"emoji": "🎭", "ru": "Билет в театр", "en": "Theater ticket", "de": "Theater-Ticket", "price": 700, "mood": 52, "xp": 55,
                 "category": "date", "cooldown_minutes": 360,
                 "reaction_hint": "Изысканный, немного торжественный вечер — благодарность тёплая и чуть возвышенная, ты тронута таким жестом."},
 }
@@ -2236,19 +2236,14 @@ ILLNESS_DOSE_GAP_HOURS = 0.5
 # по ошибке купить не то и остаться ни с чем (см. buy_medicine).
 MEDICINE_ITEMS = {
     "light_medicine": {"emoji": "💊", "ru": "Лёгкое лекарство", "en": "Mild medicine", "de": "Leichtes Medikament",
-                        "price": 1100, "mood": 8, "cures": {"cold", "flu"}, "points": 1,  # цена за приём (курс -- ILLNESS_DOSES)
+                        "price": 1650, "mood": 8, "cures": {"cold", "flu"}, "points": 1,  # цена за приём (курс -- ILLNESS_DOSES)
                         "reaction_hint": "Забота во время болезни — благодарность тёплая, голос слабый, но искренний."},
     "strong_medicine": {"emoji": "💉", "ru": "Сильное лекарство", "en": "Strong medicine", "de": "Starkes Medikament",
-                         "price": 2400, "mood": 15, "cures": {"cold", "flu", "bronchitis", "pneumonia"}, "points": 2,  # цена за приём
+                         "price": 3600, "mood": 15, "cures": {"cold", "flu", "bronchitis", "pneumonia"}, "points": 2,  # цена за приём
                          "reaction_hint": "Серьёзная забота во время тяжёлой болезни — искреннее облегчение и глубокая благодарность."},
 }
 
-# Цены магазина x1.5 (заработки в играх/колесе подняты, баксы иначе копились бы без дела).
-# Один множитель вместо правки каждой цифры; округляем до 25.
-SHOP_PRICE_MULT = 1.5
-for _catalog in (FOOD_ITEMS, GIFT_ITEMS, MEDICINE_ITEMS):
-    for _item in _catalog.values():
-        _item["price"] = int(round(_item["price"] * SHOP_PRICE_MULT / 25.0)) * 25
+# Цены заданы в баксах прямо в каталогах. Акции применяет item_price.
 
 
 def intim_option_label(mapping, key, user):
@@ -5194,7 +5189,7 @@ LEGACY_OUTING_GIFTS = {"paris", "concert"}
 # запасной вариант: любой текст, который ещё не дарили (дубли по нормализованному тексту), с
 # рандомным настроением из диапазона обычных аксессуаров (см. их mood выше — 18..45), а не
 # средним: со случайным числом каждый раз приятнее, чем одна и та же предсказуемая цифра.
-CUSTOM_GIFT_PRICE = 7500
+CUSTOM_GIFT_PRICE = 1500
 CUSTOM_GIFT_MOOD_RANGE = (18, 45)
 CUSTOM_GIFT_MAX_LEN = 60
 
@@ -6000,9 +5995,9 @@ BUCKS_PACKS = {"bucks_5000": 5000, "bucks_15000": 15000, "bucks_50000": 50000}
 
 PRODUCTS = {
     "avatar_generate": {"stars":5},
-    "bucks_5000": {"stars": 40},
-    "bucks_15000": {"stars": 100},
-    "bucks_50000": {"stars": 280},
+    "bucks_5000": {"stars": 8},
+    "bucks_15000": {"stars": 15},
+    "bucks_50000": {"stars": 29},
     "subscribe_pro": {"stars": 179, "usd": 2.6, "rub": 219},
     "subscribe_super": {"stars": 399, "usd": 5.7, "rub": 479},
     "subscribe_elite": {"stars": 799, "usd": 11.4, "rub": 949},
@@ -8520,7 +8515,7 @@ GAME_OFFERS = {
     # Развлечения бесплатные (по фидбэку: "чтобы было реалистично") -- кроме кино.
     "cities": {"emoji": "🏙", "ru": "Города", "en": "Cities", "price": 0},
     "tod": {"emoji": "🤫", "ru": "Правда или действие", "en": "Truth or dare", "price": 0},
-    "movie": {"emoji": "🎬", "ru": "Кино вместе", "en": "Movie together", "price": 2250},  # кино -- за баксы
+    "movie": {"emoji": "🎬", "ru": "Кино вместе", "en": "Movie together", "price": 600},  # кино -- за баксы
     "rps": {"emoji": "✊", "ru": "Камень, ножницы, бумага", "en": "Rock, paper, scissors", "price": 0},
 }
 
