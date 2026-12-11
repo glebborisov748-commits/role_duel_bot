@@ -73,23 +73,20 @@ with sync_playwright() as playwright:
     page.wait_for_selector('.farm-plot[data-slot="4"]')
     assert page.locator('.farm-plot').count() == 5
     assert page.locator('.farm-detail').count() == 1
-    page.locator('.farm-plot[data-slot="2"]').click()
+    thirsty = page.locator('.farm-plot[data-slot="2"]')
     page.route('**/api/work/farm/water', lambda route: route.abort(), times=1)
-    page.get_by_role('button', name='Полить', exact=True).click()
-    page.wait_for_selector('.farm-error[role="alert"]')
-    assert page.get_by_role('button', name='Полить', exact=True).is_enabled()
-    assert page.locator('.farm-plot[data-slot="2"]').get_attribute('aria-pressed') == 'true'
-    page.get_by_role('button', name='Полить', exact=True).click()
-    page.wait_for_function("document.querySelector('.farm-detail .farm-actions button').textContent==='Полито'")
-    assert not page.locator('.farm-error').count()
-    page.locator('.farm-detail-close').click()
-    page.locator('.farm-plot[data-slot="0"]').click()
-    before = page.request.get(BASE + '/audit/report').json()['work']['bucks']
-    promised = int(page.locator('.farm-detail .farm-actions button').first.inner_text().split('+')[-1])
-    page.locator('.farm-detail .farm-actions button').first.click()
-    page.wait_for_function("document.querySelector('.farm-plot[data-slot=\"0\"]').classList.contains('empty-bed')")
-    assert page.request.get(BASE + '/audit/report').json()['work']['bucks'] == before + promised
-    page.get_by_role('button', name='Выбрать семена', exact=True).click()
+    thirsty.click()
+    page.locator('#work-notice').get_by_text('Связь прервалась', exact=False).wait_for()
+    thirsty.locator('.farm-thirsty-badge').wait_for()
+    thirsty.click()
+    thirsty.get_by_text('Полив через', exact=False).wait_for()
+    before = page.request.get(BASE + '/audit/report').json()['work']
+    promised = round(before['farm'][0]['payout_preview'] * before['multiplier'])
+    first_plot = page.locator('.farm-plot[data-slot="0"]')
+    first_plot.click()
+    page.locator('.farm-plot.empty-bed[data-slot="0"]').wait_for()
+    assert page.request.get(BASE + '/audit/report').json()['work']['bucks'] == before['bucks'] + promised
+    first_plot.click()
     page.wait_for_selector('#farm-crop-picker:modal')
     page.locator('.farm-crop-option').first.click()
     page.wait_for_selector('.farm-plot[data-slot="0"][data-crop="carrot"]')
@@ -136,7 +133,7 @@ with sync_playwright() as playwright:
             return {position: style.position, width: style.width, left: style.left, right: style.right};
         }''')
         assert tail['position'] == 'absolute' and tail['width'] == '25px'
-        assert float(tail['right'].removesuffix('px')) <= 14
+        assert float(tail['left' if side == 'ai' else 'right'].removesuffix('px')) <= 14
     page.set_viewport_size({'width': 390, 'height': 844})
     page.wait_for_timeout(650)
     page.screenshot(path='/tmp/neon-clouds-live.png')

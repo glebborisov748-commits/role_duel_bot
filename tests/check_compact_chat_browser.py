@@ -66,11 +66,21 @@ with sync_playwright() as pw:
         page.locator("#view-chat.comic .location-backdrop.outdoors.visible").wait_for()
         bubble = page.locator("#msgs .row.ai .bub").first
         assert bubble.evaluate("b => parseFloat(getComputedStyle(b).fontSize)") < 15
-        assert bubble.evaluate("""b => {
-            const tail = getComputedStyle(b, '::after');
-            return tail.content === '\"\"' && tail.width === '25px' &&
-                parseFloat(tail.right) <= 14 && tail.bottom === '-12px' && tail.clipPath.startsWith('path(');
-        }""")
+        for author in ("ai", "me"):
+            message = page.locator("#msgs .row." + author + " .bub").first
+            assert message.evaluate("""(bubble, author) => {
+                const incoming = author === 'ai';
+                return ['::before','::after'].every(part => {
+                    const tail = getComputedStyle(bubble, part);
+                    return tail.clipPath.startsWith('path(') && tail.bottom === '-12px'
+                        && parseFloat(incoming ? tail.left : tail.right) <= 14
+                        && new DOMMatrix(tail.transform).a === (incoming ? -1 : 1);
+                });
+            }""", author)
+            reactions = message.locator("..").locator(".message-reactions")
+            if reactions.count():
+                assert reactions.bounding_box()["y"] >= message.bounding_box()["y"] + message.bounding_box()["height"] + 12
+        assert page.locator("#h-en").evaluate("n => n.getBoundingClientRect().right <= innerWidth")
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
         assert page.locator(".scene-glints i").first.evaluate("n => n.getAnimations().length") == 1
         page.evaluate("const now=Date.now.bind(Date); Date.now=()=>now()+20000")

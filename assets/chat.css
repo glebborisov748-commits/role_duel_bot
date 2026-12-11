@@ -203,13 +203,20 @@
 .pd-product .chat-flight-card.comic-flight {
   position: absolute;
 }
+.pd-product #view-chat.comic .row.ai {
+  --tail-left: min(14px, 18%);
+  --tail-right: auto;
+  --tail-direction: -1;
+}
 .pd-product #view-chat.comic #msgs .row .bub:not(.typing-bub):not(:has(img))::before,
 .pd-product #view-chat.comic #msgs .row .bub:not(.typing-bub):not(:has(img))::after,
 .pd-product .chat-flight-card.comic-flight::before,
 .pd-product .chat-flight-card.comic-flight::after {
   content: "";
   position: absolute;
-  right: min(14px, 22%);
+  right: var(--tail-right, min(14px, 18%));
+  left: var(--tail-left, auto);
+  transform: scaleX(var(--tail-direction, 1));
   bottom: -12px;
   width: 25px;
   height: 15px;
@@ -235,6 +242,31 @@
   padding: 5px 10px;
   font-size: 11px;
   background: #251b32c7;
+}
+.pd-product #view-chat.comic #msgs .bw.has-reactions {
+  margin-bottom: 0 !important;
+}
+.pd-product #view-chat.comic #msgs .bw .message-reactions {
+  position: static !important;
+  width: fit-content !important;
+  max-width: 100%;
+  margin: 13px 0 0 !important;
+}
+.pd-product #view-chat.comic #msgs .row.me .message-reactions {
+  margin-left: auto !important;
+}
+.pd-product #view-chat.comic #msgs .dialogue-actions {
+  margin-top: 15px;
+}
+.pd-product #view-chat #msgs .reroll {
+  align-self: flex-start;
+  min-height: 36px;
+  margin: 4px 0 2px 4px;
+  padding: 5px 12px;
+  background: #241e2de8;
+  color: #ede3f2;
+  font-size: 12px;
+  border-radius: 12px;
 }
 
 /* Sparse idle highlights stay behind the messages and never intercept a tap. */

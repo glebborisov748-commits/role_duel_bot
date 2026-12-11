@@ -13606,6 +13606,9 @@ del,.old-price,s.old-price{display:inline-block!important;width:max-content!impo
       activeTab = cats.length ? cats[0].key : null;
     }
     var el = document.getElementById("tabs");
+    var changed = el.dataset.selected !== activeTab;
+    var previousScroll = el.scrollLeft;
+    el.dataset.selected = activeTab;
     el.innerHTML = "";
     cats.forEach(function (c) {
       var btn = document.createElement("button");
@@ -13619,6 +13622,13 @@ del,.old-price,s.old-price{display:inline-block!important;width:max-content!impo
       btn.onclick = function () { activeTab = c.key; render(); };
       el.appendChild(btn);
     });
+    el.scrollLeft = previousScroll;
+    var selected = el.querySelector('.active');
+    if (changed && selected && el.scrollWidth > el.clientWidth) {
+      var bounds = el.getBoundingClientRect(), item = selected.getBoundingClientRect();
+      if (item.right > bounds.right) el.scrollLeft += item.right - bounds.right + 8;
+      else if (item.left < bounds.left) el.scrollLeft -= bounds.left - item.left + 8;
+    }
   }
 
   var wardrobeRevealStarted=0,wardrobeRevealImage=null;
@@ -17950,10 +17960,12 @@ WORK_PAGE_HTML = r"""<!doctype html>
       } else {
         farmError = res.error || courierWords('Не удалось выполнить действие. Попробуй ещё раз.', 'Could not complete the action. Please try again.', 'Aktion fehlgeschlagen. Bitte erneut versuchen.');
       }
+      if (farmError) workNotice(farmError);
       renderFarm();
     }).catch(function () {
       farmInFlight[slot] = false;
       farmError = courierWords('Связь прервалась. Попробуй ещё раз.', 'Connection lost. Please try again.', 'Verbindung unterbrochen. Bitte erneut versuchen.');
+      workNotice(farmError);
       renderFarm();
     });
   }
@@ -19618,7 +19630,7 @@ PLAY_PAGE_HTML = r"""<!doctype html>
       fleet:gameLabel('Морской бой','Fleet Duel','Flottenduell')
     };
     var title=el('header','pd-heading arcade-title');
-    title.appendChild(el('h1',null,gameLabel('Игровая','Game room','Spielzimmer')));
+    title.appendChild(el('h1',null,gameLabel('Во что сыграем?','What shall we play?','Was spielen wir?')));
     title.appendChild(el('p','pd-caption',pool.mode==='hidden'
       ?gameLabel('Начатые партии доступны','Existing matches are available','Laufende Partien sind verfügbar')
       :gameLabel('Партия с персонажем или другом','Play with a character or friend','Mit Charakter oder Freunden spielen')));
@@ -19653,10 +19665,11 @@ PLAY_PAGE_HTML = r"""<!doctype html>
       tile.type='button';tile.dataset.game=key;tile.style.setProperty('--tile-order',index);
       var art=el('img','game-menu-art');art.alt='';
       art.src='/assets/game_menu_'+key+'.webp';
-      tile.append(art,el('strong',null,titles[key]),el('span','arcade-arrow','↗'));
+      tile.append(art,el('strong',null,titles[key]));
       tile.onclick=function(){open(key);};
       shelf.appendChild(tile);
     });
+    if(!shelf.childElementCount) shelf.appendChild(el('p','pd-caption',gameLabel('Сегодня в этой категории нет игр','No games in this category today','Heute keine Spiele in dieser Kategorie')));
     menu.appendChild(shelf);
   }
 
@@ -21413,7 +21426,7 @@ async def sfx_js_handler(request):
     return web.Response(text=SFX_JS, content_type="application/javascript", headers={"Cache-Control": "public, max-age=3600"})
 
 
-SURFACE_TAG = '<link rel="stylesheet" href="/assets/surfaces.css?v=balloons1"><link rel="stylesheet" href="/assets/product.css?v=balloons1"><script src="/assets/product.js?v=dec11"></script><script src="/assets/craft_jobs.js?v=balloons1"></script>'
+SURFACE_TAG = '<link rel="stylesheet" href="/assets/surfaces.css?v=balloons1"><link rel="stylesheet" href="/assets/product.css?v=mobile3"><script src="/assets/product.js?v=mobile3"></script><script src="/assets/craft_jobs.js?v=balloons1"></script>'
 
 def with_sfx(html):
     if SFX_TAG not in html:
@@ -21833,7 +21846,7 @@ def serialize_referral(user):
 
 
 async def app_page_handler(request):
-    return web.Response(text=with_sfx(APP_PAGE_HTML.replace("</head>", SURFACE_TAG + '<script src="/assets/reactions.js?v=1"></script><link rel="stylesheet" href="/assets/winter.css?v=2"><script src="/assets/winter.js?v=stations2"></script><link rel="stylesheet" href="/assets/chat.css?v=balloons2"></head>', 1)), content_type="text/html",headers={"Cache-Control":"no-store","X-RoleDuel-Release":"20261124a"})
+    return web.Response(text=with_sfx(APP_PAGE_HTML.replace("</head>", SURFACE_TAG + '<script src="/assets/reactions.js?v=1"></script><link rel="stylesheet" href="/assets/winter.css?v=2"><script src="/assets/winter.js?v=stations2"></script><link rel="stylesheet" href="/assets/chat.css?v=dialogue3"></head>', 1)), content_type="text/html",headers={"Cache-Control":"no-store","X-RoleDuel-Release":"20261124a"})
 
 # Нативная кнопка «Назад» Telegram на внутренних страницах (магазин, колесо, игры, работа, гайд) --
 # возвращает в главное приложение /app, так что всё выглядит как одно мини-приложение.
@@ -22493,7 +22506,7 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
   <div id="head">
     <div class="ava" id="h-ava"><span id="h-ava-e">💬</span><i class="dot"></i></div>
     <div class="who"><div class="name"><span id="h-name">…</span></div><div class="status"><span class="tierbadge" id="h-tier"></span><span id="h-status"></span></div></div>
-    <div class="chips"><button type="button" class="chip hot" id="h-hot"></button><span class="chip" id="h-bucks">💵 0</span><span class="chip" id="h-en">⚡ 0</span></div>
+    <div class="chips"><button type="button" class="chip hot" id="h-hot"></button><button type="button" class="chip" id="h-bucks">💵 0</button><span class="chip" id="h-en">⚡ 0</span></div>
   </div>
 
   <div id="section-shortcuts" class="pd-shortcuts" hidden></div>
@@ -22765,7 +22778,12 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
     var st = $("h-status");
     updatePresence();
     var photoDown=s.photo_service&&s.photo_service.available===false;$('photo-action').disabled=photoDown;$('photo-action').title=photoDown?s.photo_service.message:'';var serviceNote=$('photo-service-note');if(!serviceNote){serviceNote=el('div','photo-service-note');serviceNote.id='photo-service-note';$('composer').insertAdjacentElement('beforebegin',serviceNote);}serviceNote.hidden=!photoDown;serviceNote.textContent=photoDown?s.photo_service.message:'';
-    withIcon($("h-bucks"), "icon_bucks", "💵", s.stats.bucks);
+    var wallet=withIcon($("h-bucks"), "icon_bucks", "💵", s.stats.bucks);
+    wallet.setAttribute('aria-label',tr('Баланс','Balance','Guthaben')+' · '+s.stats.bucks);
+    wallet.title = wallet.getAttribute('aria-label');
+    wallet.dataset.compact = s.stats.bucks >= 10000
+      ? new Intl.NumberFormat(s.lang || 'ru', {notation:'compact', maximumFractionDigits:1}).format(s.stats.bucks)
+      : '';
     var scenes=$("h-hot"), scenesLabel=tr('Сцены','Scenes','Szenen');
     withIcon(scenes, "icon_hot", "✦", s.hot.available);
     var sceneCaption=scenes.querySelector('.scene-chip-label');
@@ -22852,7 +22870,7 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
 
     var marks=el('div','energy-marks');marks.setAttribute('role','progressbar');marks.setAttribute('aria-label',tr('Готовность банки','Can readiness','Dose bereit'));marks.setAttribute('aria-valuemin','0');marks.setAttribute('aria-valuemax','7');marks.setAttribute('aria-valuenow','0');for(var mark=0;mark<7;mark++)marks.appendChild(el('i'));layer.appendChild(marks);
     var direct=el('button','energy-direct',tr('Открыть без жеста','Open without gesture','Ohne Geste öffnen'));direct.type='button';direct.onclick=function(){ring.disabled=false;openCan();};layer.appendChild(direct);
-    var shakeCaption=el('div','energy-shake-caption');shakeCaption.hidden=true;layer.appendChild(shakeCaption);hint.setAttribute('aria-live','polite');var guide=el('div','energy-guide'),gesture=el('img','energy-gesture'),trail=el('i','energy-guide-trail');gesture.src='/assets/coach_finger.webp';gesture.alt='';guide.appendChild(trail);guide.appendChild(gesture);layer.appendChild(guide);
+    var shakeCaption=el('div','energy-shake-caption',tr('Встряхни банку','Shake the can','Schüttle die Dose'));layer.appendChild(shakeCaption);hint.setAttribute('aria-live','polite');var guide=el('div','energy-guide'),gesture=el('img','energy-gesture'),trail=el('i','energy-guide-trail');gesture.src='/assets/coach_finger.webp';gesture.alt='';guide.appendChild(trail);guide.appendChild(gesture);layer.appendChild(guide);
     var guideLast=Date.now(),guideFrame=0,guideBeat=-1,hintAnimation=null,interacting=false,reduceMotion=window.matchMedia('(prefers-reduced-motion: reduce)').matches;hint.textContent=tr('Встряхни банку','Shake the can','Schüttle die Dose');
     function later(fn,ms){timers.push(setTimeout(fn,ms));}
     function cleanup(){cancelAnimationFrame(guideFrame);if(hintAnimation)hintAnimation.cancel();timers.forEach(clearTimeout);if(tensionFrame)cancelAnimationFrame(tensionFrame);window.removeEventListener('devicemotion',motion);layer.remove();energizerBusy=false;}
@@ -22989,7 +23007,7 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
         reactionBar.appendChild(ur);
       }
       if (m.reaction) reactionBar.appendChild(el("span", "react", m.reaction));
-      if(reactionBar.childNodes.length){w.classList.add('has-reactions');w.appendChild(reactionBar);}
+      if(reactionBar.childNodes.length){w.classList.add('has-reactions');b.after(reactionBar);}
       row.dataset.messageId=m.id;row.dataset.renderKey=renderKey;
       if(m.role==='assistant'){if(chatInitialized&&!seenReplies.has(String(m.id))){row.classList.add('reply-enter');
         row.addEventListener('animationend',function(event){if(event.target===row)row.classList.remove('reply-enter');});
@@ -24005,7 +24023,7 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
     else if (tab === "chat") renderChat(); else if (tab === "hot") renderHot(); else {
       renderProfile();
       if(state.staff&&(state.staff.role||(state.staff.permissions||[]).length)){
-        var staffButton=el('button','pd-button',tr('Команда и разработка','Team and development','Team und Entwicklung'));staffButton.id='staff-panel-open';staffButton.onclick=function(){RDProduct.staff(productContext());};$('view-profile').prepend(staffButton);
+        var staffButton=el('button','pd-button',tr('Команда и разработка','Team and development','Team und Entwicklung'));staffButton.id='staff-panel-open';staffButton.onclick=function(){RDProduct.staff(productContext());};$('view-profile').appendChild(staffButton);
       }
     }
     if (state.notices && state.notices.length) { flushNotices(); haptic("success"); state.notices = []; }

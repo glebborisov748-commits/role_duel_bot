@@ -180,6 +180,7 @@ body[data-section="spin"] {
   gap: 5px;
 }
 .pd-product #head .chip {
+  color: var(--pd-text);
   font-size: 12px;
   padding: 7px 8px;
   border-radius: 11px;
@@ -3564,5 +3565,89 @@ body[data-catalog="shop"] .store-item .buy-btn {
 @media (prefers-reduced-motion: reduce) {
   .coffee-worktop .coffee-steam {
     animation: none !important;
+  }
+}
+
+.pd-place-card > .place-admission {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  margin: 0;
+  padding: 4px 8px;
+  border-radius: 7px;
+  background: #17151de8;
+  color: #fff3e9;
+  font-size: 11px;
+  line-height: 1.25;
+}
+.pd-place-card[aria-current="location"] {
+  border-color: #9dcdb5;
+}
+.pd-place-card[aria-current="location"] .place-admission {
+  background: #cbe7d8;
+  color: #1c3b32;
+}
+.pd-screen .pd-heading {
+  margin-bottom: 12px;
+}
+.pd-product .pd-activity-card[data-job="farm"] {
+  min-height: 135px;
+}
+.pd-product .pd-activity-card:is([data-job="mine"], [data-job="courier"]) .pd-object {
+  inset: 5px 5% auto;
+  width: 90%;
+  height: 110px;
+}
+.pd-product #nav button[aria-current="page"] {
+  background: color-mix(in srgb, var(--pd-accent) 15%, var(--pd-bg));
+  border-color: color-mix(in srgb, var(--pd-accent) 48%, transparent);
+}
+.pd-product #menu .arcade-tile {
+  border-radius: 18px;
+  background: radial-gradient(ellipse at 38% 30%, color-mix(in srgb, var(--tile-tint) 60%, transparent), transparent 80%), #211d2a !important;
+}
+.pd-product #menu .arcade-tile strong {
+  text-wrap: balance;
+}
+@media (max-width: 380px) {
+  .pd-product #root #head {
+    gap: 5px;
+    padding-inline: 7px !important;
+  }
+  .pd-product #root #head .who {
+    min-width: 0;
+  }
+  .pd-product #root #head .chips {
+    gap: 3px;
+  }
+  .pd-product #root #head .chip {
+    padding-inline: 5px !important;
+    font: inherit;
+    font-size: 11px;
+  }
+  .pd-product #h-bucks:not([data-compact=""]) .resource-count {
+    display: none;
+  }
+  .pd-product #h-bucks:not([data-compact=""])::before {
+    content: attr(data-compact);
+    order: 1;
+    white-space: nowrap;
+  }
+  .pd-product #h-bucks::after {
+    order: 2;
+  }
+  body[data-catalog="shop"] #tabs {
+    display: flex !important;
+    flex-wrap: nowrap !important;
+    overflow-x: auto !important;
+    overscroll-behavior-x: contain;
+    gap: 5px !important;
+    padding: 6px 9px !important;
+  }
+  body[data-catalog="shop"] #tabs button.tab {
+    flex: 0 0 auto;
+    width: auto !important;
+    padding-inline: 8px !important;
+    white-space: nowrap !important;
   }
 }

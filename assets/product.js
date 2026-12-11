@@ -21,7 +21,7 @@
       profile: "M16 7a4 4 0 11-8 0 4 4 0 018 0zM4 21c0-9 16-9 16 0",
       back: "M15 5l-7 7 7 7",
       settings: "M4 7h16M8 3v8M4 17h16m-5-4v8",
-      store: "M4 8h16l-2 13H6zM9 8V5a3 3 0 016 0v3",
+      shop: "M4 8h16l-2 13H6zM9 8V5a3 3 0 016 0v3",
       channel: "M3 11l18-7-4 16-6-5-3 3v-4zm5 3l8-6",
       forward: "M9 5l7 7-7 7",
       refresh: "M19 11a7 7 0 1 0-2 6m2-11v5h-5",
@@ -62,21 +62,19 @@
     d.showModal();
     return d;
   }
-  function heading(host, eyebrow, title, caption) {
+  function heading(host, title) {
     var h = node("header", "pd-heading");
-    h.appendChild(node("span", "pd-eyebrow", eyebrow));
     h.appendChild(node("h1", "", title));
-    if (caption) h.appendChild(node("p", "pd-caption", caption));
     host.appendChild(h);
   }
   var jobInfo = {
-    farm: ["Тихий сад", "Урожай между встречами", "garden"],
-    courier: ["Кофейня", "Три напитка по рецепту", "coffee"],
-    mine: ["Конвейер", "Собери изделие по схеме", "assembly"],
-    dig: ["Почта", "Посылки по адресам", "mail"],
-    clicker: ["Взлом", "Коды, кабели и замки", "terminal"],
-    workshop: ["Трубы", "Проведи поток", "pipes"],
-    catch: ["Заказ", "Лови нужные предметы", "basket"],
+    farm: ["Тихий сад", "Урожай между встречами", "garden_courtyard"],
+    courier: ["Кофейня", "Три напитка по рецепту", "shift_brewer"],
+    mine: ["Конвейер", "Сканируй груз и выбери линию", "shift_conveyor"],
+    dig: ["Почта", "Посылки по адресам", "station_mail"],
+    clicker: ["Взлом", "Коды, кабели и замки", "station_terminal"],
+    workshop: ["Трубы", "Проведи поток", "station_pipes"],
+    catch: ["Заказ", "Лови нужные предметы", "activity_basket"],
   };
   function serviceBlocked(state, key) {
     var service = state.service || {},
@@ -97,15 +95,7 @@
       );
     b.dataset.job = key;
     var art = node("img", "pd-object");
-    art.src =
-      "/assets/" +
-      (key === "farm"
-        ? "garden_courtyard.webp"
-        : (["courier", "mine", "dig", "clicker", "workshop"].includes(key)
-            ? "station_"
-            : "activity_") +
-          info[2] +
-          ".webp");
+    art.src = "/assets/" + info[2] + ".webp";
     art.alt = "";
     b.appendChild(art);
     var text = node("span", "pd-card-copy");
@@ -118,12 +108,7 @@
   function activities(host, ctx) {
     host.innerHTML = "";
     host.classList.add("pd-screen");
-    heading(
-      host,
-      "ТВОЙ РИТМ",
-      "Чем займёмся?",
-      "Короткая смена, маленький сад или партия вдвоём.",
-    );
+    heading(host, "Досуг");
     var wheel = button(
       "",
       function () {
@@ -165,6 +150,7 @@
           : "",
       );
       b.dataset.pool = pair[0];
+      b.setAttribute("aria-pressed", String(b.classList.contains("on")));
       tabs.appendChild(b);
     });
     host.appendChild(tabs);
@@ -260,21 +246,18 @@
       );
     }
   }
-  function duration(seconds) {
+  function duration(seconds, lang) {
     return (
-      (Math.floor(seconds / 60) ? Math.floor(seconds / 60) + " мин " : "") +
-      (seconds % 60 ? (seconds % 60) + " с" : "")
+      (Math.floor(seconds / 60) ? Math.floor(seconds / 60) + (lang === "ru" ? " мин " : " min ") : "") +
+      (seconds % 60 ? (seconds % 60) + (lang === "ru" ? " с" : " s") : "")
     );
   }
   function places(host, ctx) {
     host.innerHTML = "";
     host.classList.add("pd-screen");
-    heading(
-      host,
-      "ВСТРЕЧИ И МЕСТА",
-      "Куда пойдём?",
-      "Выбери место и посмотри время в пути.",
-    );
+    var lang = ctx.state.lang;
+    function label(ru, en, de) { return lang === "en" ? en : lang === "de" ? de : ru; }
+    heading(host, label("Куда пойдём?", "Where to?", "Wohin geht’s?"));
     if (ctx.storySetting) {
       host.appendChild(
         button(
@@ -291,9 +274,12 @@
     var grid = node("div", "pd-place-grid");
     host.appendChild(grid);
     (ctx.state.destinations || []).forEach(function (place, index) {
+      var current = ctx.state.conversation && ctx.state.conversation.location === place.key &&
+        !(ctx.state.journey && ctx.state.journey.active);
       var b = button(
         "",
         function () {
+          if (current) { ctx.navigate("chat"); return; }
           var d = modal(place.label),
             img = node("img", "pd-place-preview");
           img.src = place.background;
@@ -303,7 +289,7 @@
             node(
               "p",
               "pd-caption",
-              "Дорога в игре · " + duration(place.seconds),
+              label("Дорога в игре · ", "Travel time · ", "Fahrzeit · ") + duration(place.seconds, lang),
             ),
           );
           var needsTicket = place.ticket_price > 0 && !place.has_ticket;
@@ -312,15 +298,15 @@
               "p",
               "pd-caption",
               needsTicket
-                ? "Билет · " + place.ticket_price + " баксов"
+                ? label("Билет · ", "Ticket · ", "Ticket · ") + place.ticket_price + label(" баксов", " bucks", " Bucks")
                 : place.has_ticket
-                  ? "Билет в запасе"
-                  : "Свободный вход",
+                  ? label("Билет в запасе", "Ticket ready", "Ticket vorhanden")
+                  : label("Свободный вход", "Free entry", "Freier Eintritt"),
             ),
           );
           d.appendChild(
             button(
-              needsTicket ? "К билетам в магазине" : "Поехать сейчас",
+              needsTicket ? label("К билетам в магазине", "View tickets", "Zu den Tickets") : label("Поехать сейчас", "Go now", "Jetzt losfahren"),
               function () {
                 d.close();
                 if (needsTicket) ctx.navigate("shop", "/shop?category=event");
@@ -336,22 +322,18 @@
       img.alt = "";
       img.loading = "lazy";
       b.appendChild(img);
-      var label = node("span");
-      label.appendChild(node("strong", "", place.label));
-      label.appendChild(
-        node(
-          "small",
-          "",
-          duration(place.seconds) +
-            " в пути" +
-            (place.has_ticket
-              ? " · билет есть"
-              : place.ticket_price
-                ? " · " + place.ticket_price + " баксов"
-                : ""),
-        ),
-      );
-      b.appendChild(label);
+      var caption = node("span");
+      caption.appendChild(node("strong", "", place.label));
+      caption.appendChild(node("small", "", current
+        ? label("Вернуться в чат", "Return to chat", "Zurück zum Chat")
+        : duration(place.seconds, lang)));
+      var status = current ? label("Вы здесь", "You’re here", "Ihr seid hier")
+        : place.has_ticket ? label("Билет есть", "Ticket ready", "Ticket vorhanden")
+        : place.ticket_price ? place.ticket_price + label(" баксов", " bucks", " Bucks")
+        : label("Свободный вход", "Free entry", "Freier Eintritt");
+      var badge = node("small", "place-admission", status);
+      if (current) b.setAttribute("aria-current", "location");
+      b.append(badge, caption);
       grid.appendChild(b);
     });
   }
