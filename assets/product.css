@@ -3226,8 +3226,8 @@ body[data-catalog="shop"] .store-item .buy-btn {
 }
 .coffee-worktop-label {
   position: absolute;
-  bottom: 7px;
-  right: 9px;
+  top: 8px;
+  left: 9px;
   color: #edcfbc;
   font-size: 10px;
   font-weight: 650;
@@ -3298,34 +3298,15 @@ body[data-catalog="shop"] .store-item .buy-btn {
 }
 .sorting-belt {
   position: relative;
-  min-height: 140px;
+  aspect-ratio: 2.85;
+  margin: 15px 9px 5px;
   isolation: isolate;
-}
-.sorting-treads {
-  position: absolute;
-  left: 4%;
-  right: 4%;
-  bottom: 16%;
-  height: 38px;
-  border: 3px solid #92b6b380;
-  border-radius: 8px;
-  transform: skewX(-11deg);
-  background: repeating-linear-gradient(
-    90deg,
-    #57646b 0 13px,
-    #333745 13px 17px
-  );
-  box-shadow:
-    0 9px #20242e,
-    0 11px 8px #111622;
 }
 .sorting-scanner {
   position: absolute;
-  left: 50%;
-  translate: -50% 0;
-  bottom: 16%;
-  width: 108px;
-  height: 108px;
+  inset: 0;
+  width: 100%;
+  height: 100%;
   object-fit: contain;
   filter: drop-shadow(0 5px 5px #181424a0);
 }
@@ -3333,18 +3314,16 @@ body[data-catalog="shop"] .store-item .buy-btn {
   position: absolute;
   z-index: 2;
   left: 50%;
-  bottom: 20%;
+  bottom: 40%;
   translate: -50% 0;
-  width: 58px;
-  height: 64px;
+  width: 16%;
+  height: 52%;
   object-fit: contain;
+  object-position: center bottom;
   filter: drop-shadow(0 3px 4px #151120d0);
 }
 .sorting-line[data-phase="scan"] .sorting-product {
   animation: load-conveyor 0.66s cubic-bezier(0.27, 0.75, 0.32, 1) both;
-}
-.sorting-line[data-phase="scan"] .sorting-treads {
-  animation: tread-motion 0.65s linear both;
 }
 .sorting-line:is(
     [data-motion="retail"],
@@ -3353,14 +3332,6 @@ body[data-catalog="shop"] .store-item .buy-btn {
   )
   .sorting-product {
   animation: ship-product 0.36s ease both;
-}
-.sorting-line:is(
-    [data-motion="retail"],
-    [data-motion="wholesale"],
-    [data-motion="service"]
-  )
-  .sorting-treads {
-  animation: tread-motion 0.36s linear;
 }
 .sorting-scan-light {
   display: none;
@@ -3455,32 +3426,28 @@ body[data-catalog="shop"] .store-item .buy-btn {
 }
 @keyframes load-conveyor {
   from {
-    translate: -180% 0;
-    opacity: 0.35;
+    left: 10%;
+    opacity: 0.48;
   }
   to {
-    translate: -50% 0;
+    left: 50%;
     opacity: 1;
   }
 }
 .sorting-line[data-motion="retail"] {
-  --exit-slope: -23px;
+  --exit-slope: -6px;
 }
 .sorting-line[data-motion="wholesale"] {
   --exit-slope: 0px;
 }
 .sorting-line[data-motion="service"] {
-  --exit-slope: 20px;
+  --exit-slope: 5px;
 }
 @keyframes ship-product {
   100% {
-    translate: 205% var(--exit-slope, 0px);
-    opacity: 0.1;
-  }
-}
-@keyframes tread-motion {
-  to {
-    background-position: 34px 0;
+    left: 94%;
+    translate: -50% var(--exit-slope, 0);
+    opacity: 0.18;
   }
 }
 @keyframes scan-product {
@@ -3499,7 +3466,6 @@ body[data-catalog="shop"] .store-item .buy-btn {
   .coffee-worktop .coffee-drink-photo,
   .coffee-worktop .coffee-pour-stream,
   .sorting-line .sorting-product,
-  .sorting-line .sorting-treads,
   .sorting-line .sorting-scan-light {
     animation: none !important;
   }

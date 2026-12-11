@@ -20335,7 +20335,7 @@ def serialize_onboarding(user):
     for key in STYLES:
         tier = None if is_style_unlocked(key, user) else (style_required_tier(key))
         styles.append({"key": key, "label": style_display_label(key, user), "desc": (STYLES[key].get("summary") or (STYLES[key]["description"],STYLES[key]["label_en"],STYLES[key]["label_de"]))[{"ru":0,"en":1,"de":2}.get(lang,1)], "locked": tier})
-    return {"starter":starter_scenarios.choices(lang),"acquaintances":[{"key":k,"label":v[{"ru":0,"en":1,"de":2}.get(lang,0)]} for k,v in chat_context.ACQUAINTANCES.items()],"can_photo_reference":bool(get_subscription_level(user)),"photos":photo_wallet.balance(user),"avatar_attempts":photo_wallet.balance(user)+user.get("portrait_credits",0),"templates":[],"avatar_presets":[],"creation_presets":{g:character_options.creation_presets(lang,g) for g in ("male","female")},"appearance_fields_by_gender":{g:[f for f in character_options.choices(lang,g) if f["key"]!="accessory"] for g in ("male","female")},"races":profile_options.choices(profile_options.RACES,lang),"portrait_enabled":False,"appearance_fields":[f for f in character_options.choices(lang,user.get("gender")) if f["key"]!="accessory"],"appearance_defaults":{k:v for k,v in character_options.DEFAULT.items() if k in character_options.VISUAL_KEYS},"worlds": [{"key": "realism", "label": get_text(user, "realism"), "desc": at(user, "ob_realism")},
+    return {"starter":starter_scenarios.choices(lang),"name_options":character_name_options(user),"acquaintances":[{"key":k,"label":v[{"ru":0,"en":1,"de":2}.get(lang,0)]} for k,v in chat_context.ACQUAINTANCES.items()],"can_photo_reference":bool(get_subscription_level(user)),"photos":photo_wallet.balance(user),"avatar_attempts":photo_wallet.balance(user)+user.get("portrait_credits",0),"templates":[],"avatar_presets":[],"creation_presets":{g:character_options.creation_presets(lang,g) for g in ("male","female")},"appearance_fields_by_gender":{g:[f for f in character_options.choices(lang,g) if f["key"]!="accessory"] for g in ("male","female")},"races":profile_options.choices(profile_options.RACES,lang),"portrait_enabled":False,"appearance_fields":[f for f in character_options.choices(lang,user.get("gender")) if f["key"]!="accessory"],"appearance_defaults":{k:v for k,v in character_options.DEFAULT.items() if k in character_options.VISUAL_KEYS},"worlds": [{"key": "realism", "label": get_text(user, "realism"), "desc": at(user, "ob_realism")},
                        {"key": "anime", "label": get_text(user, "anime"), "desc": at(user, "ob_anime")}],
             "genders": [{"key": "female", "label": at(user, "ob_female")}, {"key": "male", "label": at(user, "ob_male")}],
             "default_gender": "female" if user.get("user_gender") != "female" else "male",
@@ -20919,6 +20919,26 @@ AVATAR_MAX_BYTES = 450 * 1024
 AVATAR_DIR = os.path.join(DATA_DIR, "avatars")
 
 
+CHARACTER_NAMES = {
+    "ru": {
+        "female": ("Мира", "Алиса", "Лея", "Соня", "Лина", "Лада", "Ника", "Ирис"),
+        "male": ("Марк", "Лев", "Алекс", "Тим", "Макс", "Ян", "Ник", "Рен"),
+    },
+    "en": {
+        "female": ("Mira", "Alice", "Leah", "Sophie", "Lina", "Iris", "Nora", "Jade"),
+        "male": ("Mark", "Leo", "Alex", "Tim", "Max", "Ian", "Nick", "Ren"),
+    },
+    "de": {
+        "female": ("Mira", "Alina", "Lea", "Sofia", "Lina", "Ida", "Nora", "Leni"),
+        "male": ("Mark", "Leo", "Alex", "Tim", "Max", "Jan", "Nico", "Emil"),
+    },
+}
+
+
+def character_name_options(user):
+    return CHARACTER_NAMES.get(user.get("lang"), CHARACTER_NAMES["en"])
+
+
 def clean_char_name(raw):
     name = re.sub(r"[\s]+", " ", (raw or "")).strip()
     name = re.sub(r"[^\w \-'ёЁ]", "", name)[:CHAR_NAME_MAX].strip()
@@ -20995,7 +21015,7 @@ async def api_app_rename_handler(request):
     if err:
         return err
     if body.get('random') is True:
-        names = ('Мира','Алиса','Лея','Соня','Лина') if user.get('gender') == 'female' else ('Марк','Лев','Алекс','Тим','Макс')
+        names = character_name_options(user)["female" if user.get("gender") == "female" else "male"]
         user['char_name'] = secrets.choice([name for name in names if name != user.get('char_name')])
     else:
         user["char_name"] = clean_char_name(body.get("name"))
@@ -21393,7 +21413,7 @@ async def sfx_js_handler(request):
     return web.Response(text=SFX_JS, content_type="application/javascript", headers={"Cache-Control": "public, max-age=3600"})
 
 
-SURFACE_TAG = '<link rel="stylesheet" href="/assets/surfaces.css?v=layout5"><link rel="stylesheet" href="/assets/product.css?v=stations2"><script src="/assets/product.js?v=dec11"></script><script src="/assets/craft_jobs.js?v=stations2"></script><script defer src="/assets/cloud_bubbles.js?v=1"></script>'
+SURFACE_TAG = '<link rel="stylesheet" href="/assets/surfaces.css?v=balloons1"><link rel="stylesheet" href="/assets/product.css?v=balloons1"><script src="/assets/product.js?v=dec11"></script><script src="/assets/craft_jobs.js?v=balloons1"></script>'
 
 def with_sfx(html):
     if SFX_TAG not in html:
@@ -21813,7 +21833,7 @@ def serialize_referral(user):
 
 
 async def app_page_handler(request):
-    return web.Response(text=with_sfx(APP_PAGE_HTML.replace("</head>", SURFACE_TAG + '<script src="/assets/reactions.js?v=1"></script><link rel="stylesheet" href="/assets/winter.css?v=2"><script src="/assets/winter.js?v=stations2"></script></head>', 1)), content_type="text/html",headers={"Cache-Control":"no-store","X-RoleDuel-Release":"20261124a"})
+    return web.Response(text=with_sfx(APP_PAGE_HTML.replace("</head>", SURFACE_TAG + '<script src="/assets/reactions.js?v=1"></script><link rel="stylesheet" href="/assets/winter.css?v=2"><script src="/assets/winter.js?v=stations2"></script><link rel="stylesheet" href="/assets/chat.css?v=balloons1"></head>', 1)), content_type="text/html",headers={"Cache-Control":"no-store","X-RoleDuel-Release":"20261124a"})
 
 # Нативная кнопка «Назад» Telegram на внутренних страницах (магазин, колесо, игры, работа, гайд) --
 # возвращает в главное приложение /app, так что всё выглядит как одно мини-приложение.
@@ -22671,12 +22691,31 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
     api('/api/app/journey',{offer_id:id,action:action,destination:destination}).then(function(res){journeyBusy=false;if(res.state)state=receiveChatState(res.state);if(!res.ok)toast(res.error||'Error');render();schedulePoll();}).catch(function(){journeyBusy=false;toast(tr('Не удалось сохранить выбор','Could not save your choice','Auswahl nicht gespeichert'));});
   }
   function renderScene(){
-    var backdrop=$('location-backdrop');if(!backdrop){backdrop=el('div','location-backdrop');backdrop.id='location-backdrop';backdrop.setAttribute('aria-hidden','true');$('view-chat').prepend(backdrop);}
-    var active=state&&state.journey&&state.journey.active,url=active?'/assets/location_street.webp':state&&state.conversation&&state.conversation.mode==='meeting'?state.conversation.background:null;
-    $('view-chat').classList.toggle('has-location',!!url);$('view-chat').classList.toggle('comic',!!url&&!active);
-    if(url===sceneUrl)return;sceneUrl=url;backdrop.classList.remove('visible');
+    var chat=$('view-chat'),backdrop=$('location-backdrop');
+    if(!backdrop){
+      backdrop=el('div','location-backdrop');backdrop.id='location-backdrop';
+      backdrop.setAttribute('aria-hidden','true');
+      var glints=el('div','scene-glints');
+      for(var i=0;i<5;i++)glints.appendChild(el('i'));
+      backdrop.appendChild(glints);chat.prepend(backdrop);
+    }
+    var active=state&&state.journey&&state.journey.active,conversation=state&&state.conversation;
+    var meeting=!!(conversation&&conversation.mode==='meeting');
+    var url=active?'/assets/location_street.webp':meeting?conversation.background:null;
+    chat.classList.toggle('has-location',!!url);
+    chat.classList.toggle('comic',meeting&&!active);
+    backdrop.classList.toggle('outdoors',!!active||meeting&&
+      ['street','park','forest','rooftop','beach','paris'].includes(conversation.location));
+    if(url===sceneUrl)return;
+    sceneUrl=url;backdrop.classList.remove('visible');
     if(!url||!/^\/assets\/location_[a-z]+\.webp$/.test(url))return;
-    var picture=new Image();picture.onload=function(){setTimeout(function(){if(sceneUrl!==url)return;backdrop.style.backgroundImage='url("'+url+'")';backdrop.classList.add('visible');},180);};picture.src=url;
+    var picture=new Image();
+    picture.onload=function(){
+      if(sceneUrl!==url)return;
+      backdrop.style.backgroundImage='url("'+url+'")';
+      backdrop.classList.add('visible');
+    };
+    picture.src=url;
   }
   function journeyTick(){
     if(!state||!state.journey||!state.journey.active)return;
@@ -22943,7 +22982,9 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
       if (m.reaction) reactionBar.appendChild(el("span", "react", m.reaction));
       if(reactionBar.childNodes.length){w.classList.add('has-reactions');w.appendChild(reactionBar);}
       row.dataset.messageId=m.id;row.dataset.renderKey=renderKey;
-      if(m.role==='assistant'){if(chatInitialized&&!seenReplies.has(String(m.id))){row.classList.add('reply-enter');setTimeout(function(){row.classList.remove('reply-enter');},350);}seenReplies.add(String(m.id));}
+      if(m.role==='assistant'){if(chatInitialized&&!seenReplies.has(String(m.id))){row.classList.add('reply-enter');
+        row.addEventListener('animationend',function(event){if(event.target===row)row.classList.remove('reply-enter');});
+        setTimeout(function(){row.classList.remove('reply-enter');},580);}seenReplies.add(String(m.id));}
       row.appendChild(w); box.appendChild(row);
       prev = m.role;
     });
@@ -23004,9 +23045,13 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
       var layer=el('div','chat-flight-layer');
       layer.setAttribute('aria-hidden','true');
       layer.style.clipPath='inset('+Math.max(0,history.top)+'px 0 '+Math.max(0,innerHeight-source.bottom)+'px 0)';
-      var card=el('div','chat-flight-card',text);
+      var card=el('div','chat-flight-card');
+      richText(card,text);
       card.dataset.tier=tier||'free';
+      card.classList.toggle('comic-flight',$('view-chat').classList.contains('comic'));
       card.style.cssText='left:'+to.left+'px;top:'+to.top+'px;width:'+to.width+'px;height:'+to.height+'px;';
+      var targetStyle=getComputedStyle(bubble);
+      ['fontFamily','fontSize','lineHeight','padding','letterSpacing'].forEach(function(prop){card.style[prop]=targetStyle[prop];});
       layer.appendChild(card);
       if(tier==='super_pro'||tier==='elite'){
         var ribbon=el('i','chat-flight-trail '+tier);
@@ -23016,13 +23061,14 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
       flight.layer=layer;
       var dx=source.left+source.width/2-(to.left+to.width/2);
       var dy=source.top+source.height/2-(to.top+to.height/2);
-      var duration=tier==='elite'?570:tier==='super_pro'?530:415;
+      var duration=tier==='elite'?515:tier==='super_pro'?475:395;
       var motion=card.animate([
-        {transform:'translate('+dx+'px,'+dy+'px) scale('+Math.min(1.35,source.width/to.width)+','+Math.min(1.18,source.height/to.height)+')',borderRadius:'22px',opacity:.98,offset:0},
-        {transform:'translate('+dx*.52+'px,'+dy*.57+'px) scale(.43,.64)',borderRadius:'48% 49% 46% 41%',opacity:.96,offset:.36},
-        {transform:'translate('+dx*.14+'px,'+Math.max(-7,dy*.13)+'px) scale(1.025,.96)',offset:.78},
-        {transform:'none',opacity:1,borderRadius:getComputedStyle(bubble).borderRadius}
-      ],{duration:duration,easing:'cubic-bezier(.17,.61,.32,1)',fill:'both'});
+        {transform:'translate('+dx+'px,'+dy+'px) scale('+Math.min(1,source.width/to.width)+','+Math.min(1,source.height/to.height)+')',borderRadius:'16px',opacity:.98},
+        {transform:'translate('+dx*.82+'px,'+dy*.72+'px) rotate(-8deg) scale(.50,.64)',borderRadius:'40%',offset:.24},
+        {transform:'translate('+dx*.21+'px,'+dy*.20+'px) rotate(3deg) scale(.85,1.08)',offset:.63},
+        {transform:'translate(0,-2px) scale(1.025,.965)',borderRadius:targetStyle.borderRadius,offset:.85},
+        {transform:'none',borderRadius:targetStyle.borderRadius}
+      ],{duration:duration,easing:'cubic-bezier(.24,.57,.27,1)',fill:'both'});
       if(ribbon){
         ribbon.style.left=(to.left+to.width/2)+'px';
         ribbon.style.top=(to.top+to.height/2)+'px';
@@ -23036,6 +23082,7 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
       motion.onfinish=function(){if(outgoingFlight===flight)finishOutgoing();};
     });
   }
+  if(window.visualViewport)window.visualViewport.addEventListener('resize',finishOutgoing);
   $('send').addEventListener('pointerdown',function(e){if(document.activeElement===$('input'))e.preventDefault();});
   var readPhaseTimer=null;
   var CHAT_ENTER_MS=1800,CHAT_READ_MS=3200,CHAT_TYPE_MS=4300,CHAT_REPLY_MS=4800,CHAT_IDLE_MS=45000;
@@ -23855,9 +23902,35 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
     }
     if (obStep === 2) {
       photoReferenceButton(v,!!o.can_photo_reference);
-      v.appendChild(el("div", "ob-q", ui.ob_name));
-      var ni = el("input", "ob-in"); ni.maxLength = o.name_max || 24; ni.placeholder = ui.ob_name_hint; ni.value = ob.name || "";
-      ni.oninput = function () { ob.name = ni.value; }; v.appendChild(ni);
+      var nameLabel=el('label','ob-q',ui.ob_name);nameLabel.htmlFor='ob-character-name';
+      v.appendChild(nameLabel);
+      var field=el('div','onb-name-field'),ni=el('input','ob-in');
+      ni.id='ob-character-name';ni.maxLength=o.name_max||24;ni.placeholder=tr('Имя или брось кубик','Name or roll the die','Name oder würfeln');ni.value=ob.name||'';
+      ni.oninput=function(){ob.name=ni.value;};
+      var dice=el('button','onb-name-dice'),face=el('span','onb-dice-face'),nameStatus=el('span','onb-name-status');
+      dice.id='ob-random-name';dice.type='button';
+      var randomLabel=tr('Случайное имя','Random name','Zufälliger Name');
+      dice.setAttribute('aria-label',randomLabel);dice.title=randomLabel;
+      face.setAttribute('aria-hidden','true');
+      for(var pip=0;pip<5;pip++)face.appendChild(el('i'));
+      dice.appendChild(face);nameStatus.setAttribute('role','status');
+      dice.onclick=function(){
+        var available=((o.name_options||{})[ob.gender]||[]).filter(function(name){
+          return name.toLowerCase()!==ni.value.trim().toLowerCase();
+        });
+        if(!available.length)return;
+        ob.name=available[Math.floor(Math.random()*available.length)];
+        ni.value=ob.name;nameStatus.textContent=ob.name;haptic('select');
+        if(face.animate&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
+          if(face._roll)face._roll.cancel();
+          face._roll=face.animate([
+            {transform:'rotate(-17deg) scale(.84)'},
+            {transform:'translateY(-3px) rotate(23deg) scale(1.09)',offset:.55},
+            {transform:'none'}
+          ],{duration:285,easing:'ease-out'});
+        }
+      };
+      field.append(ni,dice,nameStatus);v.appendChild(field);
       v.appendChild(el('div','ob-q',tr('Аватарка','Avatar','Profilbild')));
       var gen=el('button','btn ghost'+(ob.generate_avatar?' selected':''),ob.generate_avatar?tr('✓ Создам аватарку после создания героя · 1 фото','✓ Generate avatar after creation · 1 photo','✓ Avatar nach der Erstellung · 1 Foto'):tr('Создать аватарку · 1 фото · осталось ','Create avatar · 1 photo · remaining ','Avatar erstellen · 1 Foto · übrig ')+(o.avatar_attempts||o.photos||0));gen.id='onb-generate-avatar';gen.disabled=!((o.avatar_attempts||o.photos)>0);gen.onclick=function(){ob.generate_avatar=!ob.generate_avatar;ob.avatar=null;renderOnb();};v.appendChild(gen);
       var upload=el('button','btn ghost',ob.avatar?tr('Фото выбрано · изменить','Photo selected · change','Foto gewählt · ändern'):tr('Загрузить свою аватарку','Upload avatar','Profilbild hochladen'));upload.onclick=function(){pickImage(function(data){ob.avatar=data;ob.generate_avatar=false;renderOnb();});};v.appendChild(upload);if(ob.avatar){var ownPreview=el('img','onb-own-avatar');ownPreview.src=ob.avatar;ownPreview.alt=tr('Выбранная аватарка','Selected avatar','Gewählter Avatar');v.appendChild(ownPreview);}

@@ -131,19 +131,21 @@ with sync_playwright() as playwright:
     page.wait_for_selector('#view-chat.comic')
     for side in ('ai', 'me'):
         bubble = page.locator('#msgs .row.' + side + ' .bub').first
-        page.wait_for_function('(e)=>getComputedStyle(e,"::before").maskImage.includes("data:image/svg+xml")', arg=bubble.element_handle())
-        assert float(bubble.evaluate('(e)=>getComputedStyle(e,"::before").opacity')) < 1
+        tail = bubble.evaluate('''(e)=>{
+            const style = getComputedStyle(e, '::after');
+            return {position: style.position, width: style.width, left: style.left, right: style.right};
+        }''')
+        assert tail['position'] == 'absolute' and tail['width'] == '10px'
+        assert tail['left' if side == 'ai' else 'right'] == ('10px' if side == 'ai' else '9px')
     page.set_viewport_size({'width': 390, 'height': 844})
     page.wait_for_timeout(650)
     page.screenshot(path='/tmp/neon-clouds-live.png')
-    # Text and resize change the silhouette without stretching the scallops.
+    # Long dialogue wraps inside the bubble while the comic tail keeps its size.
     first = page.locator('#msgs .row.ai .bub').first
-    previous_shape = first.evaluate('(e)=>e.style.getPropertyValue("--cloud-shape")')
     first.evaluate('(e)=>e.textContent="Тихая прогулка по парку. ".repeat(12)')
     page.add_style_tag(content='#msgs .bub{font-size:26px!important;line-height:1.55!important}')
-    page.wait_for_timeout(200)
-    assert previous_shape != first.evaluate('(e)=>e.style.getPropertyValue("--cloud-shape")')
-    assert first.evaluate('(e)=>{let r=document.createRange();r.selectNodeContents(e);let t=r.getBoundingClientRect(),b=e.getBoundingClientRect();return t.left>=b.left+20&&t.right<=b.right-20&&t.top>=b.top+16&&t.bottom<=b.bottom-16}')
+    assert first.evaluate('(e)=>getComputedStyle(e,"::after").width') == '10px'
+    assert first.evaluate('(e)=>{let r=document.createRange();r.selectNodeContents(e);let t=r.getBoundingClientRect(),b=e.getBoundingClientRect();return t.left>=b.left+10&&t.right<=b.right-10&&t.top>=b.top+8&&t.bottom<=b.bottom-8}')
     assert page.evaluate('document.documentElement.scrollWidth<=innerWidth')
     # Telegram's reserved chrome must not cover the close control on a short screen.
     page.set_viewport_size({'width': 320, 'height': 568})

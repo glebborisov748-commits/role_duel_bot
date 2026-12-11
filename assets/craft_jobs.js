@@ -159,7 +159,7 @@
   };
   var coffeeSteps = {
     beans: "Засыпь зёрна в кофемолку",
-    brew: "Запусти пролив. Чашка уже под носиком.",
+    brew: "Пролей эспрессо в чашку",
     steam: "Вспень молоко паром в питчере",
     milk: "Добавь молоко",
     syrup: "Добавь карамельный сироп",
@@ -235,12 +235,8 @@
       machine.appendChild(node("div", "coffee-steam"));
     }
     station.appendChild(machine);
-    var counter = node(
-      "div",
-      "coffee-worktop-label",
-      action === "serve" ? "Стойка выдачи" : "Кофемашина",
-    );
-    station.appendChild(counter);
+    if (action === "serve")
+      station.appendChild(node("div", "coffee-worktop-label", "Стойка выдачи"));
     root.appendChild(station);
     root.appendChild(node("p", "station-instruction", coffeeSteps[action]));
 
@@ -296,8 +292,7 @@
     var section = node("div", "sorting-line");
     section.dataset.phase = step ? "dispatch" : "scan";
     var belt = node("div", "sorting-belt");
-    belt.appendChild(node("div", "sorting-treads"));
-    var inspection = photo("scanner", "sorting-scanner");
+    var inspection = photo("conveyor", "sorting-scanner");
     var product = photo(item, "sorting-product");
     belt.append(inspection, node("div", "sorting-scan-light"), product);
     section.appendChild(belt);

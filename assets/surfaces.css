@@ -119,13 +119,6 @@ body .tab-btn.active,body .tab-btn.on,body .category-btn.active,#nav button.on{c
 .seed-art{grid-row:1/3;align-self:center;width:44px;height:48px;display:grid;place-items:center}.seed-art img{width:100%;height:100%;object-fit:contain}.neon-seeds{background-position:left center}
 .farm-crop-name{font-size:14px;line-height:1.3;align-self:end}.farm-crop-stats{font-size:12px;line-height:1.4;color:#c0adc9;white-space:normal}
 
-/* Scallops keep their size as live text grows, including at large font sizes. */
-#view-chat.comic #msgs .row .bub,#view-chat.comic #msgs .row:not(.ai) .bub{position:relative;isolation:isolate;box-sizing:border-box;background:transparent!important;border:0!important;border-radius:0!important;box-shadow:none!important;color:#271c30!important;padding:22px 26px!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;overflow:visible!important;filter:drop-shadow(0 3px 5px #0f081e33)}
-#view-chat.comic #msgs .row .bub::before{content:'';position:absolute;inset:-5px;z-index:-1;pointer-events:none;background:linear-gradient(155deg,#fff 10%,#eee5f7 85%);opacity:.84;-webkit-mask-image:var(--cloud-shape,url('/assets/meeting_cloud.webp'));mask-image:var(--cloud-shape,url('/assets/meeting_cloud.webp'));-webkit-mask-size:100% 100%;mask-size:100% 100%;-webkit-mask-repeat:no-repeat;mask-repeat:no-repeat;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
-#view-chat.comic #msgs .row.me .bub::before{opacity:.8;background:linear-gradient(155deg,#fff8fc,#eae0f4)}
-#view-chat.comic .bub::after{display:none!important}#view-chat.comic .bub em{color:#55435d!important}
-#view-chat.comic #msgs .row{margin-top:16px;margin-bottom:16px}
-
 /* The panel dimensions include the frame, padding and contacts. */
 #hacker-wires{box-sizing:border-box!important;width:100%!important;min-width:0!important;height:auto!important;aspect-ratio:1/1.06;min-height:300px!important;max-height:440px;padding:20px!important;background:url('/assets/neon_workbench.webp') center/100% 100%!important;border:0!important;border-radius:18px;box-shadow:0 8px 14px #0006;touch-action:none}
 #hacker-wires .hacker-wire-col{position:absolute!important;top:25px!important;bottom:25px!important;width:44px!important;justify-content:space-around!important;z-index:2}
