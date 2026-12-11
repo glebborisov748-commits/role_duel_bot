@@ -58,19 +58,19 @@
         tr("PRO на 2 дня", "PRO for 2 days", "PRO für 2 Tage"),
       ],
       museum: [
-        "ticket_museum",
+        "outing_pass_museum",
         tr("Билет в музей", "Museum ticket", "Museumsticket"),
       ],
       cinema: [
-        "ticket_cinema",
+        "outing_pass_cinema",
         tr("Билет в кино", "Cinema ticket", "Kinoticket"),
       ],
       concert: [
-        "ticket_concert",
+        "outing_pass_concert",
         tr("Билет на концерт", "Concert ticket", "Konzertticket"),
       ],
       circus: [
-        "ticket_circus",
+        "outing_pass_circus",
         tr("Билет в цирк", "Circus ticket", "Zirkusticket"),
       ],
       badge: [

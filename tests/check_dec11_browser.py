@@ -3,7 +3,7 @@ from pathlib import Path
 from playwright.sync_api import sync_playwright
 
 BASE = "http://127.0.0.1:8901"
-OUT = Path("/workspace/previews/interface-dec11")
+OUT = Path("/workspace/previews/workshop-refresh")
 OUT.mkdir(parents=True, exist_ok=True)
 
 with sync_playwright() as pw:
@@ -61,14 +61,25 @@ with sync_playwright() as pw:
 
     configure()
     page.goto(BASE + "/shop?category=event")
-    page.locator('.ticket-card img[src="/assets/ticket_paris.webp"]').wait_for()
+    page.locator('.ticket-card img[src="/assets/outing_pass_paris.webp"]').wait_for()
     assert page.locator('.store-item .card-name').filter(has_text='Париж').count() == 1
     assert page.locator('.store-item .card-name').filter(has_text='Рок-концерт').count() == 1
     page.screenshot(path=str(OUT / "shop.png"), animations="disabled")
 
     configure(work_release=True)
-    page.goto(BASE + "/work?game=clicker")
-    page.locator('[data-hack-mode="wires"]').click()
+
+    def seeded_work(route):
+        response = route.fetch()
+        html = response.text().replace(
+            "eligible[Math.floor(Math.random()*eligible.length)]",
+            "eligible[Math.floor(Number(new URLSearchParams(location.search).get('seed')||'.01')*eligible.length)]",
+        )
+        route.fulfill(response=response, body=html)
+
+    page.route("**/work?**", seeded_work)
+    page.goto(BASE + "/work?game=clicker&seed=.3")
+    page.locator('#hacker-terminal[data-mode="wires"]').wait_for()
+    assert page.locator('[data-hack-mode]').count() == 0
     left = page.locator('.hacker-wire-end').first
     symbol = left.text_content()
     left.tap()
@@ -86,6 +97,8 @@ with sync_playwright() as pw:
     page.mouse.up()
     page.wait_for_function("document.querySelectorAll('.hacker-wire-end.connected').length === 2")
     page.screenshot(path=str(OUT / "wires.png"), animations="disabled")
+    page.goto(BASE + "/work?game=clicker&seed=.58")
+    page.locator('#hacker-terminal[data-mode="memory"]').wait_for()
     page.evaluate("""() => {
       window.pattern=[];
       new MutationObserver(records => records.forEach(record => {
@@ -93,26 +106,44 @@ with sync_playwright() as pw:
           window.pattern.push(Array.from(record.target.parentNode.children).indexOf(record.target));
       })).observe(document.querySelector('.memory-console'),{attributes:true,attributeFilter:['class'],subtree:true});
     }""")
-    page.locator('[data-hack-mode="memory"]').tap()
     page.locator('.memory-console button').first.wait_for()
-    page.wait_for_function("window.pattern.length===4 && !document.querySelector('.memory-console button').disabled")
+    page.wait_for_function("window.pattern.length>=3 && !document.querySelector('.memory-console button').disabled")
     for step in page.evaluate("window.pattern.slice()"):
         page.locator('.memory-console button').nth(step).tap()
     page.wait_for_function("document.getElementById('hacker-mode').textContent.includes('2/2')")
     page.screenshot(path=str(OUT / "memory.png"), animations="disabled")
 
+    page.goto(BASE + "/work?game=clicker&seed=.01")
+    page.locator('#hacker-terminal[data-mode="code"]').wait_for()
+    page.evaluate("localStorage.setItem('rd-hacker-draws', JSON.stringify(['code','code']))")
+    page.reload()
+    page.locator('#hacker-terminal[data-mode="wires"]').wait_for()
+    assert page.evaluate("JSON.parse(localStorage.getItem('rd-hacker-draws'))") == ["code", "wires"]
+
     page.goto(BASE + "/work?game=courier")
     page.get_by_role('button', name='Взять три заказа', exact=False).click()
-    for _ in range(3):
-        current = page.locator('.craft-recipe-item.current .craft-token')
-        token = current.get_attribute('class').split('token-')[1]
-        page.locator(f'.craft-rack [data-item="{token}"]').click()
-        page.wait_for_function("(token) => !document.querySelector('.craft-recipe-item.current .token-'+token)", arg=token)
-        page.wait_for_timeout(175)
-    assert page.locator('.craft-counter-cup[data-serving="true"]').is_visible()
-    page.screenshot(path=str(OUT / "coffee.png"), animations="disabled")
-    page.get_by_role('button', name='Выдать чашку клиенту').click()
-    page.locator('.craft-note').get_by_text('Заказ 2', exact=False).wait_for()
+    page.locator('.coffee-worktop[data-step="beans"]').wait_for()
+    recipe = page.request.get(BASE + "/audit/report").json()['work']['craft_jobs']['courier']['run']['orders'][0]
+    for token in recipe:
+        page.locator(f'.coffee-worktop[data-step="{token}"]').wait_for()
+        page.locator(f'.craft-job [data-item="{token}"]').click()
+        if token == 'brew':
+            page.wait_for_function("getComputedStyle(document.querySelector('.coffee-pour-stream')).opacity > .7")
+            page.screenshot(path=str(OUT / "coffee.png"))
+    page.locator('.coffee-order').get_by_text('Заказ 2', exact=False).wait_for()
+
+    page.goto(BASE + "/work?game=mine")
+    page.get_by_role('button', name='Взять три заказа', exact=False).click()
+    page.locator('.sorting-line[data-phase="scan"]').wait_for()
+    assert page.locator('.sorting-barcode').count() == 0
+    page.get_by_role('button', name='Сканировать').click()
+    page.locator('.sorting-line[data-phase="dispatch"]').wait_for()
+    route = page.request.get(BASE + "/audit/report").json()['work']['craft_jobs']['mine']['run']['route']
+    page.screenshot(path=str(OUT / "conveyor.png"), animations="disabled")
+    page.locator(f'.sorting-exit:not([data-item="{route}"])').first.click()
+    page.locator('#work-notice').get_by_text('Изделие осталось на ленте', exact=False).wait_for()
+    page.locator(f'.sorting-exit[data-item="{route}"]').click()
+    page.locator('.sorting-identity').get_by_text('Изделие 2', exact=False).wait_for()
 
     configure()
     page.goto(BASE + '/online?game=chess')

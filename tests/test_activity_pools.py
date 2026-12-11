@@ -60,3 +60,30 @@ class CraftTests(unittest.TestCase):
         with self.assertRaises(craft_jobs.JobError):
             craft_jobs.action(user, 'courier', dict(action='place', id=run['id'], revision=0, item=run['orders'][0][1]), now=102)
         self.assertEqual(run['cursor'], 1)
+
+    def test_scanner_reveals_only_current_route_and_rejects_misrouting(self):
+        user = {}
+        job = 'mine'
+        craft_jobs.action(user, job, {'action': 'start'}, now=100)
+        run = user['craft_orders'][job]
+        before = craft_jobs.snapshot(user, job, now=101)['run']
+        self.assertNotIn('route', before)
+        self.assertEqual(before['orders'][0], ['scan', None])
+        craft_jobs.action(user, job, dict(action='place', id=run['id'], revision=0, item='scan'), now=101)
+        route = craft_jobs.snapshot(user, job, now=102)['run']['route']
+        wrong = next(value for value in craft_jobs.CONVEYOR_LINES if value != route)
+        with self.assertRaises(craft_jobs.JobError):
+            craft_jobs.action(user, job, dict(action='place', id=run['id'], revision=1, item=wrong), now=102)
+        self.assertEqual(run['cursor'], 1)
+        craft_jobs.action(user, job, dict(action='place', id=run['id'], revision=1, item=route), now=102)
+        self.assertNotIn('route', craft_jobs.snapshot(user, job, now=103)['run'])
+
+    def test_legacy_shift_keeps_its_original_steps_after_upgrade(self):
+        run = dict(id='old', status='active', revision=1, cursor=1, started=100, last=101,
+                   orders=[['frame', 'board', 'lens']])
+        user = {'craft_orders': {'mine': run}}
+        view = craft_jobs.snapshot(user, 'mine', now=102)['run']
+        self.assertNotIn('station', view)
+        craft_jobs.action(user, 'mine', dict(action='place', id='old', revision=1, item='board'), now=102)
+        craft_jobs.action(user, 'mine', dict(action='place', id='old', revision=2, item='lens'), now=103)
+        self.assertEqual(run['status'], 'ready')

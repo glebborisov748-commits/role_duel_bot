@@ -71,8 +71,8 @@
     ],
     mine: [
       "Конвейер",
-      "Собери три изделия по схеме.",
-      "Переноси детали на рабочую площадку или выбирай их по порядку.",
+      "Прими три изделия, считай накладные и отправь их по нужным линиям.",
+      "После сканирования откроется номер линии.",
     ],
     dig: [
       "Почта",
@@ -105,6 +105,19 @@
     var e = node("span", "craft-token token-" + token);
     e.style.setProperty("--token-color", colors[token]);
     e.setAttribute("aria-hidden", "true");
+    var packageArt = token.startsWith("box_")
+      ? "box"
+      : token.startsWith("tape_")
+        ? "ribbon"
+        : token.startsWith("tag_")
+          ? "tag"
+          : null;
+    if (packageArt) {
+      e.appendChild(photo(packageArt, "package-token-photo"));
+      if (packageArt === "tag")
+        e.appendChild(node("b", "package-tag-value", token.slice(4)));
+      return e;
+    }
     var svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
     svg.setAttribute("viewBox", "0 0 64 64");
     var shape =
@@ -138,6 +151,205 @@
     e.appendChild(svg);
     return e;
   }
+  var drinks = {
+    espresso: "Эспрессо",
+    latte: "Латте",
+    iced_latte: "Айс-латте",
+    caramel_latte: "Карамельный латте",
+  };
+  var coffeeSteps = {
+    beans: "Засыпь зёрна в кофемолку",
+    brew: "Запусти пролив. Чашка уже под носиком.",
+    steam: "Вспень молоко паром в питчере",
+    milk: "Добавь молоко",
+    syrup: "Добавь карамельный сироп",
+    ice: "Положи лёд в стакан",
+    serve: "Напиток готов к выдаче",
+  };
+  var machines = {
+    lamp: "Настольная лампа",
+    fan: "Вентилятор",
+    radio: "Радиоприёмник",
+  };
+  var shipping = {
+    retail: { id: "01", name: "Розница", address: "Магазины" },
+    wholesale: { id: "02", name: "Опт", address: "Распределительный склад" },
+    service: { id: "03", name: "Сервис", address: "Мастерская" },
+  };
+
+  function photo(key, cls) {
+    var image = node("img", cls);
+    image.src = "/assets/shift_" + key + ".webp";
+    image.alt = "";
+    image.draggable = false;
+    return image;
+  }
+
+  function coffeeStation(root, run, index, step, act) {
+    var recipe = run.orders[index];
+    var drink = run.menu[index];
+    var action = recipe[step];
+    var before = recipe.slice(0, step);
+    var cup = before.includes("milk")
+      ? drink === "iced_latte"
+        ? "iced"
+        : "latte"
+      : before.includes("ice")
+        ? "glass"
+        : before.includes("brew")
+          ? "espresso"
+          : "cup";
+    var order = node("div", "coffee-order");
+    order.append(
+      node("strong", null, drinks[drink]),
+      node("span", null, "Заказ " + (index + 1) + " / " + run.menu.length),
+    );
+    root.appendChild(order);
+
+    var receipt = node("p", "coffee-recipe-line");
+    var ingredientLabels = {
+      brew: "эспрессо",
+      steam: "пар",
+      milk: "молоко",
+      syrup: "сироп",
+      ice: "лёд",
+    };
+    receipt.textContent = recipe
+      .filter(function (part) {
+        return ingredientLabels[part];
+      })
+      .map(function (part) {
+        return ingredientLabels[part];
+      })
+      .join(" · ");
+    root.appendChild(receipt);
+
+    var station = node("div", "coffee-worktop");
+    station.dataset.step = action;
+    var machine = node("div", "coffee-brewer");
+    machine.appendChild(photo("brewer", "coffee-machine-photo"));
+    machine.appendChild(node("div", "coffee-pour-stream"));
+    machine.appendChild(photo(cup, "coffee-drink-photo"));
+    if (action === "steam") {
+      machine.appendChild(photo("milk", "coffee-pitcher"));
+      machine.appendChild(node("div", "coffee-steam"));
+    }
+    station.appendChild(machine);
+    var counter = node(
+      "div",
+      "coffee-worktop-label",
+      action === "serve" ? "Стойка выдачи" : "Кофемашина",
+    );
+    station.appendChild(counter);
+    root.appendChild(station);
+    root.appendChild(node("p", "station-instruction", coffeeSteps[action]));
+
+    if (["beans", "brew", "steam", "serve"].includes(action)) {
+      var label = {
+        beans: "Засыпать зёрна",
+        brew: "Запустить пролив",
+        steam: "Вспенить молоко",
+        serve: "Выдать клиенту",
+      }[action];
+      var main = button(
+        label,
+        function () {
+          act("place", action);
+        },
+        "pd-button station-primary",
+      );
+      main.dataset.item = action;
+      if (action === "beans")
+        main.prepend(photo("beans", "station-button-photo"));
+      root.appendChild(main);
+      return;
+    }
+    var rack = node("div", "coffee-ingredients");
+    ["milk", "syrup", "ice"].forEach(function (token) {
+      var b = button(
+        "",
+        function () {
+          act("place", token);
+        },
+        "coffee-ingredient",
+      );
+      b.dataset.item = token;
+      var label = { milk: "Молоко", syrup: "Сироп", ice: "Лёд" }[token];
+      b.append(
+        photo(token, "coffee-ingredient-photo"),
+        node("span", null, label),
+      );
+      rack.appendChild(b);
+    });
+    root.appendChild(rack);
+  }
+
+  function conveyorStation(root, run, index, step, act) {
+    var item = run.menu[index];
+    var identity = node("div", "sorting-identity");
+    identity.append(
+      node("strong", null, machines[item]),
+      node("span", null, "Изделие " + (index + 1) + " / " + run.menu.length),
+    );
+    root.appendChild(identity);
+
+    var section = node("div", "sorting-line");
+    section.dataset.phase = step ? "dispatch" : "scan";
+    var belt = node("div", "sorting-belt");
+    belt.appendChild(node("div", "sorting-treads"));
+    var inspection = photo("scanner", "sorting-scanner");
+    var product = photo(item, "sorting-product");
+    belt.append(inspection, node("div", "sorting-scan-light"), product);
+    section.appendChild(belt);
+    var label = node("div", "sorting-label");
+    if (step) {
+      var route = shipping[run.route];
+      label.append(
+        node("span", "sorting-barcode"),
+        node("strong", null, "Накладная · " + route.name),
+        node("small", null, "Линия " + route.id + " · " + route.address),
+      );
+    } else {
+      label.append(
+        node("strong", null, "Накладная закрыта"),
+        node("small", null, "Отсканируй изделие у контрольной рамки"),
+      );
+    }
+    section.appendChild(label);
+    root.appendChild(section);
+    if (!step) {
+      var scan = button(
+        "Сканировать",
+        function () {
+          act("place", "scan");
+        },
+        "pd-button station-primary",
+      );
+      scan.dataset.item = "scan";
+      root.appendChild(scan);
+      return;
+    }
+    var exits = node("div", "sorting-exits");
+    exits.setAttribute("aria-label", "Выбери линию по накладной");
+    Object.keys(shipping).forEach(function (key) {
+      var route = shipping[key];
+      var dispatch = button(
+        "",
+        function () {
+          act("place", key);
+        },
+        "sorting-exit",
+      );
+      dispatch.dataset.item = key;
+      dispatch.append(
+        node("span", "sorting-exit-id", route.id),
+        node("strong", null, route.name),
+      );
+      exits.appendChild(dispatch);
+    });
+    root.appendChild(exits);
+  }
+
   function render(panel, job, ctx) {
     panel.classList.add("craft-live");
     var root = panel.querySelector(".craft-job");
@@ -164,7 +376,7 @@
     picture.src = "/assets/station_" + art[job] + ".webp";
     picture.alt = "";
     hero.appendChild(picture);
-    root.appendChild(hero);
+    if (!run || run.status !== "active" || !run.station) root.appendChild(hero);
     var note = node("p", "craft-note", copy[1]);
     note.setAttribute("role", "status");
     root.appendChild(note);
@@ -186,11 +398,36 @@
         body.revision = run.revision;
       }
       if (item) body.item = item;
-      ctx
-        .api("/api/work/craft", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(body),
+      var effect = root.querySelector(".coffee-worktop, .sorting-line");
+      var motion = 0;
+      if (effect && item) {
+        motion =
+          item === "brew"
+            ? 1140
+            : item === "steam"
+              ? 780
+              : item === "scan" || item === "serve"
+                ? 490
+                : 360;
+      }
+      var request = ctx.api("/api/work/craft", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      });
+      request
+        .then(function (res) {
+          if (!res.ok || !motion) return res;
+          effect.dataset.motion = item;
+          if (window.RDSFX && (item === "brew" || item === "steam"))
+            RDSFX.care("drink", "coffee");
+          if (matchMedia("(prefers-reduced-motion: reduce)").matches)
+            return res;
+          return new Promise(function (resolve) {
+            setTimeout(function () {
+              resolve(res);
+            }, motion);
+          });
         })
         .then(function (res) {
           if (res.state) ctx.receive(res.state);
@@ -208,9 +445,10 @@
             var stage =
               panel.querySelector(".craft-dropzone") ||
               panel.querySelector(".craft-hero");
-            stage.classList.add(
-              item === "serve" ? "craft-served" : "craft-placed",
-            );
+            if (stage)
+              stage.classList.add(
+                item === "serve" ? "craft-served" : "craft-placed",
+              );
             if (window.RDSFX) {
               var cue =
                 item === "serve"
@@ -233,6 +471,7 @@
         })
         .catch(function () {
           busy = false;
+          if (effect) delete effect.dataset.motion;
           root.removeAttribute("aria-busy");
           root.querySelectorAll("button").forEach(function (b) {
             b.disabled = false;
@@ -313,6 +552,14 @@
     while (step >= run.orders[orderIndex].length) {
       step -= run.orders[orderIndex].length;
       orderIndex++;
+    }
+    if (run.station) {
+      note.textContent =
+        "Смена · " + orderIndex + " из " + run.menu.length + " завершено";
+      if (run.station === "coffee")
+        coffeeStation(root, run, orderIndex, step, act);
+      else conveyorStation(root, run, orderIndex, step, act);
+      return;
     }
     var recipe = run.orders[orderIndex],
       serving = recipe[step] === "serve";

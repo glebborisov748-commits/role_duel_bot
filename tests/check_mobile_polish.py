@@ -34,7 +34,7 @@ with sync_playwright() as pw:
     shop.locator('#tabs [data-category="event"].active').wait_for()
     assert shop.locator('#tabs :is([data-category="tickets"], [data-category="date"])').count() == 0
     assert shop.locator('#tabs').evaluate("tabs => getComputedStyle(tabs).display === 'grid' && tabs.scrollWidth <= tabs.clientWidth")
-    shop.locator('.ticket-card img[src="/assets/ticket_paris.webp"]').wait_for()
+    shop.locator('.ticket-card img[src="/assets/outing_pass_paris.webp"]').wait_for()
     for tile in shop.locator('#stats .store-stat').all():
         assert tile.locator('img').count() == 1
     page.wait_for_function("document.querySelector('#view-shop iframe').contentDocument.querySelector('.ticket-card img').naturalWidth > 0")

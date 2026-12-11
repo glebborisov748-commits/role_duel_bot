@@ -2,14 +2,23 @@
 import secrets
 import time
 
+COFFEE_RECIPES = {
+    "espresso": ("beans", "brew", "serve"),
+    "latte": ("beans", "brew", "steam", "milk", "serve"),
+    "iced_latte": ("beans", "brew", "ice", "milk", "serve"),
+    "caramel_latte": ("beans", "brew", "syrup", "steam", "milk", "serve"),
+}
+CONVEYOR_PRODUCTS = ("lamp", "fan", "radio")
+CONVEYOR_LINES = ("retail", "wholesale", "service")
+
 JOBS = {
-    'courier': dict(name='Кофейня', reward=120, items=('beans', 'milk', 'foam', 'ice', 'syrup'),
-                    recipes=(('beans', 'milk', 'foam', 'serve'), ('beans', 'ice', 'milk', 'serve'), ('beans', 'syrup', 'milk', 'serve'))),
-    'mine': dict(name='Конвейер', reward=130, items=('frame', 'board', 'switch', 'bulb', 'lens'),
-                 recipes=(('frame', 'switch', 'bulb'), ('frame', 'board', 'lens'), ('board', 'bulb', 'lens'))),
-    'dig': dict(name='Почта', reward=110,
-                items=('box_s', 'box_m', 'box_l', 'tape_blue', 'tape_pink', 'tape_gold', 'tag_90', 'tag_130', 'tag_180'),
-                recipes=(('box_s', 'tape_blue', 'tag_90'), ('box_m', 'tape_pink', 'tag_130'), ('box_l', 'tape_gold', 'tag_180'))),
+    "courier": dict(name="Кофейня", reward=120, items=("beans", "milk", "foam", "ice", "syrup"),
+                    recipes=tuple(COFFEE_RECIPES.values())),
+    "mine": dict(name="Конвейер", reward=130, items=("frame", "board", "switch", "bulb", "lens"),
+                 recipes=(("frame", "switch", "bulb"), ("frame", "board", "lens"), ("board", "bulb", "lens"))),
+    "dig": dict(name="Почта", reward=110,
+                items=("box_s", "box_m", "box_l", "tape_blue", "tape_pink", "tape_gold", "tag_90", "tag_130", "tag_180"),
+                recipes=(("box_s", "tape_blue", "tag_90"), ("box_m", "tape_pink", "tag_130"), ("box_l", "tape_gold", "tag_180"))),
 }
 MIN_SECONDS = 8
 REST_SECONDS = 20
@@ -32,6 +41,16 @@ def snapshot(user, job, now=None):
         result['items'] = list(dict.fromkeys([*result['items'], *(item for order in run['orders'] for item in order)]))
         result['run']['legacy'] = job == 'dig' and run['orders'][0][0] in ('a', 'b', 'c')
         result['run']['total'] = sum(len(order) for order in run['orders'])
+        if run.get("station"):
+            result["run"]["station"] = run["station"]
+            result["run"]["menu"] = run["menu"]
+        if run.get("station") == "sorting":
+            phase = run["cursor"] % 2
+            if run["status"] == "active" and phase == 1:
+                result["run"]["route"] = run["orders"][run["cursor"] // 2][1]
+            # Future routing answers stay server-owned, including after reload.
+            result["run"]["orders"] = [["scan", None] for _ in run["menu"]]
+
     return result
 
 
@@ -49,8 +68,17 @@ def action(user, job, body, now=None, rng=None):
             return 0
         if rest.get(job, 0) > now:
             raise JobError('Следующий заказ скоро появится')
-        runs[job] = dict(id=secrets.token_hex(12), revision=0, status='active', cursor=0,
-                         orders=[list(rng.choice(JOBS[job]['recipes'])) for _ in range(3)], started=now, last=0)
+        data = dict(id=secrets.token_hex(12), revision=0, status="active", cursor=0, started=now, last=0)
+        if job == "courier":
+            menu = rng.sample(list(COFFEE_RECIPES), 3)
+            data.update(station="coffee", menu=menu, orders=[list(COFFEE_RECIPES[drink]) for drink in menu])
+        elif job == "mine":
+            menu = rng.sample(CONVEYOR_PRODUCTS, len(CONVEYOR_PRODUCTS))
+            lines = rng.sample(CONVEYOR_LINES, len(CONVEYOR_LINES))
+            data.update(station="sorting", menu=menu, orders=[["scan", route] for route in lines])
+        else:
+            data["orders"] = [list(rng.choice(JOBS[job]["recipes"])) for _ in range(3)]
+        runs[job] = data
         return 0
     if not run or body.get('id') != run['id']:
         raise JobError('Заказ изменился. Обнови экран')
@@ -74,6 +102,8 @@ def action(user, job, body, now=None, rng=None):
     recipe = [item for order in run['orders'] for item in order]
     token = body.get('item')
     if not isinstance(token, str) or token != recipe[run['cursor']]:
+        if run.get("station") == "sorting":
+            raise JobError("Сверь направление с накладной. Изделие осталось на ленте.")
         raise JobError('Сверься с заказом. Можно попробовать ещё раз')
     run.update(cursor=run['cursor'] + 1, revision=run['revision'] + 1, last=now)
     if run['cursor'] == len(recipe):

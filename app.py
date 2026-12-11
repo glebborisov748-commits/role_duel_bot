@@ -9745,7 +9745,7 @@ def serialize_shop_state(user):
         "asleep": is_asleep(user),
         "exchange_clock": {"server_time":time.time(),"reset_at":time.time()+exchange_reset_seconds(),"period":exchange_period()},
         "categories": categories + [{"key":"tickets", "name":{"ru":"Билеты","de":"Tickets"}.get(lang,"Tickets"),
-            "items":[dict(category="tickets",key=key,name=journeys.label(user,key),image="/assets/ticket_"+key+".webp", duration=journeys.DESTINATIONS[key][1],
+            "items":[dict(category="tickets",key=key,name=journeys.label(user,key),image="/assets/outing_pass_"+key+".webp", duration=journeys.DESTINATIONS[key][1],
                           price=price,owned_label={"ru":"Билет есть","de":"Ticket vorhanden"}.get(lang,"Ticket owned"),
                           owned=journeys.location(user,key)["has_ticket"] or (user.get("journey") or {}).get("destination")==key,
                           effects={"ru":"Одна поездка","de":"Eine Reise"}.get(lang,"One trip"))
@@ -14087,6 +14087,8 @@ def shop_item_image(category, key):
     assets/food_sushi.png, assets/game_movie.png, assets/medicine_light_medicine.png -- появится в магазине сама;
     нет файла -- остаётся эмодзи."""
     if category=='exchange' and key=='photos':return '/assets/photo_pack_2.webp'
+    if category == "gift" and key in ("date", "sea_trip", "serenade", "theater"):
+        return f"/assets/outing_gift_{key}.webp"
     for ext in ("png", "webp", "jpg"):
         name = f"{category}_{key}.{ext}"
         if os.path.isfile(os.path.join(ASSETS_DIR, name)):
@@ -15192,7 +15194,7 @@ del{position:relative;text-decoration:none!important;opacity:.8}del:after{conten
     var asset={bucks:'icon_bucks',xp:'icon_star',intim_scenes:'icon_hot',energizers:'icon_energy',
       extra_spin:'nav_wheel',care_package:'icon_food',work_boost:'nav_work',subscription_pro:'icon_star',
       subscription_super:'icon_star',photos:'photo_pack_1',wardrobe:'nav_wardrobe',
-      water_small:'icon_water',museum_ticket:'ticket_museum'}[prize.kind];
+      water_small:'icon_water',museum_ticket:'outing_pass_museum'}[prize.kind];
     if(!asset)return null;
     var img=document.createElement('img');img.src='/assets/'+asset+'.webp';img.alt='';
     return img;
@@ -16513,10 +16515,6 @@ WORK_PAGE_HTML = r"""<!doctype html>
   <div id="game-clicker" class="game-panel">
     <div id="clicker-hint"></div>
     <div id="hacker-terminal">
-      <div class="hack-picker" role="group" aria-label="Задача терминала">
-        <button type="button" data-hack-mode="code">Код</button><button type="button" data-hack-mode="wires">Провода</button>
-        <button type="button" data-hack-mode="memory">Память</button><button type="button" data-hack-mode="lock">Замок</button>
-      </div>
       <div id="hacker-mode"></div>
       <section id="hacker-memory" hidden>
         <p aria-live="polite"></p><div class="memory-console">
@@ -16621,7 +16619,7 @@ WORK_PAGE_HTML = r"""<!doctype html>
   var hackerWiresBound = false;
   var SVG_NS = "http://www.w3.org/2000/svg";
 
-  var wireSelected=-1,wireRound=0,wireObstacles=[],wireDeadline=0,wireClock=null;
+  var wireSelected=-1,wireObstacles=[],wireDeadline=0,wireClock=null;
   var WIRE_SHAPES=["●","▲","■","◆","✚"];
   function shuffleArray(arr) {
     for(var i=arr.length-1;i>0;i--){
@@ -16631,11 +16629,11 @@ WORK_PAGE_HTML = r"""<!doctype html>
   }
 
   function startHackerWires(){
-    wireRound++;
-    hackerWires=shuffleArray(HACKER_WIRE_COLORS.slice()).slice(0,wireRound%2?4:5);
+    var fiveWires=Math.random()<.5;
+    hackerWires=shuffleArray(HACKER_WIRE_COLORS.slice()).slice(0,fiveWires?5:4);
     hackerWireRightOrder=shuffleArray(hackerWires.slice());
     hackerWireLinks={};hackerWireConnected=0;hackerWireDrag=null;wireSelected=-1;
-    wireObstacles=shuffleArray([[40,18],[55,38],[39,61],[57,74]]).slice(0,wireRound%2?2:3);
+    wireObstacles=shuffleArray([[40,18],[55,38],[39,61],[57,74]]).slice(0,fiveWires?3:2);
     wireDeadline=performance.now()+45000;
     document.getElementById('hacker-wires').classList.add('active');
     renderHackerWires();bindHackerWires();clearInterval(wireClock);
@@ -16643,7 +16641,7 @@ WORK_PAGE_HTML = r"""<!doctype html>
       if(activeGame!=='clicker'||hackerMode!=='wires'){clearInterval(wireClock);return;}
       var left=Math.ceil((wireDeadline-performance.now())/1000);
       document.getElementById('hacker-mode').textContent=courierWords('Соедини пары','Connect matching terminals','Verbinde die Kontakte')+' · '+hackerWireConnected+'/'+hackerWires.length+' · '+Math.max(0,left)+' с';
-      if(left<=0){clearInterval(wireClock);workNotice(courierWords('Время вышло. Кабели сброшены.','Time ran out. Cables reset.','Zeit abgelaufen. Kabel zurückgesetzt.'));fx('loss');startHacker('wires');}
+      if(left<=0){clearInterval(wireClock);workNotice(courierWords('Время вышло. Кабели сброшены.','Time ran out. Cables reset.','Zeit abgelaufen. Kabel zurückgesetzt.'));fx('loss');startHacker();}
     }
     tick();wireClock=setInterval(tick,200);
   }
@@ -16826,8 +16824,8 @@ WORK_PAGE_HTML = r"""<!doctype html>
       terminal.classList.add("access-granted");
       setTimeout(function () { terminal.classList.remove("access-granted"); }, 400);
     }
-    var mode=hackerMode;
-    setTimeout(function(){if(activeGame==='clicker'&&hackerMode===mode)startHacker(mode);},450);
+    var round=hackerMiniRound;
+    setTimeout(function(){if(activeGame==='clicker'&&hackerMiniRound===round)startHacker();},450);
   }
 
   // ---- Courier ----
@@ -17166,7 +17164,7 @@ WORK_PAGE_HTML = r"""<!doctype html>
     var fertilizerDialog=document.getElementById('farm-fertilizer-dialog');
     if(fertilizerDialog&&fertilizerDialog.open)fertilizerDialog.close();
     stopCityCourier();
-    memoryVersion++;clearInterval(wireClock);
+    memoryVersion++;hackerMiniRound++;clearInterval(wireClock);
     stopWorkInput(true);mineSceneDraw=null;digSceneDraw=null;
     courierRun=null;
     stopLockpick();
@@ -17370,7 +17368,7 @@ WORK_PAGE_HTML = r"""<!doctype html>
           accepting=false;fx('loss');
           keys.forEach(function(k){k.disabled=true;});
           var error=courierWords('Комбинация сбилась. Смотри новую.','Sequence missed. Watch the new one.','Falsche Folge. Achte auf die neue.');
-          hint.textContent=error;workNotice(error);later(play,900);return;
+          hint.textContent=error;workNotice(error);later(startHacker,900);return;
         }
         fx('key');
         if(position<sequence.length)return;
@@ -17383,19 +17381,29 @@ WORK_PAGE_HTML = r"""<!doctype html>
     });
     play();
   }
-  function startHacker(mode) {
-    var modes=['code','wires','memory','lock'];
-    hackerMode=modes.includes(mode)?mode:'code';
+  var HACKER_MODES=['code','wires','memory','lock'];
+  var hackerMiniRound=0,hackerDraws=[];
+  try {
+    var savedDraws=JSON.parse(localStorage.getItem('rd-hacker-draws')||'[]');
+    if(Array.isArray(savedDraws))hackerDraws=savedDraws.filter(function(mode){return HACKER_MODES.includes(mode);}).slice(-2);
+  } catch(e) {}
+  function drawHackerMode(){
+    var repeated=hackerDraws.length===2&&hackerDraws[0]===hackerDraws[1]?hackerDraws[0]:null;
+    var eligible=HACKER_MODES.filter(function(mode){return mode!==repeated;});
+    var mode=eligible[Math.floor(Math.random()*eligible.length)];
+    hackerDraws=hackerDraws.concat(mode).slice(-2);
+    try{localStorage.setItem('rd-hacker-draws',JSON.stringify(hackerDraws));}catch(e){}
+    return mode;
+  }
+  function startHacker() {
+    hackerMiniRound++;
+    hackerMode=drawHackerMode();
     memoryVersion++;stopLockpick();clearInterval(wireClock);
     var wires=document.getElementById('hacker-wires'),kb=document.getElementById('hacker-keyboard');
     var code=document.getElementById('hacker-code'),lock=document.getElementById('hacker-lock');
     wires.classList.remove('active');lock.classList.remove('active');
     document.getElementById('hacker-memory').hidden=true;
     document.getElementById('hacker-terminal').dataset.mode=hackerMode;
-    document.querySelectorAll('[data-hack-mode]').forEach(function(button){
-      button.setAttribute('aria-pressed',String(button.dataset.hackMode===hackerMode));
-      button.onclick=function(){haptic('select');startHacker(button.dataset.hackMode);};
-    });
     kb.style.display='none';code.style.display='none';
     if(hackerMode==='code'){
       document.getElementById('hacker-mode').textContent=state.ui.hack_mode_code;
@@ -17405,7 +17413,7 @@ WORK_PAGE_HTML = r"""<!doctype html>
     else startLockpick();
   }
   // Front-facing lock: choose a pick angle, hold torque, read how far the cylinder yields.
-  var lockState=null,lockNextSide=false;
+  var lockState=null;
   function lockText(ru,en,de){return state.lang==='ru'?ru:state.lang==='de'?de:en;}
   function lockSound(kind){if(sfxOn&&window.RDSFX)RDSFX.game(kind);}
   function lockMessage(text){document.getElementById('lock-feedback').textContent=text;}
@@ -17414,7 +17422,7 @@ WORK_PAGE_HTML = r"""<!doctype html>
   }
   function setPickAngle(value){if(!lockState)return;var st=lockState;var val=Math.max(0,Math.min(100,value)),near=st.mode==='side'?st.selected===st.order[st.stage]&&Math.abs(val-st.targets[st.selected])<12:Math.abs(value-st.target)<16;if(near&&Date.now()-(st.lastHint||0)>220){st.lastHint=Date.now();lockSound('pin');haptic('select');}if(st.mode==='side'){st.lift=Math.max(0,Math.min(100,value));document.getElementById('lock-angle').value=st.lift;drawSideLock();return;}st.angle=Math.max(-80,Math.min(80,value));document.getElementById('lock-angle').value=st.angle;document.getElementById('lock-pick').style.transform='translateX(-50%) rotate('+st.angle+'deg)';document.getElementById('lock-face').setAttribute('aria-valuenow',Math.round(st.angle));}
   function startLockpick(forceMode){
-    var mode=forceMode||(lockNextSide?'side':'front');if(!forceMode)lockNextSide=!lockNextSide;
+    var mode=forceMode||(Math.random()<.5?'side':'front');
     document.getElementById('hacker-mode').textContent=mode==='side'?lockText('Замок · штифты','Lock · pins','Schloss · Stifte'):lockText('Замок · цилиндр','Lock · cylinder','Schloss · Zylinder');document.getElementById('hacker-lock').classList.add('active');lockState={mode:mode,angle:0,target:-58+Math.random()*116,progress:0,strain:0,health:3,stage:0,stages:1+Math.floor(Math.random()*3),turning:false,last:performance.now(),raf:null,lift:0,selected:0,done:{},pinHold:0};
     var old=document.getElementById('lock-side');if(old)old.remove();document.getElementById('lock-face').style.display=mode==='side'?'none':'block';var range=document.getElementById('lock-angle');range.min=mode==='side'?0:-80;range.max=mode==='side'?100:80;range.setAttribute('aria-label',mode==='side'?lockText('Подъём пина','Pin lift','Stifthöhe'):lockText('Угол отмычки','Pick angle','Dietrichwinkel'));
     if(mode==='side'){var st=lockState,count=Math.random()<.5?3:4;st.targets=Array.from({length:count},function(){return 35+Math.random()*43;});st.order=shuffleArray(Array.from({length:count},function(_,i){return i;}));st.stages=count;var side=document.createElement('div');side.id='lock-side';var tool=document.createElement('div');tool.id='side-pick-tool';tool.setAttribute('aria-label',lockText('Отмычка','Lockpick','Dietrich'));tool.innerHTML='<i></i><b></b>';side.appendChild(tool);st.targets.forEach(function(_,i){var pin=document.createElement('button');pin.type='button';pin.className='side-pin';pin.dataset.pin=i;pin.innerHTML='<span>'+(i+1)+'</span><i></i>';pin.onpointerdown=function(e){e.preventDefault();if(!lockState)return;lockState.selected=i;lockState.pinHold=0;pin.setPointerCapture(e.pointerId);lift(e);};function lift(e){if(!lockState)return;var box=side.getBoundingClientRect();setPickAngle((box.bottom-e.clientY)/box.height*100);}pin.onpointermove=function(e){if(pin.hasPointerCapture(e.pointerId))lift(e);};pin.onkeydown=function(e){if(e.key==='Enter'||e.key===' '){e.preventDefault();if(lockState){lockState.selected=i;drawSideLock();}}};side.appendChild(pin);});document.getElementById('hacker-lock').prepend(side);drawSideLock();}
@@ -21385,7 +21393,7 @@ async def sfx_js_handler(request):
     return web.Response(text=SFX_JS, content_type="application/javascript", headers={"Cache-Control": "public, max-age=3600"})
 
 
-SURFACE_TAG = '<link rel="stylesheet" href="/assets/surfaces.css?v=layout5"><link rel="stylesheet" href="/assets/product.css?v=dec11b"><script src="/assets/product.js?v=dec11"></script><script src="/assets/craft_jobs.js?v=dec11"></script><script defer src="/assets/cloud_bubbles.js?v=1"></script>'
+SURFACE_TAG = '<link rel="stylesheet" href="/assets/surfaces.css?v=layout5"><link rel="stylesheet" href="/assets/product.css?v=stations2"><script src="/assets/product.js?v=dec11"></script><script src="/assets/craft_jobs.js?v=stations2"></script><script defer src="/assets/cloud_bubbles.js?v=1"></script>'
 
 def with_sfx(html):
     if SFX_TAG not in html:
@@ -21805,7 +21813,7 @@ def serialize_referral(user):
 
 
 async def app_page_handler(request):
-    return web.Response(text=with_sfx(APP_PAGE_HTML.replace("</head>", SURFACE_TAG + '<script src="/assets/reactions.js?v=1"></script><link rel="stylesheet" href="/assets/winter.css?v=2"><script src="/assets/winter.js?v=2"></script></head>', 1)), content_type="text/html",headers={"Cache-Control":"no-store","X-RoleDuel-Release":"20261124a"})
+    return web.Response(text=with_sfx(APP_PAGE_HTML.replace("</head>", SURFACE_TAG + '<script src="/assets/reactions.js?v=1"></script><link rel="stylesheet" href="/assets/winter.css?v=2"><script src="/assets/winter.js?v=stations2"></script></head>', 1)), content_type="text/html",headers={"Cache-Control":"no-store","X-RoleDuel-Release":"20261124a"})
 
 # Нативная кнопка «Назад» Telegram на внутренних страницах (магазин, колесо, игры, работа, гайд) --
 # возвращает в главное приложение /app, так что всё выглядит как одно мини-приложение.
@@ -22634,6 +22642,7 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
     var nav=$('nav');nav.innerHTML='';nav.style.setProperty('--tab-index',Math.max(0,TABS.findIndex(function(t){return t[0]===current;})));
     TABS.forEach(function(t){
       var b=el('button',t[0]===current?'on':''),ic=el('span','ic');
+      ic.setAttribute('aria-hidden','true');
       var account=tg&&tg.initDataUnsafe&&tg.initDataUnsafe.user;
       var initial=t[0]==='profile'&&account&&Array.from(account.first_name||account.username||'')[0];
       function profileIcon(){return initial?el('span','nav-account-fallback',initial.toUpperCase()):RDProduct.icon(t[0]);}

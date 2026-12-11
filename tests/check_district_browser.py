@@ -23,7 +23,7 @@ with sync_playwright() as pw:
         reset(farm_full_fixture=True, fertilizer_fixture=True)
         page.goto(BASE+'/app?tab=chat')
         page.wait_for_selector('#nav button')
-        assert page.locator('#nav button').all_inner_texts() == ['Чат', 'Места', 'Досуг', 'Магазин', 'Профиль']
+        assert page.locator('#nav button > span:last-child').all_inner_texts() == ['Чат', 'Места', 'Досуг', 'Магазин', 'Профиль']
         for label in page.locator('#nav button>span:last-child').all():
             box = label.bounding_box()
             assert box['y'] >= 0 and box['y'] + box['height'] <= 844
@@ -46,7 +46,7 @@ with sync_playwright() as pw:
             page.wait_for_timeout(250)
             page.screenshot(path=str(OUT/'activities.png'))
         page.locator('.pd-segment button[data-pool="games"]').click()
-        assert page.locator('.pd-activity-card').count() == 5
+        assert page.locator('.pd-activity-card').count() == 6
         assert not page.locator('.pd-activity-card[data-job]').count()
         page.locator('#nav [data-tab="shop"]').click()
         page.wait_for_selector('#view-shop iframe')
@@ -71,16 +71,20 @@ with sync_playwright() as pw:
             start = page.locator('.craft-job>.pd-button').bounding_box()
             assert art['y']+art['height'] <= start['y']+1
             page.locator('.craft-job>.pd-button').click()
-            page.wait_for_selector('.craft-recipe-item.current')
-            snapshot = page.request.get(BASE+'/audit/report').json()['work']['craft_jobs'][job]['run']
-            token = snapshot['orders'][0][0]
-            source = page.locator('.craft-ingredient[data-item="'+token+'"]')
-            target = page.locator('.craft-dropzone')
-            a, b = source.bounding_box(), target.bounding_box()
-            page.mouse.move(a['x']+a['width']/2, a['y']+a['height']/2)
-            page.mouse.down()
-            page.mouse.move(b['x']+b['width']/2, b['y']+b['height']/2, steps=14)
-            page.mouse.up()
+            if job in ('courier', 'mine'):
+                action = 'beans' if job == 'courier' else 'scan'
+                page.locator(f'.craft-job [data-item="{action}"]').click()
+            else:
+                page.wait_for_selector('.craft-recipe-item.current')
+                snapshot = page.request.get(BASE+'/audit/report').json()['work']['craft_jobs'][job]['run']
+                token = snapshot['orders'][0][0]
+                source = page.locator('.craft-ingredient[data-item="'+token+'"]')
+                target = page.locator('.craft-dropzone')
+                a, b = source.bounding_box(), target.bounding_box()
+                page.mouse.move(a['x']+a['width']/2, a['y']+a['height']/2)
+                page.mouse.down()
+                page.mouse.move(b['x']+b['width']/2, b['y']+b['height']/2, steps=14)
+                page.mouse.up()
             page.wait_for_function("document.querySelector('.craft-progress').getAttribute('aria-valuenow')==='1'")
             assert not page.locator('.craft-dragging').count()
             assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
@@ -202,4 +206,4 @@ with sync_playwright() as pw:
     assert 'Упрощённый режим' in page.locator('#view-activities').inner_text()
     assert not errors, errors
     browser.close()
-    print('District browser passed: 320/390/430 navigation/places/hubs/profile; three real job drags; one-tap farm care, ticket purchase and Paris travel; in-app role/maintenance controls and isolated tester preview.')
+    print('District browser passed: 320/390/430 navigation/places/hubs/profile; real actions in all three workshops; one-tap farm care, ticket purchase and Paris travel; in-app role/maintenance controls and isolated tester preview.')

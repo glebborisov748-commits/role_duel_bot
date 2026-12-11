@@ -2325,27 +2325,6 @@ body:has(#wheel-wrap) #stats img {
 .pd-product .outing-card {
   border-top-color: #dfb2c757 !important;
 }
-.hack-picker {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 5px;
-  margin: 0 0 10px;
-}
-.hack-picker button {
-  min-height: 43px;
-  padding: 4px 2px;
-  font: inherit;
-  font-size: 11px;
-  border: 1px solid #b5a0be55;
-  border-radius: 11px;
-  color: #e5d5ef;
-  background: linear-gradient(140deg, #40374d, #272237);
-}
-.hack-picker button[aria-pressed="true"] {
-  border-color: #a9e3da;
-  color: #eafffa;
-  background: #34494d;
-}
 .pd-product #hacker-terminal[data-mode="wires"] {
   background: linear-gradient(135deg, #252333, #1a1c2a) !important;
   border-color: #857d9254 !important;
@@ -3147,4 +3126,477 @@ body[data-catalog="shop"] .store-item .buy-btn {
 
 .arcade-resume + .arcade-resume {
   margin-top: 7px;
+}
+
+/* The espresso bench and sorting line are separate work surfaces. */
+.coffee-order,
+.sorting-identity {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  margin: 12px 0 8px;
+}
+.coffee-order strong,
+.sorting-identity strong {
+  font-size: 21px;
+}
+.coffee-order > span,
+.sorting-identity > span {
+  color: #bdb2c4;
+  font-size: 12px;
+  white-space: nowrap;
+}
+.coffee-worktop {
+  min-height: 211px;
+  position: relative;
+  display: grid;
+  place-items: center;
+  isolation: isolate;
+  overflow: hidden;
+  border: 1px solid #ae846d71;
+  border-radius: 20px;
+  background:
+    linear-gradient(0deg, #241a27 0 15%, #4b3541 15% 23%, transparent 23%),
+    radial-gradient(ellipse at 50% 24%, #715344, #322330 74%);
+  box-shadow:
+    inset 0 1px #fff3,
+    0 6px 10px #0e0a1691;
+}
+.coffee-brewer {
+  position: relative;
+  width: min(78%, 236px);
+  height: 194px;
+  display: grid;
+  place-items: center;
+}
+.coffee-machine-photo {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  filter: drop-shadow(0 5px 5px #1c1023a0);
+}
+.coffee-drink-photo {
+  position: absolute;
+  bottom: 14%;
+  left: 50%;
+  width: 45px;
+  height: 53px;
+  object-fit: contain;
+  translate: -50% 0;
+  filter: drop-shadow(0 3px 4px #18101b);
+}
+.coffee-worktop[data-step="serve"] .coffee-machine-photo {
+  filter: brightness(0.5) blur(2px);
+  opacity: 0.69;
+}
+.coffee-worktop[data-step="serve"] .coffee-drink-photo {
+  width: 105px;
+  height: 107px;
+  bottom: 12%;
+}
+.coffee-pour-stream {
+  position: absolute;
+  z-index: 1;
+  top: 56%;
+  left: 50%;
+  height: 17%;
+  width: 4px;
+  border-radius: 4px;
+  translate: -50% 0;
+  background: linear-gradient(#482117, #db9463);
+  opacity: 0;
+}
+.coffee-worktop[data-motion="brew"] .coffee-pour-stream {
+  animation: pro-station-pour 1.14s ease both;
+}
+.coffee-worktop:is(
+    [data-motion="milk"],
+    [data-motion="syrup"],
+    [data-motion="ice"]
+  )
+  .coffee-drink-photo {
+  animation: coffee-stir 0.36s ease;
+}
+.coffee-worktop[data-motion="serve"] .coffee-drink-photo {
+  animation: coffee-slide-away 0.49s ease both;
+}
+.coffee-worktop-label {
+  position: absolute;
+  bottom: 7px;
+  right: 9px;
+  color: #edcfbc;
+  font-size: 10px;
+  font-weight: 650;
+}
+.station-instruction {
+  color: #e1cfc7;
+  margin: 12px 0 9px;
+  font-size: 13px;
+}
+.station-primary {
+  display: flex !important;
+  justify-content: center;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  width: 100%;
+  margin: 6px 0;
+  background: linear-gradient(145deg, #604454, #3e2d40) !important;
+  border: 1px solid #dcbca074 !important;
+}
+.station-button-photo {
+  width: 34px;
+  height: 31px;
+  object-fit: contain;
+}
+.coffee-ingredients,
+.sorting-exits {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 7px;
+}
+.coffee-ingredient,
+.sorting-exit {
+  min-width: 0;
+  display: grid;
+  place-items: center;
+  gap: 4px;
+  padding: 7px 4px;
+  border: 1px solid #c8a9bd50;
+  border-radius: 13px;
+  color: #faeaf2;
+  font: inherit;
+  font-size: 12px;
+  background: linear-gradient(145deg, #443449, #312634);
+  box-shadow:
+    inset 0 1px #fff3,
+    0 3px #201823;
+}
+.coffee-ingredient-photo {
+  width: 54px;
+  height: 46px;
+  max-width: 100%;
+  object-fit: contain;
+}
+.coffee-ingredient:active,
+.sorting-exit:active {
+  translate: 0 2px;
+}
+.sorting-line {
+  border: 1px solid #83b9b17d;
+  border-radius: 19px;
+  padding: 0 0 9px;
+  overflow: hidden;
+  background: linear-gradient(142deg, #26383d, #221f2f);
+  box-shadow:
+    inset 0 1px #fff3,
+    0 4px #151722;
+}
+.sorting-belt {
+  position: relative;
+  min-height: 140px;
+  isolation: isolate;
+}
+.sorting-treads {
+  position: absolute;
+  left: 4%;
+  right: 4%;
+  bottom: 16%;
+  height: 38px;
+  border: 3px solid #92b6b380;
+  border-radius: 8px;
+  transform: skewX(-11deg);
+  background: repeating-linear-gradient(
+    90deg,
+    #57646b 0 13px,
+    #333745 13px 17px
+  );
+  box-shadow:
+    0 9px #20242e,
+    0 11px 8px #111622;
+}
+.sorting-scanner {
+  position: absolute;
+  left: 50%;
+  translate: -50% 0;
+  bottom: 16%;
+  width: 108px;
+  height: 108px;
+  object-fit: contain;
+  filter: drop-shadow(0 5px 5px #181424a0);
+}
+.sorting-product {
+  position: absolute;
+  z-index: 2;
+  left: 50%;
+  bottom: 20%;
+  translate: -50% 0;
+  width: 58px;
+  height: 64px;
+  object-fit: contain;
+  filter: drop-shadow(0 3px 4px #151120d0);
+}
+.sorting-line[data-phase="scan"] .sorting-product {
+  animation: load-conveyor 0.66s cubic-bezier(0.27, 0.75, 0.32, 1) both;
+}
+.sorting-line[data-phase="scan"] .sorting-treads {
+  animation: tread-motion 0.65s linear both;
+}
+.sorting-line:is(
+    [data-motion="retail"],
+    [data-motion="wholesale"],
+    [data-motion="service"]
+  )
+  .sorting-product {
+  animation: ship-product 0.36s ease both;
+}
+.sorting-line:is(
+    [data-motion="retail"],
+    [data-motion="wholesale"],
+    [data-motion="service"]
+  )
+  .sorting-treads {
+  animation: tread-motion 0.36s linear;
+}
+.sorting-scan-light {
+  display: none;
+  position: absolute;
+  z-index: 3;
+  left: 40%;
+  width: 20%;
+  height: 3px;
+  background: #a7f8e6ab;
+  box-shadow: 0 0 7px #8cf6ef;
+  top: 35%;
+}
+.sorting-line[data-motion="scan"] .sorting-scan-light {
+  display: block;
+  animation: scan-product 0.49s ease both;
+}
+.sorting-label {
+  position: relative;
+  min-height: 49px;
+  display: grid;
+  align-content: center;
+  gap: 3px;
+  margin: 0 9px;
+  padding: 7px 9px;
+  border-radius: 9px;
+  background: #151e29;
+  color: #e4ede8;
+}
+.sorting-label strong {
+  font-size: 13px;
+}
+.sorting-label small {
+  color: #afd4d0;
+  font-size: 11px;
+}
+.sorting-barcode {
+  position: absolute;
+  top: 12px;
+  right: 9px;
+  width: 35px;
+  height: 18px;
+  border-radius: 2px;
+  background: repeating-linear-gradient(
+    90deg,
+    #c7e8df 0 1px,
+    transparent 1px 3px,
+    #c7e8df 3px 5px,
+    transparent 5px 6px
+  );
+  opacity: 0.64;
+}
+.sorting-line[data-phase="dispatch"] .sorting-label {
+  padding-right: 48px;
+}
+.sorting-exits {
+  margin-top: 11px;
+}
+.sorting-exit {
+  background: linear-gradient(145deg, #394a53, #292b3d);
+  border-color: #9bbfbe5e;
+}
+.sorting-exit-id {
+  font:
+    700 14px ui-monospace,
+    monospace;
+  color: #afe3db;
+}
+@keyframes pro-station-pour {
+  0%,
+  100% {
+    opacity: 0;
+    transform: scaleY(0.08);
+    transform-origin: top;
+  }
+  18%,
+  85% {
+    opacity: 0.94;
+    transform: scaleY(1);
+    transform-origin: top;
+  }
+}
+@keyframes coffee-stir {
+  50% {
+    transform: rotate(-5deg) scale(1.05);
+  }
+}
+@keyframes coffee-slide-away {
+  to {
+    transform: translateX(112px) scale(0.8);
+    opacity: 0;
+  }
+}
+@keyframes load-conveyor {
+  from {
+    translate: -180% 0;
+    opacity: 0.35;
+  }
+  to {
+    translate: -50% 0;
+    opacity: 1;
+  }
+}
+.sorting-line[data-motion="retail"] {
+  --exit-slope: -23px;
+}
+.sorting-line[data-motion="wholesale"] {
+  --exit-slope: 0px;
+}
+.sorting-line[data-motion="service"] {
+  --exit-slope: 20px;
+}
+@keyframes ship-product {
+  100% {
+    translate: 205% var(--exit-slope, 0px);
+    opacity: 0.1;
+  }
+}
+@keyframes tread-motion {
+  to {
+    background-position: 34px 0;
+  }
+}
+@keyframes scan-product {
+  from {
+    opacity: 0;
+  }
+  25% {
+    opacity: 1;
+  }
+  to {
+    top: 73%;
+    opacity: 0.1;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .coffee-worktop .coffee-drink-photo,
+  .coffee-worktop .coffee-pour-stream,
+  .sorting-line .sorting-product,
+  .sorting-line .sorting-treads,
+  .sorting-line .sorting-scan-light {
+    animation: none !important;
+  }
+}
+
+.coffee-recipe-line {
+  margin: 0 0 10px;
+  color: #cdb6c1;
+  font-size: 12px;
+}
+.coffee-worktop:not([data-step="serve"]) .coffee-drink-photo {
+  width: 39px;
+  height: 40px;
+  bottom: 18%;
+}
+.coffee-pour-stream {
+  top: 55%;
+  height: 13%;
+  width: 18px;
+  border-radius: 0;
+  background: linear-gradient(
+    90deg,
+    transparent 0 1px,
+    #a9593c 1px 3px,
+    transparent 3px 15px,
+    #af5c3a 15px 17px,
+    transparent 17px
+  );
+}
+.coffee-pitcher {
+  position: absolute;
+  bottom: 18%;
+  left: 77%;
+  width: 43px;
+  height: 45px;
+  object-fit: contain;
+  translate: -50% 0;
+}
+.coffee-steam {
+  position: absolute;
+  left: 77%;
+  bottom: 35%;
+  width: 27px;
+  height: 28px;
+  opacity: 0;
+  border-radius: 50%;
+  filter: blur(4px);
+  background: radial-gradient(ellipse, #fdf1dfb8, transparent 67%);
+}
+.coffee-worktop[data-motion="steam"] .coffee-steam {
+  animation: lift-steam 0.78s ease both;
+}
+@keyframes lift-steam {
+  0% {
+    opacity: 0;
+    translate: -35% 4px;
+  }
+  35% {
+    opacity: 0.92;
+  }
+  100% {
+    opacity: 0;
+    translate: -46% -32px;
+  }
+}
+.package-token-photo {
+  width: 100%;
+  height: 100%;
+  max-width: 48px;
+  max-height: 46px;
+  object-fit: contain;
+}
+.craft-token:has(.package-token-photo) {
+  position: relative;
+}
+.package-tag-value {
+  position: absolute;
+  top: 56%;
+  left: 50%;
+  translate: -12% -10%;
+  font-size: 10px;
+  color: #382331;
+}
+.token-box_s .package-token-photo {
+  scale: 0.72;
+}
+.token-box_m .package-token-photo {
+  scale: 0.86;
+}
+.token-tape_blue .package-token-photo {
+  filter: hue-rotate(-93deg);
+}
+.token-tape_gold .package-token-photo {
+  filter: hue-rotate(103deg) brightness(1.13);
+}
+@media (prefers-reduced-motion: reduce) {
+  .coffee-worktop .coffee-steam {
+    animation: none !important;
+  }
 }
