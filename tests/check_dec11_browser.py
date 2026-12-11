@@ -23,7 +23,7 @@ with sync_playwright() as pw:
     page.locator('#h-hot').wait_for()
     assert page.locator('#chat-channel').count() == 0
     assert page.locator('#chat-snow i').count() == 18
-    assert page.locator('#h-hot').get_by_text('Сцены').is_visible()
+    assert page.locator('#h-hot .scene-chip-label').inner_text() == '+'
     assert page.locator('#h-hot .scene-chip-label').count() == 1
     page.evaluate("""() => {
       const animate = Element.prototype.animate;

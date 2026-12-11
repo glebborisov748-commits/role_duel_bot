@@ -107,7 +107,7 @@
     for (var i = 0; i < count; i++) {
       var flake = el("i");
       flake.style.left = 7 + ((i * 19) % 93) + "%";
-      flake.style.animationDuration = 7 + (i % 5) + "s";
+      flake.style.animationDuration = 14 + (i % 5) * 2 + "s";
       flake.style.animationDelay = -i * 1.53 + "s";
       flake.style.setProperty("--flake-size", 2 + (i % 3) + "px");
       layer.appendChild(flake);
@@ -293,6 +293,17 @@
         ambient.id = "chat-snow";
         document.getElementById("view-chat").prepend(ambient);
       } else if (!active && ambient) ambient.remove();
+      var decor = document.getElementById("winter-decor");
+      if (active && !decor) {
+        decor = el("div", "winter-decor");
+        decor.id = "winter-decor";
+        decor.setAttribute("aria-hidden", "true");
+        var lights = el("div", "winter-lights");
+        for (var n = 0; n < 11; n++) lights.appendChild(el("i"));
+        decor.append(lights, el("div", "winter-tree"));
+        document.getElementById("view-chat").prepend(decor);
+      } else if (!active && decor) decor.remove();
+
     },
     chat: banner,
     entry: function (event, tr, open) {

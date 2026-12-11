@@ -3539,8 +3539,21 @@ def build_consistency_rules(user):
         "\n**Последовательность:** перед ответом сверься с последними своими репликами в истории "
         "диалога — не противоречь тому, что сам(а) только что сказал(а) или на что согласился(ась) "
         "(кто платит, кто куда идёт, что было обещано и т.п.), если собеседник явно не изменил "
-        "ситуацию.\n" + build_setting_rule(user) + ENGAGEMENT_RULE)
+        "ситуацию.\n" + build_setting_rule(user) + ENGAGEMENT_RULE + NATURAL_DIALOGUE_RULE)
 
+
+NATURAL_DIALOGUE_RULE = (
+    "\nЖивая речь: отвечай на конкретный смысл последнего сообщения, учитывая последние события. "
+    "Длина соответствует собеседнику: на короткую реплику обычно 1–3 предложения, "
+    "на подробную — столько, сколько требуется. Сохраняй индивидуальный словарь и характер. "
+    "Действия в *звёздочках* добавляй только когда они меняют сцену. В переписке описывай "
+    "только то, что персонаж действительно может делать на расстоянии. "
+    "Не повторяй одно и то же действие, вопрос или начало фразы из последних ответов. "
+    "Избегай постоянных улыбок, приближений, заигрываний, многоточий и общих похвал. "
+    "Не заканчивай каждый ответ вопросом. Реагируй на шутки и разногласия в характере персонажа. "
+    "Не сочиняй за собеседника его мысли, реплики и поступки. При нехватке фактов уточни "
+    "одну конкретную деталь. Не заявляй о реальном существовании за пределами ролевой истории.\n"
+)
 
 ENGAGEMENT_RULE = (
     "**Инициатива:** ты живой человек со своими желаниями. Не жди, пока разговор поведут за тебя: задавай встречные "
@@ -5987,9 +6000,9 @@ BUCKS_PACKS = {"bucks_5000": 5000, "bucks_15000": 15000, "bucks_50000": 50000}
 
 PRODUCTS = {
     "avatar_generate": {"stars":5},
-    "bucks_5000": {"stars": 8},
-    "bucks_15000": {"stars": 15},
-    "bucks_50000": {"stars": 29},
+    "bucks_5000": {"stars": 40},
+    "bucks_15000": {"stars": 100},
+    "bucks_50000": {"stars": 280},
     "subscribe_pro": {"stars": 179, "usd": 2.6, "rub": 219},
     "subscribe_super": {"stars": 399, "usd": 5.7, "rub": 479},
     "subscribe_elite": {"stars": 799, "usd": 11.4, "rub": 949},
@@ -20532,7 +20545,7 @@ def serialize_app_state(user):
                          "until": datetime.fromisoformat(expiry).strftime("%d.%m.%Y") if expiry else None},
         "relationship": relationship_state(user),
         "bucks_packs": [{"payload": key, "amount": amount, "stars": PRODUCTS[key]["stars"],
-                          "saving": round((1 - PRODUCTS[key]["stars"] / amount / (10 / 5000)) * 100)}
+                          "saving": round((1 - PRODUCTS[key]["stars"] / amount / (PRODUCTS['bucks_5000']['stars'] / BUCKS_PACKS['bucks_5000'])) * 100)}
                          for key, amount in BUCKS_PACKS.items()],
         "quests": daily_quest_state(user),
         "server_day": local_today().isoformat(),
@@ -21846,7 +21859,7 @@ def serialize_referral(user):
 
 
 async def app_page_handler(request):
-    return web.Response(text=with_sfx(APP_PAGE_HTML.replace("</head>", SURFACE_TAG + '<script src="/assets/reactions.js?v=1"></script><link rel="stylesheet" href="/assets/winter.css?v=2"><script src="/assets/winter.js?v=stations2"></script><link rel="stylesheet" href="/assets/chat.css?v=dialogue3"></head>', 1)), content_type="text/html",headers={"Cache-Control":"no-store","X-RoleDuel-Release":"20261124a"})
+    return web.Response(text=with_sfx(APP_PAGE_HTML.replace("</head>", SURFACE_TAG + '<script src="/assets/reactions.js?v=1"></script><link rel="stylesheet" href="/assets/winter.css?v=festive3"><script src="/assets/winter.js?v=festive3"></script><link rel="stylesheet" href="/assets/chat.css?v=scene4"></head>', 1)), content_type="text/html",headers={"Cache-Control":"no-store","X-RoleDuel-Release":"20261124a"})
 
 # Нативная кнопка «Назад» Telegram на внутренних страницах (магазин, колесо, игры, работа, гайд) --
 # возвращает в главное приложение /app, так что всё выглядит как одно мини-приложение.
@@ -22788,7 +22801,7 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
     withIcon(scenes, "icon_hot", "✦", s.hot.available);
     var sceneCaption=scenes.querySelector('.scene-chip-label');
     if(!sceneCaption){sceneCaption=el('small','scene-chip-label');scenes.appendChild(sceneCaption);}
-    sceneCaption.textContent=scenesLabel;
+    sceneCaption.textContent='+';
     scenes.setAttribute('aria-label',scenesLabel+' · '+s.hot.available);
     withIcon($("h-en"), "icon_energy", "⚡", s.stats.energy);$("photo-action").title=tr("Фото от персонажа · осталось ","Character photos remaining · ","Charakterfotos übrig · ")+(s.photos||{}).total;
 
@@ -24227,7 +24240,6 @@ async def api_spin_paid_result_handler(request):
 def work_profile(user):
     uid = user.get('_telegram_id',0)
     testing = staff_access.role(staff_settings(),uid,MAIN_ADMIN_ID) in ('tester','developer')
-    if testing: user['work_preview_enabled'] = True
     return work_preview.profile(user, uid if testing else MAIN_ADMIN_ID)
 
 
@@ -24275,8 +24287,10 @@ async def work_testing_cmd(message: types.Message):
         if args[1]=='reset':
             user.pop('work_preview_profile',None)
             user['work_preview_enabled']=True
+            user['work_preview_explicit']=True
         else:
             user['work_preview_enabled']=args[1]=='on'
+            user['work_preview_explicit']=args[1]=='on'
         text=('Тестовый режим работы включён. Баланс, ферма, награды и задания работы отдельные; основные ресурсы не меняются.'
               if user['work_preview_enabled'] else 'Тестовый режим выключен. В работе виден основной профиль.')
     if args[0].split('@')[0]=='/courier_release':text='Новый курьер включён для пользователей.' if args[1]=='on' else 'Для пользователей возвращён прежний курьер.'

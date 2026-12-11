@@ -23,7 +23,7 @@ async def call(handler,uid,body=None,mode='live',method='POST'):
  response=await handler(request(uid,body,mode,method));return json.loads(response.text)
 
 async def main():
- owner=setup(OWNER);guest=setup(GUEST)
+ owner=setup(OWNER);owner.update(work_preview_enabled=True,work_preview_explicit=True);guest=setup(GUEST)
  state=(await call(app.api_work_state_handler,OWNER,method='GET'))['state'];assert state['sandbox'] and state['work_v2'] and state['bucks']==10000
  main_bucks=owner['bucks'];sandbox=app.work_profile(owner)
  # Unsigned caller cannot enter any work profile.

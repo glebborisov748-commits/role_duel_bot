@@ -52,7 +52,7 @@ class CasualTests(unittest.TestCase):
 
 class SandboxTests(unittest.TestCase):
  def test_only_chief_gets_isolated_profile(self):
-  root={'_telegram_id':7,'bucks':55,'inventory':{'hat':1},'subscription':{'active':True},'farm':[{'crop':'carrot'}]};test=preview.profile(root,7)
+  root={'_telegram_id':7,'bucks':55,'inventory':{'hat':1},'subscription':{'active':True},'farm':[{'crop':'carrot'}]};self.assertIs(preview.profile(root,7),root);root.update(work_preview_enabled=True,work_preview_explicit=True);test=preview.profile(root,7)
   self.assertIsNot(test,root);test['bucks']+=100;test['subscription']['active']=False;self.assertEqual(root['bucks'],55);self.assertTrue(root['subscription']['active']);self.assertNotIn('farm',test);self.assertTrue(test['_work_sandbox'])
   self.assertIs(preview.profile(test,7),test)
   root['work_preview_enabled']=False;self.assertIs(preview.profile(root,7),root)

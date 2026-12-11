@@ -3,7 +3,7 @@ import copy
 
 
 def enabled(user, chief):
-    return user.get('_telegram_id')==chief and user.get('work_preview_enabled',True)
+    return user.get('_telegram_id')==chief and user.get('work_preview_enabled',False) and user.get('work_preview_explicit',False)
 
 
 def profile(user, chief):

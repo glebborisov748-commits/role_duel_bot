@@ -20,7 +20,7 @@ async def call(handler,uid,body,mode='live'):
  return json.loads((await handler(request(uid,body,mode))).text)
 
 async def main():
- owner=setup(OWNER);guest=setup(GUEST);before=owner['bucks']
+ owner=setup(OWNER);owner.update(work_preview_enabled=True,work_preview_explicit=True);guest=setup(GUEST);before=owner['bucks']
  result=await call(app.api_work_courier_handler,OWNER,dict(action='start'),mode='sandbox');assert result['ok'] and result['sandbox'];private=app.work_profile(owner)
  assert 'seed' not in result['courier'];assert result['courier']['lane']==1
  # Legacy stateless delivery/fine paths cannot modify a new courier's account.

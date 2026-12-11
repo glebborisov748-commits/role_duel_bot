@@ -367,3 +367,22 @@
 .pd-product #view-chat #msgs:not(:has(> .empty)) > :first-child {
   margin-block-start: auto !important;
 }
+
+.pd-product #h-hot {
+  display: flex;
+  gap: 4px;
+  min-width: 39px;
+  padding: 6px !important;
+}
+.pd-product #h-hot .resource-count {
+  display: none;
+}
+.pd-product #h-hot .scene-chip-label {
+  font-size: 15px;
+  color: #f5dae7;
+}
+.pd-product #h-hot img {
+  width: 18px;
+  height: 22px;
+  object-fit: contain;
+}

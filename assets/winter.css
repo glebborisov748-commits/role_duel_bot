@@ -371,3 +371,77 @@ body.keyboard-open .winter-chat {
     animation: none;
   }
 }
+
+#chat-snow {
+  opacity: .48;
+  --snow-travel: 85dvh;
+}
+#chat-snow i {
+  opacity: .65;
+  filter: none;
+}
+#chat-snow i:nth-child(3n) {
+  opacity: .28;
+  filter: blur(.7px);
+}
+.winter-decor {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+  z-index: 0;
+}
+.winter-lights {
+  display: flex;
+  justify-content: space-around;
+  height: 24px;
+  margin: -7px 12px 0;
+  border-bottom: 1px solid #47685d;
+  border-radius: 0 0 50% 50%;
+}
+.winter-lights i {
+  position: relative;
+  top: 17px;
+  width: 5px;
+  height: 9px;
+  border-radius: 2px 2px 50% 50%;
+  background: #e7b994;
+  color: #efc39a;
+  box-shadow: 0 0 7px currentColor;
+  animation: winter-lamp 4s ease-in-out infinite alternate;
+}
+.winter-lights i:nth-child(3n) {
+  background: #9dc9bf;
+  color: #9dc9bf;
+  animation-delay: -2s;
+}
+.winter-lights i:nth-child(3n + 1) {
+  background: #d29cac;
+  color: #d29cac;
+  animation-delay: -1s;
+}
+.winter-tree {
+  position: absolute;
+  right: 12px;
+  bottom: 110px;
+  width: 48px;
+  height: 77px;
+  background: linear-gradient(125deg,#4b8572,#224a40);
+  clip-path: polygon(50% 0,74% 27%,66% 27%,90% 55%,77% 55%,100% 89%,56% 89%,56% 100%,44% 100%,44% 89%,0 89%,23% 55%,10% 55%,34% 27%,26% 27%);
+  opacity: .65;
+}
+.winter-tree::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(circle at 50% 9%,#ffe6ad 2px,transparent 3px),
+    radial-gradient(circle at 40% 40%,#efd2bc 1px,transparent 2px),
+    radial-gradient(circle at 62% 65%,#e0adbc 1px,transparent 2px),
+    radial-gradient(circle at 28% 78%,#d1e4dc 1px,transparent 2px);
+}
+@keyframes winter-lamp {
+  to { opacity: .55; box-shadow: 0 0 3px currentColor; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .winter-lights i { animation: none; }
+}
