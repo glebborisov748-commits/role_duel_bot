@@ -7,7 +7,7 @@ from datetime import timedelta
 import random
 
 MODES = ('daily', 'all', 'hidden')
-GAMES = ('chess', 'connect4', 'dice', 'rps', 'cities')
+GAMES = ('chess', 'connect4', 'dice', 'rps', 'cities', 'fleet')
 
 
 def mode(settings, pool):

@@ -24,7 +24,7 @@ with sync_playwright() as pw:
         for suffix in ('', '_week'):
             plan = page.locator(f'#sheet-box [data-payload="{package}{suffix}"]')
             assert plan.is_visible()
-            assert plan.is_disabled()
+            assert plan.is_disabled() == (package != 'subscribe_super')
     page.screenshot(path=str(OUT / 'premium.png'))
     page.locator('.premium-heading button').click()
     page.locator('#nav [data-tab="places"]').click()
@@ -73,7 +73,7 @@ with sync_playwright() as pw:
     before = page.request.get(BASE + '/audit/report').json()['app']['stats']
     page.locator('#energy-action').click()
     page.locator('.energy-direct').click()
-    page.locator('.energy-spray-drop').first.wait_for()
+    page.locator('.energy-foam i').first.wait_for()
     page.locator('.energy-ritual').wait_for(state='detached')
     page.locator('#h-en .energy-gain-label').wait_for()
     report = page.request.get(BASE + '/audit/report').json()['app']['stats']
@@ -92,7 +92,7 @@ with sync_playwright() as pw:
     city = page.locator('.game-shelf [data-game="cities"]')
     city.locator('img[src="/assets/game_menu_cities.webp"]').wait_for()
     page.wait_for_function("document.querySelector('.game-shelf [data-game=cities] img').naturalWidth > 0")
-    assert page.locator('.game-shelf .game-menu-card').count() == 5
+    assert page.locator('.game-shelf .arcade-tile').count() == 6
     page.screenshot(path=str(OUT / 'games.png'))
     assert not errors, errors
     browser.close()

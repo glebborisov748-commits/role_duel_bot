@@ -73,7 +73,7 @@
     farm: ["Тихий сад", "Урожай между встречами", "garden"],
     courier: ["Кофейня", "Три напитка по рецепту", "coffee"],
     mine: ["Конвейер", "Собери изделие по схеме", "assembly"],
-    dig: ["Почта", "Посылки по адресам", "parcels"],
+    dig: ["Почта", "Посылки по адресам", "mail"],
     clicker: ["Взлом", "Коды, кабели и замки", "terminal"],
     workshop: ["Трубы", "Проведи поток", "pipes"],
     catch: ["Заказ", "Лови нужные предметы", "basket"],
@@ -101,7 +101,11 @@
       "/assets/" +
       (key === "farm"
         ? "garden_courtyard.webp"
-        : "activity_" + info[2] + ".webp");
+        : (["courier", "mine", "dig", "clicker", "workshop"].includes(key)
+            ? "station_"
+            : "activity_") +
+          info[2] +
+          ".webp");
     art.alt = "";
     b.appendChild(art);
     var text = node("span", "pd-card-copy");
@@ -208,6 +212,7 @@
         ),
       );
     } else {
+      grid.classList.add("games-activity-grid");
       (data.active || []).forEach(function (key) {
         var names = {
             chess: "Шахматы",
@@ -215,13 +220,16 @@
             dice: "Кости",
             rps: "Камень, ножницы, бумага",
             cities: "Города",
+            fleet: "Морской бой",
           },
           b = button(
             "",
             function () {
               ctx.navigate(
                 "games",
-                key === "cities" ? "/play?game=cities" : "/online?game=" + key,
+                ["cities", "fleet"].includes(key)
+                  ? "/play?game=" + key
+                  : "/online?game=" + key,
               );
             },
             "pd-activity-card",
@@ -267,6 +275,19 @@
       "Куда пойдём?",
       "Выбери место и посмотри время в пути.",
     );
+    if (ctx.storySetting) {
+      host.appendChild(
+        button(
+          document.documentElement.lang === "ru"
+            ? "Обстановка чата"
+            : document.documentElement.lang === "de"
+              ? "Gesprächsort"
+              : "Chat setting",
+          ctx.storySetting,
+          "pd-button secondary story-setting-entry",
+        ),
+      );
+    }
     var grid = node("div", "pd-place-grid");
     host.appendChild(grid);
     (ctx.state.destinations || []).forEach(function (place, index) {
@@ -717,7 +738,34 @@
   }
   if (document.body) init();
   else document.addEventListener("DOMContentLoaded", init, { once: true });
+  function notice(text) {
+    if (typeof text !== "string" || !text.trim()) return;
+    if (window.parent !== window) {
+      window.parent.postMessage(
+        { type: "rd-surface-notice", text: text.slice(0, 320) },
+        location.origin,
+      );
+      return;
+    }
+    var banner = document.getElementById("rd-surface-notice");
+    if (!banner) {
+      banner = node("div", "online-notice rd-surface-notice");
+      banner.id = "rd-surface-notice";
+      banner.setAttribute("role", "alert");
+      document.body.appendChild(banner);
+    }
+    banner.hidden = false;
+    banner.textContent = text;
+    banner.classList.remove("online-notice");
+    void banner.offsetWidth;
+    banner.classList.add("online-notice");
+    clearTimeout(banner._timer);
+    banner._timer = setTimeout(function () {
+      banner.hidden = true;
+    }, 4200);
+  }
   window.RDProduct = {
+    notice: notice,
     guard: guard,
     isBlocked: serviceBlocked,
     icon: icon,

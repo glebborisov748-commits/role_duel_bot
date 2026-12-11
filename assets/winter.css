@@ -263,3 +263,111 @@ body.keyboard-open .winter-chat {
     animation: none;
   }
 }
+
+.winter-chat {
+  border-radius: 12px;
+  min-height: 36px;
+  background: linear-gradient(115deg, #273345d8, #29233cc2);
+  margin: 3px 12px;
+  padding: 3px 10px;
+}
+.winter-mark {
+  color: #b6e2ec;
+  font-size: 17px;
+  text-shadow: 0 0 8px #9edded0;
+}
+.winter-hero {
+  min-height: 124px;
+  padding: 15px;
+  background:
+    radial-gradient(ellipse at 87% 22%, #62557391, transparent 58%),
+    linear-gradient(130deg, #243748, #28233a);
+}
+.winter-hero > img {
+  width: min(45%, 130px);
+  height: 104%;
+  right: 7px;
+  transform-origin: bottom right;
+}
+.winter-hero h1 {
+  font-size: clamp(20px, 5vw, 25px);
+}
+.winter-day {
+  border-radius: 9px 13px 10px 12px;
+  background: linear-gradient(148deg, #2c2d40, #232236);
+  box-shadow:
+    inset 0 1px #ffffff18,
+    0 3px 0 #121321c2;
+}
+.winter-ready {
+  background: linear-gradient(145deg, #604966, #39354d);
+}
+.winter-claimed {
+  background: linear-gradient(150deg, #284448, #222c3d);
+}
+.winter-finale {
+  background: linear-gradient(136deg, #2a4b59, #222844);
+}
+.winter-unwrapping {
+  animation: winter-unwrapping 0.55s both;
+}
+#chat-snow {
+  z-index: 0;
+  opacity: 0.63;
+  inset: 0 0 40px;
+  --snow-travel: 72dvh;
+}
+#chat-snow i {
+  animation-duration: 14s;
+  box-shadow: none;
+  filter: blur(0.25px);
+}
+.winter-season #msgs {
+  position: relative;
+  z-index: 1;
+  background-color: transparent;
+}
+.winter-season #view-chat:not(.comic) #msgs .bub {
+  background-image:
+    var(
+      --winter-frost,
+      radial-gradient(38px 7px at 14% 0%, #fff8, transparent 72%),
+      radial-gradient(24px 5px at 65% 0%, #dff9f780, transparent 70%)
+    ),
+    var(--message-fill, linear-gradient(150deg, #292334f5, #201a2a)) !important;
+}
+.winter-season #view-chat:not(.comic) #msgs .row.me .bub {
+  --message-fill: var(
+    --outgoing-fill,
+    linear-gradient(150deg, #573247, #38263f)
+  );
+}
+.winter-season #nav,
+.winter-season #view-profile .profile-feature,
+.winter-season #view-activities .pd-activity-card,
+.winter-season #view-places .pd-place-card {
+  border-top-color: #e4f9fa6b !important;
+}
+@keyframes winter-fall {
+  to {
+    transform: translate(24px, var(--snow-travel, 145px));
+  }
+}
+@keyframes winter-unwrapping {
+  0%,
+  100% {
+    transform: scale(1);
+  }
+  25% {
+    transform: scale(0.982);
+  }
+  60% {
+    transform: scale(1.014);
+    box-shadow: 0 0 24px #a6e9e577;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .winter-unwrapping {
+    animation: none;
+  }
+}

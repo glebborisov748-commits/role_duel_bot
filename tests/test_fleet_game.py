@@ -1,0 +1,44 @@
+import json
+import random
+import unittest
+
+import fleet_game
+
+
+class FleetGameTests(unittest.TestCase):
+    def setUp(self):
+        self.user = {}
+        self.rng = random.Random(7)
+        fleet_game.action(self.user, {"action": "new"}, self.rng)
+        self.game = self.user["fleet_match"]
+
+    def move(self, kind, **values):
+        fleet_game.action(self.user, {"action": kind, "revision": self.game["revision"], **values}, self.rng)
+
+    def test_setup_hides_enemy_and_cannot_restart_a_running_match(self):
+        ships = fleet_game.view(self.game)["own"]
+        self.assertEqual(sorted(map(len, ships)), [2, 2, 3, 3])
+        self.assertEqual(len({n for ship in ships for n in ship}), 10)
+        self.assertNotIn("enemy", fleet_game.view(self.game))
+        self.move("start")
+        fleet_game.action(self.user, {"action": "new"}, self.rng)
+        self.assertIs(self.user["fleet_match"], self.game)
+
+    def test_same_shot_and_stale_request_do_not_advance_the_opponent(self):
+        self.move("start")
+        self.move("fire", cell=0)
+        with self.assertRaises(ValueError):
+            self.move("fire", cell=0)
+        with self.assertRaises(ValueError):
+            fleet_game.action(self.user, {"action": "fire", "revision": 0, "cell": 1})
+        self.assertEqual(len(self.game["received"]), 1)
+        self.assertEqual(fleet_game.view(json.loads(json.dumps(self.game)))["fired"], fleet_game.view(self.game)["fired"])
+
+    def test_all_opponent_ships_down_ends_the_game_before_the_opponent_moves(self):
+        self.move("start")
+        targets = sum(self.game["enemy"], [])
+        self.game["fired"] = targets[:-1]
+        self.move("fire", cell=targets[-1])
+        self.assertEqual(self.game["result"], "win")
+        self.assertEqual(len(fleet_game.view(self.game)["sunk"]), 4)
+        self.assertEqual(self.game["received"], [])

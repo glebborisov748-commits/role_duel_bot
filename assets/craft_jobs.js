@@ -2,6 +2,7 @@
   "use strict";
   var names = {
     beans: "Зёрна",
+    serve: "Выдать клиенту",
     frame: "Корпус",
     board: "Плата",
     switch: "Кнопка",
@@ -32,6 +33,7 @@
   };
   var colors = {
     beans: "#a96a46",
+    serve: "#a5ded1",
     frame: "#bca5a1",
     board: "#65c8a9",
     switch: "#ed91bd",
@@ -90,6 +92,15 @@
     e.onclick = fn;
     return e;
   }
+  var parts = {
+    frame: '<path d="M15 13h34v39H15zM22 20v25h20V20z" fill-rule="evenodd"/>',
+    board:
+      '<rect x="11" y="13" width="42" height="38" rx="6"/><path d="M19 23h10l10 10h8M19 40h8v6" fill="none"/><circle cx="40" cy="22" r="3"/>',
+    switch:
+      '<rect x="14" y="20" width="36" height="25" rx="7"/><path d="m25 33 12-17 7 6-16 17z"/>',
+    bulb: '<path d="M24 44v-5c-19-14-2-34 14-24 9 5 10 17 2 24v5zM25 51h14M28 56h9"/>',
+    lens: '<ellipse cx="32" cy="32" rx="22" ry="17"/><path d="M19 34q0-12 15-12" fill="none"/>',
+  };
   function symbol(token) {
     var e = node("span", "craft-token token-" + token);
     e.style.setProperty("--token-color", colors[token]);
@@ -106,7 +117,7 @@
             : token.startsWith("tag_")
               ? '<path d="M12 19h26l14 13-14 13H12z"/><circle cx="20" cy="32" r="3" fill="#23202c"/>'
               : ["frame", "board", "switch", "bulb", "lens"].includes(token)
-                ? '<rect x="14" y="13" width="36" height="38" rx="8"/><path d="M22 30h20M32 22v20" fill="none"/>'
+                ? parts[token]
                 : token === "a"
                   ? '<circle cx="32" cy="30" r="17"/>'
                   : token === "b"
@@ -150,7 +161,7 @@
     root.appendChild(title);
     var hero = node("div", "craft-hero"),
       picture = node("img", "craft-object");
-    picture.src = "/assets/activity_" + art[job] + ".webp";
+    picture.src = "/assets/station_" + art[job] + ".webp";
     picture.alt = "";
     hero.appendChild(picture);
     root.appendChild(hero);
@@ -165,6 +176,10 @@
       root.querySelectorAll("button").forEach(function (b) {
         b.disabled = true;
       });
+      if (item === "serve") {
+        var cup = root.querySelector(".craft-counter-cup");
+        if (cup) cup.classList.add("craft-cup-handoff");
+      }
       var body = { job: job, action: kind };
       if (run) {
         body.id = run.id;
@@ -185,10 +200,35 @@
             target.textContent =
               res.error || "Не получилось. Попробуй ещё раз.";
             target.setAttribute("role", "alert");
-          } else if (kind === "place") {
-            var tray = panel.querySelector(".craft-hero");
-            tray.classList.add("craft-placed");
-            if (window.RDSFX) window.RDSFX.tone(650, 0.09, "sine", 0.04);
+            window.dispatchEvent(
+              new CustomEvent("rd-work-error", { detail: target.textContent }),
+            );
+            if (window.RDSFX) RDSFX.feedback("warning");
+          } else {
+            var stage =
+              panel.querySelector(".craft-dropzone") ||
+              panel.querySelector(".craft-hero");
+            stage.classList.add(
+              item === "serve" ? "craft-served" : "craft-placed",
+            );
+            if (window.RDSFX) {
+              var cue =
+                item === "serve"
+                  ? "deliver"
+                  : kind === "claim"
+                    ? "win"
+                    : kind === "start"
+                      ? "start"
+                      : job === "mine"
+                        ? "counter"
+                        : job === "dig"
+                          ? "key"
+                          : "wire";
+              RDSFX.game(cue);
+              RDSFX.feedback(
+                cue === "deliver" || cue === "win" ? "success" : "light",
+              );
+            }
           }
         })
         .catch(function () {
@@ -200,6 +240,9 @@
           note.textContent =
             "Связь прервалась. Заказ сохранён, повтори действие.";
           note.setAttribute("role", "alert");
+          window.dispatchEvent(
+            new CustomEvent("rd-work-error", { detail: note.textContent }),
+          );
         });
     }
     var reward = Math.round(data.reward * (ctx.state.multiplier || 1));
@@ -265,16 +308,25 @@
       if (run.claim_in) root._clock = setInterval(tick, 200);
       return;
     }
-    var orderIndex = Math.floor(run.cursor / 3),
-      step = run.cursor % 3,
-      recipe = run.orders[orderIndex];
+    var orderIndex = 0,
+      step = run.cursor;
+    while (step >= run.orders[orderIndex].length) {
+      step -= run.orders[orderIndex].length;
+      orderIndex++;
+    }
+    var recipe = run.orders[orderIndex],
+      serving = recipe[step] === "serve";
     note.textContent =
       "Заказ " +
       (orderIndex + 1) +
-      " из 3 · " +
+      " из " +
+      run.orders.length +
+      " · " +
       (job === "dig"
         ? ["Размер коробки", "Цвет ленты", "Бирка с ценой"][step]
-        : "Шаг " + (step + 1) + " из 3");
+        : serving
+          ? "Напиток готов"
+          : "Шаг " + (step + 1) + " из " + recipe.length);
     var sorting = job === "dig" && run.legacy;
     var card = node("div", "craft-recipe");
     card.setAttribute("aria-label", "Заказ");
@@ -291,32 +343,62 @@
     });
     root.appendChild(card);
     var stage = node("div", "craft-dropzone");
+    stage.dataset.step = String(step);
     stage.setAttribute(
       "aria-label",
       job === "mine"
-        ? "Место для букета"
+        ? "Сборочная площадка"
         : job === "dig"
           ? "Текущая посылка"
-          : "Чашка",
+          : "Стойка выдачи",
     );
     if (sorting) {
       stage.appendChild(symbol(recipe[step]));
       stage.appendChild(node("strong", "", "Посылка " + names[recipe[step]]));
     } else {
-      var vessel = node(
-        "div",
-        job === "courier" && step > 0 ? "craft-cup" : "craft-wrap",
-      );
-      if (job === "courier" && step === 0) {
-        var machine = node("img", "craft-machine");
-        machine.src = "/assets/activity_coffee.webp";
-        machine.alt = "";
-        vessel.appendChild(machine);
+      var vessel = node("div", "craft-wrap");
+      var station = node("img", "craft-machine");
+      station.src = "/assets/station_" + art[job] + ".webp";
+      station.alt = "";
+      vessel.appendChild(station);
+      if (job === "courier") {
+        if (step > 0) {
+          var cup = node("div", "craft-counter-cup");
+          cup.dataset.serving = String(serving);
+          cup.appendChild(node("i", "craft-stream"));
+          cup.appendChild(symbol("coffee"));
+          vessel.appendChild(cup);
+        }
+        vessel.appendChild(
+          node("small", "craft-customer", "Клиент · " + (orderIndex + 1)),
+        );
+      } else if (job === "mine") {
+        var belt = node("div", "craft-moving-belt");
+        belt.appendChild(node("i"));
+        belt.appendChild(node("i"));
+        for (var part = 0; part < step; part++)
+          belt.appendChild(symbol(recipe[part]));
+        vessel.appendChild(belt);
+      } else {
+        var parcel = node("div", "craft-parcel");
+        for (var i = 0; i < step; i++) parcel.appendChild(symbol(recipe[i]));
+        vessel.appendChild(parcel);
       }
-      for (var i = 0; i < step; i++) vessel.appendChild(symbol(recipe[i]));
       stage.appendChild(vessel);
     }
     root.appendChild(stage);
+    if (serving) {
+      root.appendChild(
+        button(
+          "Выдать чашку клиенту",
+          function () {
+            act("place", "serve");
+          },
+          "pd-button craft-serve",
+        ),
+      );
+      return;
+    }
     var rack = node("div", "craft-rack");
     rack.setAttribute(
       "aria-label",

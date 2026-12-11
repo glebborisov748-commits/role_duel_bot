@@ -94,7 +94,7 @@
     var content = available(event, tr);
     if (button.dataset.content === content) return button;
     button.dataset.content = content;
-    button.replaceChildren(snow(6), art("winter_sleigh"));
+    button.replaceChildren(el("span", "winter-mark", "❄"));
     var copy = el("span", "winter-entry-copy");
     copy.append(el("strong", null, title(tr)), el("small", null, content));
     button.append(copy, el("span", "winter-arrow", "›"));
@@ -125,7 +125,7 @@
     back.type = "button";
     back.onclick = ctx.back;
     var head = el("header", "winter-hero");
-    head.append(snow(12), art("winter_sleigh"));
+    head.append(snow(10), art("winter_sleigh"));
     var copy = el("div", "winter-hero-copy");
     copy.appendChild(el("h1", null, title(tr)));
     copy.appendChild(
@@ -238,6 +238,7 @@
       claim.type = "button";
       claim.onclick = function () {
         claim.disabled = true;
+        details.classList.add("winter-unwrapping");
         host.dataset.selected = gift.day;
         ctx.claim(gift.day);
       };
@@ -284,6 +285,15 @@
     choose(event.rewards[selected - 1] || event.rewards[0]);
   }
   window.RDWinter = {
+    season: function (active) {
+      document.body.classList.toggle("winter-season", active);
+      var ambient = document.getElementById("chat-snow");
+      if (active && !ambient) {
+        ambient = snow(18);
+        ambient.id = "chat-snow";
+        document.getElementById("view-chat").prepend(ambient);
+      } else if (!active && ambient) ambient.remove();
+    },
     chat: banner,
     entry: function (event, tr, open) {
       return banner(el("button", "winter-entry"), event, tr, open);

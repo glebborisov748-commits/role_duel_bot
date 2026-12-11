@@ -1,0 +1,292 @@
+(function () {
+  "use strict";
+  function el(tag, cls, text) {
+    var node = document.createElement(tag);
+    if (cls) node.className = cls;
+    if (text) node.textContent = text;
+    return node;
+  }
+  function mount(host, api, tr, back, companion) {
+    var game = null,
+      busy = false,
+      active = true,
+      tab = "enemy",
+      message = "",
+      last = null;
+    var heading = tr("Морской бой", "Fleet Duel", "Flottenduell");
+    function button(label, fn, cls) {
+      var b = el("button", cls || "pd-button", label);
+      b.type = "button";
+      b.onclick = fn;
+      return b;
+    }
+    function exit() {
+      active = false;
+      back();
+    }
+    function submit(action, cell, request) {
+      if (busy || !active) return;
+      busy = true;
+      host.setAttribute("aria-busy", "true");
+      Array.from(host.querySelectorAll("button:not(.fleet-back)")).forEach(
+        function (b) {
+          b.disabled = true;
+        },
+      );
+      var data = { action: action, revision: game && game.revision };
+      if (cell !== undefined) data.cell = cell;
+      return api("/api/play/fleet", data)
+        .then(function (res) {
+          if (!active) return;
+          busy = false;
+          host.removeAttribute("aria-busy");
+          if (!res.ok) {
+            if (res.game) game = res.game;
+            message =
+              res.error ||
+              tr(
+                "Действие недоступно",
+                "Action unavailable",
+                "Aktion nicht verfügbar",
+              );
+          } else {
+            message = "";
+            game = res.game;
+            if (action === "fire") {
+              last = cell;
+              var hit = game.fired[game.fired.length - 1][1];
+              if (window.RDSFX) {
+                RDSFX.game(hit ? "reveal" : "drop");
+                RDSFX.feedback(hit ? "medium" : "light");
+              }
+            } else if (action === "shuffle") {
+              if (window.RDSFX) {
+                RDSFX.game("counter");
+                RDSFX.feedback("select");
+              }
+            }
+          }
+          if (request && res.ok && !game) {
+            submit("new");
+            return;
+          }
+          render();
+          if (action === "fire" && game && game.phase === "playing") {
+            var next = host.querySelector(".fleet-cell:not(:disabled)");
+            if (next) next.focus({ preventScroll: true });
+          }
+        })
+        .catch(function () {
+          if (!active) return;
+          busy = false;
+          host.removeAttribute("aria-busy");
+          message = tr(
+            "Связь прервалась. Можно повторить.",
+            "Connection lost. You can try again.",
+            "Verbindung unterbrochen. Versuche es erneut.",
+          );
+          render();
+        });
+    }
+    function render() {
+      var shell = el("section", "fleet-shell");
+      shell.append(
+        button(
+          tr("‹ Игры", "‹ Games", "‹ Spiele"),
+          exit,
+          "pd-button secondary fleet-back",
+        ),
+      );
+      var title = el("header", "fleet-heading"),
+        copy = el("div"),
+        image = el("img");
+      image.src = "/assets/game_menu_fleet.webp";
+      image.alt = "";
+      copy.append(
+        el("h1", null, heading),
+        el(
+          "p",
+          null,
+          companion || tr("С персонажем", "With a character", "Mit Begleitung"),
+        ),
+      );
+      title.append(copy, image);
+      shell.appendChild(title);
+      if (message) {
+        var notice = el("div", "online-notice fleet-notice", message);
+        notice.setAttribute("role", "alert");
+        shell.appendChild(notice);
+      }
+      host.replaceChildren(shell);
+      if (!game) {
+        shell.appendChild(
+          button(tr("Начать", "Start", "Starten"), function () {
+            submit("new");
+          }),
+        );
+        return;
+      }
+      var setup = game.phase === "setup",
+        done = game.phase === "done",
+        own = setup || tab === "own",
+        limit = game.size;
+      var score = el(
+        "p",
+        "fleet-score",
+        setup
+          ? tr(
+              "Расставь флот. Можно перемешать позиции.",
+              "Arrange your fleet. Shuffle if you like.",
+              "Stelle deine Flotte auf. Du kannst neu verteilen.",
+            )
+          : tr("Потоплено кораблей", "Ships sunk", "Versenkte Schiffe") +
+              " · " +
+              game.sunk.length +
+              " : " +
+              game.own_lost,
+      );
+      shell.appendChild(score);
+      if (!setup) {
+        var filters = el("div", "arcade-filters fleet-side");
+        [
+          ["enemy", tr("Поле соперника", "Opponent board", "Gegnerfeld")],
+          ["own", tr("Твой флот", "Your fleet", "Deine Flotte")],
+        ].forEach(function (data) {
+          var b = button(
+            data[1],
+            function () {
+              tab = data[0];
+              render();
+            },
+            "",
+          );
+          b.setAttribute("aria-pressed", String(tab === data[0]));
+          filters.appendChild(b);
+        });
+        shell.appendChild(filters);
+      }
+      var board = el("div", "fleet-board" + (own ? " own" : ""));
+      board.style.setProperty("--fleet-size", limit);
+      board.setAttribute(
+        "aria-label",
+        own
+          ? tr("Твой флот", "Your fleet", "Deine Flotte")
+          : tr("Поле соперника", "Opponent board", "Gegnerfeld"),
+      );
+      board.appendChild(el("span"));
+      var alphabet = tr("АБВГДЕЖ", "ABCDEFG", "ABCDEFG");
+      for (var col = 0; col < limit; col++)
+        board.appendChild(el("span", "fleet-coordinate", alphabet[col]));
+      var fires = new Map(game.fired),
+        ownShips = new Set(game.own.flat()),
+        sunkShips = new Set(game.sunk.flat());
+      for (var row = 0; row < limit; row++) {
+        board.appendChild(el("span", "fleet-coordinate", String(row + 1)));
+        for (var x = 0; x < limit; x++) {
+          var id = row * limit + x,
+            hasShot = own ? game.received.includes(id) : fires.has(id);
+          var hit = own ? ownShips.has(id) && hasShot : !!fires.get(id);
+          var cell = el(own || done ? "div" : "button", "fleet-cell");
+          cell.classList.toggle("fleet-ship", own && ownShips.has(id));
+          cell.classList.toggle("fleet-sunk", !own && sunkShips.has(id));
+          cell.classList.toggle(hit ? "fleet-hit" : "fleet-miss", hasShot);
+          cell.classList.toggle("fleet-last", !own && id === last && hasShot);
+          if (cell.tagName === "BUTTON") {
+            cell.type = "button";
+            cell.disabled = hasShot || busy;
+            cell.onclick = (function (n) {
+              return function () {
+                submit("fire", n);
+              };
+            })(id);
+          }
+          cell.setAttribute(
+            "aria-label",
+            alphabet[x] +
+              (row + 1) +
+              (hasShot
+                ? " · " +
+                  (hit
+                    ? tr("Попадание", "Hit", "Treffer")
+                    : tr("Мимо", "Miss", "Daneben"))
+                : ""),
+          );
+          board.appendChild(cell);
+        }
+      }
+      shell.appendChild(board);
+      var controls = el("div", "fleet-controls");
+      if (setup) {
+        controls.append(
+          button(
+            tr("Перемешать", "Shuffle", "Mischen"),
+            function () {
+              submit("shuffle");
+            },
+            "pd-button secondary",
+          ),
+          button(
+            tr("Начать партию", "Start match", "Partie starten"),
+            function () {
+              tab = "enemy";
+              submit("start");
+            },
+          ),
+        );
+      } else if (done) {
+        controls.append(
+          el(
+            "strong",
+            "fleet-result",
+            game.result === "win"
+              ? tr(
+                  "Твой флот победил",
+                  "Your fleet won",
+                  "Deine Flotte gewinnt",
+                )
+              : game.result === "lose"
+                ? tr("Победил соперник", "Opponent wins", "Gegner gewinnt")
+                : tr("Партия завершена", "Match finished", "Partie beendet"),
+          ),
+          button(tr("Новая партия", "New match", "Neue Partie"), function () {
+            last = null;
+            submit("new");
+          }),
+        );
+      } else {
+        controls.append(
+          button(
+            tr("Закончить партию", "End match", "Partie beenden"),
+            function () {
+              if (
+                window.confirm(
+                  tr(
+                    "Закончить эту партию?",
+                    "End this match?",
+                    "Partie beenden?",
+                  ),
+                )
+              )
+                submit("leave");
+            },
+            "pd-button secondary",
+          ),
+        );
+      }
+      shell.appendChild(controls);
+    }
+    host.replaceChildren(
+      el(
+        "p",
+        "pd-caption",
+        tr(
+          "Готовим поле…",
+          "Setting up the board…",
+          "Das Feld wird vorbereitet…",
+        ),
+      ),
+    );
+    submit("state", undefined, true);
+  }
+  window.RDFleet = { mount: mount };
+})();

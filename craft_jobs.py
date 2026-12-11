@@ -4,7 +4,7 @@ import time
 
 JOBS = {
     'courier': dict(name='Кофейня', reward=120, items=('beans', 'milk', 'foam', 'ice', 'syrup'),
-                    recipes=(('beans', 'milk', 'foam'), ('beans', 'ice', 'milk'), ('beans', 'syrup', 'milk'))),
+                    recipes=(('beans', 'milk', 'foam', 'serve'), ('beans', 'ice', 'milk', 'serve'), ('beans', 'syrup', 'milk', 'serve'))),
     'mine': dict(name='Конвейер', reward=130, items=('frame', 'board', 'switch', 'bulb', 'lens'),
                  recipes=(('frame', 'switch', 'bulb'), ('frame', 'board', 'lens'), ('board', 'bulb', 'lens'))),
     'dig': dict(name='Почта', reward=110,
