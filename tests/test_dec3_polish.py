@@ -4,6 +4,10 @@ import chat_context as chat,notification_pacing as n,photo_reference as p,scene_
 class DecemberTests(unittest.TestCase):
  def test_invitation_does_not_teleport_and_explicit_meeting_does(self):
   u={'scene':'phone','lang':'ru'};self.assertFalse(chat.apply(u,'Давай сходим в кафе?'));self.assertEqual(chat.snapshot(u)['mode'],'chat');self.assertTrue(chat.apply(u,'Мы уже сидим в кафе'));self.assertEqual(chat.snapshot(u)['label'],'Кафе');self.assertFalse(chat.apply(u,'Мы уже сидим в кафе'));self.assertTrue(chat.apply(u,'Снова переписываемся'));self.assertEqual(chat.snapshot(u)['mode'],'chat')
+ def test_legacy_live_flag_without_a_location_stays_texting(self):
+  self.assertEqual(chat.snapshot({'scene':'live'})['mode'],'chat')
+ def test_travelling_does_not_use_previous_meeting_balloons(self):
+  self.assertEqual(chat.snapshot({'chat_location':'park','journey':{'destination':'cafe'}})['mode'],'chat')
  def test_background_does_not_grant_intimacy(self):
   u={'acquaintance':'neighbors','xp':0};before=dict(u);self.assertIn('не означает романтическую близость',chat.instruction(u));self.assertEqual(u,before)
  def test_wheel_outreach_silences_absence_and_respects_optout(self):

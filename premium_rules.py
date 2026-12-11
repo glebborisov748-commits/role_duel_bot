@@ -1,9 +1,9 @@
 """Term-preserving upgrades, independent from Telegram handlers."""
 from datetime import datetime
 import math
-NEXT={'pro':('super_pro','upgrade_to_super'),'super_pro':('elite','upgrade_to_elite')}
-STAR_PRICES={7:{'pro':79,'super_pro':169,'elite':339},30:{'pro':179,'super_pro':399,'elite':799}}
-PHOTO_LIMITS={7:{'pro':10,'super_pro':20,'elite':45},30:{'pro':45,'super_pro':90,'elite':200}}
+NEXT={'standard':('pro','upgrade_to_pro'),'pro':('super_pro','upgrade_to_super'),'super_pro':('elite','upgrade_to_elite')}
+STAR_PRICES={7:{'standard':39,'pro':79,'super_pro':169,'elite':339},30:{'standard':99,'pro':179,'super_pro':399,'elite':799}}
+PHOTO_LIMITS={7:{'standard':1,'pro':10,'super_pro':20,'elite':45},30:{'standard':5,'pro':45,'super_pro':90,'elite':200}}
 def upgrade(user,now=None):
  now=now or datetime.now();sub=user.get('subscription') or {};tier=sub.get('level')
  try:expires=datetime.fromisoformat(sub.get('expires_at',''))

@@ -1,0 +1,70 @@
+/* Work has one selected scene. Navigation back to the catalogue stays explicit. */
+body[data-section="work"] #tabs { display:none !important; }
+body[data-section="work"] #topbar { gap:8px; padding:9px 10px; }
+#work-back { width:38px; height:38px; flex:none; border:1px solid #9d8fa44f; border-radius:12px; color:#f3e7f2; background:#39303d; font:22px/1 system-ui; }
+body[data-section="work"] #topbar #title { flex:1; min-width:0; font-size:17px; }
+body[data-section="work"] #work-schedule { font-size:11px; opacity:.7; padding:8px 14px; }
+.pd-product #root::before { content:""; position:absolute; top:0; left:0; right:0; height:var(--chrome-top,0px); background:var(--pd-bg); pointer-events:none; z-index:20; }
+.pd-product #nav { margin:0; flex-shrink:0; }
+.pd-segment { position:relative; isolation:isolate; --pool-index:0; }
+.pd-segment:before { content:""; position:absolute; z-index:-1; top:5px; bottom:5px; left:calc(5px + var(--pool-index) * (50% - 2.5px)); width:calc(50% - 7.5px); border:1px solid #b7b4c15c; border-radius:12px; background:linear-gradient(#6664734d,#51505e32); transition:left .32s cubic-bezier(.2,.8,.2,1); }
+.pd-segment button.on { border-color:transparent; background:transparent; box-shadow:none; }
+.pd-wheel-feature > img { animation:wheel-idle-turn 13s cubic-bezier(.2,.7,.2,1) infinite; transform-origin:50% 50%; }
+@keyframes wheel-idle-turn { 0%,65% {transform:rotate(0)} 82%,100% {transform:rotate(360deg)} }
+.profile-feature { position:relative; overflow:hidden; isolation:isolate; }
+.profile-feature > :not(.romance-heart) { position:relative; z-index:1; }
+.profile-feature .romance-heart { position:absolute; width:17px; height:19px; object-fit:contain; bottom:-22px; left:var(--heart-x); opacity:0; pointer-events:none; animation:profile-heart-rise var(--heart-time,12s) linear infinite; animation-delay:var(--heart-delay,0s); }
+@keyframes profile-heart-rise { 12% {opacity:.13} 70% {opacity:.1} to {transform:translate(24px,-115px) rotate(-17deg);opacity:0} }
+.pd-product .premium-store-entry::after { content:""; position:absolute; z-index:0; inset:-70% -30%; background:linear-gradient(112deg,transparent 35%,#fff0c800 43%,#fff2c43b 49%,transparent 57%); animation:premium-sheen 8s ease-in-out infinite; pointer-events:none; }
+@keyframes premium-sheen { 0%,50% {transform:translateX(-70%)} 80%,100% {transform:translateX(70%)} }
+.pd-product .profile-feature.premium-store-entry { border-color:#c9a875aa !important; background:radial-gradient(at 20% 5%,#a56b3b52,transparent 70%),linear-gradient(125deg,#473827,#251f2d) !important; }
+.pd-product .profile-feature.profile-romance { border-color:#b7849b80 !important; background:radial-gradient(at 5% 90%,#874c6c7a,transparent 75%),#292130 !important; }
+.pd-product .profile-feature-grid .winter-entry { min-height:64px; }
+.profile-channel-footer .pd-channel { display:flex; gap:13px; padding:12px 18px 12px 12px; min-height:68px; width:100%; border-radius:19px; font-size:16px; background:linear-gradient(130deg,#283f4b,#242433); }
+.profile-channel-footer .pd-channel img { width:46px; height:46px; border-radius:14px; border:1px solid #a3d8e666; }
+.winter-season #view-chat #msgs .row.ai .bw:before { content:""; position:absolute; z-index:3; top:-3px; left:7px; width:calc(100% - 16px); height:7px; background:linear-gradient(#fcffff,#c9e6ef); clip-path:polygon(0 100%,0 65%,8% 35%,18% 55%,26% 5%,37% 30%,48% 15%,61% 55%,72% 20%,82% 45%,93% 30%,100% 65%,100% 100%); pointer-events:none; }
+.winter-chat { overflow:visible; }
+.winter-chat:after { content:""; position:absolute; left:16px; right:16px; bottom:-9px; height:10px; background:linear-gradient(#d7edf0c9,#c4e7ef22); clip-path:polygon(0 0,100% 0,100% 22%,91% 20%,90% 85%,89% 20%,73% 20%,72% 65%,71% 20%,52% 20%,51% 100%,50% 20%,29% 20%,28% 60%,27% 20%,9% 20%,8% 90%,7% 20%,0 20%); pointer-events:none; }
+.pd-product .hero>.ava { transition:box-shadow .3s ease; }
+.pd-product .hero.t-pro>.ava { box-shadow:0 0 0 2px #9992c2,0 0 16px #a48ad346; }
+.pd-product .hero.t-super_pro>.ava { box-shadow:0 0 0 2px #edcd86,0 0 20px #e6b86666; animation:avatar-warmth 5s ease-in-out infinite alternate; }
+.pd-product .hero.t-elite>.ava { box-shadow:0 0 0 2px #a5e1f4,0 0 22px #a87cf98a,0 0 36px #a6e5f333; animation:avatar-warmth 3.5s ease-in-out infinite alternate; }
+@keyframes avatar-warmth { to {filter:brightness(1.13)} }
+@property --rim-angle { syntax:'<angle>'; initial-value:0deg; inherits:false; }
+.pd-product #sheet .tier[data-plan] { position:relative; isolation:isolate; overflow:hidden; }
+.pd-product #sheet .tier[data-plan]> * { position:relative; z-index:1; }
+.pd-product #sheet .tier[data-plan="pro"]:before,
+.pd-product #sheet .tier[data-plan="super"]:before,
+.pd-product #sheet .tier[data-plan="elite"]:before { content:""; position:absolute; inset:0; padding:2px; border-radius:inherit; background:conic-gradient(from var(--rim-angle),transparent 15%,var(--plan-edge,#b9a2ff),transparent 43%,transparent 63%,var(--plan-edge,#a8e7ed),transparent 90%); -webkit-mask:linear-gradient(#fff 0 0) content-box,linear-gradient(#fff 0 0); -webkit-mask-composite:xor; mask:linear-gradient(#fff 0 0) content-box,linear-gradient(#fff 0 0); mask-composite:exclude; pointer-events:none; animation:plan-rim 9s linear infinite; }
+@keyframes plan-rim { to {--rim-angle:360deg} }
+.pd-product #sheet .tier[data-plan="standard"] { background:linear-gradient(140deg,#33313d,#22212b); border-color:#9c94a04d; }
+.pd-product #sheet .tier[data-plan="pro"] { background:linear-gradient(140deg,#392d52,#222137); }
+.pd-product #sheet .tier[data-plan="super"] { --plan-edge:#ffdc94; background:radial-gradient(at 15% 5%,#c9974354,transparent 65%),linear-gradient(145deg,#493425,#29212c); border-color:#d6ae6c80; }
+.pd-product #sheet .tier[data-plan="elite"] { --plan-edge:#a8e9ff; background:linear-gradient(125deg,#25425b,#443161 50%,#263346); border-color:#b8d7f0a3; }
+.pd-product #sheet .tier[data-plan="elite"]:after { content:""; position:absolute; inset:0; pointer-events:none; background:repeating-linear-gradient(123deg,transparent 0 22%,#cffaff13 23% 24%,transparent 25% 45%); animation:diamond-prism 8s ease-in-out infinite alternate; }
+@keyframes diamond-prism { to {transform:translateX(18%);opacity:.35} }
+#promo-banner .promo-banner-inner { border-radius:16px; }
+body[data-catalog="shop"] #promo-banner { border-left:3px solid #d3b288; border-radius:16px; background:linear-gradient(110deg,#3b2d26,#322437) !important; }
+.weather-layer { position:absolute; inset:0; z-index:0; pointer-events:none; overflow:hidden; }
+#weather-switch { position:absolute; z-index:4; top:53px; right:13px; min-height:28px; padding:4px 10px; border:1px solid #bed4df45; border-radius:9px; background:#172130bd; color:#d5e0e7; font:11px/1.2 system-ui; }
+#view-chat[data-weather="rain"] .weather-layer { background:linear-gradient(#19324535,#131c2d22); }
+#weather-layer { transition:background 2s ease; }
+.weather-layer>i { display:none; position:absolute; width:1px; height:22px; background:linear-gradient(transparent,#dceeff9c); transform:rotate(12deg); }
+#view-chat[data-weather="rain"] .weather-layer>i { display:block; animation:rain-drop var(--drop-time,.7s) linear infinite; }
+@keyframes rain-drop { from { translate:20px -100px; } to { translate:-65px 650px; } }
+#view-chat[data-weather="wind"] .weather-layer:after { content:""; position:absolute; inset:-20%; background:radial-gradient(ellipse at 10% 40%,#deecf615,transparent 48%),radial-gradient(ellipse at 65% 70%,#deecf60a,transparent 40%); animation:wind-drift 9s ease-in-out infinite alternate; }
+@keyframes wind-drift { to {transform:translateX(16%)} }
+
+#view-chat[data-weather="rain"] #chat-snow,
+#view-chat[data-weather="wind"] #chat-snow { display:none; }
+#view-chat:not(.on) .weather-layer>i,#view-chat:not(.on) .weather-layer:after { animation-play-state:paused; }
+@media (prefers-reduced-motion:reduce) {
+ .romance-heart,.pd-wheel-feature>img,.premium-store-entry:after,.pd-product .hero>.ava,.pd-product #sheet .tier:before,.pd-product #sheet .tier:after,.weather-layer:after,.weather-layer>i { animation:none !important; }
+ .pd-segment:before { transition:none; }
+}
+
+#view-chat[data-weather="clear"].comic #chat-snow,
+#view-chat[data-weather="clear"][data-weather-auto="false"] #chat-snow { display:none; }
+.weather-layer.weather-own-snow>i { display:block; width:3px; height:3px; border-radius:50%; background:#f3fcff; animation:weather-snowfall 17s linear infinite; }
+@keyframes weather-snowfall { from { translate:-15px -100px; } to { translate:35px 650px; } }
+@media (prefers-reduced-motion:reduce) { .weather-layer.weather-own-snow>i { animation:none; } }

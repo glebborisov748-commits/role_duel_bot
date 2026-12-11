@@ -121,7 +121,7 @@
     var back = el(
       "button",
       "winter-back",
-      tr("‹  Профиль", "‹  Profile", "‹  Profil"),
+      tr("‹  Назад", "‹  Back", "‹  Zurück"),
     );
     back.type = "button";
     back.onclick = ctx.back;

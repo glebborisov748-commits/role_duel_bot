@@ -23,7 +23,8 @@ class BudgetTests(unittest.TestCase):
 
     def test_limits_and_invalid_config(self):
         self.assertEqual(ai_budget.reply_limit({}), 320)
-        self.assertEqual(ai_budget.reply_limit({'scene': 'live'}), 440)
+        self.assertEqual(ai_budget.reply_limit({'scene': 'live'}), 320)
+        self.assertEqual(ai_budget.reply_limit({'scene': 'live', 'chat_location':'park'}), 440)
         with patch.dict(os.environ, AI_CHAT_MAX_TOKENS='bad'):
             self.assertEqual(ai_budget.reply_limit({}), 320)
 

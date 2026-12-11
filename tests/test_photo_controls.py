@@ -26,3 +26,8 @@ class PhotoControlTests(unittest.TestCase):
         self.assertIn('на расстоянии',prompt)
         self.assertIn('ща',prompt)
         self.assertIn('сек',prompt)
+
+    def test_legacy_meeting_flag_does_not_change_distance_or_allow_actions(self):
+        prompt=self.ns['conversation_mode_rule']({'scene':'live','lang':'ru'})
+        self.assertIn('на расстоянии',prompt)
+        self.assertNotIn('Это ролевая история',prompt)

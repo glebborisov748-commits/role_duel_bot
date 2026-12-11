@@ -77,7 +77,7 @@ with sync_playwright() as pw:
         route.fulfill(response=response, body=html)
 
     page.route("**/work?**", seeded_work)
-    page.goto(BASE + "/work?game=clicker&seed=.3")
+    page.goto(BASE + "/work?game=clicker&seed=.45")
     page.locator('#hacker-terminal[data-mode="wires"]').wait_for()
     assert page.locator('[data-hack-mode]').count() == 0
     left = page.locator('.hacker-wire-end').first
@@ -97,7 +97,7 @@ with sync_playwright() as pw:
     page.mouse.up()
     page.wait_for_function("document.querySelectorAll('.hacker-wire-end.connected').length === 2")
     page.screenshot(path=str(OUT / "wires.png"), animations="disabled")
-    page.goto(BASE + "/work?game=clicker&seed=.58")
+    page.goto(BASE + "/work?game=clicker&seed=.8")
     page.locator('#hacker-terminal[data-mode="memory"]').wait_for()
     page.evaluate("""() => {
       window.pattern=[];
@@ -178,16 +178,16 @@ with sync_playwright() as pw:
     onb.locator('.opt:not(.locked)').first.click()
     onb.locator('.ob-nav button:not(.ghost)').click()
     onb.locator('[data-story="academy"]').click()
-    onb.locator('[data-setting="cafe"]').click()
     page.screenshot(path=str(OUT / 'story.png'), animations='disabled')
     onb.locator('.ob-nav button:not(.ghost)').click()
-    page.locator('#view-chat .location-banner').filter(has_text='Кафе').wait_for()
+    page.locator('#view-chat.on').wait_for()
     report = page.request.get(BASE + '/audit/report').json()
     assert report['app']['starter_story']['key'] == 'academy'
-    assert report['app']['conversation']['location'] == 'cafe'
+    assert report['app']['conversation']['mode'] == 'chat'
     assert 'первый день' in report['history'][0]['content']
     page.locator('#nav [data-tab="profile"]').click()
     page.locator('#view-profile .story-setting-entry').click()
+    assert page.locator('#sheet-box [data-setting="nearby"]').count() == 0
     page.locator('#sheet-box [data-setting="phone"]').click()
     page.locator('#view-chat.on').wait_for()
     report_after = page.request.get(BASE + '/audit/report').json()

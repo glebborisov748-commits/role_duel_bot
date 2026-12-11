@@ -210,6 +210,7 @@ TEXTS = {
         "menu_style_line": "Стиль: {style}",
         "menu_write_prompt": "💬 Напиши персонажу...\n✨ Или выбери действие внизу.",
         "xp_level_label": "Уровень {level}/10",
+        "xp_bonus_standard": "Бонус XP: x1.25",
         "xp_bonus_pro": "Бонус XP: x1.8",
         "xp_bonus_super": "Бонус XP: x2.5",
         "xp_bonus_elite": "Бонус XP: x3.5",
@@ -626,6 +627,7 @@ TEXTS = {
         "menu_style_line": "Style: {style}",
         "menu_write_prompt": "💬 Write to your character...\n✨ Or choose an action below.",
         "xp_level_label": "Level {level}/10",
+        "xp_bonus_standard": "XP bonus: x1.25",
         "xp_bonus_pro": "XP bonus: x1.8",
         "xp_bonus_super": "XP bonus: x2.5",
         "xp_bonus_elite": "XP bonus: x3.5",
@@ -1042,6 +1044,7 @@ TEXTS = {
         "menu_style_line": "Stil: {style}",
         "menu_write_prompt": "💬 Schreibe deinem Charakter...\n✨ Oder wähle unten eine Aktion.",
         "xp_level_label": "Level {level}/10",
+        "xp_bonus_standard": "XP-Bonus: x1.25",
         "xp_bonus_pro": "XP-Bonus: x1.8",
         "xp_bonus_super": "XP-Bonus: x2.5",
         "xp_bonus_elite": "XP-Bonus: x3.5",
@@ -1996,8 +1999,8 @@ LEGACY_V2_LEVEL_XP_THRESHOLD = {1: 0}
 for _lvl in range(2, 11):
     LEGACY_V2_LEVEL_XP_THRESHOLD[_lvl] = LEGACY_V2_LEVEL_XP_THRESHOLD[_lvl - 1] + LEGACY_V2_LEVEL_XP_COST[_lvl - 1]
 
-XP_MULTIPLIER = {"pro": 1.8, "super_pro": 2.5, "elite": 3.5}
-XP_BONUS_TEXT_KEY = {"pro": "xp_bonus_pro", "super_pro": "xp_bonus_super", "elite": "xp_bonus_elite"}
+XP_MULTIPLIER = {"standard": 1.25, "pro": 1.8, "super_pro": 2.5, "elite": 3.5}
+XP_BONUS_TEXT_KEY = {"standard": "xp_bonus_standard", "pro": "xp_bonus_pro", "super_pro": "xp_bonus_super", "elite": "xp_bonus_elite"}
 
 
 def is_style_unlocked(style_key, user):
@@ -2072,8 +2075,8 @@ def intim_compatible_locations(scene_type):
     return romantic_scenes.locations(scene_type)
 
 # Сколько бесплатных сцен в день даёт подписка (обновляются вместе с дневным лимитом сообщений).
-FREE_INTIM_SCENES = {"pro": 1, "super_pro": 3, "elite": 5}
-FREE_INTIM_FIELD = {"pro": "free_intim_scenes_pro", "super_pro": "free_intim_scenes_super",
+FREE_INTIM_SCENES = {"standard": 1, "pro": 1, "super_pro": 4, "elite": 6}
+FREE_INTIM_FIELD = {"standard": "free_intim_scenes_standard", "pro": "free_intim_scenes_pro", "super_pro": "free_intim_scenes_super",
                      "elite": "free_intim_scenes_elite"}
 INTIM_LEVEL_REWARD = 8  # на каком уровне близости открывается бесплатная сцена
 
@@ -2312,7 +2315,7 @@ def get_subscription_level(user):
     return user["subscription"].get("level", None)
 
 
-SUBSCRIPTION_LEVEL_RANK = {"pro": 1, "super_pro": 2, "elite": 3}
+SUBSCRIPTION_LEVEL_RANK = {"standard": 1, "pro": 2, "super_pro": 3, "elite": 4}
 
 
 def grant_subscription_days(user, won_level, days):
@@ -2373,6 +2376,8 @@ def get_history_limit(user):
         return 60
     elif level == "pro":
         return 40
+    elif level == "standard":
+        return 30
     else:
         return 20
 
@@ -2380,8 +2385,8 @@ def get_history_limit(user):
 FREE_DAILY_BUCKS = 15  # бесплатный источник баксов и без подписки — иначе валюту неоткуда взять бесплатно
 
 
-FREE_SPINS_PER_DAY = {"pro": 2, "super_pro": 3, "elite": 3}  # без подписки — 1 (значение по умолчанию ниже)
-ENERGIZERS_DAILY_STIPEND = {"pro": 2, "super_pro": 3, "elite": 4}  # такая же ежедневная "подпитка", но энергетиками
+FREE_SPINS_PER_DAY = {"standard": 1, "pro": 2, "super_pro": 3, "elite": 4}  # без подписки — 1 (значение по умолчанию ниже)
+ENERGIZERS_DAILY_STIPEND = {"standard": 1, "pro": 2, "super_pro": 3, "elite": 5}  # такая же ежедневная "подпитка", но энергетиками
 # pro было 1/день — при цене подписки это выходило дороже за энергетик, чем в самом дешёвом
 # бандле (250⭐/30 vs 30⭐/5 = 8.3 vs 6 ⭐ за энергетик), тогда как баксы в подписке уже в разы
 # дешевле, чем в бандле — несправедливость была именно в этой цифре, не во всей подписке.
@@ -2752,7 +2757,7 @@ ENERGIZER_RESTORE_AMOUNT = 78  # было 98 (65% бака) — точечно �
                                # сопутствующего удвоения количеств бандлов/стипендов (в отличие
                                # от прошлой попытки уполовинить до 50, которая смотрелась чрезмерно
                                # в связке с удвоенными "72 энергетика за 200" и была отклонена).
-STAT_DECAY_MULTIPLIER = {"pro": 0.85, "super_pro": 0.75, "elite": 0.6}  # скидка на траты 15%/25%/40% (было 35/40/50% — по фидбэку маржа была слабой)  # подписчики устают/голодают
+STAT_DECAY_MULTIPLIER = {"standard": .95, "pro": 0.85, "super_pro": 0.75, "elite": 0.6}  # скидка на траты 15%/25%/40% (было 35/40/50% — по фидбэку маржа была слабой)  # подписчики устают/голодают
 # медленнее. Было 0.6/0.3/0.15 — при реальной стоимости токенов (провод.ai) и курсе Lava 1⭐=1₽
 # это давало SUPER PRO и ELITE отрицательную маржу (-560₽ и -4868₽/мес на активного подписчика
 # при 100% использовании дневного лимита энергетиков), т.к. скидка на трату энергии напрямую
@@ -2945,7 +2950,7 @@ FARM_WATER_SLOTS = 4  # сколько раз за время роста мож�
                        # для любой культуры, а бонус за слот свой у каждой (см. CROPS water_bonus)
 
 
-WORK_MULTIPLIER = {"pro": 1.5, "super_pro": 2.0, "elite": 2.8}  # та же тиерная форма, что у
+WORK_MULTIPLIER = {"standard": 1.2, "pro": 1.6, "super_pro": 2.2, "elite": 3.0}  # та же тиерная форма, что у
 # XP_MULTIPLIER — раньше был общий x2 для любого уровня подписки, по фидбэку разнесли по тиерам.
 
 
@@ -3454,9 +3459,8 @@ def get_language_rule(user):
 
 
 def build_setting_rule(user):
-    """Где вы находитесь -- по выбору пользователя при регистрации (user["scene"]): раньше выбор
-    "Реальная встреча" вообще не попадал в промпт, и персонаж всё равно говорил про телефон/экран."""
-    if user.get("scene") == "live":
+    """Confirmed meeting locations control physical presence, including migrated accounts."""
+    if chat_context.snapshot(user)['mode'] == 'meeting':
         return (
             "**ГДЕ ВЫ:** вы находитесь РЯДОМ и общаетесь вживую, лицом к лицу. Никакой переписки, телефона, "
             "экрана, сообщений, «набираешь текст», «смотрю на экран» — этого нет в вашем мире, не "
@@ -3588,7 +3592,7 @@ def look_rule(user):
     look = LOOKS.get(user.get("look") or "")
     if not look:
         return ""
-    if user.get('scene','phone') == 'phone':
+    if chat_context.snapshot(user)['mode'] != 'meeting':
         return f"Твоя внешность: {look['ru']}. Это справка; не описывай жесты и действия.\n"
     return (f"**ТВОЯ ВНЕШНОСТЬ:** {look['ru']}. Иногда естественно упоминай детали внешности в действиях (волосы, одежда, "
             "аксессуары), не в каждом сообщении и не одними и теми же словами.\n")
@@ -3638,14 +3642,14 @@ def character_behavior_rule(user):
 
 
 def conversation_mode_rule(user):
-    if user.get('scene','phone') == 'phone':
+    if chat_context.snapshot(user)['mode'] != 'meeting':
         return ('Это текстовая переписка: только произнесённые реплики. Никаких описаний действий, '
                 'жестов, мимики, обстановки, звёздочек или сценических ремарок. Вы общаетесь на расстоянии в мессенджере: не утверждай, что собеседник уже видит тебя рядом. Просьба показать себя — это просьба прислать фото. ' + casual_chat_rule(user)+character_behavior_rule(user))
     return 'Это ролевая история: минимум два подробных действия в звёздочках, связанные с текущей сценой, и живые реплики. Каждое действие в звёздочках пиши отдельным абзацем; реплика начинается с новой строки после действия. Не описывай действия пользователя за него. ' + casual_chat_rule(user)+character_behavior_rule(user)
 
 
 def clean_chat_reply(text, user):
-    if user.get('scene','phone') != 'phone':
+    if chat_context.snapshot(user)['mode'] == 'meeting':
         text=roleplay_voice.normalize(text,fandom_catalog.character_name(user))
         return '\n'.join(line.strip() for line in re.sub(r'\n{3,}','\n\n',re.sub(r'(?<!\*)\*([^*\n]+)\*(?!\*)',lambda m:'\n\n*'+m.group(1).strip()+'*\n\n',text)).strip().splitlines())
     text = re.sub(r'(?<!\w)\*[^*]+\*', '', text)
@@ -3752,7 +3756,7 @@ def build_prompt(user):
                f"\nПравила уровня сближения:\n{intimacy_rule}\n")
 
     prompt += build_consistency_rules(user)
-    if user.get("scene", "phone") == "phone":
+    if chat_context.snapshot(user)['mode'] != 'meeting':
         prompt = re.sub(r"В \*действиях\*.*?(?=\n|$)", "", prompt)
     relation = relationship_state(user)
     prompt += (f"\nДоверие: {relation['trust']}/100. Уважение: {relation['respect']}/100. "
@@ -4475,7 +4479,9 @@ async def send_main_menu(chat_id, user):
 
     level = get_subscription_level(user)
     badge = ""
-    if level == "pro":
+    if level == "standard":
+        badge = "STANDARD"
+    elif level == "pro":
         badge = "🔥 PRO"
     elif level == "super_pro":
         badge = "✨ *SUPER PRO* ✨"
@@ -4520,7 +4526,9 @@ async def send_main_menu(chat_id, user):
 
 async def show_profile(msg, user):
     level = get_subscription_level(user)
-    if level == "pro":
+    if level == "standard":
+        sub_status = "STANDARD"
+    elif level == "pro":
         sub_status = get_text(user, "profile_sub_pro")
     elif level == "super_pro":
         sub_status = get_text(user, "profile_sub_super")
@@ -5026,21 +5034,14 @@ async def profile_subs(call: types.CallbackQuery):
     if not user["personality_ready"]:
         await call.answer(get_text(user, "need_character_alert"), show_alert=True)
         return
-    def sub_btn(text_key, payload):
-        price = product_stars(payload, user)
-        return InlineKeyboardButton(text=get_text(user, text_key, price=price_label(payload, user), day=round(price / 30)),
-                                    callback_data=f"buy:{payload}", style="success")
-
-    keyboard = InlineKeyboardMarkup(inline_keyboard=[
-        [sub_btn("subs_btn_pro", "subscribe_pro")],
-        [sub_btn("subs_btn_super", "subscribe_super")],
-        [sub_btn("subs_btn_elite", "subscribe_elite")],
-        [InlineKeyboardButton(text=get_text(user, "subs_btn_upgrade", price=price_label("upgrade_to_super", user)),
-                              callback_data="buy:upgrade_to_super", style="success")],
-        [InlineKeyboardButton(text=get_text(user, "back_to_profile"), callback_data="back_to_profile", style="danger")]
-    ])
-    text = get_text(user, "subs_title") + "\n\n" + get_text(user, "subs_body") + "\n\n" + get_text(
-        user, "subs_per_day", energizer=round(energizer_stars("energizer_2") / ENERGIZER_PACKS["energizer_2"]["amount"]))
+    offers = [offer for offer in app_sub_offers(user) if not offer['payload'].endswith('_week')]
+    rows = [[InlineKeyboardButton(text=offer['title']+' · '+price_label(offer['payload'],user),callback_data='buy:'+offer['payload'],style='success')] for offer in offers]
+    quote = premium_rules.upgrade(user)
+    if quote:
+        rows.append([InlineKeyboardButton(text=quote['target'].replace('_',' ').upper()+' · '+price_label(quote['payload'],user),callback_data='buy:'+quote['payload'],style='success')])
+    rows.append([InlineKeyboardButton(text=get_text(user,'back_to_profile'),callback_data='back_to_profile',style='danger')])
+    keyboard = InlineKeyboardMarkup(inline_keyboard=rows)
+    text = get_text(user,'subs_title')+'\n\n'+'\n\n'.join(offer['title']+' · 30 '+('дней' if user.get('lang')=='ru' else 'days')+' · '+str(offer['photos'])+(' фото' if user.get('lang')=='ru' else ' photos')+'\n'+'\n'.join(offer['perks'][1:4]) for offer in offers)
     sales = sales_lines(user)
     if sales:
         text = "\n".join(sales) + "\n\n" + text
@@ -5400,7 +5401,7 @@ def product_discount(payload, user=None):
 def product_stars(payload, user=None):
     """Цена товара в звёздах для этого пользователя сейчас -- одна точка правды для счетов и подписей."""
     if payload in ("avatar_generate","farm_fertilizer"):return 5
-    if payload in ("upgrade_to_super","upgrade_to_elite"):
+    if payload in ("upgrade_to_pro","upgrade_to_super","upgrade_to_elite"):
         quote=premium_rules.upgrade(user or {})
         return quote["stars"] if quote and quote["payload"]==payload else PRODUCTS[payload]["stars"]
     if payload=='subscribe_pro' and datetime.now().isoformat()<PHOTO_PROMO_UNTIL:return min(250, regular_stars(payload))
@@ -5998,6 +5999,8 @@ PRODUCTS = {
     "bucks_5000": {"stars": 8},
     "bucks_15000": {"stars": 15},
     "bucks_50000": {"stars": 29},
+    "subscribe_standard": {"stars": 99, "usd": 1.42, "rub": 119},
+    "upgrade_to_pro": {"stars": 80, "rub": 100},
     "subscribe_pro": {"stars": 179, "usd": 2.6, "rub": 219},
     "subscribe_super": {"stars": 399, "usd": 5.7, "rub": 479},
     "subscribe_elite": {"stars": 799, "usd": 11.4, "rub": 949},
@@ -6030,13 +6033,14 @@ for _product in PRODUCTS.values():
 # Сколько энергетиков даёт каждый пакет — покупаются прямо в Mini App магазина через
 # openInvoice (см. api_shop_energizer_invoice_handler), без чатового каталога.
 SUBSCRIPTION_PRICES = {
+    'subscribe_standard': (99, 119), 'subscribe_standard_week': (39, 49),
     'subscribe_pro': (179, 219), 'subscribe_super': (399, 479), 'subscribe_elite': (799, 949),
     'subscribe_pro_week': (79, 95), 'subscribe_super_week': (169, 205), 'subscribe_elite_week': (339, 409),
 }
 PHOTO_PROMO_UNTIL=os.getenv('PRO_PHOTO_PROMO_UNTIL','2026-12-02T00:00:00')
 WEEKLY_SUBSCRIPTIONS = {
     f'subscribe_{product}_week': (tier, *SUBSCRIPTION_PRICES[f'subscribe_{product}_week'])
-    for product, tier in (('pro', 'pro'), ('super', 'super_pro'), ('elite', 'elite'))
+    for product, tier in (('standard','standard'), ('pro', 'pro'), ('super', 'super_pro'), ('elite', 'elite'))
 }
 for _payload, (_tier, _stars, _rub) in WEEKLY_SUBSCRIPTIONS.items():
     PRODUCTS[_payload] = {'stars': _stars, 'rub': _rub, 'usd': round(_stars / 70, 2)}
@@ -6116,6 +6120,9 @@ def product_invoice_texts(user, payload):
         amount = BUCKS_PACKS[payload]
         title = f"{amount:,} " + ("баксов" if user.get("lang") == "ru" else "bucks")
         return title, title, title
+    if payload == "subscribe_standard":
+        return ("STANDARD", "Подписка STANDARD · 30 дней", "STANDARD")
+    if payload == "upgrade_to_pro":return ("Улучшение до PRO", "PRO до конца оплаченного срока", "PRO")
     if payload == "subscribe_pro":
         return (get_text(user, "invoice_pro_title"), get_text(user, "invoice_pro_desc"),
                 get_text(user, "invoice_pro_label"))
@@ -6390,8 +6397,9 @@ async def grant_product(user, payload, chat_id, *, notify=True):
     elif payload in ENERGIZER_PACKS:
         user["energizers"] = user.get("energizers", 0) + ENERGIZER_PACKS[payload]["amount"]
         save_data(user_data)
-    elif payload in WEEKLY_SUBSCRIPTIONS or payload in ("subscribe_pro", "subscribe_super", "subscribe_elite"):
+    elif payload in WEEKLY_SUBSCRIPTIONS or payload in ("subscribe_standard", "subscribe_pro", "subscribe_super", "subscribe_elite"):
         tiers = {
+            "subscribe_standard": ("standard", None),
             "subscribe_pro": ("pro", "payment_pro_success"),
             "subscribe_super": ("super_pro", "payment_super_success"),
             "subscribe_elite": ("elite", "payment_elite_success"),
@@ -6407,14 +6415,14 @@ async def grant_product(user, payload, chat_id, *, notify=True):
             grant_first_subscription_bonus(user)
         save_data(user_data)
         if notify:
-            if weekly:
+            if weekly or tier=="standard":
                 days = "дней" if user.get("lang") == "ru" else "days"
-                await bot.send_message(chat_id, f"{tier.replace('_', ' ').upper()} · 7 {days}")
+                await bot.send_message(chat_id, f"{tier.replace('_', ' ').upper()} · {7 if weekly else 30} {days}")
             else:
                 await bot.send_message(chat_id, get_text(user, notice))
                 if first:
                     await bot.send_message(chat_id, get_text(user, "first_subscription_bonus_alert", bucks=FIRST_SUBSCRIPTION_BONUS_BUCKS, energizers=FIRST_SUBSCRIPTION_BONUS_ENERGIZERS, scenes=FIRST_SUBSCRIPTION_BONUS_SCENES))
-    elif payload in ('upgrade_to_super','upgrade_to_elite'):
+    elif payload in ('upgrade_to_pro','upgrade_to_super','upgrade_to_elite'):
         quote=premium_rules.upgrade(user)
         if quote and quote['payload']==payload:
             user['subscription']['level']=quote['target']
@@ -6582,7 +6590,7 @@ def get_payment_methods_kb(user, payload):
 
 
 def subscription_payload_level(payload):
-    monthly = {"subscribe_pro": "pro", "subscribe_super": "super_pro", "subscribe_elite": "elite"}
+    monthly = {"subscribe_standard": "standard", "subscribe_pro": "pro", "subscribe_super": "super_pro", "subscribe_elite": "elite"}
     if payload in WEEKLY_SUBSCRIPTIONS:
         return WEEKLY_SUBSCRIPTIONS[payload][0]
     return monthly.get(payload)
@@ -6598,7 +6606,7 @@ def payment_blocked_reason(user, payload):
             "ru": "Пока тариф действует, можно продлить его или выбрать доступное улучшение.",
             "de": "Du kannst den laufenden Tarif verlängern oder ein verfügbares Upgrade wählen.",
         }.get(user.get("lang"), "Renew your current plan or choose an available upgrade.")
-    if payload in ('upgrade_to_super','upgrade_to_elite'):
+    if payload in ('upgrade_to_pro','upgrade_to_super','upgrade_to_elite'):
         quote=premium_rules.upgrade(user)
         if not quote or quote['payload']!=payload:return 'Это улучшение сейчас недоступно. Обнови раздел покупок.'
     return None
@@ -6657,7 +6665,7 @@ async def pre_checkout(query: types.PreCheckoutQuery):
         valid=query.total_amount==farm_upgrade.STARS and farm_upgrade.snapshot(get_user(query.from_user.id))['available']
     if valid and subscription_payload_level(query.invoice_payload):
         valid = not payment_blocked_reason(get_user(query.from_user.id), query.invoice_payload)
-    if valid and query.invoice_payload in ('upgrade_to_super','upgrade_to_elite'):
+    if valid and query.invoice_payload in ('upgrade_to_pro','upgrade_to_super','upgrade_to_elite'):
         buyer=get_user(query.from_user.id)
         valid=not payment_blocked_reason(buyer,query.invoice_payload) and query.total_amount>=product_stars(query.invoice_payload,buyer)
     await bot.answer_pre_checkout_query(query.id, ok=valid, error_message=None if valid else "Invalid invoice")
@@ -6678,7 +6686,7 @@ async def payment_success(message: types.Message):
     if payload=='farm_fertilizer' and (payment.total_amount!=farm_upgrade.STARS or not farm_upgrade.snapshot(user)['available']):
         charges.append(charge);user.setdefault('pending_star_refunds',[]).append(charge);save_data(user_data)
         await retry_star_refunds(user,message.from_user.id);return
-    if (subscription_payload_level(payload) or payload in ('upgrade_to_super','upgrade_to_elite')) and payment_blocked_reason(user,payload):
+    if (subscription_payload_level(payload) or payload in ('upgrade_to_pro','upgrade_to_super','upgrade_to_elite')) and payment_blocked_reason(user,payload):
         charges.append(charge);user.setdefault('pending_star_refunds',[]).append(charge);save_data(user_data)
         await retry_star_refunds(user,message.from_user.id);return
     # No awaits between recording a charge and granting the product's durable balance.
@@ -6816,6 +6824,17 @@ async def service_access_middleware(handler, event, data):
         elif message: await message.answer(text,parse_mode=None)
         return None
     return await handler(event,data)
+
+
+@dp.message(Command('dev', 'developer'))
+async def developer_panel_cmd(message: types.Message):
+    if message.chat.type != 'private' or not staff_access.role(staff_settings(),message.from_user.id,MAIN_ADMIN_ID):return
+    if not WEBAPP_URL:
+        await message.answer('Укажи WEBAPP_URL в настройках хостинга, чтобы открыть панель.',parse_mode=None)
+        return
+    await message.answer('Управление ботом',reply_markup=InlineKeyboardMarkup(inline_keyboard=[[
+        InlineKeyboardButton(text='Открыть панель управления',web_app=WebAppInfo(url=WEBAPP_URL+'/app?tab=profile&staff=1'))
+    ]]),parse_mode=None)
 
 
 @dp.message(Command('staff'))
@@ -14336,9 +14355,10 @@ def _site_price(key):
 def site_pricing_html():
     # Романтические сцены (intim_scene) на сайт намеренно не выносим -- они продаются только за Stars в боте.
     items = [
+        ("STANDARD — 30 дней", "Память 30 сообщений, 5 фото на срок, опыт ×1.25, работа ×1.2, ежедневные бонусы.", "subscribe_standard"),
         ("PRO — 30 дней", "Память диалога 40 сообщений, дополнительные стили, +2 энергетика в день, бонус к опыту и заработку, 2 бесплатных прокрутки колеса в день.", "subscribe_pro"),
-        ("SUPER PRO — 30 дней", "Память 60 сообщений, все стили, свой персонаж, +3 энергетика в день, 3 бесплатные сцены и прокрутки в день.", "subscribe_super"),
-        ("ELITE — 30 дней", "Память 80 сообщений, максимум бонусов, +4 энергетика в день, 5 бесплатных сцен и прокруток в день, постоянная «Удача» колеса.", "subscribe_elite"),
+        ("SUPER PRO — 30 дней", "Память 60 сообщений, все стили, свой персонаж, +3 энергетика в день, 4 бесплатные сцены и 3 прокрутки в день.", "subscribe_super"),
+        ("ELITE — 30 дней", "Память 80 сообщений, максимум бонусов, +5 энергетиков в день, 6 бесплатных сцен и 4 прокрутки в день, постоянная «Удача» колеса.", "subscribe_elite"),
         ("Энергетик ×2", "Дополнительная функция: восстанавливает энергию персонажа (она расходуется на сообщения).", "energizer_2"),
         ("Энергетики ×6", "Дополнительная функция: восстанавливает энергию персонажа (она расходуется на сообщения).", "energizer_6"),
         ("Энергетики ×15", "Дополнительная функция: восстанавливает энергию персонажа (она расходуется на сообщения).", "energizer_15"),
@@ -14468,7 +14488,7 @@ def website_payment_origin():
 
 
 def website_payment_catalog():
-    allowed = ("subscribe_pro", "subscribe_super", "subscribe_elite", *WEEKLY_SUBSCRIPTIONS,
+    allowed = ("subscribe_standard", "subscribe_pro", "subscribe_super", "subscribe_elite", *WEEKLY_SUBSCRIPTIONS,
                *ENERGIZER_PACKS, *BUCKS_PACKS, *photo_wallet.PACKS)
     return [key for key in allowed if key not in platega_restricted_products()]
 
@@ -14515,7 +14535,7 @@ async def website_checkout_page(request):
         cards = []
         for key in website_payment_catalog():
             title, _, _ = product_invoice_texts({"lang": "ru"}, key)
-            if key in ("subscribe_pro", "subscribe_super", "subscribe_elite"):
+            if key in ("subscribe_standard", "subscribe_pro", "subscribe_super", "subscribe_elite"):
                 title = key.removeprefix("subscribe_").upper() + " · 30 дней"
             price = product_rub(key)
             cards.append(
@@ -16511,7 +16531,7 @@ WORK_PAGE_HTML = r"""<!doctype html>
 <script src="/assets/ui_motion.js"></script></head>
 <body>
   <div id="topbar">
-    <div id="title"></div>
+    <button id="work-back" type="button" aria-label="Назад к развлечениям">←</button><div id="title"></div>
     <div>
       <span id="balance"></span><span id="multiplier-badge"></span><button id="sound-toggle" type="button">🔊</button>
     </div>
@@ -16538,7 +16558,6 @@ WORK_PAGE_HTML = r"""<!doctype html>
       <div id="hacker-code"></div>
       <div id="hacker-keyboard"></div>
       <div id="hacker-wires"><svg id="hacker-wires-svg"></svg><div class="hacker-wire-col" id="hacker-wires-left"></div><div class="hacker-wire-col" id="hacker-wires-right"></div></div>
-      <div id="hacker-lock"><div id="lock-face" tabindex="0" role="slider" aria-label="Угол отмычки" aria-valuemin="-80" aria-valuemax="80"><img src="/assets/lock_face.webp" alt="" id="lock-cylinder"><div id="lock-pick"></div><div id="lock-wrench"></div></div><p id="lock-feedback" aria-live="polite"></p><input id="lock-angle" type="range" min="-80" max="80" value="0" aria-label="Угол отмычки"><p id="lock-health"></p><button id="hacker-lock-btn" type="button"></button></div>
     </div>
     <div id="clicker-feedback"></div>
   </div>
@@ -16764,7 +16783,7 @@ WORK_PAGE_HTML = r"""<!doctype html>
   }
   function bindHackerWires(){
     if(hackerWiresBound)return;hackerWiresBound=true;
-    var field=document.getElementById('hacker-wires'),lastDrag=0;
+    var field=document.getElementById('hacker-wires'),lastDrag=-1000;
     function tip(e){
       var rect=field.getBoundingClientRect();
       return {x:e.clientX-rect.left,y:e.clientY-rect.top};
@@ -17180,7 +17199,7 @@ WORK_PAGE_HTML = r"""<!doctype html>
     memoryVersion++;hackerMiniRound++;clearInterval(wireClock);
     stopWorkInput(true);mineSceneDraw=null;digSceneDraw=null;
     courierRun=null;
-    stopLockpick();
+
     if (catchSpawnInterval) { clearInterval(catchSpawnInterval); catchSpawnInterval = null; }
     if (catchRafId) { cancelAnimationFrame(catchRafId); catchRafId = null; }
     if (courierRafId) { cancelAnimationFrame(courierRafId); courierRafId = null; }
@@ -17247,6 +17266,8 @@ WORK_PAGE_HTML = r"""<!doctype html>
   function retryAfterGameOver() {
     document.getElementById("gameover").classList.remove("shown");
     debuffState.catch = debuffState.courier = debuffState.clicker = false;
+    var workNames={clicker:['Взлом','Hacking','Hacken'],catch:['Заказ','Orders','Auftrag'],courier:['Кофейня','Café','Café'],mine:['Конвейер','Conveyor','Förderband'],dig:['Почта','Post office','Post'],farm:['Тихий сад','Quiet garden','Ruhiger Garten'],workshop:['Трубы','Pipes','Rohre']};
+    var selectedName=workNames[activeGame];if(selectedName)document.getElementById('title').textContent=courierWords.apply(null,selectedName);
     applyWorkSchedule();switchGame(activeGame);
   }
 
@@ -17394,7 +17415,7 @@ WORK_PAGE_HTML = r"""<!doctype html>
     });
     play();
   }
-  var HACKER_MODES=['code','wires','memory','lock'];
+  var HACKER_MODES=['code','wires','memory'];
   var hackerMiniRound=0,hackerDraws=[];
   try {
     var savedDraws=JSON.parse(localStorage.getItem('rd-hacker-draws')||'[]');
@@ -17411,10 +17432,10 @@ WORK_PAGE_HTML = r"""<!doctype html>
   function startHacker() {
     hackerMiniRound++;
     hackerMode=drawHackerMode();
-    memoryVersion++;stopLockpick();clearInterval(wireClock);
+    memoryVersion++;clearInterval(wireClock);
     var wires=document.getElementById('hacker-wires'),kb=document.getElementById('hacker-keyboard');
-    var code=document.getElementById('hacker-code'),lock=document.getElementById('hacker-lock');
-    wires.classList.remove('active');lock.classList.remove('active');
+    var code=document.getElementById('hacker-code');
+    wires.classList.remove('active');
     document.getElementById('hacker-memory').hidden=true;
     document.getElementById('hacker-terminal').dataset.mode=hackerMode;
     kb.style.display='none';code.style.display='none';
@@ -17423,50 +17444,7 @@ WORK_PAGE_HTML = r"""<!doctype html>
       code.style.display='flex';kb.style.display='grid';newHackerCode();buildHackerKeyboard();
     }else if(hackerMode==='wires')startHackerWires();
     else if(hackerMode==='memory')startHackerMemory();
-    else startLockpick();
   }
-  // Front-facing lock: choose a pick angle, hold torque, read how far the cylinder yields.
-  var lockState=null;
-  function lockText(ru,en,de){return state.lang==='ru'?ru:state.lang==='de'?de:en;}
-  function lockSound(kind){if(sfxOn&&window.RDSFX)RDSFX.game(kind);}
-  function lockMessage(text){document.getElementById('lock-feedback').textContent=text;}
-  function drawSideLock(){
-    var st=lockState;if(!st||st.mode!=='side')return;var side=document.getElementById('lock-side');side.querySelectorAll('.side-pin').forEach(function(p){var i=Number(p.dataset.pin),lift=st.done[i]?st.targets[i]:i===st.selected?st.lift:0;p.classList.toggle('selected',i===st.selected);p.classList.toggle('set',!!st.done[i]);p.querySelector('i').style.height=(26+lift*.7)+'px';p.setAttribute('aria-label',lockText('Пин ','Pin ','Stift ')+(i+1));});var tool=document.getElementById('side-pick-tool');if(tool){var left=8+st.selected*(65/st.targets.length);tool.style.left=left+'%';tool.style.width=Math.min(210,side.clientWidth*(1-left/100)-10)+'px';tool.style.bottom=(8+st.lift*.55)+'px';tool.style.transform='rotate('+(-st.lift*.1)+'deg)';}
-  }
-  function setPickAngle(value){if(!lockState)return;var st=lockState;var val=Math.max(0,Math.min(100,value)),near=st.mode==='side'?st.selected===st.order[st.stage]&&Math.abs(val-st.targets[st.selected])<12:Math.abs(value-st.target)<16;if(near&&Date.now()-(st.lastHint||0)>220){st.lastHint=Date.now();lockSound('pin');haptic('select');}if(st.mode==='side'){st.lift=Math.max(0,Math.min(100,value));document.getElementById('lock-angle').value=st.lift;drawSideLock();return;}st.angle=Math.max(-80,Math.min(80,value));document.getElementById('lock-angle').value=st.angle;document.getElementById('lock-pick').style.transform='translateX(-50%) rotate('+st.angle+'deg)';document.getElementById('lock-face').setAttribute('aria-valuenow',Math.round(st.angle));}
-  function startLockpick(forceMode){
-    var mode=forceMode||(Math.random()<.5?'side':'front');
-    document.getElementById('hacker-mode').textContent=mode==='side'?lockText('Замок · штифты','Lock · pins','Schloss · Stifte'):lockText('Замок · цилиндр','Lock · cylinder','Schloss · Zylinder');document.getElementById('hacker-lock').classList.add('active');lockState={mode:mode,angle:0,target:-58+Math.random()*116,progress:0,strain:0,health:3,stage:0,stages:1+Math.floor(Math.random()*3),turning:false,last:performance.now(),raf:null,lift:0,selected:0,done:{},pinHold:0};
-    var old=document.getElementById('lock-side');if(old)old.remove();document.getElementById('lock-face').style.display=mode==='side'?'none':'block';var range=document.getElementById('lock-angle');range.min=mode==='side'?0:-80;range.max=mode==='side'?100:80;range.setAttribute('aria-label',mode==='side'?lockText('Подъём пина','Pin lift','Stifthöhe'):lockText('Угол отмычки','Pick angle','Dietrichwinkel'));
-    if(mode==='side'){var st=lockState,count=Math.random()<.5?3:4;st.targets=Array.from({length:count},function(){return 35+Math.random()*43;});st.order=shuffleArray(Array.from({length:count},function(_,i){return i;}));st.stages=count;var side=document.createElement('div');side.id='lock-side';var tool=document.createElement('div');tool.id='side-pick-tool';tool.setAttribute('aria-label',lockText('Отмычка','Lockpick','Dietrich'));tool.innerHTML='<i></i><b></b>';side.appendChild(tool);st.targets.forEach(function(_,i){var pin=document.createElement('button');pin.type='button';pin.className='side-pin';pin.dataset.pin=i;pin.innerHTML='<span>'+(i+1)+'</span><i></i>';pin.onpointerdown=function(e){e.preventDefault();if(!lockState)return;lockState.selected=i;lockState.pinHold=0;pin.setPointerCapture(e.pointerId);lift(e);};function lift(e){if(!lockState)return;var box=side.getBoundingClientRect();setPickAngle((box.bottom-e.clientY)/box.height*100);}pin.onpointermove=function(e){if(pin.hasPointerCapture(e.pointerId))lift(e);};pin.onkeydown=function(e){if(e.key==='Enter'||e.key===' '){e.preventDefault();if(lockState){lockState.selected=i;drawSideLock();}}};side.appendChild(pin);});document.getElementById('hacker-lock').prepend(side);drawSideLock();}
-    setPickAngle(0);document.getElementById('hacker-lock-btn').textContent=mode==='side'?lockText('Удерживай натяжение','Hold tension','Spannung halten'):lockText('Удерживай поворот','Hold to turn','Zum Drehen halten');
-    lockMessage(mode==='side'?lockText('Выбери пин, плавно поднимай и держи натяжение. Ищи тот, который поддаётся.','Choose a pin, lift slowly and hold tension. Find the binding pin.','Wähle einen Stift, hebe langsam an und halte Spannung.'):lockText('Найди угол и удерживай поворот. Если упирается — отпусти, иначе отмычка сломается.','Find the angle and hold to turn. Release if it binds or the pick will break.','Winkel finden und drehen. Bei Widerstand loslassen.'));lockTick(performance.now());
-  }
-  function lockTick(now){
-    var st=lockState;if(!st)return;var dt=Math.min(.05,(now-st.last)/1000);st.last=now;
-    if(st.turning){
-      if(st.mode==='side'){
-        if(st.done[st.selected])lockMessage(lockText('Этот пин уже установлен.','This pin is set.','Dieser Stift sitzt.'));
-        else if(st.selected!==st.order[st.stage]){st.strain+=dt*.65;st.pinHold=0;lockMessage(lockText('Этот пока не поддаётся. Проверь соседний.','This pin binds. Try another one.','Dieser klemmt. Anderen probieren.'));}
-        else if(Math.abs(st.lift-st.targets[st.selected])<9){st.pinHold+=dt;st.strain=Math.max(0,st.strain-dt*.3);lockMessage(lockText('Поддаётся… держи!','It yields… hold!','Es gibt nach… halten!'));if(st.pinHold>.55){st.done[st.selected]=true;st.stage++;st.pinHold=0;st.turning=false;st.lift=0;lockSound('pin');haptic('select');drawSideLock();if(st.stage>=st.stages){lockSound('unlock');stopLockpick();setTimeout(finishHackerCombo,180);return;}}}
-        else{st.pinHold=0;if(st.lift>st.targets[st.selected]+9){st.strain+=dt*1.5;lockMessage(lockText('Пережато! Опусти чуть ниже.','Too high! Lower it a little.','Zu hoch! Etwas senken.'));}else lockMessage(lockText('Поднимай плавнее.','Lift slowly.','Langsam anheben.'));}
-      }else{
-        var distance=Math.abs(st.angle-st.target),limit=distance<13?100:Math.max(7,100-(distance-13)*2.8);st.progress=Math.min(limit,st.progress+dt*110);
-        if(distance<13){lockMessage(lockText('Поддаётся — держи!','It is turning — keep holding!','Es dreht sich — halten!'));st.strain=Math.max(0,st.strain-dt*.3);}else if(st.progress>=limit){st.strain+=dt;lockMessage(lockText('Упирается. Отпусти — отмычка гнётся!','It binds. Release — the pick is bending!','Es klemmt. Loslassen — Dietrich verbiegt sich!'));}
-        if(st.progress>=100&&st.stage+1<st.stages){st.stage++;st.target=-58+Math.random()*116;st.progress=0;st.turning=false;setPickAngle(0);lockMessage(lockText('Щелчок! Теперь другой угол.','Click! Find the next angle.','Klick! Nächsten Winkel finden.'));lockSound('pin');}
-        if(st.progress>=100){lockSound('unlock');haptic('success');stopLockpick();setTimeout(finishHackerCombo,180);return;}
-      }
-      if(st.strain>.65){st.health--;st.strain=0;st.turning=false;st.progress=0;st.pinHold=0;lockSound('pinbreak');haptic('warning');var box=document.getElementById('hacker-lock');box.classList.add('pick-snapped');setTimeout(function(){box.classList.remove('pick-snapped');},350);if(st.health<=0){stopLockpick();triggerDebuff('clicker','clicker-feedback','hacker-lock',100,100,document.getElementById('hacker-terminal'));return;}}
-    }else{st.progress=Math.max(0,st.progress-dt*160);st.strain=Math.max(0,st.strain-dt*.65);}
-    document.getElementById('lock-cylinder').style.transform='rotate('+(st.progress*.8)+'deg)';document.getElementById('lock-wrench').style.transform='rotate('+(st.progress*.8)+'deg)';document.getElementById('lock-health').textContent=lockText('Отмычки: ','Picks: ','Dietriche: ')+st.health+'/3 · '+(st.stage+1)+'/'+st.stages;st.raf=requestAnimationFrame(lockTick);
-  }
-  function stopLockpick(){if(lockState&&lockState.raf)cancelAnimationFrame(lockState.raf);lockState=null;}
-  function pressLockpick(){if(lockState&&!debuffState.clicker){lockState.turning=true;lockSound('pin');}}
-  var turnButton=document.getElementById('hacker-lock-btn');turnButton.onpointerdown=function(e){e.preventDefault();turnButton.setPointerCapture(e.pointerId);pressLockpick();};turnButton.onpointerup=turnButton.onpointercancel=function(){if(lockState)lockState.turning=false;};turnButton.onkeydown=function(e){if(e.key===' '||e.key==='Enter'){e.preventDefault();pressLockpick();}};turnButton.onkeyup=function(){if(lockState)lockState.turning=false;};
-  document.getElementById('lock-angle').oninput=function(){setPickAngle(Number(this.value));};
-  var lockFace=document.getElementById('lock-face');function movePick(e){var r=lockFace.getBoundingClientRect();setPickAngle(Math.atan2(e.clientX-r.left-r.width/2,-(e.clientY-r.top-r.height/2))*180/Math.PI);}
-  lockFace.onpointerdown=function(e){e.preventDefault();lockFace.setPointerCapture(e.pointerId);movePick(e);};lockFace.onpointermove=function(e){if(lockFace.hasPointerCapture(e.pointerId))movePick(e);};lockFace.onkeydown=function(e){if(!lockState)return;if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();setPickAngle(lockState.angle+(e.key==='ArrowLeft'?-4:4));}};
-
   // ---------- Order (drag basket) ----------
   function fieldPctFromClientX(field, clientX) {
     var rect = field.getBoundingClientRect();
@@ -17792,6 +17770,7 @@ WORK_PAGE_HTML = r"""<!doctype html>
     if(name==='farm'&&state.rotation&&state.rotation.mode==='hidden')return state.farm.some(Boolean);
     return false;
   }
+  document.getElementById('work-back').onclick=function(){pauseGames();if(window.parent!==window)window.parent.postMessage({type:'rd-work-back'},location.origin);else location.href='/app?tab=activities';};
   function applyWorkSchedule(){
     if(!state)return;var jobs=['clicker','catch','courier','workshop','dig','mine','farm'];jobs.forEach(function(name){var tab=document.getElementById('tab-'+name);if(tab){tab.style.display=jobOpen(name)||canFinishJob(name)?'':'none';tab.classList.toggle('finish-only',!jobOpen(name));}});
     var banner=document.getElementById('work-schedule');if(!banner){banner=document.createElement('div');banner.id='work-schedule';document.getElementById('tabs').after(banner);}if(state.rotation){banner.textContent=(state.rotation.bypass?'Главный админ · доступны все работы. ':'Работы дня · смена в 00:00 МСК. ')+(state.rotation.next_active?'Завтра: '+state.rotation.next_active.map(function(k){return state.rotation.names[k]||k;}).join(', ')+'. ':'')+'Ферма доступна всегда.';}else banner.hidden=true;
@@ -18417,7 +18396,7 @@ WORK_PAGE_HTML = r"""<!doctype html>
     document.getElementById('tab-mine').onclick=function(){switchGame('mine');};
     document.getElementById('tab-dig').onclick=function(){switchGame('dig');};
     document.getElementById("tab-workshop").textContent=courierWords("Трубы","Pipes","Rohre");document.getElementById("tab-workshop").onclick=function(){switchGame("workshop");};
-    document.getElementById("clicker-hint").textContent = courierWords("Запомни код, соедини контакты или найди провод для обрезки.","Remember the code, trace a cable or open a lock.","Code merken, Kabel verfolgen oder Schloss öffnen.");
+    document.getElementById("clicker-hint").textContent = courierWords("Запомни код или соедини подходящие контакты.","Remember the code or connect matching terminals.","Code merken oder passende Kontakte verbinden.");
     document.getElementById("catch-hint").textContent = state.ui.catch_hint;
     document.getElementById("courier-hint").textContent = state.ui.courier_hint;
 
@@ -18429,7 +18408,9 @@ WORK_PAGE_HTML = r"""<!doctype html>
     bindCatchDrag();
     bindCourierControls();
     document.getElementById("gameover-retry").onclick = retryAfterGameOver;
-    if(state.craft_jobs){document.getElementById('title').textContent='Мастерские';document.getElementById('tab-courier').textContent='Кофейня';document.getElementById('tab-mine').textContent='Конвейер';document.getElementById('tab-dig').textContent='Почта';document.getElementById('tab-farm').textContent='Сад';document.getElementById('tab-catch').textContent='Заказ';document.getElementById('tab-clicker').textContent='Взлом';}
+    if(state.craft_jobs){document.getElementById('tab-courier').textContent='Кофейня';document.getElementById('tab-mine').textContent='Конвейер';document.getElementById('tab-dig').textContent='Почта';document.getElementById('tab-farm').textContent='Сад';document.getElementById('tab-catch').textContent='Заказ';document.getElementById('tab-clicker').textContent='Взлом';}
+    var workNames={clicker:['Взлом','Hacking','Hacken'],catch:['Заказ','Orders','Auftrag'],courier:['Кофейня','Café','Café'],mine:['Конвейер','Conveyor','Förderband'],dig:['Почта','Post office','Post'],farm:['Тихий сад','Quiet garden','Ruhiger Garten'],workshop:['Трубы','Pipes','Rohre']};
+    var selectedName=workNames[activeGame];if(selectedName)document.getElementById('title').textContent=courierWords.apply(null,selectedName);
     applyWorkSchedule();switchGame(activeGame);
   }
 
@@ -19934,7 +19915,7 @@ PLAY_PAGE_HTML = r"""<!doctype html>
 APP_HISTORY_SHOWN = 80
 APP_MESSAGE_MAX_LEN = 2000
 APP_PENDING_STALE_SECONDS = 120
-APP_SUB_PAYLOADS = ("subscribe_pro", "subscribe_super", "subscribe_elite", "subscribe_pro_week", "subscribe_super_week", "subscribe_elite_week", "upgrade_to_super", "upgrade_to_elite")
+APP_SUB_PAYLOADS = ("subscribe_standard", "subscribe_standard_week", "upgrade_to_pro", "subscribe_pro", "subscribe_super", "subscribe_elite", "subscribe_pro_week", "subscribe_super_week", "subscribe_elite_week", "upgrade_to_super", "upgrade_to_elite")
 APP_INVOICE_PAYLOADS = ("avatar_generate",) + APP_SUB_PAYLOADS + ("wake_now", "intim_scene", "defibrillator") + tuple(BUCKS_PACKS)
 
 APP_TEXTS = {
@@ -20384,28 +20365,29 @@ def app_unstick(user):
 def app_sub_offers(user):
     methods_cache = {}
     offers = []
-    for payload, title, perks, emoji in (("subscribe_pro", "PRO", "perks_pro", "🔥"),
+    for payload, title, perks, emoji in (("subscribe_standard", "STANDARD", "perks_pro", ""),("subscribe_pro", "PRO", "perks_pro", "🔥"),
                                          ("subscribe_super", "SUPER PRO", "perks_super", "✨"),
                                          ("subscribe_elite", "ELITE", "perks_elite", "💎")):
         methods = methods_cache.setdefault(payload, available_payment_methods(payload))
-        style_keys=BASE_STYLE_KEYS+PRO_STYLE_KEYS+(SUPER_PRO_STYLE_KEYS if payload!='subscribe_pro' else [])+(ELITE_STYLE_KEYS if payload=='subscribe_elite' else [])
+        style_keys=BASE_STYLE_KEYS+(PRO_STYLE_KEYS if payload!='subscribe_standard' else [])+(SUPER_PRO_STYLE_KEYS if payload in ('subscribe_super','subscribe_elite') else [])+(ELITE_STYLE_KEYS if payload=='subscribe_elite' else [])
         style_line=str(len(style_keys))+{'ru':' характеров · ','en':' personalities · ','de':' Charaktere · '}.get(user.get('lang'),' personalities · ')+'('+', '.join(style_display_label(k,user,with_emoji=False)+(' 18+' if STYLES[k].get('adult') else '') for k in style_keys)+')'
-        tier={'subscribe_pro':'pro','subscribe_super':'super_pro','subscribe_elite':'elite'}[payload]
+        tier={'subscribe_standard':'standard','subscribe_pro':'pro','subscribe_super':'super_pro','subscribe_elite':'elite'}[payload]
         def text(ru,en,de):return {'ru':ru,'de':de}.get(user.get('lang'),en)
-        memory={'pro':40,'super_pro':60,'elite':80}[tier]
+        memory={'standard':30,'pro':40,'super_pro':60,'elite':80}[tier]
         benefits=[text(f'Память: {memory} сообщений',f'Memory: {memory} messages',f'Gedächtnis: {memory} Nachrichten'),
             text(f'Опыт ×{XP_MULTIPLIER[tier]}, работа ×{WORK_MULTIPLIER[tier]}, баксы за задания ×2',f'XP ×{XP_MULTIPLIER[tier]}, work ×{WORK_MULTIPLIER[tier]}, quest bucks ×2',f'XP ×{XP_MULTIPLIER[tier]}, Arbeit ×{WORK_MULTIPLIER[tier]}, Quest-Bucks ×2'),
-            text(f'Каждый день: {ENERGIZERS_DAILY_STIPEND[tier]} энергетика, {FREE_SPINS_PER_DAY[tier]} прокруток, {FREE_INTIM_SCENES[tier]} сцен',f'Daily: {ENERGIZERS_DAILY_STIPEND[tier]} energizers, {FREE_SPINS_PER_DAY[tier]} spins, {FREE_INTIM_SCENES[tier]} scenes',f'Täglich: {ENERGIZERS_DAILY_STIPEND[tier]} Energydrinks, {FREE_SPINS_PER_DAY[tier]} Drehungen, {FREE_INTIM_SCENES[tier]} Szenen'),
-            text('Анимированные реакции', 'Animated reactions','Animierte Reaktionen'),
+            text(f'Каждый день: энергетики — {ENERGIZERS_DAILY_STIPEND[tier]}, вращения — {FREE_SPINS_PER_DAY[tier]}, сцены — {FREE_INTIM_SCENES[tier]}',f'Daily: {ENERGIZERS_DAILY_STIPEND[tier]} energizers, {FREE_SPINS_PER_DAY[tier]} spins, {FREE_INTIM_SCENES[tier]} scenes',f'Täglich: {ENERGIZERS_DAILY_STIPEND[tier]} Energydrinks, {FREE_SPINS_PER_DAY[tier]} Drehungen, {FREE_INTIM_SCENES[tier]} Szenen'),
             text(f'Расход потребностей ниже на {round((1-STAT_DECAY_MULTIPLIER[tier])*100)}%',f'Needs consumption reduced by {round((1-STAT_DECAY_MULTIPLIER[tier])*100)}%',f'Bedürfnisverbrauch −{round((1-STAT_DECAY_MULTIPLIER[tier])*100)}%')]
         chat_effects = {
+            'standard': text('Базовое оформление сообщений', 'Classic message appearance', 'Klassische Nachrichten'),
             "pro": text('Сливовый цвет своих сообщений', 'Plum colour for sent messages', 'Pflaumenfarbe für gesendete Nachrichten'),
             "super_pro": text('Фиолетовый градиент и световой след при отправке', 'Violet gradient and a trail when sending', 'Violetter Verlauf und Lichtspur beim Senden'),
             "elite": text('Бирюзовый перелив и усиленный след при отправке', 'Teal shimmer and a brighter trail when sending', 'Türkises Schimmern und hellere Lichtspur beim Senden'),
         }
         benefits.append(chat_effects[tier])
+        if tier!='standard':benefits.append(text('Анимированные реакции', 'Animated reactions','Animierte Reaktionen'))
         if tier in ('super_pro','elite'):benefits += [text('Свой персонаж по описанию, включая героев игр; смена внешности без потери истории; характер «Покорный»','Custom character and fictional universe; appearance changes without losing history; accommodating personality','Aussehen ändern; entgegenkommender Charakter')]
-        benefits += [text('Можно отключить напоминания колеса','Wheel reminders can be disabled','Rad-Erinnerungen deaktivierbar')]
+        if tier!='standard':benefits += [text('Можно отключить сообщения персонажа и напоминания колеса','Disable companion follow-ups and wheel reminders','Charakternachrichten und Rad-Erinnerungen abschaltbar')]
         if tier=='pro':benefits += [text('Больше памяти, анимированные реакции и ежедневные бонусы уже с PRO','PRO unlocks more memory, animated reactions and daily rewards','PRO: mehr Gedächtnis, Reaktionen und Tagesboni')]
 
         if tier=='elite':benefits += [text('Можно отключить голод, воду и сообщения персонажа. «Таинственный» и «Искушение»','Disable hunger, thirst and companion messages. Enigmatic and Temptation personalities','Hunger, Durst und Charakternachrichten abschaltbar'),text('Иммунитет к болезням; постоянная удача колеса; бесплатное пробуждение раз в неделю','Illness immunity; permanent wheel luck; one free wake per week','Krankheitsimmunität; dauerhaftes Radglück; einmal wöchentlich kostenlos aufwecken')]
@@ -20416,7 +20398,7 @@ def app_sub_offers(user):
     for base in list(offers):
         payload = base['payload'] + '_week'
         offers.append({**base, 'payload': payload, 'title': base['title'] + ' · 7 ' + ('дней' if user.get('lang') == 'ru' else 'days'),
-                       'stars':product_stars(payload,user),'old_stars':regular_stars(payload),'old_rub':SUBSCRIPTION_PRICES[payload][1],'stars_label':str(product_stars(payload,user)), 'photos':photo_wallet.WEEKLY[{'subscribe_pro':'pro','subscribe_super':'super_pro','subscribe_elite':'elite'}[base['payload']]], 'rub':product_rub(payload,user) if 'platega' in available_payment_methods(payload) else None})
+                       'stars':product_stars(payload,user),'old_stars':regular_stars(payload),'old_rub':SUBSCRIPTION_PRICES[payload][1],'stars_label':str(product_stars(payload,user)), 'photos':photo_wallet.WEEKLY[{'subscribe_standard':'standard','subscribe_pro':'pro','subscribe_super':'super_pro','subscribe_elite':'elite'}[base['payload']]], 'rub':product_rub(payload,user) if 'platega' in available_payment_methods(payload) else None})
     return offers
 
 
@@ -20561,7 +20543,7 @@ def serialize_app_state(user):
                  "price": product_stars("wake_now", user)},
         "illness": f"{ILLNESSES[illness]['emoji']} {ILLNESSES[illness].get(lang, ILLNESSES[illness]['ru'])}" if illness else None,
         "subscription": {"level": sub_level,
-                         "title": {"pro": "🔥 PRO", "super_pro": "✨ SUPER PRO", "elite": "💎 ELITE"}.get(sub_level),
+                         "title": {"standard": "STANDARD", "pro": "🔥 PRO", "super_pro": "✨ SUPER PRO", "elite": "💎 ELITE"}.get(sub_level),
                          "until": datetime.fromisoformat(expiry).strftime("%d.%m.%Y") if expiry else None},
         "relationship": relationship_state(user),
         "bucks_packs": [{"payload": key, "amount": amount, "stars": PRODUCTS[key]["stars"],
@@ -20575,7 +20557,7 @@ def serialize_app_state(user):
         "sale": at(user, "sale", n=int(SUB_SALE_DISCOUNT * 100)) if sub_sale_active() else None,
         "hot": serialize_hot(user),
         "settings": {"lang": lang, "scene": user.get("scene", "phone"), "tour_seen": bool(user.get("tour_seen")), "muted": bool(user.get("notifications_muted")), "immunity": bool(user.get("illness_disabled")),
-                     "can_mute":False,"can_initiative":bool(sub_level),"needs_disabled":needs_paused(user),"can_immunity":sub_level=="elite"},
+                     "can_mute":False,"can_initiative":sub_level in ("pro","super_pro","elite"),"needs_disabled":needs_paused(user),"can_immunity":sub_level=="elite"},
         "referral": serialize_referral(user),
         "channel": CHANNEL_URL,
         "coupon": coupon,
@@ -21459,7 +21441,7 @@ async def sfx_js_handler(request):
     return web.Response(text=SFX_JS, content_type="application/javascript", headers={"Cache-Control": "public, max-age=3600"})
 
 
-SURFACE_TAG = '<link rel="stylesheet" href="/assets/surfaces.css?v=release6"><link rel="stylesheet" href="/assets/product.css?v=winter6"><script src="/assets/product.js?v=winter6"></script><script src="/assets/craft_jobs.js?v=balloons1"></script>'
+SURFACE_TAG = '<link rel="stylesheet" href="/assets/surfaces.css?v=release6"><link rel="stylesheet" href="/assets/product.css?v=winter6"><script src="/assets/product.js?v=polish2"></script><script src="/assets/craft_jobs.js?v=balloons1"></script><link rel="stylesheet" href="/assets/polish.css?v=2">'
 
 def with_sfx(html):
     if SFX_TAG not in html:
@@ -21879,7 +21861,7 @@ def serialize_referral(user):
 
 
 async def app_page_handler(request):
-    return web.Response(text=with_sfx(APP_PAGE_HTML.replace("</head>", SURFACE_TAG + '<script src="/assets/reactions.js?v=1"></script><link rel="stylesheet" href="/assets/winter.css?v=scene6"><script src="/assets/winter.js?v=scene6"></script><link rel="stylesheet" href="/assets/chat.css?v=scene4"></head>', 1)), content_type="text/html",headers={"Cache-Control":"no-store","X-RoleDuel-Release":"20261124a"})
+    return web.Response(text=with_sfx(APP_PAGE_HTML.replace("</head>", SURFACE_TAG + '<script src="/assets/reactions.js?v=1"></script><link rel="stylesheet" href="/assets/winter.css?v=scene6"><script src="/assets/winter.js?v=polish2"></script><link rel="stylesheet" href="/assets/chat.css?v=scene4"><script src="/assets/weather.js?v=1"></script></head>', 1)), content_type="text/html",headers={"Cache-Control":"no-store","X-RoleDuel-Release":"20261124a"})
 
 # Нативная кнопка «Назад» Telegram на внутренних страницах (магазин, колесо, игры, работа, гайд) --
 # возвращает в главное приложение /app, так что всё выглядит как одно мини-приложение.
@@ -22680,9 +22662,12 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
     } else if (stale) { safe(function () { f.contentWindow.location.reload(); }); }
     hiddenAt[name] = 0;
   }
+  var winterReturnTab='profile';
+  try { winterReturnTab=sessionStorage.getItem('rd_winter_return')||'profile';if(!['chat','profile','places','activities','shop','hot'].includes(winterReturnTab))winterReturnTab='profile'; } catch(e) {}
   function setTab(name, path) {
     if(state&&!RDProduct.guard(state,name))return;
     var previous=tab;
+    if(name==='winter'&&previous!=='winter'){winterReturnTab=previous;try{sessionStorage.setItem('rd_winter_return',previous);}catch(e){}}
     if(previous==='chat'&&name!=='chat')finishOutgoing();
     if (FRAME_PATH[tab] && tab !== name) {
       hiddenAt[tab] = Date.now();
@@ -22747,6 +22732,7 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
       button.setAttribute('aria-current',t[0]===current?'page':'false');
     });
     RDProduct.shortcut($('section-shortcuts'),tab,productContext());
+    if(window.RDWeather)RDWeather.update(state,tab==='chat');
   }
 
   // ---- шапка ----
@@ -22821,8 +22807,8 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
     $("h-ava").classList.toggle("sleep", s.asleep);
     $("h-name").textContent = c.title;
     var lvl = s.subscription.level || "";
-    ["pro", "super_pro", "elite"].forEach(function (t) { $("root").classList.toggle("tier-" + t, lvl === t); document.body.classList.toggle("tier-" + t, lvl === t); });
-    $("h-tier").textContent = { pro: "PRO", super_pro: "SUPER", elite: "ELITE" }[lvl] || "";
+    ["standard", "pro", "super_pro", "elite"].forEach(function (t) { $("root").classList.toggle("tier-" + t, lvl === t); document.body.classList.toggle("tier-" + t, lvl === t); });
+    $("h-tier").textContent = { standard: "STANDARD", pro: "PRO", super_pro: "SUPER", elite: "ELITE" }[lvl] || "";
     var st = $("h-status");
     updatePresence();
     var photoDown=s.photo_service&&s.photo_service.available===false;$('photo-action').disabled=photoDown;$('photo-action').title=photoDown?s.photo_service.message:'';var serviceNote=$('photo-service-note');if(!serviceNote){serviceNote=el('div','photo-service-note');serviceNote.id='photo-service-note';$('composer').insertAdjacentElement('beforebegin',serviceNote);}serviceNote.hidden=!photoDown;serviceNote.textContent=photoDown?s.photo_service.message:'';
@@ -22933,7 +22919,7 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
     }
     guideFrame=requestAnimationFrame(coach);
     function shake(){if(finished)return;activeGesture();if(charge>=7)return;var t=Date.now();if(t-lastShake<320)return;lastShake=t;charge++;marks.setAttribute('aria-valuenow',String(charge));Array.from(marks.children).forEach(function(dot,index){dot.classList.toggle('filled',index<charge);});shakeCaption.textContent=charge<7?tr('Встряхни','Shake','Schütteln')+' · '+charge+'/7':tr('Готово · потяни кольцо вверх','Ready · pull the tab up','Bereit · Lasche hochziehen');layer.classList.add('charged-once');layer.classList.toggle('fully-charged',charge>=7);
-      if(!reduceMotion)canWrap.animate([{transform:'translateX(0) rotate(0deg)'},{transform:'translateX(-9px) rotate(-5deg)',offset:.3},{transform:'translateX(8px) rotate(4deg)',offset:.65},{transform:'translateX(0) rotate(0deg)'}],{duration:480,easing:'ease-in-out'});
+      if(!reduceMotion)canWrap.animate([{transform:'translateX(0) rotate(0deg)'},{transform:'translate(-15px,4px) rotate(-11deg)',offset:.2},{transform:'translate(13px,-5px) rotate(10deg)',offset:.45},{transform:'translate(-7px,2px) rotate(-5deg)',offset:.7},{transform:'translate(3px,-1px) rotate(2deg)',offset:.88},{transform:'translateX(0) rotate(0deg)'}],{duration:560,easing:'cubic-bezier(.25,.6,.35,1)'});
       haptic('light');if(charge>=7){activeGesture();if(enable){enable.remove();enable=null;}ring.disabled=false;hint.textContent=tr('Потяни кольцо вверх до щелчка','Pull the ring upwards until it clicks','Zieh den Ring bis zum Klicken hoch');hint.classList.add('pull-hint');}
     }
     function motion(e){var v=e.acceleration||e.accelerationIncludingGravity;if(v&&Math.abs(v.x||0)+Math.abs(v.y||0)+Math.abs(v.z||0)>24)shake();}
@@ -23527,9 +23513,13 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
       button.appendChild(copy);
       button.appendChild(RDProduct.icon('forward'));
       button.onclick=action;
+      if(cls==='profile-romance')for(var h=0;h<6;h++){
+        var heart=el('img','romance-heart');heart.src='/assets/icon_heart.webp';heart.alt='';
+        heart.style.setProperty('--heart-x',(8+h*17)+'%');heart.style.setProperty('--heart-time',(10+h*2)+'s');heart.style.setProperty('--heart-delay',(-h*2.7)+'s');button.appendChild(heart);
+      }
       featured.appendChild(button);
     }
-    feature('profile-romance','profile-romance','icon_hot',tr('Романтические сцены','Romantic scenes','Romantische Szenen'),
+    feature('profile-romance','profile-romance','icon_hot',tr('Горячие сцены','Romantic scenes','Romantische Szenen'),
       tr('Выбрать историю','Choose a story','Geschichte wählen'),function(){setTab('hot');});
     feature('profile-premium','premium-store-entry','icon_star',tr('Премиум-магазин','Premium store','Premium-Shop'),
       tr('Подписки и фото','Subscriptions and photos','Abos und Fotos'),openPurchases);
@@ -23646,7 +23636,7 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
     var channelFooter=el("div","profile-channel-footer");channelFooter.appendChild(channel);v.appendChild(channelFooter);
 
   }
-  window.addEventListener('message',function(e){if(e.origin===location.origin&&e.data){if(e.data.type==='rd-open-purchases')openPurchases();if(e.data.type==='rd-generate-avatar')requestProfileAvatar();}});
+  window.addEventListener('message',function(e){if(e.origin===location.origin&&e.data){if(e.data.type==='rd-work-back'&&frames.work&&e.source===frames.work.contentWindow)setTab('activities');if(e.data.type==='rd-open-purchases')openPurchases();if(e.data.type==='rd-generate-avatar')requestProfileAvatar();}});
   function openPurchases(){
     var s=state,ui=s.ui,tier=s.subscription.level,v=$('sheet-box');v.innerHTML='';
     v.scrollTop=0;
@@ -23671,17 +23661,18 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
       sub.appendChild(el('p','note premium-plan-note',tr('Продли текущий тариф. Новый срок добавится к оставшимся дням.', 'Renew your current plan. The new term is added to your remaining days.', 'Verlängere deinen Tarif. Die neue Laufzeit wird hinzugefügt.')));
     }
     if (s.upgrade) {
-      var up = el("div", "tier super"); up.appendChild(el('div','tt',s.upgrade.target==='elite'?'Улучшить до ELITE':'Улучшить до SUPER PRO'));
+      var up = el("div", "tier super"); up.appendChild(el('div','tt','Улучшить до '+s.upgrade.target.replace('_',' ').toUpperCase()));
       up.appendChild(el('p','note',tr('Срок сохраняется до ','Current expiry preserved: ','Laufzeit bleibt: ')+s.subscription.until));up.appendChild(payRow(s.upgrade.payload, s.upgrade)); sub.appendChild(up);
     }
     s.offers.filter(function(o){return !o.payload.endsWith('_week');}).forEach(function (o) {
       var t = el("div", "tier" + (o.payload === "subscribe_super" ? " super" : o.payload === "subscribe_elite" ? " elite" : ""));
+      t.dataset.plan=o.payload.replace('subscribe_','');
       if(o.payload==='subscribe_pro')t.appendChild(el('span','tag',tr('Популярно','Popular','Beliebt')));if(o.payload==='subscribe_super')t.appendChild(el('span','tag',tr('Выгодно','Best value','Preiswert')));
       t.appendChild(el("div", "tt", o.title));
       t.appendChild(el('p','note',o.photos+tr(' фото на 30 дней',' photos for 30 days',' Fotos für 30 Tage')));
       var ul = el("ul"); o.perks.forEach(function (p) { ul.appendChild(el("li", null, p)); }); t.appendChild(ul);
       var week=s.offers.find(function(w){return w.payload===o.payload+'_week';});
-      var planTier={subscribe_pro:'pro',subscribe_super:'super_pro',subscribe_elite:'elite'}[o.payload];
+      var planTier={subscribe_standard:'standard',subscribe_pro:'pro',subscribe_super:'super_pro',subscribe_elite:'elite'}[o.payload];
       t.appendChild(week?subscriptionTerms(week,o,!!tier&&tier!==planTier):payRow(o.payload,o));sub.appendChild(t);
     });
 
@@ -23821,7 +23812,7 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
       r.appendChild(l); r.appendChild(t); c.appendChild(r);
     }
     row(tr('Звуки интерфейса','Interface sounds','Oberflächentöne'),sndOn(),false,'',function(){try{localStorage.setItem('rd_sound',sndOn()?'off':'on');}catch(e){}render();});
-    row(tr('Сообщения от персонажа','Companion follow-ups','Nachrichten vom Charakter'),state.initiative_enabled!==false,false,'',function(){updateSetting({initiative_enabled:state.initiative_enabled===false});});
+    row(tr('Сообщения от персонажа','Companion follow-ups','Nachrichten vom Charakter'),state.initiative_enabled!==false,['pro','super_pro','elite'].indexOf(state.subscription.level)<0,'PRO',function(){updateSetting({initiative_enabled:state.initiative_enabled===false});});
     function toggle(what) { haptic("select"); api("/api/app/toggle", { what: what }).then(function (res) {
       if (res.state) state = receiveChatState(res.state); toast(res.toast || res.error || ""); render(); }); }
     row(ui.set_immunity, st.immunity, !st.can_immunity, 'ELITE', function(){toggle('immunity');});
@@ -23886,7 +23877,7 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
     if(state.starter_story){
       box.append(el('strong',null,state.starter_story.label),el('p','note',state.starter_story.desc));
     }
-    settingCards(box,state.starter_settings||[],selected,function(key,button){
+    settingCards(box,(state.starter_settings||[]).filter(function(item){return item.key!=='nearby';}),selected,function(key,button){
       if(button.disabled)return;
       box.querySelectorAll('button').forEach(function(b){b.disabled=true;});
       api('/api/app/settings',{starter_setting:key}).then(function(res){
@@ -23935,17 +23926,13 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
         card.type='button';card.dataset.story=story.key;card.setAttribute('aria-pressed',String(story.key===ob.starter_scenario));
         card.append(el('strong',null,story.label),el('small',null,story.desc));
         card.onclick=function(){
-          ob.starter_scenario=story.key;ob.starter_setting=story.setting;haptic('select');renderOnb();
+          ob.starter_scenario=story.key;ob.starter_setting='phone';haptic('select');renderOnb();
           var current=v.querySelector('[data-story="'+story.key+'"]');if(current)current.focus({preventScroll:true});
         };
         stories.appendChild(card);
       });
       v.appendChild(stories);
-      v.appendChild(el('div','ob-q',tr('Где начнётся разговор?','Where does the conversation start?','Wo beginnt das Gespräch?')));
-      settingCards(v,(o.starter||{}).settings||[],ob.starter_setting,function(key){
-        ob.starter_setting=key;haptic('select');renderOnb();
-        var current=v.querySelector('[data-setting="'+key+'"]');if(current)current.focus({preventScroll:true});
-      });
+      v.appendChild(el('p','note',tr('Начнёте с переписки. Встречу можно предложить позже.','Start by messaging. Arrange a meeting later.','Beginnt mit Nachrichten. Ein Treffen könnt ihr später planen.')));
     }else if(step[0]==='look'&&o.appearance_fields_by_gender){
       ob.appearance=Object.assign({},o.appearance_defaults||{},ob.appearance||{});
       if(ob.appearance_gender!==ob.gender){ob.appearance.hair_style=ob.gender==='male'?'short':'waves';ob.appearance.accessory='none';ob.appearance_gender=ob.gender;}
@@ -24047,7 +24034,7 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
     $("view-" + tab).classList.add("on");
     if(tab==='activities')RDProduct.activities($('view-activities'),productContext());
     else if(tab==='winter'&&window.RDWinter) RDWinter.render($('view-winter'),{
-      event:state.winter,tr:tr,back:function(){setTab('profile');},
+      event:state.winter,tr:tr,back:function(){setTab(winterReturnTab||'profile');},
       claim:function(day){
         return api('/api/app/winter',{day:day}).then(function(res){
           if(res.state)state=receiveChatState(res.state);
@@ -24145,6 +24132,7 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
   try { startTab = (location.search.match(/tab=(\w+)/) || [])[1] || sessionStorage.getItem("rd_tab") || "chat"; } catch (e) {}
   load().then(function () {
     if (!state) return;
+    if(new URLSearchParams(location.search).get('staff')==='1'&&state.staff&&state.staff.role)requestAnimationFrame(function(){RDProduct.staff(productContext());});
     if (!state.onboarding && FRAME_PATH[startTab]) setTab(startTab, startTab === "games" && startGame ? "/play?game=" + startGame : null);
     else if (!state.onboarding && ['profile','activities','places','hot','winter'].indexOf(startTab)>=0) setTab(startTab);
     schedulePoll();
@@ -24655,6 +24643,7 @@ def staff_panel_snapshot(uid):
     result.update(service=staff_access.service(staff_settings(),maintenance_mode), release='district-v3',
                   pools={'work':activity_pools.mode(staff_settings(),'work'),'games':activity_pools.mode(staff_settings(),'games')})
     if uid == MAIN_ADMIN_ID:
+        result['gifts'] = [{'key':key,'name':item['ru']} for key,item in GIFT_ITEMS.items() if key not in LEGACY_OUTING_GIFTS]
         result['members'] = [{'id':key,**value} for key,value in staff_settings().get('staff_roles',{}).items() if value.get('role')]
         result['audit'] = list(reversed(staff_settings().get('staff_audit',[])[-20:]))
     if staff_can(uid,'support'):
@@ -24684,6 +24673,36 @@ async def api_staff_handler(request):
             if pool not in ('work','games') or mode not in activity_pools.MODES: raise ValueError('Неверные параметры пула')
             staff_settings()[pool+'_pool'] = mode
             staff_access.audit(staff_settings(),uid,'pool',pool+':'+mode)
+        elif kind == 'grant':
+            if uid != MAIN_ADMIN_ID: raise PermissionError('Выдача доступна только главному администратору')
+            target = str(body.get('target', '')).strip()
+            target_id = int(target) if target.isdigit() else find_user_id_by_username(target)
+            account = user_data.get(str(target_id))
+            if not isinstance(account, dict): raise ValueError('Пользователь должен сначала открыть бота. Укажи его ID или @username')
+            amount = body.get('amount')
+            if type(amount) is not int or not 1 <= amount <= 1000000: raise ValueError('Количество от 1 до 1 000 000')
+            receipt = body.get('request_id')
+            if not isinstance(receipt,str) or not re.fullmatch(r'[A-Za-z0-9-]{12,80}',receipt):raise ValueError('Обнови форму выдачи')
+            receipts = staff_settings().setdefault('grant_receipts', [])
+            grant_key = str(uid)+':'+receipt
+            if grant_key not in receipts:
+                resource = body.get('resource')
+                if resource in ('bucks','energizers','intim_scenes'):account[resource]=account.get(resource,0)+amount
+                elif resource == 'photos':photo_wallet.ensure(account);photo_wallet.grant(account,amount)
+                elif resource == 'energy':account['energy']=min(ENERGY_MAX,account.get('energy',0)+amount)
+                elif resource in ('standard','pro','super_pro','elite'):
+                    if amount>365:raise ValueError('Подписку можно выдать максимум на 365 дней')
+                    grant_subscription_days(account,resource,amount)
+                    account['last_daily_reset']=None;_reset_daily_quota_if_needed(account)
+                elif resource == 'gift':
+                    item=GIFT_ITEMS.get(body.get('item'))
+                    if not item or amount!=1:raise ValueError('Выбери один подарок')
+                    apply_shop_item_effects(account,item)
+                    gift=account.setdefault('gift_log',{}).setdefault(body['item'],{'count':0})
+                    gift.update(count=gift.get('count',0)+1,name=item['ru'],price=item['price'],last=datetime.now().isoformat())
+                else:raise ValueError('Неизвестный ресурс')
+                receipts.append(grant_key);del receipts[:-500]
+                staff_access.audit(staff_settings(),uid,'grant',str(target_id)+':'+str(resource)+':'+str(amount))
         elif kind == 'test_grant':
             if not staff_can(uid, 'test_grants'): raise PermissionError('Нет доступа к тестовым выдачам')
             target = body.get('user_id')
@@ -24871,7 +24890,7 @@ async def maybe_companion_initiative(user_id,user,now=None):
     now=now or datetime.now()
     sent=False;token,sig=companion_initiative.begin(user);save_data(user_data)
     try:
-        response=await asyncio.wait_for(asyncio.to_thread(call_ai,AI_MODEL,'ai',messages=[{'role':'system','content':companion_initiative.instruction(user,get_intimacy_level(user),STYLES[get_display_style(user)]['description'])},{'role':'user','content':json.dumps(user.get('history',[])[-12:],ensure_ascii=False)}],max_tokens=180,temperature=.85),timeout=45)
+        response=await asyncio.wait_for(asyncio.to_thread(call_ai,AI_MODEL,'ai',messages=[{'role':'system','content':companion_initiative.instruction(user,get_intimacy_level(user),STYLES[get_display_style(user)]['description'])},{'role':'user','content':json.dumps([{'role':m['role'],'content':str(m.get('content',''))[-500:]} for m in user.get('history',[])[-6:] if m.get('role') in ('user','assistant') and m.get('content') and not m.get('photo') and not m.get('card')],ensure_ascii=False)}],max_tokens=100,temperature=.85),timeout=45)
         text=(response.choices[0].message.content or '').strip()[:300]
         if text and not re.fullmatch(r'[\s"`]*SKIP[.!]?[\s"`]*',text,re.I) and companion_initiative.current(user,token,sig):
             if notification_pacing.age(user.get('last_app_visit'),now)>120:
@@ -25364,6 +25383,7 @@ async def api_app_settings_handler(request):
             return _app_reply(user, False, "Unsupported mode")
         changes["scene"] = body["scene"]
     if preferences is not None:changes['preferences']=preferences
+    if changes.get('initiative_enabled') is False and get_subscription_level(user) not in ('pro','super_pro','elite'):return _app_reply(user,False,'Отключение сообщений персонажа доступно с PRO')
     user.update(changes)
     if setting is not None:
         starter_scenarios.apply_setting(user, setting)

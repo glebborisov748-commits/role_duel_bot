@@ -1,5 +1,6 @@
 """Bound outgoing chat context and cache exact deterministic utility requests only."""
 import copy
+import chat_context
 import hashlib
 import json
 import os
@@ -17,7 +18,7 @@ def setting(name, default, minimum, maximum):
 
 
 def reply_limit(user):
-    return setting('AI_LIVE_MAX_TOKENS', 440, 160, 1500) if user.get('scene') == 'live' else setting('AI_CHAT_MAX_TOKENS', 320, 120, 1500)
+    return setting('AI_LIVE_MAX_TOKENS', 440, 160, 1500) if chat_context.snapshot(user)['mode'] == 'meeting' else setting('AI_CHAT_MAX_TOKENS', 320, 120, 1500)
 
 
 def chat_messages(system, history):

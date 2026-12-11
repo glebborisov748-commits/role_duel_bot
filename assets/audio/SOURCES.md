@@ -74,3 +74,10 @@ by **CeoxBlackj**, CC0: https://opengameart.org/content/water-drops .
 Source: https://opengameart.org/sites/default/files/water%20drops.mp3 .
 Excerpts begin at 2.43, 4.52 and 8.73 seconds, length 0.50/0.65/0.42 seconds,
 mono 24 kHz, quiet gain and fades. No synthesized pitch or continuous pouring.
+
+## Recorded weather ambience
+
+- `rainambient.wav` — Ylmir, **Rain (loopable)**, CC0. Real rain recorded with a microphone at the author's window. Source https://opengameart.org/content/rain-loopable . Download https://opengameart.org/sites/default/files/1_7.mp3 . 25-second excerpt, mono 24 kHz, gain 0.4 and short fades.
+- `windambient.wav` — Tsorthan Grove, **Storm Arwen 2022**, CC0. Outdoor storm recording described by the author. Source https://opengameart.org/content/storm-arwen-2022 . Download https://opengameart.org/sites/default/files/storm_arwen_2022.mp3 . 30-second excerpt, mono 24 kHz, high-pass 100 Hz, gain 0.3 and short fades.
+
+License https://creativecommons.org/publicdomain/zero/1.0/ . These weather tracks are recordings. Weather playback uses low volume, starts after a user gesture, pauses outside chat and follows the sound setting.

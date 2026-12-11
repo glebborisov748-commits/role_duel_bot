@@ -45,7 +45,7 @@ def instruction(user,level,style):
 
 
 def begin(user):
- sig=signature(user);token=uuid.uuid4().hex;user['initiative_pending']={'id':token,'signature':sig,'expires':time.time()+120};user['initiative_attempt_signature']=sig;user['initiative_retry_at']=time.time()+3600;return token,sig
+ sig=signature(user);token=uuid.uuid4().hex;user['initiative_pending']={'id':token,'signature':sig,'expires':time.time()+120};user['initiative_attempt_signature']=sig;user['initiative_retry_at']=time.time()+86400;return token,sig
 
 def current(user,token,sig):
  return (user.get('initiative_pending') or {}).get('id')==token and signature(user)==sig and not user.get('app_pending') and not user.get('dead') and user.get('initiative_enabled') is not False

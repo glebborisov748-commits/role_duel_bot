@@ -72,7 +72,7 @@
     courier: ["Кофейня", "Три напитка по рецепту", "shift_brewer"],
     mine: ["Конвейер", "Сканируй груз и выбери линию", "shift_conveyor"],
     dig: ["Почта", "Посылки по адресам", "station_mail"],
-    clicker: ["Взлом", "Коды, кабели и замки", "station_terminal"],
+    clicker: ["Взлом", "Коды, кабели и память", "station_terminal"],
     workshop: ["Трубы", "Проведи поток", "station_pipes"],
     catch: ["Заказ", "Лови нужные предметы", "activity_basket"],
   };
@@ -134,15 +134,18 @@
     wheel.appendChild(wheelCopy);
     host.appendChild(wheel);
     var tabs = node("div", "pd-segment");
+    tabs.style.setProperty("--pool-index", host.dataset.pool === "games" ? 1 : 0);
     [
-      ["work", "Работы"],
+      ["work", "Работа"],
       ["games", "Игры"],
     ].forEach(function (pair) {
       var b = button(
         pair[1],
         function () {
-          host.dataset.pool = pair[0];
-          activities(host, ctx);
+          var previous=host.querySelector('.pd-segment');
+          if(previous)previous.style.setProperty('--pool-index',pair[0]==='games'?1:0);
+          host.dataset.pool=pair[0];
+          clearTimeout(host._poolTimer);host._poolTimer=setTimeout(function(){activities(host,ctx);},window.matchMedia('(prefers-reduced-motion: reduce)').matches?0:330);
         },
         host.dataset.pool === pair[0] ||
           (!host.dataset.pool && pair[0] === "work")
@@ -255,22 +258,9 @@
   function places(host, ctx) {
     host.innerHTML = "";
     host.classList.add("pd-screen");
-    var lang = ctx.state.lang;
+    var lang = ctx.state.lang || (ctx.state.settings || {}).lang || document.documentElement.lang || "ru";
     function label(ru, en, de) { return lang === "en" ? en : lang === "de" ? de : ru; }
     heading(host, label("Куда пойдём?", "Where to?", "Wohin geht’s?"));
-    if (ctx.storySetting) {
-      host.appendChild(
-        button(
-          document.documentElement.lang === "ru"
-            ? "Обстановка чата"
-            : document.documentElement.lang === "de"
-              ? "Gesprächsort"
-              : "Chat setting",
-          ctx.storySetting,
-          "pd-button secondary story-setting-entry",
-        ),
-      );
-    }
     var grid = node("div", "pd-place-grid");
     host.appendChild(grid);
     (ctx.state.destinations || []).forEach(function (place, index) {
@@ -358,7 +348,6 @@
   function shortcut(host, tab, ctx) {
     host.innerHTML = "";
     var group = {
-      work: "activities",
       games: "activities",
       spin: "activities",
       shop: "wardrobe",
@@ -524,7 +513,7 @@
           ),
           checks = [];
         [
-          ["work", "Работы"],
+          ["work", "Работа"],
           ["games", "Игры"],
           ["wardrobe", "Гардероб"],
           ["shop", "Магазин"],
@@ -568,6 +557,25 @@
             reason: reason.value,
           };
         });
+        var grants = group("Выдать ресурсы и подарки");
+        var recipient = input(grants, "Telegram ID или @username получателя", "", "text");
+        var resource = select(grants, "Что выдать", [
+          ["bucks","Баксы"], ["photos","Фото"], ["intim_scenes","Сцены"],
+          ["energizers","Энергетики"], ["energy","Энергия"], ["gift","Подарок"],
+          ["standard","STANDARD · дни"], ["pro","PRO · дни"],
+          ["super_pro","SUPER PRO · дни"], ["elite","ELITE · дни"]
+        ], "bucks");
+        var amount = input(grants, "Количество или дни подписки", "1", "number");
+        amount.min = "1";amount.max = "1000000";
+        var giftItem = select(grants, "Подарок", (data.gifts || []).map(function(g){return [g.key,g.name];}), "flowers");
+        function newReceipt(){return typeof crypto.randomUUID === "function" ? crypto.randomUUID() : Date.now().toString(36)+Math.random().toString(36).slice(2);}
+        var receipt = newReceipt();
+        [recipient,resource,amount,giftItem].forEach(function(field){field.addEventListener("input",function(){receipt=newReceipt();});});
+        resource.onchange=function(){giftItem.parentNode.hidden=resource.value!=="gift";if(resource.value==="gift")amount.value="1";};resource.onchange();
+        submit(grants, "Выдать на основной аккаунт", function(){return {
+          action:"grant", target:recipient.value.trim(),resource:resource.value,
+          amount:Number(amount.value),item:giftItem.value,request_id:receipt
+        };});
         var roles = group("Команда и роли"),
           uid = input(roles, "Telegram ID участника", "", "text");
         uid.inputMode = "numeric";
@@ -614,7 +622,7 @@
       if ((data.permissions || []).includes("pools")) {
         var pools = group("Пулы работ и игр");
         [
-          ["work", "Работы"],
+          ["work", "Работа"],
           ["games", "Игры"],
         ].forEach(function (pair) {
           var mode = select(
