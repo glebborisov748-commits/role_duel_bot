@@ -338,21 +338,6 @@ body.keyboard-open .winter-chat {
   z-index: 1;
   background-color: transparent;
 }
-.winter-season #view-chat:not(.comic) #msgs .bub {
-  background-image:
-    var(
-      --winter-frost,
-      radial-gradient(38px 7px at 14% 0%, #fff8, transparent 72%),
-      radial-gradient(24px 5px at 65% 0%, #dff9f780, transparent 70%)
-    ),
-    var(--message-fill, linear-gradient(150deg, #292334f5, #201a2a)) !important;
-}
-.winter-season #view-chat:not(.comic) #msgs .row.me .bub {
-  --message-fill: var(
-    --outgoing-fill,
-    linear-gradient(150deg, #573247, #38263f)
-  );
-}
 .winter-season #nav,
 .winter-season #view-profile .profile-feature,
 .winter-season #view-activities .pd-activity-card,

@@ -81,3 +81,5 @@ mono 24 kHz, quiet gain and fades. No synthesized pitch or continuous pouring.
 - `windambient.wav` — Tsorthan Grove, **Storm Arwen 2022**, CC0. Outdoor storm recording described by the author. Source https://opengameart.org/content/storm-arwen-2022 . Download https://opengameart.org/sites/default/files/storm_arwen_2022.mp3 . 30-second excerpt, mono 24 kHz, high-pass 100 Hz, gain 0.3 and short fades.
 
 License https://creativecommons.org/publicdomain/zero/1.0/ . These weather tracks are recordings. Weather playback uses low volume, starts after a user gesture, pauses outside chat and follows the sound setting.
+
+- `thunder.wav` — WuxiaScrub, **Rain Long Thunder**, CC0, natural rain recording with thunder at 20 seconds. Source https://opengameart.org/content/rain-long-thunder ; download https://opengameart.org/sites/default/files/rain-thunder_0.ogg . Excerpt 19–29 seconds, mono 24 kHz, gain 0.35, gentle fade in and two-second fade out. Played quietly after a lightning flash, never synthesized.

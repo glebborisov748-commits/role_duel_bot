@@ -22,7 +22,11 @@ body[data-section="work"] #work-schedule { font-size:11px; opacity:.7; padding:8
 .pd-product .profile-feature-grid .winter-entry { min-height:64px; }
 .profile-channel-footer .pd-channel { display:flex; gap:13px; padding:12px 18px 12px 12px; min-height:68px; width:100%; border-radius:19px; font-size:16px; background:linear-gradient(130deg,#283f4b,#242433); }
 .profile-channel-footer .pd-channel img { width:46px; height:46px; border-radius:14px; border:1px solid #a3d8e666; }
-.winter-season #view-chat #msgs .row.ai .bw:before { content:""; position:absolute; z-index:3; top:-3px; left:7px; width:calc(100% - 16px); height:7px; background:linear-gradient(#fcffff,#c9e6ef); clip-path:polygon(0 100%,0 65%,8% 35%,18% 55%,26% 5%,37% 30%,48% 15%,61% 55%,72% 20%,82% 45%,93% 30%,100% 65%,100% 100%); pointer-events:none; }
+#view-chat #msgs .bw:before { content:""; position:absolute; z-index:3; top:-8px; left:7px; width:calc(100% - 16px); height:10px; background:linear-gradient(#fcffff,#c9e6ef); clip-path:polygon(0 100%,0 65%,8% 35%,18% 55%,26% 5%,37% 30%,48% 15%,61% 55%,72% 20%,82% 45%,93% 30%,100% 65%,100% 100%); pointer-events:none; transform-origin:50% 100%; transform:scaleY(var(--snow-level,0)); opacity:clamp(0,calc(var(--snow-level,0) * 5),1); transition:transform 1.1s linear,opacity .6s; }
+#view-chat:not([data-weather="snow"]) #msgs .bw:before { transform:scaleY(0);opacity:0; }
+#view-chat #msgs .bw:after { content:""; position:absolute; inset:0; z-index:2; border-radius:12px 15px 11px 14px; pointer-events:none; opacity:var(--wet-level,0); background:linear-gradient(112deg,transparent 30%,#d1eaff21 45%,transparent 62%),radial-gradient(ellipse 4px 7px at 12% 9%,#edfaff91 10%,#a7d6eb28 45%,transparent 62%),radial-gradient(ellipse 3px 5px at 82% 13%,#edfaff9c 10%,transparent 65%),radial-gradient(ellipse 3px 5px at 69% 86%,#edfaff75 10%,transparent 65%); box-shadow:inset 0 1px 0 #d9f3ff70,inset 0 -2px 3px #8fbcd936; transition:opacity 1s linear; }
+#view-chat[data-weather="rain"] #msgs .bw:after,#view-chat[data-weather="storm"] #msgs .bw:after { animation:wet-sheen 9s ease-in-out infinite; }
+@keyframes wet-sheen { 50% { background-position:18px 0,0 2px,0 3px,0 1px; } }
 .winter-chat { overflow:visible; }
 .winter-chat:after { content:""; position:absolute; left:16px; right:16px; bottom:-9px; height:10px; background:linear-gradient(#d7edf0c9,#c4e7ef22); clip-path:polygon(0 0,100% 0,100% 22%,91% 20%,90% 85%,89% 20%,73% 20%,72% 65%,71% 20%,52% 20%,51% 100%,50% 20%,29% 20%,28% 60%,27% 20%,9% 20%,8% 90%,7% 20%,0 20%); pointer-events:none; }
 .pd-product .hero>.ava { transition:box-shadow .3s ease; }
@@ -47,16 +51,15 @@ body[data-section="work"] #work-schedule { font-size:11px; opacity:.7; padding:8
 body[data-catalog="shop"] #promo-banner { border-left:3px solid #d3b288; border-radius:16px; background:linear-gradient(110deg,#3b2d26,#322437) !important; }
 .weather-layer { position:absolute; inset:0; z-index:0; pointer-events:none; overflow:hidden; }
 #weather-switch { position:absolute; z-index:4; top:53px; right:13px; min-height:28px; padding:4px 10px; border:1px solid #bed4df45; border-radius:9px; background:#172130bd; color:#d5e0e7; font:11px/1.2 system-ui; }
-#view-chat[data-weather="rain"] .weather-layer { background:linear-gradient(#19324535,#131c2d22); }
+#view-chat:is([data-weather="rain"],[data-weather="storm"]) .weather-layer { background:linear-gradient(#19324535,#131c2d22); }
 #weather-layer { transition:background 2s ease; }
 .weather-layer>i { display:none; position:absolute; width:1px; height:22px; background:linear-gradient(transparent,#dceeff9c); transform:rotate(12deg); }
-#view-chat[data-weather="rain"] .weather-layer>i { display:block; animation:rain-drop var(--drop-time,.7s) linear infinite; }
+#view-chat:is([data-weather="rain"],[data-weather="storm"]) .weather-layer>i { display:block; animation:rain-drop var(--drop-time,.7s) linear infinite; }
 @keyframes rain-drop { from { translate:20px -100px; } to { translate:-65px 650px; } }
 #view-chat[data-weather="wind"] .weather-layer:after { content:""; position:absolute; inset:-20%; background:radial-gradient(ellipse at 10% 40%,#deecf615,transparent 48%),radial-gradient(ellipse at 65% 70%,#deecf60a,transparent 40%); animation:wind-drift 9s ease-in-out infinite alternate; }
 @keyframes wind-drift { to {transform:translateX(16%)} }
 
-#view-chat[data-weather="rain"] #chat-snow,
-#view-chat[data-weather="wind"] #chat-snow { display:none; }
+#view-chat:not([data-weather="snow"]) #chat-snow { display:none; }
 #view-chat:not(.on) .weather-layer>i,#view-chat:not(.on) .weather-layer:after { animation-play-state:paused; }
 @media (prefers-reduced-motion:reduce) {
  .romance-heart,.pd-wheel-feature>img,.premium-store-entry:after,.pd-product .hero>.ava,.pd-product #sheet .tier:before,.pd-product #sheet .tier:after,.weather-layer:after,.weather-layer>i { animation:none !important; }
@@ -68,3 +71,15 @@ body[data-catalog="shop"] #promo-banner { border-left:3px solid #d3b288; border-
 .weather-layer.weather-own-snow>i { display:block; width:3px; height:3px; border-radius:50%; background:#f3fcff; animation:weather-snowfall 17s linear infinite; }
 @keyframes weather-snowfall { from { translate:-15px -100px; } to { translate:35px 650px; } }
 @media (prefers-reduced-motion:reduce) { .weather-layer.weather-own-snow>i { animation:none; } }
+
+#view-chat[data-weather="storm"] .weather-layer { background:#0a102c5c; }
+#view-chat[data-weather="storm"] .weather-layer>i { height:32px; }
+.weather-lightning { position:absolute; inset:0; opacity:0; background:#b9d5ff18; }
+.weather-lightning:before { content:""; position:absolute; top:-2%; left:var(--bolt-x,65%); width:95px; height:66%; background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 380' preserveAspectRatio='none'%3E%3Cg fill='none' stroke='%23e4efff' stroke-width='1.5' stroke-linejoin='round'%3E%3Cpath d='M55 0 48 39 63 62 42 91 49 120 25 159 34 185 20 218 28 253 14 290 18 318 7 369'/%3E%3Cpath opacity='.6' stroke-width='.7' d='M42 91 72 105 63 130 90 151M25 159 7 175 11 199 0 216M28 253 51 272 43 295 62 316'/%3E%3C/g%3E%3C/svg%3E") center/100% 100% no-repeat; filter:drop-shadow(0 0 4px #d4e5ff); }
+.lightning-flash .weather-lightning { animation:lightning-once 1.1s ease-out both; }
+@keyframes lightning-once { 0% {opacity:0} 8% {opacity:.65} 21% {opacity:0} 100% {opacity:0} }
+#view-chat[data-weather="fog"] .weather-layer:after { content:""; position:absolute; inset:-30%; background:radial-gradient(ellipse at 30% 65%,#c6d6e354,transparent 65%),radial-gradient(ellipse at 80% 30%,#9fb5c633,transparent 60%); animation:wind-drift 24s ease-in-out infinite alternate; }
+/* Opaque, straight shared edge: no courtyard shows through the rounded nav corners. */
+.pd-product #root #nav { margin:0!important; border-radius:0!important; background:#171020!important; border-left:0; border-right:0; }
+.pd-product #view-chat #composer { margin:0!important; background:#171020!important; border-bottom:0!important; flex-shrink:0; }
+@media (prefers-reduced-motion:reduce) { .lightning-flash .weather-lightning { animation:none;opacity:0; } #view-chat #msgs .bw:after { animation:none!important; } #view-chat #msgs .bw:before { transition:none; } }
