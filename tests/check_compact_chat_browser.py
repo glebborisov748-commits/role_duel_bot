@@ -66,7 +66,11 @@ with sync_playwright() as pw:
         page.locator("#view-chat.comic .location-backdrop.outdoors.visible").wait_for()
         bubble = page.locator("#msgs .row.ai .bub").first
         assert bubble.evaluate("b => parseFloat(getComputedStyle(b).fontSize)") < 15
-        assert bubble.evaluate("b => getComputedStyle(b,'::after').content") == '""'
+        assert bubble.evaluate("""b => {
+            const tail = getComputedStyle(b, '::after');
+            return tail.content === '\"\"' && tail.width === '25px' &&
+                parseFloat(tail.right) <= 14 && tail.bottom === '-12px' && tail.clipPath.startsWith('path(');
+        }""")
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
         assert page.locator(".scene-glints i").first.evaluate("n => n.getAnimations().length") == 1
         page.evaluate("const now=Date.now.bind(Date); Date.now=()=>now()+20000")
@@ -80,9 +84,15 @@ with sync_playwright() as pw:
 
     configure()
     page.goto(BASE + "/app?tab=chat")
-    page.locator("#input").fill("Привет! Проверяю появление ответа.")
+    page.locator("#input").fill("*Киваю.*\n\nДа.\n\n*Улыбаюсь.*\n\n**Хорошо.**")
     page.locator("#send").click()
     page.wait_for_function("!!document.querySelector('.chat-flight-card')")
+    assert page.locator(".chat-flight-card .chat-stage-direction").count() == 2
+    bubble = page.locator("#msgs .row.me .bub").last
+    parts = bubble.locator(".chat-message-part")
+    assert parts.all_text_contents() == ["Киваю.", "Да.", "Улыбаюсь.", "Хорошо."]
+    assert parts.nth(1).evaluate("n => getComputedStyle(n).fontStyle") == "normal"
+    assert parts.nth(2).evaluate("n => getComputedStyle(n).marginBlockStart") == "5px"
     page.locator("#msgs .reply-enter").wait_for(timeout=12000)
     page.locator("#msgs .reply-enter").wait_for(state="detached")
     page.locator("#input").blur()

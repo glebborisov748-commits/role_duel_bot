@@ -21833,7 +21833,7 @@ def serialize_referral(user):
 
 
 async def app_page_handler(request):
-    return web.Response(text=with_sfx(APP_PAGE_HTML.replace("</head>", SURFACE_TAG + '<script src="/assets/reactions.js?v=1"></script><link rel="stylesheet" href="/assets/winter.css?v=2"><script src="/assets/winter.js?v=stations2"></script><link rel="stylesheet" href="/assets/chat.css?v=balloons1"></head>', 1)), content_type="text/html",headers={"Cache-Control":"no-store","X-RoleDuel-Release":"20261124a"})
+    return web.Response(text=with_sfx(APP_PAGE_HTML.replace("</head>", SURFACE_TAG + '<script src="/assets/reactions.js?v=1"></script><link rel="stylesheet" href="/assets/winter.css?v=2"><script src="/assets/winter.js?v=stations2"></script><link rel="stylesheet" href="/assets/chat.css?v=balloons2"></head>', 1)), content_type="text/html",headers={"Cache-Control":"no-store","X-RoleDuel-Release":"20261124a"})
 
 # Нативная кнопка «Назад» Telegram на внутренних страницах (магазин, колесо, игры, работа, гайд) --
 # возвращает в главное приложение /app, так что всё выглядит как одно мини-приложение.
@@ -22600,13 +22600,22 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
     f._stopMaintenance=function(){active=false;maintenanceTimers.forEach(clearTimeout);maintenanceTimers=[];maintenanceVisible=false;f.classList.remove('maintenance-screen');};
   }
 
-  // *действие* -> курсив; остальной текст как есть (без HTML)
-  function richText(node, text) {
-    var shown=String(text);if(state&&state.settings&&state.settings.scene==='live')shown=shown.replace(/(?<!\*)\*([^*\n]+)\*(?!\*)/g,'\n\n*$1*\n\n').replace(/\n{3,}/g,'\n\n').trim();
-    var parts = shown.split(/(\*[^*\n]+\*)/g);
-    parts.forEach(function (p) {
-      if (/^\*[^*\n]+\*$/.test(p)) node.appendChild(el("em", null, p.slice(1, -1)));
-      else if (p) node.appendChild(document.createTextNode(p.replace(/\*\*/g, "")));
+  // *действие* выделяется отдельно от реплики, содержимое остаётся текстом.
+  function richText(node, text, separateActions) {
+    var parts = String(text).split(/((?<!\*)\*[^*\n]+\*(?!\*))/g);
+    if (parts.length === 1) {
+      node.textContent = parts[0].replace(/\*\*/g, "");
+      return;
+    }
+    parts.forEach(function (part, index) {
+      if (index % 2) {
+        node.appendChild(el("em", separateActions ? "chat-message-part chat-stage-direction" : null, part.slice(1, -1).trim()));
+        return;
+      }
+      var prose = part.replace(/\*\*/g, "");
+      if (separateActions) {
+        if (prose.trim()) node.appendChild(el("span", "chat-message-part", prose.trim()));
+      } else if (prose) node.appendChild(document.createTextNode(prose));
     });
   }
 
@@ -22959,7 +22968,7 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
         var gt = el("div"); gt.appendChild(el("div", "gl", s.ui["card_" + m.card.kind] || s.ui.card_gift)); gt.appendChild(el("div", "gn", m.card.name));
         if (m.card.note) gt.appendChild(el("div", "gnote", "«" + m.card.note + "»"));
         b.appendChild(gt);
-      } else { b = el("div", "bub"); if(m.photo){var photo=el("img");photo.src=m.photo;photo.onclick=function(){openPhoto(m.photo);};photo.alt=tr("Фото персонажа","Character photo","Charakterfoto");photo.style.cssText="display:block;max-width:100%;border-radius:14px";b.appendChild(photo);}else richText(b, m.text); }
+      } else { b = el("div", "bub"); if(m.photo){var photo=el("img");photo.src=m.photo;photo.onclick=function(){openPhoto(m.photo);};photo.alt=tr("Фото персонажа","Character photo","Charakterfoto");photo.style.cssText="display:block;max-width:100%;border-radius:14px";b.appendChild(photo);}else richText(b, m.text, true); }
 
       if (!m.card) bindMessageMenu(b, m);
       w.appendChild(b);renderDialogueActions(w,m);
@@ -23046,7 +23055,7 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
       layer.setAttribute('aria-hidden','true');
       layer.style.clipPath='inset('+Math.max(0,history.top)+'px 0 '+Math.max(0,innerHeight-source.bottom)+'px 0)';
       var card=el('div','chat-flight-card');
-      richText(card,text);
+      richText(card,text,true);
       card.dataset.tier=tier||'free';
       card.classList.toggle('comic-flight',$('view-chat').classList.contains('comic'));
       card.style.cssText='left:'+to.left+'px;top:'+to.top+'px;width:'+to.width+'px;height:'+to.height+'px;';

@@ -135,8 +135,8 @@ with sync_playwright() as playwright:
             const style = getComputedStyle(e, '::after');
             return {position: style.position, width: style.width, left: style.left, right: style.right};
         }''')
-        assert tail['position'] == 'absolute' and tail['width'] == '10px'
-        assert tail['left' if side == 'ai' else 'right'] == ('10px' if side == 'ai' else '9px')
+        assert tail['position'] == 'absolute' and tail['width'] == '25px'
+        assert float(tail['right'].removesuffix('px')) <= 14
     page.set_viewport_size({'width': 390, 'height': 844})
     page.wait_for_timeout(650)
     page.screenshot(path='/tmp/neon-clouds-live.png')
@@ -144,7 +144,7 @@ with sync_playwright() as playwright:
     first = page.locator('#msgs .row.ai .bub').first
     first.evaluate('(e)=>e.textContent="Тихая прогулка по парку. ".repeat(12)')
     page.add_style_tag(content='#msgs .bub{font-size:26px!important;line-height:1.55!important}')
-    assert first.evaluate('(e)=>getComputedStyle(e,"::after").width') == '10px'
+    assert first.evaluate('(e)=>getComputedStyle(e,"::after").width') == '25px'
     assert first.evaluate('(e)=>{let r=document.createRange();r.selectNodeContents(e);let t=r.getBoundingClientRect(),b=e.getBoundingClientRect();return t.left>=b.left+10&&t.right<=b.right-10&&t.top>=b.top+8&&t.bottom<=b.bottom-8}')
     assert page.evaluate('document.documentElement.scrollWidth<=innerWidth')
     # Telegram's reserved chrome must not cover the close control on a short screen.

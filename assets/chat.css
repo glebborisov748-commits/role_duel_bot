@@ -152,60 +152,83 @@
 .pd-product #view-chat #msgs .row .dialogue-actions {
   margin-top: 7px;
 }
-
-/* Speech balloons on location use a shallow paper surface and an inked tail. */
-#view-chat.comic {
-  --speech-paper: #f9eef5e8;
-  --speech-player: #eddeeee6;
-  --speech-ink: #403043;
+.chat-message-part {
+  display: block;
 }
+.pd-product #view-chat #msgs .bub .chat-stage-direction,
+.pd-product .chat-flight-card .chat-stage-direction {
+  margin: 0;
+  padding-inline-start: 7px;
+  border-inline-start: 2px solid currentColor;
+  color: #dec8ec;
+  font-size: 0.88em;
+  font-style: italic;
+  line-height: 1.3;
+}
+.pd-product #view-chat #msgs .bub .chat-message-part + .chat-message-part,
+.pd-product .chat-flight-card .chat-message-part + .chat-message-part {
+  margin-block-start: 5px;
+}
+
 .pd-product #view-chat.comic #msgs .row {
-  margin: 4px 4px 6px;
+  margin: 4px 6px 12px 4px;
 }
 .pd-product #view-chat.comic #msgs .row.gap {
-  margin-top: 9px;
+  margin-top: 5px;
 }
 .pd-product #view-chat.comic #msgs .bw {
   max-width: 73% !important;
 }
-.pd-product #view-chat.comic #msgs .row .bub {
-  --paper: var(--speech-paper);
+.pd-product #view-chat.comic #msgs .row .bub,
+.pd-product .chat-flight-card.comic-flight {
+  --paper-top: #fffaf8;
+  --paper-edge: #f0e2ec;
+  --speech-ink: #3b2b3d;
   position: relative;
   isolation: isolate;
-  border: 1px solid var(--speech-ink) !important;
-  border-radius: 25px 20px 23px 16px / 18px 17px 19px 15px;
-  background: var(--paper) !important;
+  border: 1.5px solid var(--speech-ink) !important;
+  border-radius: 12px 15px 11px 14px / 10px 12px 13px 10px;
+  background: linear-gradient(167deg, var(--paper-top) 16%, var(--paper-edge)) !important;
   color: #282031 !important;
   padding: 8px 11px;
   overflow: visible;
   backdrop-filter: none !important;
-  box-shadow: 0 2px 4px #18101e55 !important;
+  box-shadow: 2px 3px 0 #322535, 4px 6px 7px #160f2060, inset 0 1px #fff !important;
 }
-.pd-product #view-chat.comic #msgs .row.me .bub {
-  --paper: var(--speech-player);
-  border-radius: 20px 26px 15px 20px / 16px 18px 15px 18px;
+.pd-product #view-chat.comic #msgs .row.me .bub,
+.pd-product .chat-flight-card.comic-flight {
+  --paper-top: #f7effb;
+  --paper-edge: #e7d6ef;
 }
-.pd-product #view-chat.comic #msgs .row .bub:not(.typing-bub)::after {
+.pd-product .chat-flight-card.comic-flight {
+  position: absolute;
+}
+.pd-product #view-chat.comic #msgs .row .bub:not(.typing-bub):not(:has(img))::before,
+.pd-product #view-chat.comic #msgs .row .bub:not(.typing-bub):not(:has(img))::after,
+.pd-product .chat-flight-card.comic-flight::before,
+.pd-product .chat-flight-card.comic-flight::after {
   content: "";
   position: absolute;
-  left: 10px;
-  bottom: -5px;
-  width: 10px;
-  height: 7px;
-  background: var(--paper);
-  border-bottom: 1px solid var(--speech-ink);
-  border-left: 1px solid var(--speech-ink);
-  border-radius: 0 0 75% 15%;
-  transform: skewX(-19deg);
+  right: min(14px, 22%);
+  bottom: -12px;
+  width: 25px;
+  height: 15px;
+  border: 0;
   pointer-events: none;
 }
-.pd-product #view-chat.comic #msgs .row.me .bub::after {
-  left: auto;
-  right: 9px;
-  transform: scaleX(-1) skewX(-19deg);
+.pd-product #view-chat.comic #msgs .row .bub:not(.typing-bub):not(:has(img))::before,
+.pd-product .chat-flight-card.comic-flight::before {
+  background: var(--speech-ink);
+  clip-path: path('M0 0 H23 C19 4 19 9 25 14 C14 15 6 10 0 0 Z');
 }
-.pd-product #view-chat.comic #msgs .bub em {
-  color: #594661;
+.pd-product #view-chat.comic #msgs .row .bub:not(.typing-bub):not(:has(img))::after,
+.pd-product .chat-flight-card.comic-flight::after {
+  background: var(--paper-edge);
+  clip-path: path('M1 0 H21 C17 5 18 9 22 13 C13 12 6 8 1 0 Z');
+}
+.pd-product #view-chat.comic #msgs .bub .chat-stage-direction,
+.pd-product .chat-flight-card.comic-flight .chat-stage-direction {
+  color: #695172;
 }
 .pd-product #view-chat.comic #msgs .location-banner {
   margin: 4px auto 8px;
@@ -301,11 +324,6 @@
 }
 .pd-product .chat-flight-card {
   display: block;
-}
-.pd-product .chat-flight-card.comic-flight {
-  background: #eddeeee6;
-  border-color: #403043;
-  color: #282031;
 }
 @media (prefers-reduced-motion: reduce) {
   .scene-glints i,
