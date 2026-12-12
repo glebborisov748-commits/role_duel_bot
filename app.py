@@ -14727,6 +14727,13 @@ def serialize_spin_state(user):
         "free_left": free_spins_left(user),
         "free_total": free_spins_allowed(user),
         "bucks": user.get("bucks", 0),
+        "reward_balances": {
+            "bucks": user.get("bucks", 0),
+            "photos": photo_wallet.balance(user),
+            "intim_scenes": intim_scenes_available(user),
+            "energizers": user.get("energizers", 0),
+            "extra_spin": user.get("bonus_spins", 0),
+        },
         "reminder_enabled": user.get("spin_reminder_enabled", True),
         "can_disable_reminder":True,
         "luck": {"left": spin_luck_seconds_left(user), "elite": has_active_subscription(user) and get_subscription_level(user) == "elite"},
@@ -15291,6 +15298,7 @@ del{position:relative;text-decoration:none!important;opacity:.8}del:after{conten
   }
 
   function spinToIndex(index, n) {
+    document.querySelectorAll('.awarded-sector').forEach(function(slot){slot.classList.remove('awarded-sector');});
     var sliceAngle = 360 / n;
     var targetMid = index * sliceAngle + sliceAngle / 2;
     var baseOffset = (360 - targetMid) % 360;
@@ -15475,109 +15483,58 @@ del{position:relative;text-decoration:none!important;opacity:.8}del:after{conten
   // либо, для платного, от опроса /api/spin/paid/result после подтверждения оплаты.
   // Эффекты по редкости приза (prize.fx/fx_power из SPIN_PRIZES): простые для частых призов, потом
   // серебряный фейерверк (буст x5), золотой дождь (джекпот) и радуга (подписки).
-  function particles(chars, count, mode, power, extraClass) {
-    var el = document.getElementById("confetti-burst");
-    for (var i = 0; i < count; i++) {
-      var piece = document.createElement("div");
-      piece.className = "confetti-piece" + (mode === "rain" ? " rain" : mode === "rise" ? " rise" : "") + (extraClass ? " " + extraClass : "");
-      piece.textContent = chars[Math.floor(Math.random() * chars.length)];
-      var angle = Math.random() * Math.PI * 2;
-      var dist = (70 + Math.random() * 90) * (0.8 + power * 0.35);
-      if (mode === "burst") {
-        piece.style.setProperty("--dx", (Math.cos(angle) * dist) + "px");
-        piece.style.setProperty("--dy", (Math.sin(angle) * dist) + "px");
-      } else {
-        piece.style.left = (Math.random() * 100) + "%";
-        piece.style.setProperty("--dx", ((Math.random() - 0.5) * 80) + "px");
-      }
-      piece.style.setProperty("--rot", (Math.random() * 360 - 180) + "deg");
-      piece.style.animationDelay = (Math.random() * (mode === "rain" ? 1.1 : 0.25)) + "s";
-      el.appendChild(piece);
-      (function (p) { setTimeout(function () { if (p.parentNode) p.remove(); }, 3200); })(piece);
-    }
-  }
-
-  function fireworkAt(x, y, chars, count) {
-    var el = document.getElementById("confetti-burst");
-    for (var i = 0; i < count; i++) {
-      var piece = document.createElement("div");
-      piece.className = "confetti-piece silver";
-      piece.textContent = chars[Math.floor(Math.random() * chars.length)];
-      piece.style.left = x + "%";
-      piece.style.top = y + "%";
-      var angle = (Math.PI * 2 * i) / count;
-      var dist = 70 + Math.random() * 50;
-      piece.style.setProperty("--dx", (Math.cos(angle) * dist) + "px");
-      piece.style.setProperty("--dy", (Math.sin(angle) * dist) + "px");
-      piece.style.setProperty("--rot", (Math.random() * 360) + "deg");
-      el.appendChild(piece);
-      (function (p) { setTimeout(function () { if (p.parentNode) p.remove(); }, 1600); })(piece);
-    }
-  }
-
-  function flash(kind) {
-    var f = document.getElementById("fx-flash");
-    f.className = "";
-    void f.offsetWidth;
-    f.className = kind;
-    setTimeout(function () { f.className = ""; }, 2200);
-  }
-
   function prizeSound(kind) {
     if(kind)fx("win");
     else if(sfxOn && window.RDSFX && window.RDSFX.tone)window.RDSFX.tone(392,.16,'sine',.04);
   }
 
-  function playFx(kind, power) {
-    power = power || 1;
-    if (kind === "spark") {
-      particles(["✨", "💫"], 8 * power, "burst", power);
-    } else if (kind === "coins") {
-      particles(["🪙", "💵"], 10 * power, "burst", power);
-    } else if (kind === "hearts") {
-      particles(["❤️", "🔥", "💋"], 8 + 5 * power, "rise", power);
-    } else if (kind === "bolts") {
-      particles(["⚡"], 8 + 6 * power, "burst", power);
-    } else if (kind === "silver") {
-      for (var k = 0; k < 6; k++) {
-        (function (k) {
-          setTimeout(function () {
-            fireworkAt(15 + Math.random() * 70, 18 + Math.random() * 40, ["✨", "⭐", "💫", "🌟"], 14);
-            safe(function () { tg.HapticFeedback.impactOccurred("light"); });
-          }, k * 260);
-        })(k);
+  function rewardPresentation(prize, resultText) {
+    var banner=document.getElementById('result-banner');
+    banner.replaceChildren();banner.className='reward-receipt';
+    banner.setAttribute('role','status');banner.setAttribute('aria-live','polite');
+    var art=wheelArt(prize);if(art){art.className='reward-art';banner.appendChild(art);}
+    var copy=document.createElement('div');copy.className='reward-copy';
+    var title=document.createElement('strong');title.textContent=cleanWheelCopy(resultText);copy.appendChild(title);
+    var balances=state.reward_balances||{},value=balances[prize.kind];
+    if(typeof value==='number'){
+      var language=document.documentElement.lang||'ru';
+      var labels={ru:{bucks:'Баксы',photos:'Фото',intim_scenes:'Сцены',energizers:'Энергетики',extra_spin:'Дополнительные вращения'},
+        en:{bucks:'Bucks',photos:'Photos',intim_scenes:'Scenes',energizers:'Energizers',extra_spin:'Bonus spins'},
+        de:{bucks:'Bucks',photos:'Fotos',intim_scenes:'Szenen',energizers:'Energydrinks',extra_spin:'Bonusdrehungen'}};
+      var detail=document.createElement('span');detail.className='reward-total';
+      detail.textContent=((labels[language]||labels.en)[prize.kind]||prize.kind)+' · '+new Intl.NumberFormat(language).format(value);
+      copy.appendChild(detail);
+    }
+    banner.appendChild(copy);banner.style.display='flex';
+    var slots=document.querySelectorAll('#wheel .wheel-slot');
+    slots.forEach(function(slot){slot.classList.remove('awarded-sector');});
+    if(slots[prize.index])slots[prize.index].classList.add('awarded-sector');
+    var reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if(!reduced){
+      banner.animate([{opacity:0,transform:'translateY(12px) scale(.97)'},{opacity:1,transform:'none'}],{duration:420,easing:'cubic-bezier(.2,.8,.2,1)'});
+      var wrap=document.getElementById('wheel-wrap');wrap.classList.remove('reward-arrived');void wrap.offsetWidth;wrap.classList.add('reward-arrived');
+      setTimeout(function(){wrap.classList.remove('reward-arrived');},1100);
+      var burst=document.getElementById('confetti-burst');
+      for(var i=0;i<16;i++){
+        var piece=document.createElement('i');piece.className='reward-spark';
+        var angle=Math.PI*2*i/16;
+        piece.style.setProperty('--spark-x',(Math.cos(angle)*(70+i%3*20))+'px');
+        piece.style.setProperty('--spark-y',(Math.sin(angle)*75-25)+'px');
+        piece.style.setProperty('--spark-turn',(i*43)+'deg');
+        burst.appendChild(piece);(function(node){setTimeout(function(){node.remove();},1200);})(piece);
       }
-      particles(["🎆", "✨"], 10, "burst", 2, "silver");
-    } else if (kind === "gold") {
-      flash("gold");
-      particles(["🪙", "💰", "✨", "🌟"], 46, "rain", 3);
-      particles(["🪙", "💰"], 18, "burst", 3);
-    } else if (kind === "rainbow") {
-      flash("rainbow");
-      particles(["🌈", "✨", "💖", "🦄", "⭐", "🎉"], 40, "burst", 3);
-      particles(["🌈", "✨", "🎊"], 30, "rain", 3);
     }
   }
-
   function showSpinOutcome(prizeIndex, resultText) {
     spinToIndex(prizeIndex, state.prizes.length);
     setTimeout(function () {
-      spinning = false;
-      paidStatusText = null;
-      var prize = state.prizes[prizeIndex];
-      var kind = prize && prize.fx && prize.fx !== "none" ? prize.fx : "";
-      var banner = document.getElementById("result-banner");
-      banner.textContent = resultText.replace(/\*/g, "");
-      banner.className = kind ? "fx-" + kind : "";banner.animate([{transform:'translateY(12px) scale(.94)',opacity:0},{transform:'translateY(-3px) scale(1.03)',opacity:1,offset:.7},{transform:'translateY(0) scale(1)',opacity:1}],{duration:600,easing:'ease-out'});
-      banner.style.display = "block";
-      renderStats(state);
-      renderActions(state);
-      if (kind) playFx(kind, prize.fx_power);
-      prizeSound(kind, prize && prize.fx_power);
-      var heavy = kind === "silver" || kind === "gold" || kind === "rainbow";
-      safe(function () { tg.HapticFeedback.notificationOccurred("success"); });
-      if (heavy) safe(function () { tg.HapticFeedback.impactOccurred("heavy"); });
-    }, 4100);
+      spinning=false;paidStatusText=null;
+      var prize=state.prizes[prizeIndex];
+      rewardPresentation(prize,resultText);
+      renderStats(state);renderActions(state);
+      prizeSound(prize && prize.fx !== 'none' ? prize.fx : '');
+      safe(function(){tg.HapticFeedback.notificationOccurred('success');});
+    },4100);
   }
 
   function spinFree() {
@@ -21478,7 +21435,7 @@ async def sfx_js_handler(request):
     return web.Response(text=SFX_JS, content_type="application/javascript", headers={"Cache-Control": "public, max-age=3600"})
 
 
-SURFACE_TAG = '<link rel="stylesheet" href="/assets/surfaces.css?v=release6"><link rel="stylesheet" href="/assets/product.css?v=winter6"><script src="/assets/product.js?v=release12d"></script><script src="/assets/craft_jobs.js?v=balloons1"></script><link rel="stylesheet" href="/assets/polish.css?v=release12d">'
+SURFACE_TAG = '<link rel="stylesheet" href="/assets/surfaces.css?v=release6"><link rel="stylesheet" href="/assets/product.css?v=winter6"><script src="/assets/product.js?v=release12d"></script><script src="/assets/craft_jobs.js?v=balloons1"></script><link rel="stylesheet" href="/assets/polish.css?v=glass13">'
 
 def with_sfx(html):
     if SFX_TAG not in html:
@@ -21898,7 +21855,7 @@ def serialize_referral(user):
 
 
 async def app_page_handler(request):
-    return web.Response(text=with_sfx(APP_PAGE_HTML.replace("</head>", SURFACE_TAG + '<script src="/assets/reactions.js?v=1"></script><link rel="stylesheet" href="/assets/winter.css?v=weather3"><script src="/assets/winter.js?v=polish2"></script><link rel="stylesheet" href="/assets/chat.css?v=scene4"><script src="/assets/weather.js?v=4"></script></head>', 1)), content_type="text/html",headers={"Cache-Control":"no-store","X-RoleDuel-Release":"20261124a"})
+    return web.Response(text=with_sfx(APP_PAGE_HTML.replace("</head>", SURFACE_TAG + '<script src="/assets/reactions.js?v=1"></script><link rel="stylesheet" href="/assets/winter.css?v=weather3"><script src="/assets/winter.js?v=polish2"></script><link rel="stylesheet" href="/assets/chat.css?v=glass13"><script src="/assets/weather.js?v=4"></script></head>', 1)), content_type="text/html",headers={"Cache-Control":"no-store","X-RoleDuel-Release":"20261124a"})
 
 # Нативная кнопка «Назад» Telegram на внутренних страницах (магазин, колесо, игры, работа, гайд) --
 # возвращает в главное приложение /app, так что всё выглядит как одно мини-приложение.
@@ -22667,7 +22624,9 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
   function richText(node, text, separateActions) {
     var parts = String(text).split(/((?<!\*)\*[^*\n]+\*(?!\*))/g);
     if (parts.length === 1) {
-      node.textContent = parts[0].replace(/\*\*/g, "");
+      var plain = parts[0].replace(/\*\*/g, "");
+      if(separateActions)node.appendChild(el('span','chat-message-part',plain));
+      else node.textContent=plain;
       return;
     }
     parts.forEach(function (part, index) {
@@ -22989,7 +22948,7 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
       if(sndOn()&&window.RDSFX){RDSFX.ctx();RDSFX.tone(2200,.055,'triangle',.055,0,1100);RDSFX.sample('soda');}
       animateCanOpening(canWrap);
       var before=state.stats.energy;
-      later(function(){layer.classList.add('ritual-finish');api('/api/app/wake',{method:'energizer'}).then(function(res){cleanup();if(res.state)state=receiveChatState(res.state);render();if(res.ok){energyGainAnimation(state.stats.energy-before);toast(tr('Персонаж выпил энергетик','Your companion had an energy drink','Dein Charakter hat den Energydrink getrunken'));}else toast(res.error);}).catch(function(){cleanup();toast('Network error');load(true);});},850);
+      later(function(){layer.classList.add('ritual-finish');api('/api/app/wake',{method:'energizer'}).then(function(res){cleanup();if(res.state)state=receiveChatState(res.state);render();if(res.ok){energyGainAnimation(state.stats.energy-before);}else toast(res.error);}).catch(function(){cleanup();toast('Network error');load(true);});},850);
     }
     close.type='button';close.setAttribute('aria-label',tr('Закрыть','Close','Schließen'));close.onclick=cleanup;layer.appendChild(close);canWrap.appendChild(can);canWrap.appendChild(opened);canWrap.appendChild(ring);layer.appendChild(canWrap);layer.appendChild(hint);document.body.appendChild(layer);tensionFrame=requestAnimationFrame(tension);
     function allowMotion(){return DeviceMotionEvent.requestPermission().then(function(answer){if(answer==='granted'){try{localStorage.setItem('rd_motion','granted');}catch(e){}window.addEventListener('devicemotion',motion);if(enable)enable.remove();}else{try{localStorage.removeItem('rd_motion');}catch(e){}}}).catch(function(){});}
@@ -23040,7 +22999,7 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
     var button=el('button','btn ghost rd-energizer-use',tr('🥤 Напоить энергетиком','🥤 Use energizer','🥤 Energydrink geben')+' · '+count);
     button.disabled=energizerBusy||count<1||state.stats.energy>=state.stats.energy_max;
     var gain=Math.max(0,Math.min(state.stats.energizer_restore||78,state.stats.energy_max-state.stats.energy));button.title='+'+Math.round(gain)+' '+tr('энергии, максимум 150','energy, maximum 150','Energie, maximal 150');
-    button.onclick=function(){if(energizerBusy)return;energizerBusy=true;button.disabled=true;api('/api/app/wake',{method:'energizer'}).then(function(res){energizerBusy=false;if(res.state)state=receiveChatState(res.state);if(res.ok){haptic('reward');if(sndOn()&&window.RDSFX)RDSFX.care('drink','sparkling_water');}toast(res.toast||res.error||'');render();}).catch(function(){energizerBusy=false;button.disabled=false;toast('Network error');});};
+    button.onclick=function(){if(energizerBusy)return;energizerBusy=true;button.disabled=true;api('/api/app/wake',{method:'energizer'}).then(function(res){energizerBusy=false;if(res.state)state=receiveChatState(res.state);if(res.ok){haptic('reward');if(sndOn()&&window.RDSFX)RDSFX.care('drink','sparkling_water');}if(!res.ok)toast(res.error||'');render();}).catch(function(){energizerBusy=false;button.disabled=false;toast('Network error');});};
     container.appendChild(button);
   }
   function openPhoto(url){window.RDPhotoViewer.open(url);}
@@ -23093,7 +23052,13 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
         var gt = el("div"); gt.appendChild(el("div", "gl", s.ui["card_" + m.card.kind] || s.ui.card_gift)); gt.appendChild(el("div", "gn", m.card.name));
         if (m.card.note) gt.appendChild(el("div", "gnote", "«" + m.card.note + "»"));
         b.appendChild(gt);
-      } else { b = el("div", "bub"); if(m.photo){var photo=el("img");photo.src=m.photo;photo.onclick=function(){openPhoto(m.photo);};photo.alt=tr("Фото персонажа","Character photo","Charakterfoto");photo.style.cssText="display:block;max-width:100%;border-radius:14px";b.appendChild(photo);}else richText(b, m.text, true); }
+      } else { b = el("div", "bub"); if(m.photo){var photo=el("img");photo.src=m.photo;photo.onclick=function(){openPhoto(m.photo);};photo.alt=tr("Фото персонажа","Character photo","Charakterfoto");photo.style.cssText="display:block;max-width:100%;border-radius:14px";b.appendChild(photo);}else {
+        richText(b, m.text, true);
+        if(meeting){
+          b.classList.add('meeting-dialogue');
+          b.querySelectorAll('.chat-message-part:not(.chat-stage-direction)').forEach(function(part){part.classList.add('spoken-line');});
+        }
+      } }
 
       if (!m.card) bindMessageMenu(b, m);
       w.appendChild(b);renderDialogueActions(w,m);
