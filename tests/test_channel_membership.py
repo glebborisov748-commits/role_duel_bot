@@ -37,6 +37,7 @@ class ChannelMembershipTests(unittest.IsolatedAsyncioTestCase):
     async def test_bad_lookup_can_confirm_only_an_actual_admin(self):
         self.bot.get_chat_member.side_effect = TelegramBadRequest(method='getChatMember', message='user not found')
         self.bot.get_chat_administrators.return_value = [SimpleNamespace(user=SimpleNamespace(id=7))]
+        self.bot.get_chat = AsyncMock(return_value=SimpleNamespace(id=-100123))
         self.assertTrue(await self.ns['channel_membership']('@example_channel', 7))
         with self.assertRaises(TelegramBadRequest):
             await self.ns['channel_membership']('@example_channel', 8)

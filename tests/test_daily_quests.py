@@ -12,7 +12,7 @@ class DailyQuestTests(unittest.IsolatedAsyncioTestCase):
         self.now=datetime(2026,11,14,12)
         self.body={}
         self.user={'quest_seed':'test-seed','bucks':10,'energy':20,'tier':None,'channel_quest_completed':True}
-        self.ns=dict(work_rotation=SimpleNamespace(events=lambda day:{q[1] for q in daily_quests.CATALOG}),CHANNEL_URL='https://t.me/duel_dev_channel',daily_quests=daily_quests,datetime=datetime,timedelta=timedelta,re=re,
+        self.ns=dict(work_pool_state=lambda user:{'mode':'all','active':list(__import__('work_rotation').JOBS)},CHANNEL_URL='https://t.me/duel_dev_channel',daily_quests=daily_quests,datetime=datetime,timedelta=timedelta,re=re,
             local_today=lambda:self.now.date(),local_now=lambda:self.now,BOT_TZ=timezone(timedelta(hours=3)),
             has_active_subscription=lambda u:u.get('tier') in ('pro','super_pro','elite'),
             get_subscription_level=lambda u:u.get('tier'),ENERGY_MAX=150,
@@ -67,7 +67,7 @@ class DailyQuestTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(self.user['energizers'],1)
 
     async def test_energy_reward_waits_for_full_capacity_and_wakes(self):
-        self.force('catch20');self.user.update(energy=150,sleep_until='now')
+        self.force('water2');self.user.update(energy=150,sleep_until='now')
         self.assertFalse((await self.ns['api_app_task_handler'](None))['ok'])
         self.assertFalse(self.user['daily_quests']['items'][0]['claimed'])
         self.user['energy']=111
@@ -87,10 +87,10 @@ class DailyQuestTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(self.user['daily_quests']['day'],'2026-11-15')
 
     def test_only_matching_event_progresses(self):
-        self.force('courier20',0)
+        self.force('hack3',0)
         self.ns['quest_event'](self.user,'catch')
         self.assertEqual(self.user['daily_quests']['items'][0]['progress'],0)
-        self.ns['quest_event'](self.user,'courier')
+        self.ns['quest_event'](self.user,'hack')
         self.assertEqual(self.user['daily_quests']['items'][0]['progress'],1)
 
     def test_daily_spins_reset_preserves_bonus(self):

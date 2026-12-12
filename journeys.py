@@ -15,7 +15,7 @@ DESTINATIONS={
  'cinema':(('Кинотеатр','Cinema','Kino'),120,r'кино(?:театр)?\w*|cinema|kino'),
  'rooftop':(('Терраса','Terrace','Terrasse'),75,r'террас\w*|крыш\w*|terrace|rooftop'),
 }
-TICKET_PRICES = {'museum': 300, 'concert': 750, 'paris': 6000, 'cinema': 400, 'circus': 500}
+TICKET_PRICES = {'museum': 360, 'concert': 900, 'paris': 7200, 'cinema': 500, 'circus': 600}
 
 def label(user,key):return DESTINATIONS[key][0][{'ru':0,'en':1,'de':2}.get(user.get('lang'),0)]
 def location(user,key):
@@ -47,7 +47,7 @@ def actions(user):
  invite=re.search(r'пойд[её]м|поедем|сходим|давай.{0,30}встретимся|\bвстретимся\b|хочешь.{0,20}(?:сходить|поехать|посетить|заглянуть)|let.s (?:go|meet)|shall we|wollen wir',low)
  if invite and not re.search(r'\bне (?:пойд[её]м|поедем|сходим)',low):
   options=[location(user,k) for k,v in DESTINATIONS.items() if re.search(v[2],low)]
-  if options:return dict(id=ident,message_id=m.get('id'),kind='outing',destinations=options[:6])
+  if options and not user.get('illness'):return dict(id=ident,message_id=m.get('id'),kind='outing',destinations=options[:6])
  # Extract only explicit alternatives, never invent a menu from an unrelated statement.
  if '?' not in plain and not re.search(r'выбер|выбира|choose|pick|wähle',low):return None
  choices=re.findall(r'[«“"]([^»”"\n]{2,70})[»”"]',plain)
@@ -65,6 +65,14 @@ def actions(user):
 
 def advance(user,now=None):
  now=time.time() if now is None else now;trip=user.get('journey')
+ if user.get('illness'):
+  changed=bool(trip or user.get('chat_location') or user.get('scene')=='live')
+  if trip and trip.get('ticket'):
+   user.setdefault('travel_tickets',{})[trip['destination']]=1
+  user.pop('journey',None)
+  user.pop('chat_location',None)
+  user['scene']='phone'
+  return changed
  if not trip or now<trip['ends_at']:return False
  destination=trip['destination'];user.update(chat_location=destination,scene='live');user.pop('journey',None)
  user['last_journey']=dict(id=trip['id'],destination=destination,arrived_at=trip['ends_at'])
@@ -74,12 +82,13 @@ def advance(user,now=None):
 def snapshot(user,now=None):
  now=time.time() if now is None else now;trip=user.get('journey');result={'active':None,'deferred':None,'server_now':now}
  if trip:result['active']={**trip,**location(user,trip['destination']),'remaining':max(0,trip['ends_at']-now),'progress':min(1,max(0,(now-trip['started_at'])/(trip['ends_at']-trip['started_at'])))}
- deferred=user.get('journey_deferred')
+ deferred=None if user.get('illness') else user.get('journey_deferred')
  if deferred and deferred['destination'] in DESTINATIONS:result['deferred']={**deferred,**location(user,deferred['destination'])}
  return result
 
 def choose(user,offer_id,action,destination=None,now=None):
  now=time.time() if now is None else now;advance(user,now)
+ if user.get('illness'):raise ValueError('Персонаж болеет дома. Сейчас доступна переписка.')
  if action=='cancel':
   trip=user.get('journey')
   if not trip or trip['id']!=offer_id:raise ValueError('Поездка уже завершена или недоступна')

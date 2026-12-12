@@ -11,10 +11,11 @@ class ChiefAccessTests(unittest.IsolatedAsyncioTestCase):
   today=date(2026,11,18)
   ns={'MAIN_ADMIN_ID':7287815074,'local_today':lambda:today}
   load_functions({'work_is_open'},ns)
-  closed=next(job for job in work_rotation.JOBS if job not in work_rotation.active(today))
+  closed=next(job for job in work_rotation.JOBS if job not in ('clicker','workshop'))
   for uid in (5255398262,8078585678,5507779506,42,None):
    self.assertFalse(ns['work_is_open'](closed,{'_telegram_id':uid}))
-  self.assertTrue(ns['work_is_open'](closed,{'_telegram_id':7287815074}))
+  self.assertFalse(ns['work_is_open'](closed,{'_telegram_id':7287815074}))
+  self.assertTrue(ns['work_is_open'](closed,{'_telegram_id':7287815074,'_work_sandbox':True}))
   self.assertFalse(ns['work_is_open']('forged',{'_telegram_id':7287815074}))
   self.assertTrue(ns['work_is_open']('farm',{}))
   regular=work_rotation.state(today,123)

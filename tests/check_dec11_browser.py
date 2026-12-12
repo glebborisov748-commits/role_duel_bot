@@ -98,20 +98,9 @@ with sync_playwright() as pw:
     page.wait_for_function("document.querySelectorAll('.hacker-wire-end.connected').length === 2")
     page.screenshot(path=str(OUT / "wires.png"), animations="disabled")
     page.goto(BASE + "/work?game=clicker&seed=.8")
-    page.locator('#hacker-terminal[data-mode="memory"]').wait_for()
-    page.evaluate("""() => {
-      window.pattern=[];
-      new MutationObserver(records => records.forEach(record => {
-        if(record.target.matches('.memory-console button.lit'))
-          window.pattern.push(Array.from(record.target.parentNode.children).indexOf(record.target));
-      })).observe(document.querySelector('.memory-console'),{attributes:true,attributeFilter:['class'],subtree:true});
-    }""")
-    page.locator('.memory-console button').first.wait_for()
-    page.wait_for_function("window.pattern.length>=3 && !document.querySelector('.memory-console button').disabled")
-    for step in page.evaluate("window.pattern.slice()"):
-        page.locator('.memory-console button').nth(step).tap()
-    page.wait_for_function("document.getElementById('hacker-mode').textContent.includes('2/2')")
-    page.screenshot(path=str(OUT / "memory.png"), animations="disabled")
+    page.locator('#hacker-terminal[data-mode="maze"] .wire-maze').wait_for()
+    assert page.locator('.wire-maze .obstacle').count() == 14
+    page.screenshot(path=str(OUT / "maze.png"), animations="disabled")
 
     page.goto(BASE + "/work?game=clicker&seed=.01")
     page.locator('#hacker-terminal[data-mode="code"]').wait_for()
@@ -120,6 +109,7 @@ with sync_playwright() as pw:
     page.locator('#hacker-terminal[data-mode="wires"]').wait_for()
     assert page.evaluate("JSON.parse(localStorage.getItem('rd-hacker-draws'))") == ["code", "wires"]
 
+    configure(work_release=True,work_preview=True)
     page.goto(BASE + "/work?game=courier")
     page.get_by_role('button', name='Взять три заказа', exact=False).click()
     page.locator('.coffee-worktop[data-step="beans"]').wait_for()

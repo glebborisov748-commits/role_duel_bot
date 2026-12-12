@@ -54,7 +54,7 @@ async def control(request):
  uid=int(body.get('uid',UID));u=app.get_user(uid) if body.get('preserve_user') else reset(body.get('mode','chat'),uid)
  if body.get('reset_services'):
   app.maintenance_mode=False;app.staff_settings().update(maintenance_mode=False,maintenance_sections=[],staff_roles={},work_pool='all',games_pool='all')
- if 'work_preview' in body:u['work_preview_enabled']=body['work_preview']
+ if 'work_preview' in body:u.update(work_preview_enabled=body['work_preview'],work_preview_explicit=True)
  if 'work_release' in body:app.user_data.setdefault('__settings__',{})['work_games_v2']=body['work_release']
  if 'courier_release' in body:app.user_data.setdefault('__settings__',{})['courier_city_v2']=body['courier_release']
  if body.get('city_fixture'):
@@ -90,6 +90,9 @@ async def control(request):
  if 'tour' in body:u['tour_seen']=not body['tour']
  if 'inventory' in body:u['inventory']=body['inventory'];u['starter_clothes_v1']=True
  if 'maintenance_preview' in body:u['maintenance_preview']=body['maintenance_preview']
+ for key in ('energy','energizers'):
+  if key in body:u[key]=int(body[key])
+ if 'illness' in body:u['illness']=body['illness']
  if 'tier' in body:u['subscription'].update(active=bool(body['tier']),level=body['tier'])
  return web.json_response({'ok':True,'state':app.serialize_app_state(u),'shop':app.serialize_shop_state(u),'work':app.serialize_work_state(u)})
 async def queue_notices(request):

@@ -8,22 +8,22 @@ with sync_playwright() as pw:
  page=browser.new_page(viewport={'width':390,'height':844},has_touch=True,is_mobile=True)
  page.set_default_timeout(10000);errors=[];page.on('pageerror',lambda e: errors.append(str(e)))
  page.clock.install()
- page.add_init_script("""localStorage.setItem('rd_weather','clear');window.weatherAudio=[];
+ page.add_init_script("""window.weatherAudio=[];
  const NativeAudio=window.Audio;window.Audio=function(src){const a=new NativeAudio(src);
  a.play=function(){window.weatherAudio.push({kind:'play',src});return Promise.resolve()};
  a.pause=function(){window.weatherAudio.push({kind:'pause',src})};return a;};""")
  assert page.request.post(BASE+'/audit/control',data={'winter_date':'2026-12-11','reset_services':True}).ok
- page.goto(BASE+'/app?tab=chat');page.locator('#weather-switch').wait_for()
+ page.goto(BASE+'/app?tab=chat');page.locator('#weather-layer').wait_for(state='attached')
  # The virtual JS clock does not advance Chromium's compositor transitions.
  page.add_style_tag(content='#view-chat #msgs .bw:before,#view-chat #msgs .bw:after{transition:none!important}')
+ page.route('**/api/app/state',lambda route:route.abort())
  page.mouse.click(180,250) # browser audio gesture
  def mode(value):
-  page.evaluate("""async value=>{localStorage.setItem('rd_weather',value);
-   const state=(await(await fetch('/audit/report')).json()).app;RDWeather.update(state,true);}""",value)
+  page.evaluate("""async value=>{const state=(await(await fetch('/audit/report')).json()).app;state.conversation={mode:'meeting',location:'park',weather:value};RDWeather.update(state,true);}""",value)
  def level(property,selector='#msgs .row.ai:not(.fresh-weather-test) .bw'):
   return page.locator(selector).first.evaluate('(n,p)=>Number(n.style.getPropertyValue(p)||0)',property)
  assert page.locator('#view-chat').get_attribute('data-weather')=='clear'
- assert not page.locator('#chat-snow').is_visible()
+ assert page.locator('#view-chat').get_attribute('data-season-snow')=='true'
  assert level('--snow-level')==0
  mode('snow');page.clock.run_for(31000)
  snow=level('--snow-level');assert .2<snow<.5,snow
@@ -46,7 +46,7 @@ with sync_playwright() as pw:
  mode('clear');page.clock.run_for(8000)
  assert level('--wet-level')<wet
  # Rare single lightning flashes, followed by recorded thunder after a delay.
- page.evaluate("""async()=>{localStorage.setItem('rd_weather','storm');const state=(await(await fetch('/audit/report')).json()).app;
+ page.evaluate("""async()=>{const state=(await(await fetch('/audit/report')).json()).app;state.conversation={mode:'meeting',location:'park',weather:'storm'};
  const random=Math.random;Math.random=()=>0;RDWeather.update(state,true);Math.random=random;}""")
  page.clock.run_for(18100)
  assert page.locator('#weather-layer').evaluate("n=>n.classList.contains('lightning-flash')")
@@ -77,8 +77,9 @@ with sync_playwright() as pw:
  page.set_viewport_size({'width':390,'height':844});page.screenshot(path=str(OUT/'navigation-seam.png'))
  assert not errors,errors
  real=browser.new_page(viewport={'width':390,'height':844})
- real.goto(BASE+'/app?tab=chat');real.locator('#weather-switch').wait_for()
- real.locator('#weather-switch').click() # auto -> snow, with native CSS transitions
+ real.goto(BASE+'/app?tab=chat');real.locator('#weather-layer').wait_for(state='attached')
+ real.evaluate("""async()=>{const state=(await(await fetch('/audit/report')).json()).app;
+ state.conversation={mode:'meeting',location:'park',weather:'snow'};RDWeather.update(state,true);}""")
  real.wait_for_function("Number(getComputedStyle(document.querySelector('#msgs .row.ai .bw'),'::before').opacity)>0")
  real.close()
  browser.close();print('Progressive snow, fresh messages, drying rain, thunder delay/muting, reduced motion and four viewport seams passed')

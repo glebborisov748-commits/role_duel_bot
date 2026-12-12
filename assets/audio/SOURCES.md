@@ -83,3 +83,5 @@ mono 24 kHz, quiet gain and fades. No synthesized pitch or continuous pouring.
 License https://creativecommons.org/publicdomain/zero/1.0/ . These weather tracks are recordings. Weather playback uses low volume, starts after a user gesture, pauses outside chat and follows the sound setting.
 
 - `thunder.wav` — WuxiaScrub, **Rain Long Thunder**, CC0, natural rain recording with thunder at 20 seconds. Source https://opengameart.org/content/rain-long-thunder ; download https://opengameart.org/sites/default/files/rain-thunder_0.ogg . Excerpt 19–29 seconds, mono 24 kHz, gain 0.35, gentle fade in and two-second fade out. Played quietly after a lightning flash, never synthesized.
+
+- `snowambient.wav` uses a quieter low-pass excerpt of Tsorthan Grove's CC0 outdoor wind recording credited above. It plays only during an outdoor snowfall.

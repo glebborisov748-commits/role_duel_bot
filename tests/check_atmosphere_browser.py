@@ -18,8 +18,8 @@ with sync_playwright() as pw:
  assert page.locator('#profile-romance .romance-heart').count()==6
  page.screenshot(path=str(OUT/'profile.png'),animations='disabled')
  page.locator('#profile-premium').click()
- assert page.locator('#sheet .tier[data-plan]').count()==4
- assert page.locator('#sheet [data-plan="standard"]').inner_text().find('STANDARD')>=0
+ assert page.locator('#sheet .tier[data-plan]').count()==2
+ assert page.locator('#sheet [data-plan="super"]').get_by_text('SUPER PRO',exact=True).is_visible()
  page.screenshot(path=str(OUT/'subscriptions.png'),animations='disabled')
  page.evaluate("document.querySelector('#sheet').classList.remove('on')")
  page.locator('#nav [data-tab="activities"]').click()
@@ -35,33 +35,14 @@ with sync_playwright() as pw:
  headers={'X-Telegram-Init-Data':page.evaluate('Telegram.WebApp.initData')}
  result=page.request.post(BASE+'/api/app/settings',headers=headers,data={'starter_setting':'walk'}).json();assert result['ok']
  page.goto(BASE+'/app?tab=chat');page.locator('#view-chat.comic').wait_for()
- page.locator('#weather-switch').click() # auto -> snow, unlock recorded audio
- page.locator('#weather-switch').click() # snow -> rain
- assert page.locator('#view-chat').get_attribute('data-weather')=='rain'
- assert page.locator('#weather-layer i').count()==48
- page.wait_for_function("document.querySelector('#weather-layer i').getAnimations().length>0")
- page.screenshot(path=str(OUT/'rain.png'))
+ page.locator('#ambience-toggle').wait_for()
+ mode=page.locator('#view-chat').get_attribute('data-weather')
+ assert mode in ('snow','rain','storm','wind','fog')
+ page.locator('#ambience-toggle').click()
+ assert page.locator('#ambience-toggle').get_attribute('aria-pressed')=='false'
+ assert page.locator('#view-chat').get_attribute('data-weather')==mode
+ page.screenshot(path=str(OUT/'weather.png'))
  assert page.request.get(BASE+'/assets/audio/rainambient.wav').headers['content-type'].startswith('audio/')
- page.evaluate("localStorage.setItem('rd_weather','auto')")
- page.reload();page.locator('#weather-switch').wait_for()
- # A weather spell persists across rendering/reload, then actually changes after expiry.
- before=page.evaluate("JSON.parse(sessionStorage.getItem('rd_weather_spell'))")
- assert before['mode']=='snow'
- page.evaluate("""async () => {
-   const state=(await (await fetch('/audit/report')).json()).app;
-   const oldNow=Date.now,oldRandom=Math.random;
-   Date.now=()=>oldNow()+360000;Math.random=()=>.99;
-   RDWeather.update(state,true);
-   Date.now=oldNow;Math.random=oldRandom;
- }""")
- assert page.locator('#view-chat').get_attribute('data-weather')=='rain'
- after=page.evaluate("JSON.parse(sessionStorage.getItem('rd_weather_spell'))")
- assert after['until']>before['until']
- # Snow also works after the festival, without seasonal decorations.
- page.request.post(BASE+'/audit/control',data={'preserve_user':True,'winter_date':'2027-01-21'})
- page.evaluate("localStorage.setItem('rd_weather','snow')")
- page.reload();page.locator('#weather-layer.weather-own-snow').wait_for()
- assert page.locator('#chat-snow').count()==0
  # Texting without a confirmed meeting cannot accidentally show comic speech balloons.
  reset(scene='live');page.goto(BASE+'/app?tab=chat');page.locator('#view-chat.on').wait_for()
  assert not page.locator('#view-chat').evaluate("n=>n.classList.contains('comic')")

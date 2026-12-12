@@ -22,10 +22,12 @@ class CharacterOptionsTests(unittest.TestCase):
         b['appearance']['hair_color']='silver'
         self.assertNotEqual(options.signature(a),options.signature(b))
     def test_tier_access_and_free_limit(self):
-        ns={'character_options':options,'BASE_STYLE_KEYS':['warm','daring','shy']+list(options.FREE),'PRO_STYLE_KEYS':['energetic','humorous','playful'],'SUPER_PRO_STYLE_KEYS':['rude','cynical','aggressive'],'ELITE_STYLE_KEYS':['intellectual'],'get_subscription_level':lambda u:u.get('tier')}
+        ns={'character_options':options,'BASE_STYLE_KEYS':['warm','shy','calm'],'STANDARD_STYLE_KEYS':['daring','honest','cynical'],'has_active_subscription':lambda u:bool(u.get('tier')),'PRO_STYLE_KEYS':['energetic','humorous','playful'],'SUPER_PRO_STYLE_KEYS':['rude','aggressive'],'ELITE_STYLE_KEYS':['intellectual'],'get_subscription_level':lambda u:u.get('tier')}
         load_functions({'is_style_unlocked'},ns)
-        self.assertEqual(len(ns['BASE_STYLE_KEYS']),5)
+        self.assertEqual(len(ns['BASE_STYLE_KEYS']),3)
         for key in ns['BASE_STYLE_KEYS']:self.assertTrue(ns['is_style_unlocked'](key,{}))
+        self.assertFalse(ns['is_style_unlocked']('daring',{}))
+        self.assertTrue(ns['is_style_unlocked']('cynical',{'tier':'standard'}))
         self.assertFalse(ns['is_style_unlocked']('playful',{}))
         self.assertTrue(ns['is_style_unlocked']('playful',{'tier':'pro'}))
         self.assertFalse(ns['is_style_unlocked']('aggressive',{'tier':'pro'}))

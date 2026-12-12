@@ -5,14 +5,14 @@ import starter_scenarios
 ACQUAINTANCES={'new':('Недавно познакомились','New acquaintances','Gerade kennengelernt'),'friends':('Давние знакомые','Old acquaintances','Alte Bekannte'),'neighbors':('Соседи','Neighbors','Nachbarn'),'colleagues':('Коллеги','Colleagues','Kollegen')}
 LOCATIONS={k:v[0] for k,v in journeys.DESTINATIONS.items()}
 def snapshot(user):
- location=user.get('chat_location') if not user.get('journey') else None;lang={'ru':0,'en':1,'de':2}.get(user.get('lang'),0)
+ location=user.get('chat_location') if not (user.get('journey') or user.get('illness')) else None;lang={'ru':0,'en':1,'de':2}.get(user.get('lang'),0)
  meeting=location in LOCATIONS and not user.get('journey')
  fallback=('Рядом','Side by side','Nebeneinander') if meeting else ('Переписка','Chat','Chat')
  return dict(background=('/assets/location_'+location+'.webp') if location in LOCATIONS else None,mode='meeting' if meeting else 'chat',location=location,label=LOCATIONS.get(location,fallback)[lang])
 
 def apply(user,text):
  journeys.advance(user)
- if user.get("journey"):return False
+ if user.get("journey") or user.get("illness"):return False
  t=text.lower()
  if re.search(r'вернулись к переписке|снова переписываемся|пишу тебе из дома|back to (?:texting|chat)',t):
   changed=bool(user.pop('chat_location',None));user['scene']='phone';return changed
@@ -29,5 +29,7 @@ def instruction(user):
  known=user.get('acquaintance','new');known=known if known in ACQUAINTANCES else 'new'
  intro={'new':'Вы только знакомитесь. Не выдумывай общие события и воспоминания.','friends':'Вы знакомы давно; не выдумывай конкретные общие события.','neighbors':'Вы соседи; это не означает романтическую близость.','colleagues':'Вы коллеги; это не означает романтическую близость.'}[known]
  intro+=' '+starter_scenarios.rule(user)
+ if user.get('illness'):
+  return intro+' Ты болеешь у себя дома и переписываешься на расстоянии. Встретиться и поехать куда-либо сможешь после выздоровления. Если тебя прямо спрашивают о лекарствах, можешь сказать, что сейчас не хватает денег на курс. Не проси регулярно что-либо покупать и не связывай помощь с отношениями.'
  if user.get('journey'):return journeys.instruction(user)+intro+' Предыстория не повышает близость. Вы сейчас в пути; прежняя локация уже не является местом встречи. Не объявляй прибытие раньше времени.'
  return journeys.instruction(user)+intro+' Предыстория не повышает близость. Соблюдай границы и текущий уровень отношений; не навязывай романтику. '+('Вы встретились в месте: '+snapshot(user)['label']+'. Вы уже беседуете лицом к лицу. Не предлагай заново договориться о текущей встрече или о дороге сюда. Не меняй место без согласованного перехода.' if user.get('chat_location') in LOCATIONS else 'Вы общаетесь на расстоянии. Предложение встретиться не означает, что встреча уже состоялась.')

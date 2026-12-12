@@ -30,7 +30,7 @@ def load_functions(names, namespace):
     namespace.setdefault('MAIN_ADMIN_ID',literal('MAIN_ADMIN_ID'))
     namespace.setdefault('daily_reset_timestamp',lambda:0)
     namespace.setdefault('local_today',lambda:datetime.now().date())
-    for module in ("fandom_catalog","roleplay_voice","scene_photos"):
+    for module in ("fandom_catalog","roleplay_voice","scene_photos","dialogue_polish","scene_weather"):
         namespace.setdefault(module,__import__(module))
     namespace.setdefault("journeys",__import__("journeys"))
     namespace.setdefault("chat_context",__import__("chat_context"))
@@ -201,7 +201,7 @@ class CoreTests(unittest.IsolatedAsyncioTestCase):
 
     def test_exact_bucks_pack_prices(self):
         products = literal('PRODUCTS')
-        self.assertEqual([(literal('BUCKS_PACKS')[key], products[key]['stars']) for key in literal('BUCKS_PACKS')], [(5000, 8), (15000, 15), (50000, 29)])
+        self.assertEqual([(literal('BUCKS_PACKS')[key], products[key]['stars']) for key in literal('BUCKS_PACKS')], [(5000, 10), (15000, 18), (50000, 35)])
 
     def test_wheel_energy_probability_reduced(self):
         prizes = literal('SPIN_PRIZES')

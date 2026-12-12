@@ -65,5 +65,24 @@ async def run():
  assert app.maintenance_mode
  assert (await call(app.api_staff_handler,uid=app.MAIN_ADMIN_ID,action='maintenance',mode='off',sections=[]))['ok']
  assert not app.maintenance_mode
+ first=app.get_user(961)
+ first.update(lang='ru',verified=True,agreement_accepted=True,personality_ready=True,
+              world='anime',gender='female',style='warm',energy=0,first_purchase_done=True)
+ offer=app.welcome_pro_offer(first,issue=True)
+ assert app.welcome_pro_offer(first)['code']==offer['code']
+ assert not (await call(app.api_app_settings_handler,uid=960,welcome_code=offer['code']))['ok']
+ assert (await call(app.api_app_settings_handler,uid=961,welcome_code=offer['code']))['ok']
+ assert (await call(app.api_app_invoice_handler,uid=961,payload=app.WELCOME_PRO_PAYLOAD,method='stars'))['ok']
+ assert app.bot.create_invoice_link.call_args.kwargs['prices'][0].amount==119
+ from types import SimpleNamespace
+ receipt=SimpleNamespace(invoice_payload=app.WELCOME_PRO_PAYLOAD,currency='XTR',
+                         telegram_payment_charge_id='welcome-one',total_amount=119)
+ msg=SimpleNamespace(from_user=SimpleNamespace(id=961),chat=SimpleNamespace(id=961),successful_payment=receipt)
+ await app.payment_success(msg)
+ assert app.get_subscription_level(first)=='pro'
+ expiry=first['subscription']['expires_at']
+ await app.payment_success(msg)
+ assert first['subscription']['expires_at']==expiry
+ assert app.welcome_pro_offer(first) is None
  print('Standard grants, photo quotas, preserved upgrades, owner authorization and replay protection passed')
 asyncio.run(run())

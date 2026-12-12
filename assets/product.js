@@ -72,7 +72,7 @@
     courier: ["Кофейня", "Три напитка по рецепту", "shift_brewer"],
     mine: ["Конвейер", "Сканируй груз и выбери линию", "shift_conveyor"],
     dig: ["Почта", "Посылки по адресам", "station_mail"],
-    clicker: ["Взлом", "Коды, кабели и память", "station_terminal"],
+    clicker: ["Взлом", "Коды, контакты и трассировка", "station_terminal"],
     workshop: ["Трубы", "Проведи поток", "station_pipes"],
     catch: ["Заказ", "Лови нужные предметы", "activity_basket"],
   };
@@ -121,7 +121,7 @@
     wheelArt.alt = "";
     wheel.appendChild(wheelArt);
     var wheelCopy = node("span");
-    wheelCopy.appendChild(node("strong", "", "Колесо находок"));
+    wheelCopy.appendChild(node("strong", "", "Колесо фортуны"));
     wheelCopy.appendChild(
       node(
         "small",
@@ -261,6 +261,16 @@
     var lang = ctx.state.lang || (ctx.state.settings || {}).lang || document.documentElement.lang || "ru";
     function label(ru, en, de) { return lang === "en" ? en : lang === "de" ? de : ru; }
     heading(host, label("Куда пойдём?", "Where to?", "Wohin geht’s?"));
+    if (ctx.state.illness) {
+      host.appendChild(node("p", "pd-caption", label(
+        "Персонаж болеет дома. Встречи снова будут доступны после выздоровления.",
+        "Your character is resting at home. You can meet again after recovery.",
+        "Dein Charakter ruht sich zu Hause aus. Nach der Genesung könnt ihr euch wieder treffen."
+      )));
+      host.appendChild(button(label("Перейти в переписку", "Open chat", "Nachrichten öffnen"), function () { ctx.navigate("chat"); }));
+      host.appendChild(button(label("Аптека", "Pharmacy", "Apotheke"), function () { ctx.navigate("shop", "/shop?category=medicine"); }, "pd-button secondary"));
+      return;
+    }
     var grid = node("div", "pd-place-grid");
     host.appendChild(grid);
     (ctx.state.destinations || []).forEach(function (place, index) {
@@ -376,7 +386,7 @@
     var labels = {
       work: "Мастерские",
       games: "Игровая",
-      spin: "Колесо находок",
+      spin: "Колесо фортуны",
       shop: "Магазин",
       wardrobe: "Примерочная",
       profile: "Профиль",
@@ -559,9 +569,14 @@
         });
         var grants = group("Выдать ресурсы и подарки");
         var recipient = input(grants, "Telegram ID или @username получателя", "", "text");
+        grants.appendChild(button("Выдать себе", function () {
+          recipient.value = String(data.self_id);
+          recipient.dispatchEvent(new Event("input"));
+        }, "pd-button secondary"));
         var resource = select(grants, "Что выдать", [
           ["bucks","Баксы"], ["photos","Фото"], ["intim_scenes","Сцены"],
           ["energizers","Энергетики"], ["energy","Энергия"], ["gift","Подарок"],
+          ["welcome_pro","Промокод PRO на 48 часов"],
           ["standard","STANDARD · дни"], ["pro","PRO · дни"],
           ["super_pro","SUPER PRO · дни"], ["elite","ELITE · дни"]
         ], "bucks");
@@ -571,7 +586,7 @@
         function newReceipt(){return typeof crypto.randomUUID === "function" ? crypto.randomUUID() : Date.now().toString(36)+Math.random().toString(36).slice(2);}
         var receipt = newReceipt();
         [recipient,resource,amount,giftItem].forEach(function(field){field.addEventListener("input",function(){receipt=newReceipt();});});
-        resource.onchange=function(){giftItem.parentNode.hidden=resource.value!=="gift";if(resource.value==="gift")amount.value="1";};resource.onchange();
+        resource.onchange=function(){giftItem.parentNode.hidden=resource.value!=="gift";if(["gift","welcome_pro"].includes(resource.value))amount.value="1";};resource.onchange();
         submit(grants, "Выдать на основной аккаунт", function(){return {
           action:"grant", target:recipient.value.trim(),resource:resource.value,
           amount:Number(amount.value),item:giftItem.value,request_id:receipt
