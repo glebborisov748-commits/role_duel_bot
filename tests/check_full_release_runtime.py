@@ -53,6 +53,29 @@ async def run():
  payment=SimpleNamespace(invoice_payload='upgrade_to_super',currency='XTR',telegram_payment_charge_id='stale',total_amount=125)
  m=SimpleNamespace(from_user=SimpleNamespace(id=960),chat=SimpleNamespace(id=960),successful_payment=payment)
  await app.payment_success(m);await app.payment_success(m);assert app.bot.refund_star_payment.await_count==1
+ # Real purchases must debit the current price and preserve the restored mood mechanic.
+ app.generate_shop_reaction=AsyncMock()
+ u.update(bucks=100000,mood=-30,illness=None,energy=150,sleep_until=None)
+ price=app.item_price(u,'gift','flowers',app.GIFT_ITEMS['flowers'])
+ balance=u['bucks'];mood=u['mood']
+ result=await app.perform_webapp_purchase(u,960,'gift','flowers')
+ assert result['ok'] and u['bucks']==balance-price and u['mood']>mood
+ balance=u['bucks']
+ assert not (await app.perform_webapp_purchase(u,960,'gift','flowers'))['ok']
+ assert u['bucks']==balance
+ u.update(mood=-20,xp=app.LEVEL_XP_THRESHOLD[5],xp_migrated_v2=True,xp_migrated_v3=True)
+ price=app.item_price(u,'gift','date',app.GIFT_ITEMS['date'])
+ result=await app.perform_webapp_purchase(u,960,'gift','date')
+ assert result['ok'] and u['bucks']==balance-price and u['mood']==app.MOOD_MAX
+ balance=u['bucks']
+ assert not (await app.perform_webapp_purchase(u,960,'food','water'))['ok']
+ assert u['bucks']==balance
+ u.update(illness='cold',illness_doses=0,illness_last_dose=None,chat_location='park',scene='live')
+ app.journeys.advance(u)
+ assert app.chat_context.snapshot(u)['mode']=='chat'
+ result=await app.perform_webapp_purchase(u,960,'medicine','strong_medicine')
+ assert result['ok'] and u['bucks']==balance-app.MEDICINE_ITEMS['strong_medicine']['price']
+ assert u['illness'] is None
  states={}
  for tier in (None,'pro','super_pro','elite'):
   u['subscription']={'active':bool(tier),'level':tier,'term_days':7,'expires_at':expiry if tier else None};states[tier or 'free']=app.serialize_app_state(u)

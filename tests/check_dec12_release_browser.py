@@ -128,5 +128,15 @@ with sync_playwright() as pw:
     with page.expect_response(lambda response: response.url.endswith('/api/work/hit')) as payout:
         trace([48, 41, 40, 39, 32, 31])
     assert payout.value.json()['awarded'] > 0
+    page.goto(BASE + '/app?tab=profile&staff=1')
+    page.get_by_role('dialog').wait_for()
+    before = page.request.get(BASE + '/audit/report').json()['app']['stats']['bucks']
+    page.get_by_role('button', name='Баксы +1 000', exact=True).click()
+    page.get_by_text('Сохранено', exact=True).wait_for()
+    assert page.request.get(BASE + '/audit/report').json()['app']['stats']['bucks'] == before + 1000
+    before = page.request.get(BASE + '/audit/report').json()['photos']
+    page.get_by_role('button', name='Фото +1', exact=True).click()
+    page.wait_for_function("document.querySelector('.pd-staff p[role=\"status\"]')?.textContent==='Сохранено'")
+    assert page.request.get(BASE + '/audit/report').json()['photos'] == before + 1
     assert not errors, errors
     print('Browser passed welcome promo, Elite and Standard, energy shop, indoor and outdoor weather, speech and paid circuit board.')

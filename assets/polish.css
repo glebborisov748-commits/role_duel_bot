@@ -152,3 +152,6 @@ body[data-catalog="shop"] #stats { grid-template-columns:repeat(3,minmax(0,1fr))
 #view-hot .hopt[data-scene-kind] { display:grid; justify-items:center; gap:5px; min-height:82px; }
 .scene-option-art { width:42px; height:34px; object-fit:contain; border-radius:7px; }
 @media(prefers-reduced-motion:reduce) { .scene-hero-art { animation:none; } }
+
+.pd-quick-grants { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; padding-block:8px; }
+.pd-quick-grants button { min-height:48px; font-size:13px; }

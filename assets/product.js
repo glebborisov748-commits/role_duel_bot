@@ -567,6 +567,28 @@
             reason: reason.value,
           };
         });
+        var quick = group("Быстро выдать себе");
+        quick.open = true;
+        var quickButtons = node("div", "pd-quick-grants");
+        quick.appendChild(quickButtons);
+        [
+          ["Баксы +1 000", "bucks", 1000],
+          ["Энергетики +3", "energizers", 3],
+          ["Фото +1", "photos", 1],
+          ["Сцена +1", "intim_scenes", 1],
+          ["Энергия +150", "energy", 150],
+        ].forEach(function (item) {
+          var requestId = newReceipt();
+          submit(quickButtons, item[0], function () {
+            return {
+              action: "grant",
+              target: "self",
+              resource: item[1],
+              amount: item[2],
+              request_id: requestId,
+            };
+          });
+        });
         var grants = group("Выдать ресурсы и подарки");
         var recipient = input(grants, "Telegram ID или @username получателя", "", "text");
         grants.appendChild(button("Выдать себе", function () {
