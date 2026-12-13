@@ -85,3 +85,5 @@ License https://creativecommons.org/publicdomain/zero/1.0/ . These weather track
 - `thunder.wav` — WuxiaScrub, **Rain Long Thunder**, CC0, natural rain recording with thunder at 20 seconds. Source https://opengameart.org/content/rain-long-thunder ; download https://opengameart.org/sites/default/files/rain-thunder_0.ogg . Excerpt 19–29 seconds, mono 24 kHz, gain 0.35, gentle fade in and two-second fade out. Played quietly after a lightning flash, never synthesized.
 
 - `snowambient.wav` uses a quieter low-pass excerpt of Tsorthan Grove's CC0 outdoor wind recording credited above. It plays only during an outdoor snowfall.
+
+- `rainsoft.wav` is the recorded rain loop above, high-pass 90 Hz, low-pass 1700 Hz, with one-second fades. `stormsoft.wav` mixes that same recorded rain (low-pass 1250 Hz) with the credited recorded wind (low-pass 650 Hz, gain 0.25). Playback gains are 0.028 and 0.032 respectively; neither contains synthesized sounds.

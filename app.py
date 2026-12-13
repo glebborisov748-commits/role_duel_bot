@@ -2528,6 +2528,8 @@ def medicine_block_text(user, item):
 
 def gift_block_text(user, key):
     """Подарки и свидания закрыты, пока персонаж болеет, и до нужного уровня близости."""
+    if key in LEGACY_OUTING_GIFTS:
+        return "Этот подарок снят с продажи. Билеты доступны в разделе поездок."
     if user.get("illness"):
         return get_text(user, "gift_blocked_illness")
     locked = gift_locked_level(user, key)
@@ -2974,7 +2976,7 @@ def work_pool_state(user=None):
     uid = (user or {}).get('_telegram_id',0) or 0
     bypass = uid == MAIN_ADMIN_ID or bool((user or {}).get('_work_sandbox') and staff_access.can(staff_settings(),uid,MAIN_ADMIN_ID,'preview'))
     result = work_rotation.state(local_today(), daily_reset_timestamp(), bypass=bypass or selected == 'all')
-    public_jobs = ['clicker', 'workshop']
+    public_jobs = ['clicker', 'catch', 'workshop']
     # Preserve the old job engines for developer previews, with a smaller live catalogue.
     if not bypass or not (user or {}).get('_work_sandbox'):
         result.update(active=public_jobs, all=public_jobs, next_active=public_jobs)
@@ -5164,7 +5166,10 @@ def apply_shop_item_effects(user, item):
 SHOP_CATEGORY_ORDER = ["gift", "date"]
 SHOP_CATEGORY_TEXT_KEY = {"food": "shop_category_food", "gift": "shop_category_gift", "date": "shop_category_date"}
 # These historical gifts are now represented by actual journey tickets in the new catalogue.
-LEGACY_OUTING_GIFTS = {"paris", "concert"}
+LEGACY_OUTING_GIFTS = {"paris", "concert", "sea_trip", "theater", "serenade"}
+for _gift_key, _gift_item in GIFT_ITEMS.items():
+    if _gift_key not in LEGACY_OUTING_GIFTS:
+        _gift_item["price"] = int((_gift_item["price"] * 1.3 + 49) // 50) * 50
 
 # Каталог аксессуаров конечен и одноразовый — рано или поздно всё куплено. "Свой подарок" даёт
 # запасной вариант: любой текст, который ещё не дарили (дубли по нормализованному тексту), с
@@ -5433,7 +5438,7 @@ def get_shop_kb(user):
     """Один товар — один ряд на всю ширину: раньше в паре с этой кнопкой была ещё и ✍️ для
     записки, из-за чего у каждой кнопки оставалась едва половина ширины и текст (вместе с ценой)
     обрезался Телеграмом. Подарок/еда с запиской теперь отдельный экран — см. get_shop_note_kb."""
-    entries = [(key, item, f"shop_gift_{key}", True) for key, item in GIFT_ITEMS.items()]
+    entries = [(key, item, f"shop_gift_{key}", True) for key, item in GIFT_ITEMS.items() if key not in LEGACY_OUTING_GIFTS]
 
     rows = []
     # Лекарства — только пока персонаж реально болен (см. ILLNESSES), сверху, до остальных
@@ -5495,7 +5500,7 @@ def get_shop_note_kb(user):
     """Тот же каталог, что в get_shop_kb, но кнопки ведут в написание личного сообщения (см.
     shop_item_note_start) вместо мгновенной покупки — отдельный экран, чтобы основной список
     магазина оставался в один столбец и не обрезался (см. get_shop_kb)."""
-    entries = [(key, item, f"note_gift_{key}", True) for key, item in GIFT_ITEMS.items()]
+    entries = [(key, item, f"note_gift_{key}", True) for key, item in GIFT_ITEMS.items() if key not in LEGACY_OUTING_GIFTS]
 
     rows = []
     for category in SHOP_CATEGORY_ORDER:
@@ -9791,6 +9796,7 @@ async def perform_webapp_purchase(user, user_id, category, key, note=None):
             return {'ok': False, 'error': str(exc)}
         save_data(user_data)
         return {'ok': True, 'toast': 'Билет куплен. Выбери место и начни поездку.'}
+    if category=='gift' and key in LEGACY_OUTING_GIFTS:return {'ok':False,'error':'Этот подарок снят с продажи. Билеты доступны в разделе поездок.'}
     if category=='gift' and key in ('dress','heels'):return {'ok':False,'error':'Этот товар перенесён в гардероб'}
     if category=='toys' or key in profile_options.TOYS:return {'ok':False,'error':'Раздел временно недоступен'}
     if category in ('wardrobe','adult_shop'):
@@ -21435,7 +21441,7 @@ async def sfx_js_handler(request):
     return web.Response(text=SFX_JS, content_type="application/javascript", headers={"Cache-Control": "public, max-age=3600"})
 
 
-SURFACE_TAG = '<link rel="stylesheet" href="/assets/surfaces.css?v=release6"><link rel="stylesheet" href="/assets/product.css?v=winter6"><script src="/assets/product.js?v=release12d"></script><script src="/assets/craft_jobs.js?v=balloons1"></script><link rel="stylesheet" href="/assets/polish.css?v=glass13">'
+SURFACE_TAG = '<link rel="stylesheet" href="/assets/surfaces.css?v=release6"><link rel="stylesheet" href="/assets/product.css?v=winter6"><script src="/assets/product.js?v=meeting14"></script><script src="/assets/craft_jobs.js?v=balloons1"></script><link rel="stylesheet" href="/assets/polish.css?v=meeting14">'
 
 def with_sfx(html):
     if SFX_TAG not in html:
@@ -21855,7 +21861,7 @@ def serialize_referral(user):
 
 
 async def app_page_handler(request):
-    return web.Response(text=with_sfx(APP_PAGE_HTML.replace("</head>", SURFACE_TAG + '<script src="/assets/reactions.js?v=1"></script><link rel="stylesheet" href="/assets/winter.css?v=weather3"><script src="/assets/winter.js?v=polish2"></script><link rel="stylesheet" href="/assets/chat.css?v=glass13"><script src="/assets/weather.js?v=4"></script></head>', 1)), content_type="text/html",headers={"Cache-Control":"no-store","X-RoleDuel-Release":"20261124a"})
+    return web.Response(text=with_sfx(APP_PAGE_HTML.replace("</head>", SURFACE_TAG + '<script src="/assets/reactions.js?v=1"></script><link rel="stylesheet" href="/assets/winter.css?v=weather3"><script src="/assets/winter.js?v=polish2"></script><link rel="stylesheet" href="/assets/chat.css?v=glass13"><script src="/assets/weather.js?v=meeting14-4"></script></head>', 1)), content_type="text/html",headers={"Cache-Control":"no-store","X-RoleDuel-Release":"20261124a"})
 
 # Нативная кнопка «Назад» Telegram на внутренних страницах (магазин, колесо, игры, работа, гайд) --
 # возвращает в главное приложение /app, так что всё выглядит как одно мини-приложение.
@@ -22526,7 +22532,7 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
       <section id="reply-choices" aria-label="Reply suggestions" hidden></section>
       <div id="composer"><button id="hide-keyboard" type="button" aria-label="Свернуть клавиатуру" hidden>⌄</button>
         <button id="energy-action" class="composer-action" type="button"><img src="/assets/ui_energizer.webp" alt=""><span id="energy-count"></span></button>
-        <button id="photo-action" class="composer-action" type="button" aria-label="Photo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5l2-2h4l2 2h4v15H4V5z" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="12" cy="12" r="4" fill="none" stroke="currentColor" stroke-width="1.8"/></svg></button>
+        <button id="photo-action" class="composer-action" type="button" aria-label="Photo"><span id="photo-count"></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5l2-2h4l2 2h4v15H4V5z" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="12" cy="12" r="4" fill="none" stroke="currentColor" stroke-width="1.8"/></svg></button>
         <div class="input-shell"><div id="input-ghost" aria-hidden="true"></div><textarea id="input" rows="1"></textarea></div>
         <button id="send" type="button" aria-label="send">➤</button>
       </div>
@@ -22622,7 +22628,8 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
 
   // *действие* выделяется отдельно от реплики, содержимое остаётся текстом.
   function richText(node, text, separateActions) {
-    var parts = String(text).split(/((?<!\*)\*[^*\n]+\*(?!\*))/g);
+    var source=String(text);if(separateActions&&state&&state.conversation&&state.conversation.mode==='meeting')source=source.replace(/\(([^()\n]{3,220})\)/g,'*$1*').replace(/[\p{Extended_Pictographic}\uFE0F\u200D]/gu,'');
+    var parts = source.split(/((?<!\*)\*[^*\n]+\*(?!\*))/g);
     if (parts.length === 1) {
       var plain = parts[0].replace(/\*\*/g, "");
       if(separateActions)node.appendChild(el('span','chat-message-part',plain));
@@ -22834,12 +22841,13 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
   $('h-bucks').onclick=function(){var box=$('sheet-box');box.innerHTML='';renderEconomy(box);$('sheet').classList.add('on');};
   // ---- чат ----
   function nearBottom() { var m = $("msgs"); return m.scrollHeight - m.scrollTop - m.clientHeight < 140; }
-  function updateChatControls(){var vv=window.visualViewport;$('jump-latest').hidden=nearBottom();$('hide-keyboard').hidden=document.activeElement!==$('input');$('jump-latest').style.bottom=($('composer').offsetHeight+42)+'px';}
-  var keyboardClose=el('button','keyboard-dismiss');keyboardClose.type='button';keyboardClose.innerHTML='<span>Закрыть клавиатуру</span><span aria-hidden="true"></span>';$('nav').insertAdjacentElement('afterend',keyboardClose);keyboardClose.onclick=function(){$('input').blur();if(tg&&tg.hideKeyboard)tg.hideKeyboard();};
+  function updateChatControls(){var vv=window.visualViewport;$('view-chat').style.setProperty('--composer-height',$('composer').offsetHeight+'px');$('jump-latest').hidden=nearBottom();$('hide-keyboard').hidden=document.activeElement!==$('input');$('jump-latest').style.bottom=($('composer').offsetHeight+42)+'px';}
+  var keyboardClose=el('button','keyboard-dismiss');keyboardClose.type='button';keyboardClose.setAttribute('aria-label','Свернуть клавиатуру');keyboardClose.innerHTML='<span aria-hidden="true">⌄</span>';$('nav').insertAdjacentElement('afterend',keyboardClose);keyboardClose.onclick=function(){$('input').blur();if(tg&&tg.hideKeyboard)tg.hideKeyboard();};
   function keyboardVisual(){var on=document.activeElement===$('input');document.body.classList.toggle('keyboard-open',on);keyboardClose.hidden=!on;}
+  var historyTouchY=null;$('msgs').addEventListener('touchstart',function(e){historyTouchY=document.activeElement===$('input')&&e.touches.length===1?e.touches[0].clientY:null;},{passive:true});$('msgs').addEventListener('touchmove',function(e){if(historyTouchY!==null&&e.touches.length===1&&e.touches[0].clientY-historyTouchY>18){keyboardClose.click();historyTouchY=null;}},{passive:true});
   $('input').addEventListener('focus',keyboardVisual);$('input').addEventListener('blur',keyboardVisual);keyboardClose.hidden=true;
   var keyboardTouch=null;document.addEventListener('pointerdown',function(e){if(document.activeElement!==$('input')||e.target.closest('button,input,textarea,select,a,.rd-tour,.rd-photo-viewer'))return;keyboardTouch={x:e.clientX,y:e.clientY,node:e.target};},true);
-  document.addEventListener('pointerup',function(e){if(!keyboardTouch)return;var t=keyboardTouch;keyboardTouch=null;var dy=e.clientY-t.y,dx=Math.abs(e.clientX-t.x);if(dy>65&&dx<45||Math.abs(dy)<8&&dx<8&&!t.node.closest('.bub'))keyboardClose.click();},true);
+  document.addEventListener('pointerup',function(e){if(!keyboardTouch)return;var t=keyboardTouch;keyboardTouch=null;var dy=e.clientY-t.y,dx=Math.abs(e.clientX-t.x);if(dy>25&&dx<60||Math.abs(dy)<8&&dx<8&&!t.node.closest('.bub'))keyboardClose.click();},true);
   window.addEventListener('message',function(e){if(e.origin!==location.origin||!e.data||!Object.keys(frames).some(function(k){return frames[k]&&frames[k].contentWindow===e.source;}))return;if(e.data.type==='rd-purchase'){window.RDUI.purchase();load();}else if(e.data.type==='rd-surface-notice'&&typeof e.data.text==='string'){toastError(e.data.text.slice(0,320));}});
   $('jump-latest').onclick=function(){$('msgs').scrollTo({top:$('msgs').scrollHeight,behavior:'smooth'});};$('hide-keyboard').onclick=function(){$('input').blur();this.hidden=true;};$('msgs').addEventListener('scroll',updateChatControls);$('input').addEventListener('focus',updateChatControls);$('input').addEventListener('blur',updateChatControls);if(window.visualViewport)visualViewport.addEventListener('resize',updateChatControls);
   function scrollBottom(force) { var m = $("msgs"); if (force || nearBottom()){if(chatScrollFrame)cancelAnimationFrame(chatScrollFrame);chatScrollFrame=requestAnimationFrame(function () {chatScrollFrame=null;m.scrollTop = m.scrollHeight;});} }
@@ -22913,8 +22921,8 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
     ring.textContent='';ring.title=tr('Тяни кольцо и удерживай натяжение','Pull and keep tension','Ziehen und halten');
 
     var marks=el('div','energy-marks');marks.setAttribute('role','progressbar');marks.setAttribute('aria-label',tr('Готовность банки','Can readiness','Dose bereit'));marks.setAttribute('aria-valuemin','0');marks.setAttribute('aria-valuemax','7');marks.setAttribute('aria-valuenow','0');for(var mark=0;mark<7;mark++)marks.appendChild(el('i'));layer.appendChild(marks);
-    var direct=el('button','energy-direct',tr('Открыть без жеста','Open without gesture','Ohne Geste öffnen'));direct.type='button';direct.onclick=function(){ring.disabled=false;openCan();};layer.appendChild(direct);
-    var shakeCaption=el('div','energy-shake-caption',tr('Встряхни банку','Shake the can','Schüttle die Dose'));layer.appendChild(shakeCaption);hint.setAttribute('aria-live','polite');var guide=el('div','energy-guide'),gesture=el('img','energy-gesture'),trail=el('i','energy-guide-trail');gesture.src='/assets/coach_finger.webp';gesture.alt='';guide.appendChild(trail);guide.appendChild(gesture);layer.appendChild(guide);
+
+    var shakeCaption=el('div','energy-shake-caption',tr('Встряхни банку','Shake the can','Schüttle die Dose'));hint.setAttribute('aria-live','polite');var guide=el('div','energy-guide'),gesture=el('img','energy-gesture'),trail=el('i','energy-guide-trail');gesture.src='/assets/coach_finger.webp';gesture.alt='';guide.appendChild(trail);guide.appendChild(gesture);layer.appendChild(guide);
     var guideLast=Date.now(),guideFrame=0,guideBeat=-1,hintAnimation=null,interacting=false,reduceMotion=window.matchMedia('(prefers-reduced-motion: reduce)').matches;hint.textContent=tr('Встряхни банку','Shake the can','Schüttle die Dose');
     function later(fn,ms){timers.push(setTimeout(fn,ms));}
     function cleanup(){cancelAnimationFrame(guideFrame);if(hintAnimation)hintAnimation.cancel();timers.forEach(clearTimeout);if(tensionFrame)cancelAnimationFrame(tensionFrame);window.removeEventListener('devicemotion',motion);layer.remove();energizerBusy=false;}
@@ -22944,18 +22952,18 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
     }
     function release(){if(!pulling)return;pulling=false;ring.classList.remove('pulling');if(finished)return;held=0;pull=0;canWrap.style.setProperty('--strain',0);ring.style.setProperty('--pull-progress',0);activeGesture();hint.textContent=tr('Потяни кольцо вверх до щелчка','Pull the ring upwards until it clicks','Zieh den Ring bis zum Klicken hoch');}
     ring.onpointerup=release;ring.onpointercancel=function(){pull=0;release();};
-    function openCan(){if(ring.disabled||finished)return;finished=true;direct.disabled=true;direct.hidden=true;marks.hidden=true;shakeCaption.hidden=true;ring.disabled=true;ring.style.display='none';close.disabled=true;if(enable)enable.remove();guide.remove();if(hintAnimation)hintAnimation.cancel();ring.classList.add('ring-open');canWrap.classList.add('can-opened');hint.textContent=tr('Пш-ш…','Psshh…','Psssch…');haptic('medium');
+    function openCan(){if(ring.disabled||finished)return;finished=true;marks.hidden=true;shakeCaption.hidden=true;ring.disabled=true;ring.style.display='none';close.disabled=true;if(enable)enable.remove();guide.remove();if(hintAnimation)hintAnimation.cancel();ring.classList.add('ring-open');canWrap.classList.add('can-opened');hint.textContent=tr('Пш-ш…','Psshh…','Psssch…');haptic('medium');
       if(sndOn()&&window.RDSFX){RDSFX.ctx();RDSFX.tone(2200,.055,'triangle',.055,0,1100);RDSFX.sample('soda');}
       animateCanOpening(canWrap);
       var before=state.stats.energy;
       later(function(){layer.classList.add('ritual-finish');api('/api/app/wake',{method:'energizer'}).then(function(res){cleanup();if(res.state)state=receiveChatState(res.state);render();if(res.ok){energyGainAnimation(state.stats.energy-before);}else toast(res.error);}).catch(function(){cleanup();toast('Network error');load(true);});},850);
     }
-    close.type='button';close.setAttribute('aria-label',tr('Закрыть','Close','Schließen'));close.onclick=cleanup;layer.appendChild(close);canWrap.appendChild(can);canWrap.appendChild(opened);canWrap.appendChild(ring);layer.appendChild(canWrap);layer.appendChild(hint);document.body.appendChild(layer);tensionFrame=requestAnimationFrame(tension);
+    close.type='button';close.setAttribute('aria-label',tr('Закрыть','Close','Schließen'));close.onclick=cleanup;layer.appendChild(close);canWrap.appendChild(can);canWrap.appendChild(opened);canWrap.appendChild(ring);layer.appendChild(canWrap);document.body.appendChild(layer);tensionFrame=requestAnimationFrame(tension);
     function allowMotion(){return DeviceMotionEvent.requestPermission().then(function(answer){if(answer==='granted'){try{localStorage.setItem('rd_motion','granted');}catch(e){}window.addEventListener('devicemotion',motion);if(enable)enable.remove();}else{try{localStorage.removeItem('rd_motion');}catch(e){}}}).catch(function(){});}
     if(window.DeviceMotionEvent&&typeof DeviceMotionEvent.requestPermission==='function'){
       var remembered=false;try{remembered=localStorage.getItem('rd_motion')==='granted';}catch(e){}
       if(remembered){window.addEventListener('devicemotion',motion);allowMotion();}
-      else{enable=el('button','btn ghost',tr('Встряхивать телефоном','Shake with phone','Mit dem Handy schütteln'));enable.setAttribute('aria-label',tr('Разрешить встряхивание телефона','Allow phone motion','Handybewegung erlauben'));enable.onclick=allowMotion;layer.appendChild(enable);}
+      else{enable=el('button','btn ghost','📳');enable.setAttribute('aria-label',tr('Разрешить встряхивание телефона','Allow phone motion','Handybewegung erlauben'));enable.onclick=allowMotion;layer.appendChild(enable);}
     }else{window.addEventListener('devicemotion',motion);}
   }
 
@@ -22963,9 +22971,7 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
     if(state.pending)return;if((state.photos||{}).total<1){openPurchases();return;}if(!state.messages.some(function(m){return !m.card&&!m.photo&&m.text&&m.text!=='📷';})){toast(tr('Пока нет контекста. Сначала пообщайтесь с персонажем.','No context yet. Chat with your companion first.','Noch kein Kontext. Unterhalte dich zuerst.'));return;}
     var go=function(ok){if(!ok)return;api('/api/app/photo',{text:tr('Фото по нашей последней беседе, один персонаж.','One character in our latest dialogue context.','Eine Person nach unserem letzten Gespräch.')}).then(function(res){if(res.state)state=receiveChatState(res.state);if(!res.ok)toast(res.error);render();schedulePoll();});};var question=tr('Фото по последнему диалогу · 1 фото?','Photo from latest dialogue · 1 photo?','Foto · 1 Foto?');if(tg&&tg.showConfirm)tg.showConfirm(question,go);else go(confirm(question));
   }
-  var inputGlowTimer=null;function inputGlow(){clearTimeout(inputGlowTimer);var shell=$('input').parentNode;shell.classList.remove('focus-flare');void shell.offsetWidth;shell.classList.add('focus-flare');inputGlowTimer=setTimeout(function(){shell.classList.remove('focus-flare');},2600);}
-  $('input').addEventListener('focus',function(){setTimeout(inputGlow,260);});
-  if(window.visualViewport)visualViewport.addEventListener('resize',function(){if(document.activeElement===$('input')){setTimeout(inputGlow,120);autosize();ghostComplete();}});
+  if(window.visualViewport)visualViewport.addEventListener('resize',function(){if(document.activeElement===$('input')){autosize();ghostComplete();}});
   document.addEventListener('contextmenu',function(e){if(!e.target.closest('input,textarea,[contenteditable=true]'))e.preventDefault();});
   function raceField(container,value,options,change){
     var label=el('label','rd-field',tr('Раса персонажа','Character species','Spezies')),select=el('select','ob-in');select.dataset.race='1';
@@ -23015,13 +23021,14 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
     var elapsed=180;
     parts.forEach(function(part){
       var action=part.classList.contains('chat-stage-direction');
+      if(action){part.animate([{opacity:0,transform:'translateY(3px)'},{opacity:1,transform:'translateY(0)'}],{duration:280,delay:elapsed,fill:'backwards'});elapsed+=480;return;}
       var characters=Array.from(part.textContent),fragment=document.createDocumentFragment();
       var duration=Math.min(2100,Math.max(300,characters.length*16));
       characters.forEach(function(character,index){
         var letter=document.createElement('span');
         letter.textContent=character;
         if(!/\s/.test(character)){
-          letter.style.animation='spoken-letter '+(action?360:145)+'ms ease-out '+Math.round(elapsed+index*duration/Math.max(1,characters.length))+'ms both';
+          letter.dataset.speaking='true';letter.style.animation='spoken-letter '+(action?360:145)+'ms ease-out '+Math.round(elapsed+index*duration/Math.max(1,characters.length))+'ms both';
         }
         fragment.appendChild(letter);
       });
@@ -23034,7 +23041,7 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
   function renderChat() {
     var s = state, box = $("msgs"), previousScroll=box.scrollTop;
     var stick = nearBottom() || lastCount < 0;
-    var cachedRows={};box.querySelectorAll(".row[data-render-key]").forEach(function(row){cachedRows[row.dataset.renderKey]=row;});box.innerHTML = "";
+    var cachedRows={};box.querySelectorAll(".row[data-render-key]").forEach(function(row){row.getAnimations({subtree:true}).forEach(function(animation){if(animation.animationName==='spoken-letter'){animation.finish();animation.cancel();}});row.querySelectorAll('[data-speaking]').forEach(function(letter){letter.style.animation='none';letter.removeAttribute('data-speaking');});cachedRows[row.dataset.renderKey]=row;});box.innerHTML = "";
 
     if (!s.messages.length && !s.pending) box.appendChild(el("div", "empty", s.ui.empty));
     if(!s.messages.length&&!s.pending){var discover=el('button','pd-button',tr('Выбрать место для встречи','Find a place to meet','Treffpunkt wählen'));discover.onclick=function(){setTab('places');};box.appendChild(discover);}
@@ -23115,7 +23122,7 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
     $('energy-count').textContent=s.stats.energizers;
     $('energy-action').title=tr('Энергетик','Energizer','Energydrink')+' · '+s.stats.energizers;
     $('energy-action').setAttribute('aria-label',$('energy-action').title);
-    $('photo-action').disabled=s.pending||s.asleep;
+    $('photo-action').disabled=s.pending||s.asleep;$('photo-count').textContent=(s.photos||{}).total||0;
     $('photo-action').title=tr('Фото персонажа · 1 фото','Character photo · 1 photo','Charakterfoto · 1 Foto');
     renderReplyChoices();
     ghostComplete();

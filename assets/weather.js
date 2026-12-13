@@ -24,11 +24,11 @@
     return tracks[key];
   }
   function sound(mode) {
-    var key = mode === 'rain' || mode === 'storm' ? 'rainambient' : mode === 'snow' ? 'snowambient' : mode === 'wind' ? 'windambient' : '';
+    var key = mode === 'storm' ? 'stormsoft' : mode === 'rain' ? 'rainsoft' : mode === 'snow' ? 'snowambient' : mode === 'wind' ? 'windambient' : '';
     if (!visible() || !soundEnabled() || !unlocked || !key) { stop(); return; }
     if (activeSound === key) return;
     stop(); activeSound = key;
-    track(key,true,{rainambient:.065,windambient:.05,snowambient:.035}[key]).play().catch(function () { activeSound = ''; });
+    track(key,true,{rainsoft:.028,stormsoft:.032,windambient:.024,snowambient:.018}[key]).play().catch(function () { activeSound = ''; });
   }
   function haltStorm() {
     clearTimeout(stormTimer);clearTimeout(thunderTimer);clearTimeout(flashTimer);
@@ -51,9 +51,9 @@
       thunderTimer=setTimeout(function(){
         thunderTimer=null;
         if(current==='storm' && visible() && unlocked && soundEnabled()){
-          var audio=track('thunder',false,.09);audio.currentTime=0;audio.play().catch(function(){});
+          var audio=track('thunder',false,.035);audio.currentTime=.85;audio.play().catch(function(){});
         }
-      },1200+Math.random()*1600);
+      },200+Math.random()*250);
       scheduleStorm();
     },18000+Math.random()*26000);
   }
@@ -111,6 +111,8 @@
       host.appendChild(button);
     }
     var conversation=state.conversation||{};
+    var controlHost=conversation.mode==='meeting'?document.querySelector('#head .chips'):host;
+    if(controlHost&&button.parentNode!==controlHost)controlHost.appendChild(button);
     current=conversation.mode==='meeting' ? conversation.weather||'clear' : 'clear';
     host.dataset.weather=current;
     host.dataset.seasonSnow=String(!!state.winter && conversation.mode==='chat' && !(state.journey||{}).active);
@@ -121,7 +123,7 @@
     button.title=label;
     button.setAttribute('aria-label',label);
     button.setAttribute('aria-pressed',String(backgroundEnabled()));
-    button.hidden=!!state.onboarding||!conversation.weather;
+    button.hidden=!active||!!state.onboarding||!conversation.weather;
     messageEffects(0);tickAt=performance.now();
     sound(current);scheduleStorm();
   }

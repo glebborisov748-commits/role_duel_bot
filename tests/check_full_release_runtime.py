@@ -83,5 +83,13 @@ async def run():
  work=app.serialize_work_state(u);work['rotation']['active']=work['rotation']['all'];app.mine.start(u);app.archaeology.start(u);work['mine']=app.mine.snapshot(u);work['dig']=app.archaeology.snapshot(u)
  Path('/tmp/rd-full-release.json').write_text(json.dumps({'states':states,'shop':app.serialize_shop_state(u),'work':work},ensure_ascii=False))
  app.photo_generation.generate.assert_not_awaited()
+ # Withdrawn gifts cannot be bought through stale clients; a reset keeps receipts and balances.
+ for key in ('sea_trip','theater','serenade'):
+  assert not (await app.perform_webapp_purchase(u,960,'gift',key))['ok']
+ u.update(energy=150,sleep_until=None,personality_ready=True,history=[{'role':'user','content':'reset me'}])
+ before={key:u.get(key) for key in ('bucks','photo_credits','subscription','energizers','processed_payments')}
+ result=await call(app.api_app_reset_handler)
+ assert result['ok'] and not u['history'] and not u['personality_ready']
+ assert before=={key:u.get(key) for key in before}
  print('Real APIs: weekly upgrades retain expiry; photo packs, portrait credits, exchange cooldown, quest lock, ELITE needs/initiative, PRO reminder toggle and stale-payment refunds passed')
 with asyncio.Runner(loop_factory=Loop) as runner:runner.run(run())

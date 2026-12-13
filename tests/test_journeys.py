@@ -30,7 +30,7 @@ class JourneyTests(unittest.TestCase):
   with patch('journeys.time.time',return_value=1001):self.assertFalse(chat_context.apply(u,'Мы уже сидим в кафе'))
   self.assertNotIn('chat_location',u)
  def test_background_catalog_complete_and_paris_takes_longer(self):
-  self.assertEqual(len(j.DESTINATIONS),13);self.assertGreater(j.DESTINATIONS['paris'][1],j.DESTINATIONS['cafe'][1]);self.assertTrue(all(j.location(user(),k)['background'].endswith(k+'.webp') for k in j.DESTINATIONS))
+  self.assertEqual(len(j.DESTINATIONS),14);self.assertGreater(j.DESTINATIONS['paris'][1],j.DESTINATIONS['cafe'][1]);self.assertTrue(all(j.location(user(),k)['background'].endswith(k+'.webp') for k in j.DESTINATIONS))
  def test_catalog_paris_uses_exactly_one_ticket_and_cancellation_returns_it(self):
   u=user('Париж пока только мечта.');u['bucks']=j.TICKET_PRICES['paris']+800
   with self.assertRaises(ValueError):j.choose(u,'catalog','catalog','paris',1000)
@@ -57,3 +57,17 @@ class InitiativeTests(unittest.TestCase):
   u=self.make();token,sig=c.begin(u);c.finish(u,token,sig,skip=True);self.assertNotIn('initiative_sent_at',u);self.assertFalse(c.due(u,datetime.now().replace(hour=12)));token,sig=c.begin(u);u['history'].append({'role':'user','content':'Я уже вернулся'});self.assertFalse(c.current(u,token,sig))
  def test_metadata_does_not_change_context_signature_and_optout_wins(self):
   u=self.make();before=c.signature(u);u['history'][0]['id']='generated-id';self.assertEqual(before,c.signature(u));u['initiative_enabled']=False;self.assertFalse(c.due(u,datetime.now().replace(hour=12)))
+
+ def test_beach_and_theater_require_ticket_and_restore_it_on_cancel(self):
+  for destination in ('beach','theater'):
+   with self.subTest(destination=destination):
+    u=user();u['bucks']=j.TICKET_PRICES[destination]+100
+    with self.assertRaises(ValueError):j.choose(u,'catalog','catalog',destination,now=1000)
+    j.buy_ticket(u,destination);self.assertEqual(u['bucks'],100)
+    j.choose(u,'catalog','catalog',destination,now=1000)
+    self.assertFalse(j.advance(u,1001));self.assertNotIn('chat_location',u)
+    j.choose(u,u['journey']['id'],'cancel',now=1001)
+    self.assertEqual(u['travel_tickets'][destination],1);self.assertEqual(u['bucks'],100)
+    j.choose(u,u['journey_deferred']['id'],'resume',now=1002)
+    self.assertTrue(j.advance(u,1002+j.DESTINATIONS[destination][1]))
+    self.assertEqual(u['chat_location'],destination);self.assertFalse(j.location(u,destination)['has_ticket'])

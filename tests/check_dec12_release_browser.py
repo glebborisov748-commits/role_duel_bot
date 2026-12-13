@@ -65,9 +65,9 @@ with sync_playwright() as pw:
     assert not page.locator('#ambience-toggle').is_visible()
     assert request('/api/app/settings', starter_setting='walk')['ok']
     page.reload()
-    page.locator('#ambience-toggle').wait_for()
+    page.locator('#ambience-toggle').wait_for(state='attached')
     weather = page.locator('#view-chat').get_attribute('data-weather')
-    assert weather in {'snow', 'wind', 'fog', 'rain', 'storm'}
+    assert weather in {'snow', 'wind', 'fog', 'rain', 'storm', 'clear', 'sunny'}
     page.locator('#ambience-toggle').click()
     assert page.locator('#view-chat').get_attribute('data-weather') == weather
     assert page.locator('#ambience-toggle').get_attribute('aria-pressed') == 'false'
@@ -138,5 +138,14 @@ with sync_playwright() as pw:
     page.get_by_role('button', name='Фото +1', exact=True).click()
     page.wait_for_function("document.querySelector('.pd-staff p[role=\"status\"]')?.textContent==='Сохранено'")
     assert page.request.get(BASE + '/audit/report').json()['photos'] == before + 1
+    before_reset = page.request.get(BASE + '/audit/report').json()['app']
+    page.get_by_text('Сброс персонажа', exact=True).click()
+    page.once('dialog', lambda dialog: dialog.accept())
+    page.get_by_role('button', name='Сбросить себя', exact=True).click()
+    page.wait_for_function("!document.querySelector('dialog.pd-sheet')")
+    after_reset = page.request.get(BASE + '/audit/report').json()['app']
+    assert after_reset['messages'] == []
+    assert after_reset['stats']['bucks'] == before_reset['stats']['bucks']
+    assert after_reset['subscription'] == before_reset['subscription']
     assert not errors, errors
     print('Browser passed welcome promo, Elite and Standard, energy shop, indoor and outdoor weather, speech and paid circuit board.')

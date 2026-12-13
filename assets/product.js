@@ -238,15 +238,7 @@
         b.appendChild(node("span", "pd-card-arrow", "↗"));
         grid.appendChild(b);
       });
-      host.appendChild(
-        button(
-          "Все игры и текущая партия",
-          function () {
-            ctx.navigate("games", "/play");
-          },
-          "pd-button secondary",
-        ),
-      );
+
     }
   }
   function duration(seconds, lang) {
@@ -589,6 +581,17 @@
             };
           });
         });
+        var reset = group("Сброс персонажа");
+        reset.appendChild(node("p", "pd-caption", "Удалит переписку и настройки персонажа. Покупки, подписка и ресурсы сохранятся."));
+        reset.appendChild(button("Сбросить себя", async function () {
+          if (!window.confirm("Сбросить своего персонажа и удалить переписку? Покупки и подписка сохранятся.")) return;
+          try {
+            var res = await ctx.api("/api/app/reset", {});
+            if (!res.ok) throw Error(res.error || "Не удалось сбросить персонажа");
+            if (res.state) ctx.receive(res.state);
+            d.remove(); ctx.navigate("chat");
+          } catch (error) { window.alert(error.message); }
+        }, "pd-button secondary"));
         var grants = group("Выдать ресурсы и подарки");
         var recipient = input(grants, "Telegram ID или @username получателя", "", "text");
         grants.appendChild(button("Выдать себе", function () {

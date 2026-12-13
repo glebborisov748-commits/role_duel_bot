@@ -16,7 +16,20 @@ with sync_playwright() as pw:
     page.locator('#energy-action').wait_for()
     before = page.request.get(BASE + '/audit/report').json()['app']['stats']
     page.locator('#energy-action').click()
-    page.locator('.energy-direct').click()
+    assert page.locator('.energy-direct,.energy-shake-caption,.energy-hint').count() == 0
+    can = page.locator('.energy-ritual-can').bounding_box()
+    x, y = can['x'] + can['width']/2, can['y'] + can['height']/2
+    page.mouse.move(x, y); page.mouse.down()
+    for i in range(7):
+        page.wait_for_timeout(340)
+        page.mouse.move(x + (40 if i % 2 else -40), y)
+    page.mouse.up()
+    page.wait_for_function("!document.querySelector('.energy-ring').disabled")
+    page.wait_for_timeout(650)
+    ring = page.locator('.energy-ring').bounding_box()
+    page.mouse.move(ring['x'] + ring['width']/2, ring['y'] + ring['height']/2)
+    page.mouse.down(); page.mouse.move(ring['x'] + ring['width']/2, ring['y'] + ring['height']/2 - 85)
+    page.wait_for_timeout(450); page.mouse.up()
     page.locator('.energy-ritual').wait_for(state='detached')
     after = page.request.get(BASE + '/audit/report').json()['app']['stats']
     assert after['energy'] > before['energy']
@@ -37,6 +50,23 @@ with sync_playwright() as pw:
     assert page.locator('#location-backdrop').evaluate("n=>getComputedStyle(n).zIndex")=='0'
     page.wait_for_timeout(650)
     assert bubble.evaluate("n=>getComputedStyle(n,'::after').content")== 'none'
+    assert not page.locator('#h-name').is_visible()
+    assert page.locator('#photo-count').text_content().isdigit()
+    assert page.locator('#winter-chat').evaluate("n=>getComputedStyle(n,'::after').content") == 'none'
+    page.locator('#input').fill('Как здесь сегодня?'); page.locator('#send').click()
+    page.wait_for_function("document.querySelectorAll('[data-speaking]').length > 0")
+    page.wait_for_function("!document.querySelector('#send').disabled")
+    old = page.locator('.row.ai').last
+    old_key = old.get_attribute('data-render-key')
+    page.locator('#input').fill('Продолжим прогулку'); page.locator('#send').click()
+    page.wait_for_function("key => {const n = [...document.querySelectorAll('.row.ai')].find(n=>n.dataset.renderKey===key); return n && !n.querySelector('[data-speaking]');}", arg=old_key)
+    page.wait_for_function("!document.querySelector('#send').disabled")
+    page.locator('#input').focus()
+    assert page.locator('.keyboard-dismiss').bounding_box()['height'] <= 30
+    assert not page.locator('#nav').is_visible()
+    page.locator('#msgs').evaluate("n=>{n.dispatchEvent(new TouchEvent('touchstart',{touches:[new Touch({identifier:1,target:n,clientY:100})]}));n.dispatchEvent(new TouchEvent('touchmove',{touches:[new Touch({identifier:1,target:n,clientY:140})]}));}")
+    assert page.evaluate("document.activeElement.id !== 'input'")
+    assert page.locator('#nav').is_visible()
     page.screenshot(path=str(OUT/'meeting.png'))
 
     page.goto(BASE + '/spin')

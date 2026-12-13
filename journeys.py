@@ -13,9 +13,10 @@ DESTINATIONS={
  'forest':(('Лес','Forest','Wald'),150,r'в лес\w*|forest|wald'),
  'circus':(('Цирк','Circus','Zirkus'),150,r'цирк\w*|circus|zirkus'),
  'cinema':(('Кинотеатр','Cinema','Kino'),120,r'кино(?:театр)?\w*|cinema|kino'),
+ 'theater':(('Театр','Theatre','Theater'),150,r'театр\w*|theatre|theater'),
  'rooftop':(('Терраса','Terrace','Terrasse'),75,r'террас\w*|крыш\w*|terrace|rooftop'),
 }
-TICKET_PRICES = {'museum': 360, 'concert': 900, 'paris': 7200, 'cinema': 500, 'circus': 600}
+TICKET_PRICES = {'museum': 500, 'concert': 1200, 'paris': 9500, 'cinema': 700, 'circus': 800, 'beach': 4500, 'theater': 1100}
 
 def label(user,key):return DESTINATIONS[key][0][{'ru':0,'en':1,'de':2}.get(user.get('lang'),0)]
 def location(user,key):
