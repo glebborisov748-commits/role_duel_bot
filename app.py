@@ -21566,7 +21566,7 @@ async def sfx_js_handler(request):
     return web.Response(text=SFX_JS, content_type="application/javascript", headers={"Cache-Control": "public, max-age=3600"})
 
 
-SURFACE_TAG = '<link rel="stylesheet" href="/assets/surfaces.css?v=release6"><link rel="stylesheet" href="/assets/product.css?v=winter6"><script src="/assets/product.js?v=meeting14"></script><script src="/assets/craft_jobs.js?v=balloons1"></script><link rel="stylesheet" href="/assets/polish.css?v=meeting17">'
+SURFACE_TAG = '<link rel="stylesheet" href="/assets/surfaces.css?v=release6"><link rel="stylesheet" href="/assets/product.css?v=winter6"><script src="/assets/product.js?v=meeting14"></script><script src="/assets/craft_jobs.js?v=balloons1"></script><link rel="stylesheet" href="/assets/polish.css?v=meeting18">'
 
 def with_sfx(html):
     if SFX_TAG not in html:
@@ -22912,13 +22912,6 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
     if(!state||!state.journey)return;
     var snapshot=state.journey,trip=snapshot.active,now=snapshot.server_now+(performance.now()-(snapshot.client_received_at||performance.now()))/1000;
     if(!trip){
-      if(snapshot.rest_until){
-        var restLeft=Math.max(0,snapshot.rest_until-now),restClock=journeyPanel.querySelector('.rest-clock'),restNote=journeyPanel.querySelector('.rest-note');
-        if(restClock)restClock.textContent=durationLabel(restLeft);
-        if(restNote)restNote.textContent=tr('Персонаж отдыхает дома перед следующей встречей','Your companion is resting at home before another outing','Dein Gegenüber ruht sich vor dem nächsten Treffen zu Hause aus');
-        if(restLeft<=0&&journeyAwaiting!=='rest:'+snapshot.rest_until){journeyAwaiting='rest:'+snapshot.rest_until;load(true);}
-        return;
-      }
       if(!snapshot.meeting_until)return;
       var meetingLeft=Math.max(0,snapshot.meeting_until-now),meetingProgress=journeyPanel.querySelector('.meeting-progress'),meetingClock=journeyPanel.querySelector('.meeting-clock'),meetingNote=journeyPanel.querySelector('.meeting-note');
       if(meetingProgress)meetingProgress.value=snapshot.meeting_progress||0;
@@ -22934,22 +22927,19 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
   }
   function renderJourney(){
     renderScene();var data=state.journey||{},trip=data.active,saved=data.deferred,meeting=state.conversation&&state.conversation.mode==='meeting';
-    var resting=(data.rest_remaining||0)>0;
-    var signature=JSON.stringify([trip&&trip.id,saved&&saved.id,meeting&&state.conversation.location,data.meeting_until,data.rest_until,state.settings&&state.settings.lang]);
-    journeyPanel.hidden=tab!=='chat'||!trip&&!saved&&!meeting&&!resting;
+    var signature=JSON.stringify([trip&&trip.id,saved&&saved.id,meeting&&state.conversation.location,data.meeting_until,data.rest_blocked,state.settings&&state.settings.lang]);
+    journeyPanel.hidden=tab!=='chat'||!trip&&!saved&&!meeting;
     if(signature===journeySignature){journeyTick();return;}journeySignature=signature;journeyPanel.innerHTML='';journeyAwaiting=null;
     if(trip){var travelTitle=trip.destination==='home'?tr('Едем домой','Heading home','Fahrt nach Hause'):(trip.travel_verb+' '+trip.travel_phrase);journeyPanel.appendChild(el('strong',null,'🚗 '+travelTitle));var progress=el('progress');progress.max=1;progress.value=trip.progress;progress.setAttribute('aria-label',tr('Прогресс поездки','Journey progress','Reisefortschritt'));journeyPanel.appendChild(progress);journeyPanel.appendChild(el('span','journey-clock'));if(trip.destination!=='home'&&trip.offer_id!=='outing-ended'){var cancel=el('button',null,tr('Отменить поездку','Cancel journey','Reise abbrechen'));cancel.onclick=function(){journeyAction(trip.id,'cancel');};journeyPanel.appendChild(cancel);}journeyTick();}
     else if(meeting){var note=el('span','meeting-note',tr('Время вместе','Time together','Zeit zu zweit'));var progress=el('progress','meeting-progress');progress.max=1;progress.value=data.meeting_progress||0;var clock=el('span','journey-clock meeting-clock');journeyPanel.append(note,progress,clock);var leave=el('button','meeting-leave',tr('Разойтись и попрощаться','Say goodbye and head home','Verabschieden und nach Hause gehen'));leave.onclick=function(){leave.disabled=true;api('/api/app/leave',{method:'POST'}).then(function(res){if(res.state)state=receiveChatState(res.state);render();schedulePoll();}).catch(function(){leave.disabled=false;});};journeyPanel.appendChild(leave);journeyTick();}
-    else if(resting){journeyPanel.appendChild(el('strong','rest-note',tr('Персонаж отдыхает дома перед следующей встречей','Your companion is resting at home before another outing','Dein Gegenüber ruht sich vor dem nächsten Treffen zu Hause aus')));journeyPanel.appendChild(el('span','journey-clock rest-clock'));journeyTick();}
-    else if(saved){journeyPanel.appendChild(el('span',null,tr('Отложено: ','Saved for later: ','Vorgemerkt: ')+saved.label+' · '+durationLabel(saved.seconds)));var resume=el('button',null,tr('Поехать сейчас','Go now','Jetzt los'));if(saved.ticket_price&&!saved.has_ticket){resume.textContent=tr('Купить билет','Get ticket','Ticket kaufen');resume.onclick=function(){setTab('shop','/shop?category=event');};}else resume.onclick=function(){journeyAction(saved.id,'resume');};journeyPanel.appendChild(resume);}
+    else if(saved){journeyPanel.appendChild(el('span',null,tr('Отложено: ','Saved for later: ','Vorgemerkt: ')+saved.label+' · '+durationLabel(saved.seconds)));var resume=el('button',null,tr('Поехать сейчас','Go now','Jetzt los'));resume.disabled=!!data.rest_blocked;if(saved.ticket_price&&!saved.has_ticket){resume.textContent=tr('Купить билет','Get ticket','Ticket kaufen');resume.disabled=false;resume.onclick=function(){setTab('shop','/shop?category=event');};}else resume.onclick=function(){journeyAction(saved.id,'resume');};journeyPanel.appendChild(resume);}
   }
   setInterval(journeyTick,250);
   function renderDialogueActions(parent,message){
     var offer=state.dialogue_actions;if(!offer||String(offer.message_id)!==String(message.id))return;
     var box=el('section','dialogue-actions');box.dataset.offerId=offer.id;box.setAttribute('aria-label',tr('Выбери продолжение','Choose what happens next','Fortsetzung wählen'));
     if(offer.kind==='outing'){
-      if((state.journey&&state.journey.rest_remaining)>0)box.appendChild(el('small','rest-warning',tr('Персонажу нужно отдохнуть дома ещё ','Your companion needs to rest at home for ','Dein Gegenüber muss sich noch zu Hause ausruhen: ')+durationLabel(state.journey.rest_remaining)));
-      offer.destinations.forEach(function(place){var line=el('div','outing-option');line.appendChild(el('span',null,'📍 '+place.label+' · '+tr('дорога около ','about ','Fahrt etwa ')+durationLabel(place.seconds)));var buttons=el('div','dialogue-buttons');[['now',tr('Сейчас','Now','Jetzt')],['later',tr('Попозже','Later','Später')]].forEach(function(pair){var b=el('button',null,pair[1]);b.type='button';b.disabled=state.pending||journeyBusy||(state.journey&&state.journey.rest_remaining>0);if(pair[0]==='now'&&place.ticket_price&&!place.has_ticket){b.textContent=tr('Билет · ','Ticket · ','Ticket · ')+place.ticket_price;b.onclick=function(){setTab('shop','/shop?category=event');};}else b.onclick=function(){journeyAction(offer.id,pair[0],place.key);};buttons.appendChild(b);});line.appendChild(buttons);box.appendChild(line);});
+      offer.destinations.forEach(function(place){var line=el('div','outing-option');line.appendChild(el('span',null,'📍 '+place.label+' · '+tr('дорога около ','about ','Fahrt etwa ')+durationLabel(place.seconds)));var buttons=el('div','dialogue-buttons');[['now',tr('Сейчас','Now','Jetzt')],['later',tr('Попозже','Later','Später')]].forEach(function(pair){var b=el('button',null,pair[1]);b.type='button';b.disabled=state.pending||journeyBusy||(state.journey&&state.journey.rest_blocked);if(pair[0]==='now'&&place.ticket_price&&!place.has_ticket){b.textContent=tr('Билет · ','Ticket · ','Ticket · ')+place.ticket_price;b.onclick=function(){setTab('shop','/shop?category=event');};}else b.onclick=function(){journeyAction(offer.id,pair[0],place.key);};buttons.appendChild(b);});line.appendChild(buttons);box.appendChild(line);});
     }else{
       var buttons=el('div','dialogue-buttons');offer.choices.forEach(function(text){var b=el('button',null,text);b.type='button';b.disabled=state.pending||sending;b.onclick=function(){if(state.pending||sending)return;if($('input').value.trim()){toast(tr('Сначала отправь или очисти черновик','Send or clear your draft first','Entwurf zuerst senden oder leeren'));return;}$('input').value=text;send();};buttons.appendChild(b);});box.appendChild(buttons);box.appendChild(el('small',null,tr('Или напиши свой ответ','Or write your own reply','Oder selbst antworten')));
     }
@@ -23224,7 +23214,7 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
     var prev = null;
     var meeting=s.conversation&&s.conversation.mode==='meeting';
     s.messages.forEach(function (m, i) {
-      var renderKey=JSON.stringify([m,s.dialogue_actions&&String(s.dialogue_actions.message_id)===String(m.id)?s.dialogue_actions:null]);if(cachedRows[renderKey]){box.appendChild(cachedRows[renderKey]);prev=m.role;return;}
+      var renderKey=JSON.stringify([meeting?"meeting":"phone",m,s.dialogue_actions&&String(s.dialogue_actions.message_id)===String(m.id)?s.dialogue_actions:null]);if(cachedRows[renderKey]){box.appendChild(cachedRows[renderKey]);prev=m.role;return;}
       if (m.role === "assistant" && /^💢/.test(m.text)) { var sy = el("div", "sys"); sy.appendChild(el("span", null, m.text)); box.appendChild(sy); prev = null; return; }
       var row = el("div", "row " + (m.role === "user" ? "me" : "ai") + (prev && prev !== m.role ? " gap" : "") + (m.reaction ? " react-row" : ""));
       var w = el("div", "bw"), b;

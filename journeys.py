@@ -18,6 +18,7 @@ DESTINATIONS={
 }
 TICKET_PRICES = {'museum': 500, 'concert': 1200, 'paris': 9500, 'cinema': 700, 'circus': 800, 'beach': 4500, 'theater': 1100}
 STAY_SECONDS = {'street':480,'cafe':1200,'park':1200,'museum':2100,'concert':3600,'paris':5400,'visit':1800,'restaurant':1500,'beach':2700,'forest':1800,'circus':2100,'cinema':2400,'theater':2700,'rooftop':900}
+REST_COOLDOWN_SECONDS = 5 * 60
 TRAVEL_STYLE = {
  'street':('Идём','Walk','Geht'), 'cafe':('Идём','Walk','Geht'), 'park':('Идём','Walk','Geht'),
  'museum':('Едем','Ride','Fahrt'), 'concert':('Едем','Ride','Fahrt'), 'paris':('Летим','Fly','Fliegt'),
@@ -44,6 +45,16 @@ def leave_meeting(user, now=None):
     return True
 
 def label(user,key):return DESTINATIONS[key][0][{'ru':0,'en':1,'de':2}.get(user.get('lang'),0)]
+
+def rest_blocked(user,now=None):
+ now=time.time() if now is None else now
+ until=float(user.get('meeting_rest_until') or 0)
+ # Earlier releases used a 20-minute pause. Shorten existing in-flight pauses
+ # logically so returning users receive the new five-minute rule too.
+ if not user.get('meeting_rest_v2'):
+  until=max(0,until-15*60) if until else 0
+ return until>now
+
 def location(user,key):
  return dict(key=key,label=label(user,key),seconds=DESTINATIONS[key][1],background='/assets/location_'+key+'.webp',
              ticket_price=TICKET_PRICES.get(key,0),has_ticket=bool((user.get('travel_tickets') or {}).get(key)),
@@ -110,7 +121,7 @@ def advance(user,now=None):
  if not trip or now<trip['ends_at']:return False
  destination=trip['destination'];user.pop('journey',None)
  if destination=='home':
-  user.pop('chat_location',None);user.pop('meeting_until',None);user['scene']='phone';user['meeting_rest_until']=now+20*60
+  user.pop('chat_location',None);user.pop('meeting_until',None);user['scene']='phone';user['meeting_rest_until']=now+REST_COOLDOWN_SECONDS;user['meeting_rest_v2']=True
   user['energy']=max(0,int(user.get('energy',0))-4)
   user.setdefault('app_notices',[]).append({'id':'home:'+trip['id'],'text':{'ru':'Вы добрались домой. Персонаж немного устал — продолжайте общаться в переписке.','en':'You got home. Your companion is a little tired; continue chatting by message.','de':'Ihr seid zu Hause. Dein Gegenüber ist etwas müde; schreibt weiter.'}.get(user.get('lang'),'You got home. Continue chatting by message.'),'kind':'arrival'})
   return True
@@ -127,7 +138,7 @@ def snapshot(user,now=None):
  if user.get('chat_location') and user.get('meeting_until'):
   total=STAY_SECONDS.get(user['chat_location'],1200);remaining=max(0,user['meeting_until']-now)
   result.update(meeting_until=user['meeting_until'],meeting_remaining=remaining,meeting_progress=min(1,max(0,1-remaining/total)))
- if user.get('meeting_rest_until',0)>now:result['rest_until']=user['meeting_rest_until'];result['rest_remaining']=user['meeting_rest_until']-now
+ if rest_blocked(user,now):result['rest_blocked']=True
  deferred=None if user.get('illness') else user.get('journey_deferred')
  if deferred and deferred['destination'] in DESTINATIONS:result['deferred']={**deferred,**location(user,deferred['destination'])}
  return result
@@ -142,8 +153,8 @@ def choose(user,offer_id,action,destination=None,now=None):
   if trip.get('ticket'):user.setdefault('travel_tickets',{})[trip['destination']]=1
   user['journey_deferred']={'id':trip['offer_id'],'destination':trip['destination']};return 'cancelled'
  if user.get('journey'):raise ValueError('Поездка уже идёт')
- if user.get('meeting_rest_until', 0) > now:
-  raise ValueError('После встречи нужно немного отдохнуть дома.')
+ if rest_blocked(user,now):
+  raise ValueError('После прошлой поездки нужно немного подождать.')
  if user.get('app_pending'):raise ValueError('Дождись ответа персонажа')
  offer=actions(user);saved=user.get('journey_deferred')
  if action=='catalog':

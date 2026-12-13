@@ -312,8 +312,6 @@ body.in-meeting[data-section="chat"] .journey-panel .meeting-note,
 body.in-meeting[data-section="chat"] .journey-panel .meeting-progress,
 body.in-meeting[data-section="chat"] .journey-panel .meeting-clock { display:none!important; }
 body.in-meeting[data-section="chat"] .journey-panel .meeting-leave { min-height:31px;padding:5px 11px;background:#211b2b58;border-color:#ffffff35;color:#f3eafa;backdrop-filter:blur(8px); }
-.journey-panel .rest-note { grid-column:1;grid-row:1; }
-.journey-panel .rest-clock { grid-column:2;grid-row:1; }
 body.in-meeting[data-section="chat"] #head .chips .chip { background:#241f2a78!important; }
 
 #head .who { display:flex;flex-direction:column;align-items:flex-start;gap:0; }
