@@ -17,21 +17,38 @@ DESTINATIONS={
  'rooftop':(('Терраса','Terrace','Terrasse'),75,r'террас\w*|крыш\w*|terrace|rooftop'),
 }
 TICKET_PRICES = {'museum': 500, 'concert': 1200, 'paris': 9500, 'cinema': 700, 'circus': 800, 'beach': 4500, 'theater': 1100}
+STAY_SECONDS = {'street':480,'cafe':1200,'park':1200,'museum':2100,'concert':3600,'paris':5400,'visit':1800,'restaurant':1500,'beach':2700,'forest':1800,'circus':2100,'cinema':2400,'theater':2700,'rooftop':900}
+TRAVEL_STYLE = {
+ 'street':('Идём','Walk','Geht'), 'cafe':('Идём','Walk','Geht'), 'park':('Идём','Walk','Geht'),
+ 'museum':('Едем','Ride','Fahrt'), 'concert':('Едем','Ride','Fahrt'), 'paris':('Летим','Fly','Fliegt'),
+ 'visit':('Идём','Walk','Geht'), 'restaurant':('Идём','Walk','Geht'), 'beach':('Летим','Fly','Fliegt'),
+ 'forest':('Идём','Walk','Geht'), 'circus':('Едем','Ride','Fahrt'), 'cinema':('Едем','Ride','Fahrt'),
+ 'theater':('Едем','Ride','Fahrt'), 'rooftop':('Идём','Walk','Geht'),
+}
+TRAVEL_TO = {
+ 'street':('на улицу','to the street','zur Straße'), 'cafe':('в кафе','to the café','ins Café'),
+ 'park':('в парк','to the park','in den Park'), 'museum':('в музей','to the museum','ins Museum'),
+ 'concert':('на концерт','to the concert','zum Konzert'), 'paris':('в Париж','to Paris','nach Paris'),
+ 'visit':('в гости','to visit','zu Besuch'), 'restaurant':('в ресторан','to the restaurant','ins Restaurant'),
+ 'beach':('на пляж','to the beach','zum Strand'), 'forest':('в лес','to the forest','in den Wald'),
+ 'circus':('в цирк','to the circus','in den Zirkus'), 'cinema':('в кино','to the cinema','ins Kino'),
+ 'theater':('в театр','to the theatre','ins Theater'), 'rooftop':('на террасу','to the terrace','auf die Terrasse'),
+}
 
 def leave_meeting(user, now=None):
-    """Return from an outdoor meeting to remote chat and record a short rest period."""
+    """Start a short trip home; the chat returns to phone mode on arrival."""
     now = time.time() if now is None else now
-    if not user.get('chat_location'):
+    if not user.get('chat_location') or user.get('journey'):
         return False
-    user.pop('chat_location', None)
-    user['scene'] = 'phone'
-    user['meeting_rest_until'] = now + 20 * 60
+    user['journey']={'id':uuid.uuid4().hex,'offer_id':'return-home','destination':'home','origin':user.get('chat_location'),'started_at':now,'ends_at':now+60}
     return True
 
 def label(user,key):return DESTINATIONS[key][0][{'ru':0,'en':1,'de':2}.get(user.get('lang'),0)]
 def location(user,key):
  return dict(key=key,label=label(user,key),seconds=DESTINATIONS[key][1],background='/assets/location_'+key+'.webp',
-             ticket_price=TICKET_PRICES.get(key,0),has_ticket=bool((user.get('travel_tickets') or {}).get(key)))
+             ticket_price=TICKET_PRICES.get(key,0),has_ticket=bool((user.get('travel_tickets') or {}).get(key)),
+             travel_verb=TRAVEL_STYLE[key][{'ru':0,'en':1,'de':2}.get(user.get('lang'),0)],
+             travel_phrase=TRAVEL_TO[key][{'ru':0,'en':1,'de':2}.get(user.get('lang'),0)])
 
 def buy_ticket(user,destination):
  price=TICKET_PRICES.get(destination)
@@ -81,18 +98,36 @@ def advance(user,now=None):
   if trip and trip.get('ticket'):
    user.setdefault('travel_tickets',{})[trip['destination']]=1
   user.pop('journey',None)
-  user.pop('chat_location',None)
+  user.pop('chat_location',None);user.pop('meeting_until',None)
   user['scene']='phone'
   return changed
+ if not trip and user.get('chat_location') and user.get('meeting_until') and now>=user['meeting_until']:
+  destination=user.get('chat_location');user.pop('meeting_until',None)
+  user['journey']={'id':uuid.uuid4().hex,'offer_id':'outing-ended','destination':'home','origin':destination,'started_at':now,'ends_at':now+60}
+  text={'ru':'Время в '+label(user,destination)+' закончилось. Персонаж устал, и вы отправились домой.','en':'Your time at '+label(user,destination)+' is over. Your companion is tired, so you are heading home.','de':'Eure Zeit in '+label(user,destination)+' ist vorbei. Dein Gegenüber ist müde; ihr macht euch auf den Heimweg.'}.get(user.get('lang'),'The outing is over. You are heading home.')
+  user.setdefault('app_notices',[]).append({'id':'outing-ended:'+str(user.get('last_journey',{}).get('id','')),'text':text,'kind':'arrival'})
+  return True
  if not trip or now<trip['ends_at']:return False
- destination=trip['destination'];user.update(chat_location=destination,scene='live');user.pop('journey',None)
+ destination=trip['destination'];user.pop('journey',None)
+ if destination=='home':
+  user.pop('chat_location',None);user.pop('meeting_until',None);user['scene']='phone';user['meeting_rest_until']=now+20*60
+  user['energy']=max(0,int(user.get('energy',0))-4)
+  user.setdefault('app_notices',[]).append({'id':'home:'+trip['id'],'text':{'ru':'Вы добрались домой. Персонаж немного устал — продолжайте общаться в переписке.','en':'You got home. Your companion is a little tired; continue chatting by message.','de':'Ihr seid zu Hause. Dein Gegenüber ist etwas müde; schreibt weiter.'}.get(user.get('lang'),'You got home. Continue chatting by message.'),'kind':'arrival'})
+  return True
+ user.update(chat_location=destination,scene='live',meeting_until=trip['ends_at']+STAY_SECONDS.get(destination,1200))
  user['last_journey']=dict(id=trip['id'],destination=destination,arrived_at=trip['ends_at'])
  user.setdefault('app_notices',[]).append({'id':'arrival:'+trip['id'],'text':{'ru':'Вы прибыли: ','en':'You arrived: ','de':'Angekommen: '}.get(user.get('lang'),'You arrived: ')+label(user,destination),'kind':'arrival'})
  return True
 
 def snapshot(user,now=None):
  now=time.time() if now is None else now;trip=user.get('journey');result={'active':None,'deferred':None,'server_now':now}
- if trip:result['active']={**trip,**location(user,trip['destination']),'remaining':max(0,trip['ends_at']-now),'progress':min(1,max(0,(now-trip['started_at'])/(trip['ends_at']-trip['started_at'])))}
+ if trip:
+  place=({'key':'home','label':{'ru':'Домой','en':'Home','de':'Nach Hause'}.get(user.get('lang'),'Home'),'seconds':60,'background':'/assets/location_street.webp','ticket_price':0,'has_ticket':False,'travel_verb':{'ru':'Едем','en':'Heading','de':'Fahrt'}.get(user.get('lang'),'Heading'),'travel_phrase':''} if trip['destination']=='home' else location(user,trip['destination']))
+  result['active']={**trip,**place,'remaining':max(0,trip['ends_at']-now),'progress':min(1,max(0,(now-trip['started_at'])/(trip['ends_at']-trip['started_at'])))}
+ if user.get('chat_location') and user.get('meeting_until'):
+  total=STAY_SECONDS.get(user['chat_location'],1200);remaining=max(0,user['meeting_until']-now)
+  result.update(meeting_until=user['meeting_until'],meeting_remaining=remaining,meeting_progress=min(1,max(0,1-remaining/total)))
+ if user.get('meeting_rest_until',0)>now:result['rest_until']=user['meeting_rest_until'];result['rest_remaining']=user['meeting_rest_until']-now
  deferred=None if user.get('illness') else user.get('journey_deferred')
  if deferred and deferred['destination'] in DESTINATIONS:result['deferred']={**deferred,**location(user,deferred['destination'])}
  return result
@@ -136,5 +171,13 @@ def choose(user,offer_id,action,destination=None,now=None):
 
 def instruction(user,now=None):
  now=time.time() if now is None else now;trip=user.get('journey')
- if trip:return ' Идёт игровая поездка в '+label(user,trip['destination'])+'. До прибытия ещё '+str(max(1,int(trip['ends_at']-now)))+' секунд. Вы пока в дороге: не утверждай, что уже прибыли. Разговор может продолжаться.'
+ if trip:
+  if trip['destination']=='home':travel='едете домой'
+  else:
+   lang={'ru':0,'en':1,'de':2}.get(user.get('lang'),0)
+   travel=TRAVEL_STYLE[trip['destination']][lang]+' '+TRAVEL_TO[trip['destination']][lang]
+  return ' Вы с пользователем '+travel+'. До прибытия ещё '+str(max(1,int(trip['ends_at']-now)))+' секунд. Вы пока в дороге: не утверждай, что уже прибыли. Разговор может продолжаться.'
+ if user.get('chat_location') and user.get('meeting_until'):
+  remaining=max(0,int(user['meeting_until']-now))
+  return ' Вы сейчас вместе в '+label(user,user['chat_location'])+'. До конца встречи около '+str(max(1,remaining//60))+' минут. Если время подходит к концу, естественно скажи, что устала и пора домой; после завершения встречи продолжайте общаться только в переписке дома.'
  return ' Предлагай только обычные совместные занятия. Если предлагаешь выбор, сформулируй 2–6 коротких явных альтернатив вопросом или списком; выбор пользователя всегда добровольный. Не выдумывай покупки, оплаченные билеты и подарки.'

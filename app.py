@@ -5179,7 +5179,7 @@ def apply_shop_item_effects(user, item):
 SHOP_CATEGORY_ORDER = ["gift", "date"]
 SHOP_CATEGORY_TEXT_KEY = {"food": "shop_category_food", "gift": "shop_category_gift", "date": "shop_category_date"}
 # These historical gifts are now represented by actual journey tickets in the new catalogue.
-LEGACY_OUTING_GIFTS = {"paris", "concert", "sea_trip", "theater", "serenade"}
+LEGACY_OUTING_GIFTS = {"date", "paris", "concert", "sea_trip", "theater", "serenade"}
 for _gift_key, _gift_item in GIFT_ITEMS.items():
     if _gift_key not in LEGACY_OUTING_GIFTS:
         _gift_item["price"] = int((_gift_item["price"] * 1.3 + 49) // 50) * 50
@@ -8001,6 +8001,15 @@ def apply_user_text(user, text):
     return {"quarrel": False, "notices": notices}
 
 
+def discard_unanswered_app_turns(user):
+    """Drop only trailing user turns with no character response, so a failed AI call is not replayed."""
+    history=user.get("history") or []
+    changed=False
+    while history and history[-1].get("role")=="user":
+        history.pop();changed=True
+    if changed:user["history"]=history
+
+
 async def ai_chat_answer(user, *, replace_answer=None):
     """Ответ персонажа на текущую историю: вызывает ИИ, пишет ответ в историю, тратит энергию.
     Возвращает (реакция-эмодзи, текст). Исключение ИИ пробрасывается вызывающему."""
@@ -9446,7 +9455,7 @@ async def handle_message(message: types.Message):
         if not note_text or len(note_text) > ITEM_NOTE_MAX_LEN:
             await message.answer(get_text(user, "item_note_invalid", n=ITEM_NOTE_MAX_LEN))
             return
-        ready_at = item_ready_at(user, category, key, item)
+        ready_at = item_ready_at(user, category, key, item) if category != "gift" else None
         if ready_at:
             await message.answer(get_text(user, "item_cooldown_alert", when=cooldown_phrase(user, ready_at)))
             return
@@ -9679,8 +9688,9 @@ def serialize_shop_state(user):
             "name": item.get(lang, item["ru"]),
             "price": item_price(user, category, key, base_item),
             "old_price": base_item["price"] if item_price(user, category, key, base_item) != base_item["price"] else None,
-            "effects": format_item_effects(item, user),
-            "ready_in": cooldown_phrase(user, ready_at) if ready_at else None,
+            "effects": ((format_item_effects(item,user)+' · ' if format_item_effects(item,user) else '')+{'ru':'Купи заранее, а вручи только при личной встрече. Можно добавить свои слова.','en':'Buy it ahead of time, then give it in person. You can add a note.','de':'Kaufe es vorher und schenke es beim persönlichen Treffen. Eine Nachricht ist möglich.'}.get(lang,'Buy ahead and give it in person.') if is_gift else format_item_effects(item, user)),
+            "ready_in": None if is_gift else cooldown_phrase(user, ready_at) if ready_at else None,
+            "owned": int((user.get('gift_inventory') or {}).get(key,0)) if is_gift else 0,
             "locked_level": gift_locked_level(user, key) if is_gift else None,
             "sick_locked": bool(is_gift and user.get("illness")),
             "refuse": (not is_gift) and overfeed_would_refuse(user, base_item),
@@ -9850,7 +9860,7 @@ async def perform_webapp_purchase(user, user_id, category, key, note=None):
         blocked = gift_block_text(user, key) if category == "gift" else None
         if blocked:
             return {"ok": False, "error": blocked}
-        ready_at = item_ready_at(user, category, key, item)
+        ready_at = item_ready_at(user, category, key, item) if category != "gift" else None
         if ready_at:
             return {"ok": False, "error": get_text(user, "item_cooldown_alert", when=cooldown_phrase(user, ready_at))}
         if category == "food" and overfeed_would_refuse(user, item):
@@ -9864,6 +9874,12 @@ async def perform_webapp_purchase(user, user_id, category, key, note=None):
     price = item_price(user, category, key, item) if category in ("food", "gift") else item["price"]
     if not spend_bucks(user, price):
         return {"ok": False, "error": get_text(user, "not_enough_bucks", n=price - user.get("bucks", 0))}
+
+    if category == "gift":
+        stock=user.setdefault("gift_inventory",{})
+        stock[key]=int(stock.get(key,0))+1
+        save_data(user_data)
+        return {"ok":True,"toast":{"ru":"Подарок в инвентаре. Вручить его можно при личной встрече в чате.","en":"Gift added to inventory. Give it in chat when you meet in person.","de":"Geschenk im Inventar. Du kannst es beim persönlichen Treffen im Chat überreichen."}.get(user.get("lang"),"Gift added to inventory.")}
 
     await execute_item_purchase(user_id, user, category, key, item, note=note)
     return {"ok": True}
@@ -13738,7 +13754,7 @@ del,.old-price,s.old-price{display:inline-block!important;width:max-content!impo
     top.appendChild(emoji);
 
     var noteBox = null;
-    if (["wardrobe", "adult_shop", "toys", "medicine", "energizer", "game", "event", "exchange", "play", "tickets"].indexOf(item.category) < 0) {
+    if (["wardrobe", "adult_shop", "toys", "medicine", "energizer", "game", "event", "exchange", "play", "tickets", "gift"].indexOf(item.category) < 0) {
       var toggle = document.createElement("button");
       toggle.className = "note-toggle";
       toggle.textContent = "✍️";
@@ -13772,6 +13788,7 @@ del,.old-price,s.old-price{display:inline-block!important;width:max-content!impo
     }
     if (!item.effects) effects.style.display = "none";
     card.appendChild(effects);
+    if(item.category==='gift'&&item.owned){var stock=document.createElement('small');stock.className='gift-stock';stock.textContent=(s.lang==='ru'?'В инвентаре: ':'In inventory: ')+item.owned;card.appendChild(stock);}
 
     if (noteBox) card.appendChild(noteBox);
 
@@ -13849,8 +13866,8 @@ del,.old-price,s.old-price{display:inline-block!important;width:max-content!impo
 
       var buyBtn = document.createElement("button");
       buyBtn.className = "buy-btn";
-      buyBtn.textContent = (item.category === "game" || item.category === "play") ? s.ui.play_btn : (item.category === "event" ? s.ui.start_btn : s.ui.webapp_buy_btn);
-      if(item.owned){buyBtn.textContent=item.owned_label;buyBtn.disabled=true;}
+      buyBtn.textContent = item.category==='gift'?(item.owned?(s.lang==='ru'?'Купить ещё':'Buy another'):(s.lang==='ru'?'Купить в инвентарь':'Add to inventory')):((item.category === "game" || item.category === "play") ? s.ui.play_btn : (item.category === "event" ? s.ui.start_btn : s.ui.webapp_buy_btn));
+      if(item.owned&&item.category!=='gift'){buyBtn.textContent=item.owned_label;buyBtn.disabled=true;}
       if (busyKeys[itemKey]) buyBtn.disabled = true;
       buyBtn.onclick = item.category === "play"
         ? function () { if (window.__rdNav) window.__rdNav("/play?game=" + item.key); else window.location.href = "/play?game=" + item.key + window.location.hash; }
@@ -14152,7 +14169,8 @@ async def asset_image_handler(request):
     path = os.path.join(ASSETS_DIR, name)
     if not ASSET_NAME_RE.match(name) or not os.path.isfile(path):
         raise web.HTTPNotFound()
-    return web.FileResponse(path, headers={"Cache-Control": "public, max-age=86400"})
+    cache="no-cache, max-age=0, must-revalidate" if name.startswith("location_") else "public, max-age=86400"
+    return web.FileResponse(path, headers={"Cache-Control": cache})
 
 
 async def shop_page_handler(request):
@@ -20493,6 +20511,17 @@ def context_purchase(user):
     return {'message_id':last.get('id'),'key':key,'category':category,'name':item.get(lang,item['ru']),'image':image,'emoji':item['emoji'],'price':item['price'] if category=='wardrobe' else item_price(user,category,key,item),'effects':'Останется в гардеробе' if category=='wardrobe' else format_item_effects(item,user),'ready_in':False if category=='wardrobe' else bool(item_ready_at(user,category,key,item))}
 
 
+def serialize_app_gift_inventory(user):
+    result=[]
+    for key,count in (user.get('gift_inventory') or {}).items():
+        if key not in GIFT_ITEMS or int(count or 0)<=0:continue
+        item=gift_effective_item(GIFT_ITEMS[key],user)
+        ready=item_ready_at(user,'gift',key,GIFT_ITEMS[key])
+        result.append({'key':key,'name':item.get(user.get('lang'),item['ru']),'emoji':item['emoji'],'count':int(count),
+                       'ready_in':cooldown_phrase(user,ready) if ready else None})
+    return result
+
+
 def serialize_app_state(user):
     if journeys.advance(user):save_data(user_data)
     if profile_options.migrate_materials(user) | profile_options.seed_starter_clothes(user):save_data(user_data)
@@ -20540,6 +20569,7 @@ def serialize_app_state(user):
         "activity_pools":{"work":work_pool_state(user),"games":games_pool_state()},
         "destinations":[journeys.location(user,key) for key in ('cafe','park','museum','concert','street','paris','restaurant','beach','forest','cinema','circus','rooftop','visit')],
         "photo_service":photo_service(),"conversation":{**chat_context.snapshot(user), "weather":scene_weather.current(user, bool(winter_event.snapshot(user, local_today())))},"journey":journeys.snapshot(user),"dialogue_actions":journeys.actions(user),"purchase_offer":context_purchase(user),
+        "gift_inventory":serialize_app_gift_inventory(user),
         "free_spins":free_spins_left(user) if user.get("spin_reminder_enabled",True) else 0,
         "chat_streak":{"current":int(user.get("chat_streak_current",0)),"best":int(user.get("chat_streak_best",0)),"last_day":user.get("chat_streak_last_day")},
         "support":support_snapshot(user.get("_telegram_id",0)),
@@ -20877,11 +20907,11 @@ async def api_app_send_handler(request):
         return _app_reply(user, False, at(user, "too_long", n=APP_MESSAGE_MAX_LEN))
     if user.get("app_pending"):
         return _app_reply(user, False, at(user, "wait_reply"))
-    update_chat_streak(user)
     if is_asleep(user):
         return _app_reply(user, False, None)
     if ensure_valid_style(user):
         user["style"] = "warm"  # подписка кончилась -- молча возвращаем бесплатный стиль (в чате для этого есть клавиатура)
+    discard_unanswered_app_turns(user)
     user["editing_message"] = False
     applied = apply_user_text(user, text)
     if applied["notices"]:
@@ -20889,9 +20919,46 @@ async def api_app_send_handler(request):
     if applied["quarrel"]:
         save_data(user_data)
         return _app_reply(user)
+    update_chat_streak(user)
     user["app_pending"] = datetime.now().isoformat()
     save_data(user_data)
     asyncio.create_task(app_generate(user_id, user))
+    return _app_reply(user)
+
+
+async def api_app_gift_handler(request):
+    user_id,user,body,err=await _play_request(request)
+    if err:return err
+    app_unstick(user)
+    if user.get('app_pending'):return _app_reply(user,False,at(user,'wait_reply'))
+    discard_unanswered_app_turns(user)
+    if user.get('illness'):return _app_reply(user,False,get_text(user,'gift_blocked_illness'))
+    if not user.get('chat_location') or user.get('journey') or user.get('scene')!='live':
+        return _app_reply(user,False,{'ru':'Подарить вещь можно только при личной встрече.','en':'You can only give a gift during an in-person meeting.','de':'Du kannst ein Geschenk nur bei einem persönlichen Treffen überreichen.'}.get(user.get('lang'),'You can only give a gift in person.'))
+    key=body.get('item');item=GIFT_ITEMS.get(key) if isinstance(key,str) else None
+    if not item or key in LEGACY_OUTING_GIFTS:return _app_reply(user,False,'Подарок недоступен')
+    stock=user.get('gift_inventory') or {}
+    if int(stock.get(key,0))<1:return _app_reply(user,False,'Этого подарка нет в инвентаре')
+    note=body.get('note')
+    note=note.strip() if isinstance(note,str) else ''
+    if len(note)>ITEM_NOTE_MAX_LEN:return _app_reply(user,False,get_text(user,'item_note_invalid',n=ITEM_NOTE_MAX_LEN))
+    ready=item_ready_at(user,'gift',key,item)
+    if ready:return _app_reply(user,False,get_text(user,'item_cooldown_alert',when=cooldown_phrase(user,ready)))
+    shown=gift_effective_item(item,user)
+    stock[key]=int(stock[key])-1
+    if stock[key]<=0:stock.pop(key,None)
+    user['gift_inventory']=stock
+    apply_shop_item_effects(user,item)
+    mark_item_purchased(user,'gift',key)
+    log=user.setdefault('gift_log',{}).setdefault(key,{'count':0})
+    log.update(count=int(log.get('count',0))+1,price=item.get('price',0),name=shown.get('ru',key),last=datetime.now().isoformat())
+    action_text={'ru':'Я дарю тебе: ','en':'I give you: ','de':'Ich schenke dir: '}.get(user.get('lang'),'I give you: ')+shown.get(user.get('lang'),shown['ru'])
+    if note:action_text+='\n'+note
+    user.setdefault('history',[]).append({'role':'user','content':action_text,'card':{'kind':'gift','emoji':shown['emoji'],'name':shown.get(user.get('lang'),shown['ru']),'note':note or None}})
+    await grant_gift_xp(user_id,user,item.get('xp',0))
+    user['app_pending']=datetime.now().isoformat()
+    save_data(user_data)
+    asyncio.create_task(app_generate(user_id,user))
     return _app_reply(user)
 
 
@@ -21495,7 +21562,7 @@ async def sfx_js_handler(request):
     return web.Response(text=SFX_JS, content_type="application/javascript", headers={"Cache-Control": "public, max-age=3600"})
 
 
-SURFACE_TAG = '<link rel="stylesheet" href="/assets/surfaces.css?v=release6"><link rel="stylesheet" href="/assets/product.css?v=winter6"><script src="/assets/product.js?v=meeting14"></script><script src="/assets/craft_jobs.js?v=balloons1"></script><link rel="stylesheet" href="/assets/polish.css?v=meeting14">'
+SURFACE_TAG = '<link rel="stylesheet" href="/assets/surfaces.css?v=release6"><link rel="stylesheet" href="/assets/product.css?v=winter6"><script src="/assets/product.js?v=meeting14"></script><script src="/assets/craft_jobs.js?v=balloons1"></script><link rel="stylesheet" href="/assets/polish.css?v=meeting16">'
 
 def with_sfx(html):
     if SFX_TAG not in html:
@@ -22572,7 +22639,7 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
 <div id="root">
   <div id="head">
     <div class="ava" id="h-ava"><span id="h-ava-e">💬</span><i class="dot"></i></div>
-    <div class="who"><div class="name"><span id="h-name">…</span><span id="h-closeness" class="header-closeness"></span></div><div class="status"><span class="tierbadge" id="h-tier"></span><span id="h-status"></span></div></div>
+    <div class="who"><div class="name"><span id="h-name">…</span></div><div id="h-closeness" class="header-closeness"></div><div class="status"><span class="tierbadge" id="h-tier"></span><span id="h-status"></span></div></div>
     <div class="chips"><button type="button" class="chip hot" id="h-hot"></button><button type="button" class="chip" id="h-bucks">💵 0</button><span class="chip" id="h-en">⚡ 0</span></div>
   </div>
 
@@ -22587,6 +22654,7 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
       <div id="composer"><button id="hide-keyboard" type="button" aria-label="Свернуть клавиатуру" hidden>⌄</button>
         <button id="energy-action" class="composer-action" type="button"><img src="/assets/ui_energizer.webp" alt=""><span id="energy-count"></span></button>
         <button id="photo-action" class="composer-action" type="button" aria-label="Photo"><span id="photo-count"></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5l2-2h4l2 2h4v15H4V5z" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="12" cy="12" r="4" fill="none" stroke="currentColor" stroke-width="1.8"/></svg></button>
+        <button id="gift-action" class="composer-action" type="button" aria-label="Подарить вещь" hidden><span id="gift-count"></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10h18v11H3zM2 6h20v4H2zM12 6v15M12 6H8.5a2.5 2.5 0 1 1 2.4-3.2L12 6Zm0 0h3.5a2.5 2.5 0 1 0-2.4-3.2L12 6Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
         <div class="input-shell"><div id="input-ghost" aria-hidden="true"></div><textarea id="input" rows="1"></textarea></div>
         <button id="send" type="button" aria-label="send">➤</button>
       </div>
@@ -22837,26 +22905,47 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
     picture.src=url;
   }
   function journeyTick(){
-    if(!state||!state.journey||!state.journey.active)return;
-    var snapshot=state.journey,trip=snapshot.active,now=snapshot.server_now+(performance.now()-(snapshot.client_received_at||performance.now()))/1000,left=Math.max(0,trip.ends_at-now),progress=journeyPanel.querySelector('progress'),clock=journeyPanel.querySelector('.journey-clock');
+    if(!state||!state.journey)return;
+    var snapshot=state.journey,trip=snapshot.active,now=snapshot.server_now+(performance.now()-(snapshot.client_received_at||performance.now()))/1000;
+    if(!trip){
+      if(snapshot.rest_until){
+        var restLeft=Math.max(0,snapshot.rest_until-now),restClock=journeyPanel.querySelector('.rest-clock'),restNote=journeyPanel.querySelector('.rest-note');
+        if(restClock)restClock.textContent=durationLabel(restLeft);
+        if(restNote)restNote.textContent=tr('Персонаж отдыхает дома перед следующей встречей','Your companion is resting at home before another outing','Dein Gegenüber ruht sich vor dem nächsten Treffen zu Hause aus');
+        if(restLeft<=0&&journeyAwaiting!=='rest:'+snapshot.rest_until){journeyAwaiting='rest:'+snapshot.rest_until;load(true);}
+        return;
+      }
+      if(!snapshot.meeting_until)return;
+      var meetingLeft=Math.max(0,snapshot.meeting_until-now),meetingProgress=journeyPanel.querySelector('.meeting-progress'),meetingClock=journeyPanel.querySelector('.meeting-clock'),meetingNote=journeyPanel.querySelector('.meeting-note');
+      if(meetingProgress)meetingProgress.value=snapshot.meeting_progress||0;
+      if(meetingClock)meetingClock.textContent=durationLabel(meetingLeft);
+      if(meetingNote)meetingNote.textContent=meetingLeft<120?tr('Персонаж устал, скоро пора домой','Your companion is getting tired; time to head home soon','Dein Gegenüber wird müde; bald geht es nach Hause'):tr('Время вместе','Time together','Zeit zu zweit');
+      if(meetingLeft<=0&&journeyAwaiting!=='meeting:'+snapshot.meeting_until){journeyAwaiting='meeting:'+snapshot.meeting_until;load(true);}
+      return;
+    }
+    var left=Math.max(0,trip.ends_at-now),progress=journeyPanel.querySelector('progress'),clock=journeyPanel.querySelector('.journey-clock');
     if(progress)progress.value=Math.min(1,Math.max(0,(now-trip.started_at)/(trip.ends_at-trip.started_at)));
     if(clock)clock.textContent=left>0?Math.floor(Math.ceil(left)/60)+':'+String(Math.ceil(left)%60).padStart(2,'0'):tr('Проверяем прибытие…','Checking arrival…','Ankunft wird geprüft…');
     if(left<=0&&journeyAwaiting!==trip.id){journeyAwaiting=trip.id;load(true);}
   }
   function renderJourney(){
-    renderScene();var data=state.journey||{},trip=data.active,saved=data.deferred,meeting=state.conversation&&state.conversation.mode==='meeting';journeyPanel.hidden=tab!=='chat'||!trip&&!saved&&!meeting;
-    var signature=JSON.stringify([trip&&trip.id,saved&&saved.id,meeting&&state.conversation.location,state.settings&&state.settings.lang]);
+    renderScene();var data=state.journey||{},trip=data.active,saved=data.deferred,meeting=state.conversation&&state.conversation.mode==='meeting';
+    var resting=(data.rest_remaining||0)>0;
+    var signature=JSON.stringify([trip&&trip.id,saved&&saved.id,meeting&&state.conversation.location,data.meeting_until,data.rest_until,state.settings&&state.settings.lang]);
+    journeyPanel.hidden=tab!=='chat'||!trip&&!saved&&!meeting&&!resting;
     if(signature===journeySignature){journeyTick();return;}journeySignature=signature;journeyPanel.innerHTML='';journeyAwaiting=null;
-    if(trip){journeyPanel.appendChild(el('strong',null,'🚗 '+tr('Едем: ','On our way: ','Unterwegs: ')+trip.label));var progress=el('progress');progress.max=1;progress.value=trip.progress;progress.setAttribute('aria-label',tr('Прогресс поездки','Journey progress','Reisefortschritt'));journeyPanel.appendChild(progress);journeyPanel.appendChild(el('span','journey-clock'));var cancel=el('button',null,tr('Отменить поездку','Cancel journey','Reise abbrechen'));cancel.onclick=function(){journeyAction(trip.id,'cancel');};journeyPanel.appendChild(cancel);journeyTick();}
+    if(trip){var travelTitle=trip.destination==='home'?tr('Едем домой','Heading home','Fahrt nach Hause'):(trip.travel_verb+' '+trip.travel_phrase);journeyPanel.appendChild(el('strong',null,'🚗 '+travelTitle));var progress=el('progress');progress.max=1;progress.value=trip.progress;progress.setAttribute('aria-label',tr('Прогресс поездки','Journey progress','Reisefortschritt'));journeyPanel.appendChild(progress);journeyPanel.appendChild(el('span','journey-clock'));if(trip.destination!=='home'&&trip.offer_id!=='outing-ended'){var cancel=el('button',null,tr('Отменить поездку','Cancel journey','Reise abbrechen'));cancel.onclick=function(){journeyAction(trip.id,'cancel');};journeyPanel.appendChild(cancel);}journeyTick();}
+    else if(meeting){var note=el('span','meeting-note',tr('Время вместе','Time together','Zeit zu zweit'));var progress=el('progress','meeting-progress');progress.max=1;progress.value=data.meeting_progress||0;var clock=el('span','journey-clock meeting-clock');journeyPanel.append(note,progress,clock);var leave=el('button','meeting-leave',tr('Разойтись и попрощаться','Say goodbye and head home','Verabschieden und nach Hause gehen'));leave.onclick=function(){leave.disabled=true;api('/api/app/leave',{method:'POST'}).then(function(res){if(res.state)state=receiveChatState(res.state);render();schedulePoll();}).catch(function(){leave.disabled=false;});};journeyPanel.appendChild(leave);journeyTick();}
+    else if(resting){journeyPanel.appendChild(el('strong','rest-note',tr('Персонаж отдыхает дома перед следующей встречей','Your companion is resting at home before another outing','Dein Gegenüber ruht sich vor dem nächsten Treffen zu Hause aus')));journeyPanel.appendChild(el('span','journey-clock rest-clock'));journeyTick();}
     else if(saved){journeyPanel.appendChild(el('span',null,tr('Отложено: ','Saved for later: ','Vorgemerkt: ')+saved.label+' · '+durationLabel(saved.seconds)));var resume=el('button',null,tr('Поехать сейчас','Go now','Jetzt los'));if(saved.ticket_price&&!saved.has_ticket){resume.textContent=tr('Купить билет','Get ticket','Ticket kaufen');resume.onclick=function(){setTab('shop','/shop?category=event');};}else resume.onclick=function(){journeyAction(saved.id,'resume');};journeyPanel.appendChild(resume);}
-    else if(meeting){var leave=el('button','meeting-leave',tr('Разойтись по домам','Go home and continue chatting','Nach Hause gehen'));leave.onclick=function(){leave.disabled=true;api('/api/app/leave',{method:'POST'}).then(function(res){if(res.state)state=receiveChatState(res.state);render();}).catch(function(){leave.disabled=false;});};journeyPanel.appendChild(leave);}
   }
   setInterval(journeyTick,250);
   function renderDialogueActions(parent,message){
     var offer=state.dialogue_actions;if(!offer||String(offer.message_id)!==String(message.id))return;
     var box=el('section','dialogue-actions');box.dataset.offerId=offer.id;box.setAttribute('aria-label',tr('Выбери продолжение','Choose what happens next','Fortsetzung wählen'));
     if(offer.kind==='outing'){
-      offer.destinations.forEach(function(place){var line=el('div','outing-option');line.appendChild(el('span',null,'📍 '+place.label+' · '+tr('дорога около ','about ','Fahrt etwa ')+durationLabel(place.seconds)));var buttons=el('div','dialogue-buttons');[['now',tr('Сейчас','Now','Jetzt')],['later',tr('Попозже','Later','Später')]].forEach(function(pair){var b=el('button',null,pair[1]);b.type='button';b.disabled=state.pending||journeyBusy;if(pair[0]==='now'&&place.ticket_price&&!place.has_ticket){b.textContent=tr('Билет · ','Ticket · ','Ticket · ')+place.ticket_price;b.onclick=function(){setTab('shop','/shop?category=event');};}else b.onclick=function(){journeyAction(offer.id,pair[0],place.key);};buttons.appendChild(b);});line.appendChild(buttons);box.appendChild(line);});
+      if((state.journey&&state.journey.rest_remaining)>0)box.appendChild(el('small','rest-warning',tr('Персонажу нужно отдохнуть дома ещё ','Your companion needs to rest at home for ','Dein Gegenüber muss sich noch zu Hause ausruhen: ')+durationLabel(state.journey.rest_remaining)));
+      offer.destinations.forEach(function(place){var line=el('div','outing-option');line.appendChild(el('span',null,'📍 '+place.label+' · '+tr('дорога около ','about ','Fahrt etwa ')+durationLabel(place.seconds)));var buttons=el('div','dialogue-buttons');[['now',tr('Сейчас','Now','Jetzt')],['later',tr('Попозже','Later','Später')]].forEach(function(pair){var b=el('button',null,pair[1]);b.type='button';b.disabled=state.pending||journeyBusy||(state.journey&&state.journey.rest_remaining>0);if(pair[0]==='now'&&place.ticket_price&&!place.has_ticket){b.textContent=tr('Билет · ','Ticket · ','Ticket · ')+place.ticket_price;b.onclick=function(){setTab('shop','/shop?category=event');};}else b.onclick=function(){journeyAction(offer.id,pair[0],place.key);};buttons.appendChild(b);});line.appendChild(buttons);box.appendChild(line);});
     }else{
       var buttons=el('div','dialogue-buttons');offer.choices.forEach(function(text){var b=el('button',null,text);b.type='button';b.disabled=state.pending||sending;b.onclick=function(){if(state.pending||sending)return;if($('input').value.trim()){toast(tr('Сначала отправь или очисти черновик','Send or clear your draft first','Entwurf zuerst senden oder leeren'));return;}$('input').value=text;send();};buttons.appendChild(b);});box.appendChild(buttons);box.appendChild(el('small',null,tr('Или напиши свой ответ','Or write your own reply','Oder selbst antworten')));
     }
@@ -22870,13 +22959,14 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
     setAvatar($("h-ava"), c.avatar_url);$("h-ava").classList.toggle("generated-body",!!c.avatar_generated);
     $("h-ava").classList.toggle("sleep", s.asleep);
     $("h-name").textContent = c.title;
-    $("h-closeness").textContent = tr('ур. ','lvl. ','Stufe ')+(s.stats&&s.stats.level||1);
+    $("h-closeness").innerHTML = '<span class="closeness-heart" aria-hidden="true">♥</span><span class="closeness-line"></span><small>'+tr('ур. ','lvl. ','Stufe ')+(s.stats&&s.stats.level||1)+'</small>';
     var lvl = s.subscription.level || "";
     ["standard", "pro", "super_pro", "elite"].forEach(function (t) { $("root").classList.toggle("tier-" + t, lvl === t); document.body.classList.toggle("tier-" + t, lvl === t); });
     $("h-tier").textContent = { standard: "STANDARD", pro: "PRO", super_pro: "SUPER", elite: "ELITE" }[lvl] || "";
     var st = $("h-status");
     updatePresence();
     var photoDown=s.photo_service&&s.photo_service.available===false;$('photo-action').disabled=photoDown;$('photo-action').title=photoDown?s.photo_service.message:'';var serviceNote=$('photo-service-note');if(!serviceNote){serviceNote=el('div','photo-service-note');serviceNote.id='photo-service-note';$('composer').insertAdjacentElement('beforebegin',serviceNote);}serviceNote.hidden=!photoDown;serviceNote.textContent=photoDown?s.photo_service.message:'';
+    var giftCount=(s.gift_inventory||[]).reduce(function(n,item){return n+item.count;},0),giftButton=$('gift-action');giftButton.hidden=!(s.conversation&&s.conversation.mode==='meeting'&&giftCount>0);$('gift-count').textContent=giftCount||'';giftButton.title=tr('Подарить вещь персонажу','Give your companion a gift','Deinem Gegenüber etwas schenken');
     var wallet=withIcon($("h-bucks"), "icon_bucks", "💵", s.stats.bucks);
     wallet.setAttribute('aria-label',tr('Баланс','Balance','Guthaben')+' · '+s.stats.bucks);
     wallet.title = wallet.getAttribute('aria-label');
@@ -22895,13 +22985,37 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
 
   $('h-ava').onclick=function(){setTab('profile');};$('h-ava').setAttribute('role','button');$('h-ava').setAttribute('aria-label',tr('Профиль персонажа','Character profile','Charakterprofil'));$('h-ava').tabIndex=0;$('h-ava').onkeydown=function(e){if(e.key==='Enter'||e.key===' '){e.preventDefault();setTab('profile');}};
   $('h-bucks').onclick=function(){var box=$('sheet-box');box.innerHTML='';renderEconomy(box);$('sheet').classList.add('on');};
+  $('gift-action').onclick=openGiftPicker;
+  function openGiftPicker(){
+    if(!state.conversation||state.conversation.mode!=='meeting'){toast(tr('Вручить подарок можно только при личной встрече','Gifts can only be given in person','Geschenke kannst du nur persönlich überreichen'));return;}
+    var box=$('sheet-box');box.innerHTML='';box.appendChild(el('h3',null,tr('Подарок персонажу','A gift for your companion','Ein Geschenk für deinen Charakter')));
+    box.appendChild(el('p','note',tr('Подарок спишется из инвентаря. Можно вручить его просто так или добавить свои слова.','The gift will be taken from your inventory. Give it on its own or add a note.','Das Geschenk wird aus deinem Inventar genommen. Überreiche es allein oder mit einer Nachricht.')));
+    var list=el('div','gift-picker');
+    (state.gift_inventory||[]).forEach(function(item){
+      var row=el('section','gift-picker-row');row.appendChild(el('strong',null,item.emoji+' '+item.name+' · '+item.count));
+      if(item.ready_in){row.appendChild(el('small',null,tr('Снова можно вручить через ','Can be given again in ','Wieder überreichbar in ')+item.ready_in));list.appendChild(row);return;}
+      var direct=el('button','btn ghost',tr('Подарить','Give gift','Schenken'));direct.onclick=function(){sendGift(item.key,'',direct);};row.appendChild(direct);
+      var note=el('input','gift-picker-note');note.placeholder=tr('Добавить сообщение к подарку','Add a note to the gift','Nachricht zum Geschenk');note.maxLength=150;row.appendChild(note);
+      var withNote=el('button','btn',tr('Подарить и написать','Give with a message','Mit Nachricht schenken'));withNote.onclick=function(){sendGift(item.key,note.value,withNote);};row.appendChild(withNote);list.appendChild(row);
+    });
+    if(!(state.gift_inventory||[]).length)list.appendChild(el('p','note',tr('Пока нет подарков. Их можно купить в магазине.','No gifts yet. Buy one in the shop.','Noch keine Geschenke. Du kannst eins im Shop kaufen.')));
+    box.appendChild(list);$('sheet').classList.add('on');
+  }
+  function sendGift(key,note,button){
+    if(button)button.disabled=true;
+    api('/api/app/gift',{item:key,note:note}).then(function(res){
+      if(res.state)state=receiveChatState(res.state);
+      if(!res.ok){toastError(res.error||'Error');if(button)button.disabled=false;return;}
+      $('sheet').classList.remove('on');render();schedulePoll();
+    }).catch(function(){if(button)button.disabled=false;toastError(tr('Не удалось вручить подарок','Could not give the gift','Geschenk konnte nicht überreicht werden'));});
+  }
   // ---- чат ----
   function nearBottom() { var m = $("msgs"); return m.scrollHeight - m.scrollTop - m.clientHeight < 140; }
   function updateChatControls(){var vv=window.visualViewport;$('view-chat').style.setProperty('--composer-height',$('composer').offsetHeight+'px');$('jump-latest').hidden=nearBottom();$('hide-keyboard').hidden=document.activeElement!==$('input');$('jump-latest').style.bottom=($('composer').offsetHeight+42)+'px';}
   var keyboardClose=el('button','keyboard-dismiss');keyboardClose.type='button';keyboardClose.setAttribute('aria-label','Свернуть клавиатуру');keyboardClose.innerHTML='<span aria-hidden="true">⌄</span>';$('nav').insertAdjacentElement('afterend',keyboardClose);keyboardClose.onclick=function(){$('input').blur();if(tg&&tg.hideKeyboard)tg.hideKeyboard();};
   function keyboardVisual(){var on=document.activeElement===$('input');document.body.classList.toggle('keyboard-open',on);keyboardClose.hidden=!on;}
   var historyTouchY=null;$('msgs').addEventListener('touchstart',function(e){historyTouchY=document.activeElement===$('input')&&e.touches.length===1?e.touches[0].clientY:null;},{passive:true});$('msgs').addEventListener('touchmove',function(e){if(historyTouchY!==null&&e.touches.length===1&&e.touches[0].clientY-historyTouchY>18){keyboardClose.click();historyTouchY=null;}},{passive:true});
-  $('input').addEventListener('focus',keyboardVisual);$('input').addEventListener('blur',keyboardVisual);keyboardClose.hidden=true;
+  $('input').addEventListener('focus',keyboardVisual);$('input').addEventListener('focus',function(){var shell=$('composer').querySelector('.input-shell');if(!shell)return;shell.classList.remove('focus-flare');void shell.offsetWidth;shell.classList.add('focus-flare');setTimeout(function(){shell.classList.remove('focus-flare');},2550);});$('input').addEventListener('blur',keyboardVisual);keyboardClose.hidden=true;
   var keyboardTouch=null;document.addEventListener('pointerdown',function(e){if(document.activeElement!==$('input')||e.target.closest('button,input,textarea,select,a,.rd-tour,.rd-photo-viewer'))return;keyboardTouch={x:e.clientX,y:e.clientY,node:e.target};},true);
   document.addEventListener('pointerup',function(e){if(!keyboardTouch)return;var t=keyboardTouch;keyboardTouch=null;var dy=e.clientY-t.y,dx=Math.abs(e.clientX-t.x);if(dy>25&&dx<60||Math.abs(dy)<8&&dx<8&&!t.node.closest('.bub'))keyboardClose.click();},true);
   window.addEventListener('message',function(e){if(e.origin!==location.origin||!e.data||!Object.keys(frames).some(function(k){return frames[k]&&frames[k].contentWindow===e.source;}))return;if(e.data.type==='rd-purchase'){window.RDUI.purchase();load();}else if(e.data.type==='rd-surface-notice'&&typeof e.data.text==='string'){toastError(e.data.text.slice(0,320));}});
@@ -23019,7 +23133,7 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
     if(window.DeviceMotionEvent&&typeof DeviceMotionEvent.requestPermission==='function'){
       var remembered=false;try{remembered=localStorage.getItem('rd_motion')==='granted';}catch(e){}
       if(remembered){window.addEventListener('devicemotion',motion);allowMotion();}
-      else{enable=el('button','btn ghost','📳');enable.setAttribute('aria-label',tr('Разрешить встряхивание телефона','Allow phone motion','Handybewegung erlauben'));enable.onclick=allowMotion;layer.appendChild(enable);}
+      else{enable=el('button','btn ghost','');enable.id='energy-motion-enable';enable.setAttribute('aria-label',tr('Разрешить вибрацию телефона','Enable phone vibration','Handyvibration erlauben'));enable.onclick=allowMotion;layer.appendChild(enable);}
     }else{window.addEventListener('devicemotion',motion);}
   }
 
@@ -23276,8 +23390,19 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
   }
   function cancelChatTurn(){chatTurn=null;}
   var announcedWelcome=null;
+  var streakBaseline=null;
+  function showStreakCelebration(count){
+    if(count<2)return;
+    var overlay=el('div','streak-celebration');overlay.setAttribute('role','status');overlay.setAttribute('aria-live','polite');
+    var flame=el('div','streak-celebration-flame');flame.innerHTML='<svg viewBox="0 0 100 120" aria-hidden="true"><defs><linearGradient id="streak-flame-grad" x1="0" y1="1" x2="1" y2="0"><stop stop-color="#7734d5"/><stop offset=".55" stop-color="#bd72ff"/><stop offset="1" stop-color="#f1c9ff"/></linearGradient></defs><path fill="url(#streak-flame-grad)" d="M54 4C61 31 42 34 57 52c4-12 17-19 18-32 20 25 24 47 16 68-8 19-24 29-43 29C23 117 5 100 5 76c0-21 13-37 28-50-1 18 4 24 11 28C37 32 52 24 54 4Z"/><path fill="#f6ddff" d="M54 62c2 12-9 17-4 28 3-6 9-9 10-16 11 13 12 24 5 32-8 10-23 9-29-1-8-14 2-30 18-43Z" opacity=".9"/></svg>';
+    var number=el('b','streak-celebration-count','1');flame.appendChild(number);overlay.appendChild(flame);overlay.appendChild(el('div','streak-celebration-label',tr('Серия общения','Chat streak','Chat-Serie')));document.body.appendChild(overlay);
+    requestAnimationFrame(function(){overlay.classList.add('on');setTimeout(function(){number.textContent=String(count);number.classList.add('changed');},420);setTimeout(function(){overlay.classList.remove('on');setTimeout(function(){overlay.remove();},360);},1900);});
+  }
   function receiveChatState(incoming){
     if(!incoming)return incoming;
+    var incomingStreak=incoming.chat_streak&&Number(incoming.chat_streak.current||0);
+    if(streakBaseline===null)streakBaseline=incomingStreak||0;
+    else if(incomingStreak>streakBaseline){streakBaseline=incomingStreak;showStreakCelebration(incomingStreak);}
     if(incoming.welcome_pro&&announcedWelcome!==incoming.welcome_pro.code){
       announcedWelcome=incoming.welcome_pro.code;
       toast({id:'welcome-pro',kind:'info',text:tr('Тебе доступна скидка на месяц PRO в премиум-магазине. Промокод действует 48 часов.','A 48-hour offer for your first month of PRO is in the Premium Store.','Dein PRO-Angebot gilt 48 Stunden im Premium-Shop.')});
@@ -23613,8 +23738,6 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
     identity.appendChild(avatar);
     var accountText=el('div');accountText.appendChild(el('strong',null,account.username?'@'+account.username:[account.first_name,account.last_name].filter(Boolean).join(' ')||tr('Твой профиль','Your profile','Dein Profil')));accountText.appendChild(el('small',null,'Telegram'));identity.appendChild(accountText);
     v.appendChild(identity);
-    var streak=s.chat_streak||{};
-    if(streak.current){var streakCard=el('div','card chat-streak-card');streakCard.appendChild(el('strong',null,'🔥 '+tr('Серия общения: ','Chat streak: ','Chat-Serie: ')+streak.current+' '+tr('дн.','days','Tage')));streakCard.appendChild(el('small',null,tr('Пиши каждый день — награды за 5, 10 и 25 дней. Рекорд: ','Write daily — rewards at 5, 10 and 25 days. Best: ','Schreibe täglich — Belohnungen bei 5, 10 und 25 Tagen. Rekord: ')+(streak.best||streak.current)));v.appendChild(streakCard);}
     var featured=el('div','profile-feature-grid');
     function feature(id, cls, art, title, caption, action){
       var button=el('button','profile-feature '+cls), copy=el('span','profile-feature-copy');
@@ -23698,6 +23821,8 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
     hero.appendChild(el("div", "lvl", "❤️ " + ui.level.replace("{n}", st.level)));
     var xb = el("div", "xpbar"), xi = el("i"); xi.style.width = Math.min(100, st.xp / st.xp_cost * 100) + "%"; xb.appendChild(xi); hero.appendChild(xb);
     hero.appendChild(el("div", "xptxt", ui.xp.replace("{p}", st.xp).replace("{c}", st.xp_cost)));
+    var streak=s.chat_streak||{};
+    if(streak.current||streak.best){var flame=el('div','streak-flame-badge');flame.setAttribute('aria-label',tr('Серия общения: ','Chat streak: ','Chat-Serie: ')+streak.current);flame.innerHTML='<svg viewBox="0 0 100 120" aria-hidden="true"><path d="M54 4C61 31 42 34 57 52c4-12 17-19 18-32 20 25 24 47 16 68-8 19-24 29-43 29C23 117 5 100 5 76c0-21 13-37 28-50-1 18 4 24 11 28C37 32 52 24 54 4Z"/><path class="inner" d="M54 62c2 12-9 17-4 28 3-6 9-9 10-16 11 13 12 24 5 32-8 10-23 9-29-1-8-14 2-30 18-43Z"/></svg>';flame.appendChild(el('b','streak-flame-count',String(streak.current||0)));hero.appendChild(flame);}
     v.appendChild(hero);
 
     var sc = el("div", "card"); sc.appendChild(el("h4", null, ui.stats_title));
@@ -23808,7 +23933,8 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
     if(offer&&offer.redeemed)promo.appendChild(payRow('subscribe_pro_welcome',{stars_label:'179 → '+offer.stars}));
     else {
       var field=el('input');field.placeholder='PRO-…';field.maxLength=24;field.setAttribute('aria-label',tr('Промокод','Promo code','Aktionscode'));
-      var paste=el('button','btn ghost',tr('Вставить','Paste','Einfügen'));
+      var promoEntry=el('div','promo-entry');
+      var paste=el('button','promo-paste','');paste.type='button';paste.setAttribute('aria-label',tr('Вставить промокод из буфера обмена','Paste promo code from clipboard','Aktionscode aus der Zwischenablage einfügen'));paste.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5H6a2 2 0 0 0-2 2v13h12v-2M9 3h9a2 2 0 0 1 2 2v12H9zM12 8h5M12 12h5M12 16h3" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>';
       paste.onclick=function(){if(offer){field.value=offer.code;field.focus();}else if(navigator.clipboard)navigator.clipboard.readText().then(function(text){field.value=text.trim();}).catch(function(){field.focus();});else field.focus();};
       var apply=el('button','btn',tr('Применить','Apply','Anwenden'));
       apply.onclick=function(){
@@ -23819,7 +23945,7 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
           openPurchases();var section=v.querySelector('.welcome-promo');if(section)section.scrollIntoView({block:'end'});
         }).catch(function(){toastError(tr('Нет связи','Connection lost','Keine Verbindung'));}).finally(function(){apply.disabled=false;});
       };
-      promo.append(field,paste,apply);
+      promoEntry.append(field,paste);promo.append(promoEntry,apply);
     }
     v.appendChild(promo);$('sheet').classList.add('on');
   }
@@ -24964,6 +25090,7 @@ async def run_webapp_server():
     app_web.router.add_get("/theme.css", theme_css_handler)
     app_web.router.add_get("/api/app/state", api_app_state_handler)
     app_web.router.add_post("/api/app/send", api_app_send_handler)
+    app_web.router.add_post("/api/app/gift", api_app_gift_handler)
     app_web.router.add_post("/api/app/photo", api_app_photo_handler)
     app_web.router.add_post("/api/app/share", api_app_share_handler)
     app_web.router.add_post("/api/wardrobe", api_wardrobe_handler)
