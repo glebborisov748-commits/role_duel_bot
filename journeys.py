@@ -154,7 +154,9 @@ def choose(user,offer_id,action,destination=None,now=None):
   user['journey_deferred']={'id':trip['offer_id'],'destination':trip['destination']};return 'cancelled'
  if user.get('journey'):raise ValueError('Поездка уже идёт')
  if rest_blocked(user,now):
-  raise ValueError('После прошлой поездки нужно немного подождать.')
+  raise ValueError({'ru':'Персонажу нужно немного отдохнуть после прогулки. Попробуйте снова чуть позже.',
+                    'en':'Your companion needs a short rest after the outing. Please try again a little later.',
+                    'de':'Dein Gegenüber braucht nach dem Ausflug eine kurze Pause. Versuche es etwas später erneut.'}.get(user.get('lang'),'Your companion needs a short rest after the outing.'))
  if user.get('app_pending'):raise ValueError('Дождись ответа персонажа')
  offer=actions(user);saved=user.get('journey_deferred')
  if action=='catalog':

@@ -21568,7 +21568,7 @@ async def sfx_js_handler(request):
     return web.Response(text=SFX_JS, content_type="application/javascript", headers={"Cache-Control": "public, max-age=3600"})
 
 
-SURFACE_TAG = '<link rel="stylesheet" href="/assets/surfaces.css?v=release6"><link rel="stylesheet" href="/assets/product.css?v=winter6"><script src="/assets/product.js?v=meeting14"></script><script src="/assets/craft_jobs.js?v=balloons1"></script><link rel="stylesheet" href="/assets/polish.css?v=meeting18">'
+SURFACE_TAG = '<link rel="stylesheet" href="/assets/surfaces.css?v=release6"><link rel="stylesheet" href="/assets/product.css?v=winter6"><script src="/assets/product.js?v=meeting14"></script><script src="/assets/craft_jobs.js?v=balloons1"></script><link rel="stylesheet" href="/assets/polish.css?v=meeting19">'
 
 def with_sfx(html):
     if SFX_TAG not in html:
@@ -21996,7 +21996,7 @@ def serialize_referral(user):
 
 
 async def app_page_handler(request):
-    return web.Response(text=with_sfx(APP_PAGE_HTML.replace("</head>", SURFACE_TAG + '<script src="/assets/reactions.js?v=1"></script><link rel="stylesheet" href="/assets/winter.css?v=meeting18"><script src="/assets/winter.js?v=garland3"></script><link rel="stylesheet" href="/assets/chat.css?v=glass13"><script src="/assets/weather.js?v=meeting17"></script></head>', 1)), content_type="text/html",headers={"Cache-Control":"no-store","X-RoleDuel-Release":"20261124a"})
+    return web.Response(text=with_sfx(APP_PAGE_HTML.replace("</head>", SURFACE_TAG + '<script src="/assets/reactions.js?v=1"></script><link rel="stylesheet" href="/assets/winter.css?v=snowflake2"><script src="/assets/winter.js?v=snowflake2"></script><link rel="stylesheet" href="/assets/chat.css?v=glass13"><script src="/assets/weather.js?v=meeting17"></script></head>', 1)), content_type="text/html",headers={"Cache-Control":"no-store","X-RoleDuel-Release":"20261124a"})
 
 # Нативная кнопка «Назад» Telegram на внутренних страницах (магазин, колесо, игры, работа, гайд) --
 # возвращает в главное приложение /app, так что всё выглядит как одно мини-приложение.
@@ -23395,6 +23395,48 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
   function cancelChatTurn(){chatTurn=null;}
   var announcedWelcome=null;
   var streakBaseline=null;
+  var subscriptionBaseline=null;
+  var pendingSubscriptionPayload=null;
+  var subscriptionPendingTimer=null;
+  function subscriptionLevelForPayload(payload){
+    var map={subscribe_standard:'standard',subscribe_pro:'pro',subscribe_super:'super_pro',subscribe_elite:'elite',upgrade_to_pro:'pro',upgrade_to_super:'super_pro',upgrade_to_elite:'elite'};
+    if(!payload)return null;
+    return map[String(payload).replace(/_week$/,'').replace('_welcome','')]||null;
+  }
+  function showSubscriptionCelebration(level,payload,incoming){
+    var overlay=el('div','subscription-celebration sub-tier-'+level);
+    overlay.setAttribute('role','dialog');overlay.setAttribute('aria-modal','true');
+    var card=el('section','subscription-celebration-card');
+    var close=el('button','subscription-celebration-close','×');close.type='button';
+    close.setAttribute('aria-label',tr('Закрыть','Close','Schließen'));
+    close.onclick=function(){overlay.classList.remove('on');document.body.classList.remove('subscription-celebrating');setTimeout(function(){overlay.remove();},420);};
+    var badge=el('div','subscription-celebration-badge',level==='elite'?'✦':level==='super_pro'?'✧':'◆');
+    var name={standard:'STANDARD',pro:'PRO',super_pro:'SUPER PRO',elite:'ELITE'}[level]||level.toUpperCase();
+    var title=el('div','subscription-celebration-title',tr('Подписка','Subscription','Abonnement'));
+    var plan=el('h2','subscription-celebration-plan',name);
+    var activated=el('p','subscription-celebration-activated',tr('АКТИВИРОВАНА','ACTIVATED','AKTIVIERT'));
+    var duration=String(payload||'').endsWith('_week')?tr('на 7 дней','for 7 days','für 7 Tage'):String(payload||'').indexOf('upgrade_to_')===0?tr('срок текущей подписки сохранён','your current subscription term is preserved','deine aktuelle Laufzeit bleibt erhalten'):tr('на 30 дней','for 30 days','für 30 Tage');
+    var term=el('div','subscription-celebration-term',duration);
+    var perksButton=el('button','subscription-perks-button',tr('Ваши привилегии','Your privileges','Deine Vorteile'));
+    perksButton.type='button';
+    var perks=el('div','subscription-celebration-perks');perks.hidden=true;
+    var closeText=el('button','subscription-celebration-done',tr('Продолжить','Continue','Weiter'));closeText.type='button';closeText.hidden=true;closeText.onclick=close.onclick;
+    var offers=(incoming&&incoming.offers)||state.offers||[];
+    var source=offers.find(function(o){return o.payload===payload;});
+    if(!source){var base={standard:'subscribe_standard',pro:'subscribe_pro',super_pro:'subscribe_super',elite:'subscribe_elite'}[level];source=offers.find(function(o){return o.payload===base;});}
+    var items=(source&&source.perks||[]).slice();
+    if(source&&source.photos)items.unshift(tr(source.photos+' фото на срок подписки',source.photos+' character photos included',source.photos+' Charakterfotos inklusive'));
+    items.forEach(function(text){perks.appendChild(el('div','subscription-perk',text));});
+    perksButton.onclick=function(){
+      if(!perks.hidden)return;
+      perks.hidden=false;perksButton.hidden=true;
+      Array.prototype.forEach.call(perks.children,function(item,index){setTimeout(function(){item.classList.add('shown');},180+index*240);});
+      setTimeout(function(){closeText.hidden=false;},220+items.length*240);
+    };
+    card.append(close,badge,title,plan,activated,term,perksButton,perks,closeText);
+    overlay.appendChild(card);document.body.classList.add('subscription-celebrating');document.body.appendChild(overlay);
+    requestAnimationFrame(function(){overlay.classList.add('on');setTimeout(function(){perksButton.classList.add('ready');},1050);});
+  }
   function showStreakCelebration(count){
     if(count<2)return;
     var overlay=el('div','streak-celebration');overlay.setAttribute('role','status');overlay.setAttribute('aria-live','polite');
@@ -23404,6 +23446,19 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
   }
   function receiveChatState(incoming){
     if(!incoming)return incoming;
+    var incomingSub=incoming.subscription||null;
+    if(subscriptionBaseline===null){subscriptionBaseline=incomingSub?{level:incomingSub.level,until:incomingSub.until}:{};}
+    else if(incomingSub){
+      var previousSub=subscriptionBaseline;
+      var subscriptionChanged=!!incomingSub.level&&(incomingSub.level!==previousSub.level||incomingSub.until!==previousSub.until);
+      if(subscriptionChanged){
+        subscriptionBaseline={level:incomingSub.level,until:incomingSub.until};
+        if(pendingSubscriptionPayload&&subscriptionLevelForPayload(pendingSubscriptionPayload)===incomingSub.level){
+          showSubscriptionCelebration(incomingSub.level,pendingSubscriptionPayload,incoming);pendingSubscriptionPayload=null;
+          if(subscriptionPendingTimer){clearTimeout(subscriptionPendingTimer);subscriptionPendingTimer=null;}
+        }
+      }
+    }
     var incomingStreak=incoming.chat_streak&&Number(incoming.chat_streak.current||0);
     if(streakBaseline===null)streakBaseline=incomingStreak||0;
     else if(incomingStreak>streakBaseline){streakBaseline=incomingStreak;showStreakCelebration(incomingStreak);}
@@ -23494,6 +23549,11 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
           release();
           if(status==='failed'){toastError(tr('Telegram не завершил оплату. Попробуй снова.','Telegram could not complete payment. Try again.','Telegram konnte die Zahlung nicht abschließen.'));return;}
           if(status==='paid'||status==='pending'){
+            if(subscriptionLevelForPayload(payload)){
+              pendingSubscriptionPayload=payload;
+              if(subscriptionPendingTimer)clearTimeout(subscriptionPendingTimer);
+              subscriptionPendingTimer=setTimeout(function(){pendingSubscriptionPayload=null;subscriptionPendingTimer=null;},180000);
+            }
             if(payload==='avatar_generate')avatarAfterPayment=true;
             haptic('success');toast(state.ui.paid_wait);pollFor(10);
           }

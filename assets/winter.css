@@ -368,53 +368,6 @@ body.keyboard-open .winter-chat {
   }
 }
 
-.winter-decor {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  overflow: hidden;
-  z-index: 0;
-}
-.winter-lights {
-  display: flex;
-  justify-content: space-around;
-  position: absolute;
-  top: 5px;
-  right: 12px;
-  width: 62px;
-  height: 13px;
-  margin: 0;
-  border-bottom: 1px solid #47685d;
-  border-radius: 0 0 50% 50%;
-}
-.winter-lights i {
-  position: relative;
-  top: 11px;
-  width: 4px;
-  height: 6px;
-  border-radius: 2px 2px 50% 50%;
-  background: #e7b994;
-  color: #efc39a;
-  box-shadow: 0 0 7px currentColor;
-  animation: winter-lamp 4s ease-in-out infinite alternate;
-}
-.winter-lights i:nth-child(3n) {
-  background: #9dc9bf;
-  color: #9dc9bf;
-  animation-delay: -2s;
-}
-.winter-lights i:nth-child(3n + 1) {
-  background: #d29cac;
-  color: #d29cac;
-  animation-delay: -1s;
-}
-@keyframes winter-lamp {
-  to { opacity: .55; box-shadow: 0 0 3px currentColor; }
-}
-@media (prefers-reduced-motion: reduce) {
-  .winter-lights i { animation: none; }
-}
-
 /* Winter controls float above the scene instead of taking chat height. */
 #view-chat #winter-chat:not([hidden]) {
   position: absolute !important;
@@ -436,7 +389,7 @@ body.keyboard-open .winter-chat {
   -webkit-backdrop-filter: blur(8px);
 }
 body.keyboard-open #view-chat #winter-chat { display: none !important; }
-.winter-wreath { width: 25px; height: 25px; flex: none; object-fit: contain; filter: drop-shadow(0 1px 3px #10201899); }
+#view-chat #winter-chat .winter-mark { display:grid;place-items:center;width:25px;height:25px;flex:none;color:#c7edff;font-size:23px;line-height:1;text-shadow:0 0 9px #8ad8ff8a; }
 #view-chat #winter-chat .winter-entry-copy strong { font-size: 10px; line-height: 1.1; }
 #view-chat #winter-chat .winter-entry-copy small { font-size: 9px; line-height: 1.1; }
 #view-chat #winter-chat .winter-arrow { display: none; }

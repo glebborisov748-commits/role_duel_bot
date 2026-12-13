@@ -94,10 +94,7 @@
     var content = available(event, tr);
     if (button.dataset.content === content) return button;
     button.dataset.content = content;
-    var wreath = art("winter_wreath");
-    wreath.src = "/assets/winter_wreath.svg";
-    wreath.className = "winter-wreath";
-    button.replaceChildren(wreath);
+    button.replaceChildren(el("span", "winter-mark", "❄"));
     var copy = el("span", "winter-entry-copy");
     copy.append(el("strong", null, title(tr)), el("small", null, content));
     button.append(copy, el("span", "winter-arrow", "›"));
@@ -297,17 +294,6 @@
         ambient.id = "chat-snow";
         document.getElementById("view-chat").prepend(ambient);
       } else if (!active && ambient) ambient.remove();
-      var decor = document.getElementById("winter-decor");
-      if (active && !decor) {
-        decor = el("div", "winter-decor");
-        decor.id = "winter-decor";
-        decor.setAttribute("aria-hidden", "true");
-        var lights = el("div", "winter-lights");
-        for (var n = 0; n < 11; n++) lights.appendChild(el("i"));
-        decor.appendChild(lights);
-        document.getElementById("view-chat").prepend(decor);
-      } else if (!active && decor) decor.remove();
-
     },
     chat: banner,
     entry: function (event, tr, open) {
