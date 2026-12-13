@@ -18,6 +18,16 @@ DESTINATIONS={
 }
 TICKET_PRICES = {'museum': 500, 'concert': 1200, 'paris': 9500, 'cinema': 700, 'circus': 800, 'beach': 4500, 'theater': 1100}
 
+def leave_meeting(user, now=None):
+    """Return from an outdoor meeting to remote chat and record a short rest period."""
+    now = time.time() if now is None else now
+    if not user.get('chat_location'):
+        return False
+    user.pop('chat_location', None)
+    user['scene'] = 'phone'
+    user['meeting_rest_until'] = now + 20 * 60
+    return True
+
 def label(user,key):return DESTINATIONS[key][0][{'ru':0,'en':1,'de':2}.get(user.get('lang'),0)]
 def location(user,key):
  return dict(key=key,label=label(user,key),seconds=DESTINATIONS[key][1],background='/assets/location_'+key+'.webp',
@@ -97,6 +107,8 @@ def choose(user,offer_id,action,destination=None,now=None):
   if trip.get('ticket'):user.setdefault('travel_tickets',{})[trip['destination']]=1
   user['journey_deferred']={'id':trip['offer_id'],'destination':trip['destination']};return 'cancelled'
  if user.get('journey'):raise ValueError('Поездка уже идёт')
+ if user.get('meeting_rest_until', 0) > now:
+  raise ValueError('После встречи нужно немного отдохнуть дома.')
  if user.get('app_pending'):raise ValueError('Дождись ответа персонажа')
  offer=actions(user);saved=user.get('journey_deferred')
  if action=='catalog':

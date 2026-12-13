@@ -20298,6 +20298,30 @@ def at(user, key, **kw):
     return text.format(**kw) if kw and isinstance(text, str) else text
 
 
+def update_chat_streak(user):
+    """Advance the once-per-day conversation streak when a user actually sends text."""
+    today = local_today().isoformat()
+    last = user.get("chat_streak_last_day")
+    if last == today:
+        return False
+    yesterday = (local_today() - timedelta(days=1)).isoformat()
+    current = int(user.get("chat_streak_current", 0)) if last == yesterday else 0
+    current += 1
+    user["chat_streak_current"] = current
+    user["chat_streak_last_day"] = today
+    user["chat_streak_best"] = max(current, int(user.get("chat_streak_best", 0)))
+    milestones = {1: (50, 0), 5: (150, 1), 10: (400, 2), 25: (1000, 5)}
+    claimed = user.setdefault("chat_streak_milestones", {})
+    if current in milestones and not claimed.get(str(current)):
+        bucks, scenes = milestones[current]
+        user["bucks"] = user.get("bucks", 0) + bucks
+        user["intim_scenes"] = user.get("intim_scenes", 0) + scenes
+        claimed[str(current)] = today
+        reward = f" +{bucks}💵" + (f" и +{scenes} сцены" if scenes else "")
+        user.setdefault("app_notices", []).append({"id": f"streak:{today}", "text": f"🔥 Серия общения: {current} день! Награда:{reward}", "kind": "streak"})
+    return True
+
+
 def app_avatar(user):
     female = (user.get("gender") or "female") == "female"
     if user.get("world") == "anime":
@@ -20517,6 +20541,7 @@ def serialize_app_state(user):
         "destinations":[journeys.location(user,key) for key in ('cafe','park','museum','concert','street','paris','restaurant','beach','forest','cinema','circus','rooftop','visit')],
         "photo_service":photo_service(),"conversation":{**chat_context.snapshot(user), "weather":scene_weather.current(user, bool(winter_event.snapshot(user, local_today())))},"journey":journeys.snapshot(user),"dialogue_actions":journeys.actions(user),"purchase_offer":context_purchase(user),
         "free_spins":free_spins_left(user) if user.get("spin_reminder_enabled",True) else 0,
+        "chat_streak":{"current":int(user.get("chat_streak_current",0)),"best":int(user.get("chat_streak_best",0)),"last_day":user.get("chat_streak_last_day")},
         "support":support_snapshot(user.get("_telegram_id",0)),
         "messages": [{"id": m["id"], "role": m["role"], "text": m["content"], "reaction": m.get("reaction"), "user_reaction": m.get("user_reaction"), "reaction_animated": bool(m.get("reaction_animated")), "edited": bool(m.get("edited")), "card": m.get("card"), "photo": m.get("photo")}
                      for m in history],
@@ -20819,6 +20844,15 @@ async def api_app_journey_handler(request):
     return _app_reply(user)
 
 
+async def api_app_leave_handler(request):
+    _, user, body, err = await _app_request(request)
+    if err:
+        return err
+    if journeys.leave_meeting(user):
+        save_data(user_data)
+    return _app_reply(user)
+
+
 async def api_app_state_handler(request):
     user_id, user, body, err = await _app_request(request, allow_dead=True)
     if err:
@@ -20843,6 +20877,7 @@ async def api_app_send_handler(request):
         return _app_reply(user, False, at(user, "too_long", n=APP_MESSAGE_MAX_LEN))
     if user.get("app_pending"):
         return _app_reply(user, False, at(user, "wait_reply"))
+    update_chat_streak(user)
     if is_asleep(user):
         return _app_reply(user, False, None)
     if ensure_valid_style(user):
@@ -22537,7 +22572,7 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
 <div id="root">
   <div id="head">
     <div class="ava" id="h-ava"><span id="h-ava-e">💬</span><i class="dot"></i></div>
-    <div class="who"><div class="name"><span id="h-name">…</span></div><div class="status"><span class="tierbadge" id="h-tier"></span><span id="h-status"></span></div></div>
+    <div class="who"><div class="name"><span id="h-name">…</span><span id="h-closeness" class="header-closeness"></span></div><div class="status"><span class="tierbadge" id="h-tier"></span><span id="h-status"></span></div></div>
     <div class="chips"><button type="button" class="chip hot" id="h-hot"></button><button type="button" class="chip" id="h-bucks">💵 0</button><span class="chip" id="h-en">⚡ 0</span></div>
   </div>
 
@@ -22647,7 +22682,7 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
 
   // *действие* выделяется отдельно от реплики, содержимое остаётся текстом.
   function richText(node, text, separateActions) {
-    var source=String(text);if(separateActions&&state&&state.conversation&&state.conversation.mode==='meeting')source=source.replace(/\(([^()\n]{3,220})\)/g,'*$1*').replace(/[\p{Extended_Pictographic}\uFE0F\u200D]/gu,'');
+    var source=String(text);if(separateActions)source=source.replace(/\(([^()\n]{3,220})\)/g,'*$1*').replace(/[\p{Extended_Pictographic}\uFE0F\u200D]/gu,'');
     var parts = source.split(/((?<!\*)\*[^*\n]+\*(?!\*))/g);
     if (parts.length === 1) {
       var plain = parts[0].replace(/\*\*/g, "");
@@ -22809,11 +22844,12 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
     if(left<=0&&journeyAwaiting!==trip.id){journeyAwaiting=trip.id;load(true);}
   }
   function renderJourney(){
-    renderScene();var data=state.journey||{},trip=data.active,saved=data.deferred;journeyPanel.hidden=tab!=='chat'||!trip&&!saved;
-    var signature=JSON.stringify([trip&&trip.id,saved&&saved.id,state.settings&&state.settings.lang]);
+    renderScene();var data=state.journey||{},trip=data.active,saved=data.deferred,meeting=state.conversation&&state.conversation.mode==='meeting';journeyPanel.hidden=tab!=='chat'||!trip&&!saved&&!meeting;
+    var signature=JSON.stringify([trip&&trip.id,saved&&saved.id,meeting&&state.conversation.location,state.settings&&state.settings.lang]);
     if(signature===journeySignature){journeyTick();return;}journeySignature=signature;journeyPanel.innerHTML='';journeyAwaiting=null;
     if(trip){journeyPanel.appendChild(el('strong',null,'🚗 '+tr('Едем: ','On our way: ','Unterwegs: ')+trip.label));var progress=el('progress');progress.max=1;progress.value=trip.progress;progress.setAttribute('aria-label',tr('Прогресс поездки','Journey progress','Reisefortschritt'));journeyPanel.appendChild(progress);journeyPanel.appendChild(el('span','journey-clock'));var cancel=el('button',null,tr('Отменить поездку','Cancel journey','Reise abbrechen'));cancel.onclick=function(){journeyAction(trip.id,'cancel');};journeyPanel.appendChild(cancel);journeyTick();}
     else if(saved){journeyPanel.appendChild(el('span',null,tr('Отложено: ','Saved for later: ','Vorgemerkt: ')+saved.label+' · '+durationLabel(saved.seconds)));var resume=el('button',null,tr('Поехать сейчас','Go now','Jetzt los'));if(saved.ticket_price&&!saved.has_ticket){resume.textContent=tr('Купить билет','Get ticket','Ticket kaufen');resume.onclick=function(){setTab('shop','/shop?category=event');};}else resume.onclick=function(){journeyAction(saved.id,'resume');};journeyPanel.appendChild(resume);}
+    else if(meeting){var leave=el('button','meeting-leave',tr('Разойтись по домам','Go home and continue chatting','Nach Hause gehen'));leave.onclick=function(){leave.disabled=true;api('/api/app/leave',{method:'POST'}).then(function(res){if(res.state)state=receiveChatState(res.state);render();}).catch(function(){leave.disabled=false;});};journeyPanel.appendChild(leave);}
   }
   setInterval(journeyTick,250);
   function renderDialogueActions(parent,message){
@@ -22834,6 +22870,7 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
     setAvatar($("h-ava"), c.avatar_url);$("h-ava").classList.toggle("generated-body",!!c.avatar_generated);
     $("h-ava").classList.toggle("sleep", s.asleep);
     $("h-name").textContent = c.title;
+    $("h-closeness").textContent = tr('ур. ','lvl. ','Stufe ')+(s.stats&&s.stats.level||1);
     var lvl = s.subscription.level || "";
     ["standard", "pro", "super_pro", "elite"].forEach(function (t) { $("root").classList.toggle("tier-" + t, lvl === t); document.body.classList.toggle("tier-" + t, lvl === t); });
     $("h-tier").textContent = { standard: "STANDARD", pro: "PRO", super_pro: "SUPER", elite: "ELITE" }[lvl] || "";
@@ -23576,6 +23613,8 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
     identity.appendChild(avatar);
     var accountText=el('div');accountText.appendChild(el('strong',null,account.username?'@'+account.username:[account.first_name,account.last_name].filter(Boolean).join(' ')||tr('Твой профиль','Your profile','Dein Profil')));accountText.appendChild(el('small',null,'Telegram'));identity.appendChild(accountText);
     v.appendChild(identity);
+    var streak=s.chat_streak||{};
+    if(streak.current){var streakCard=el('div','card chat-streak-card');streakCard.appendChild(el('strong',null,'🔥 '+tr('Серия общения: ','Chat streak: ','Chat-Serie: ')+streak.current+' '+tr('дн.','days','Tage')));streakCard.appendChild(el('small',null,tr('Пиши каждый день — награды за 5, 10 и 25 дней. Рекорд: ','Write daily — rewards at 5, 10 and 25 days. Best: ','Schreibe täglich — Belohnungen bei 5, 10 und 25 Tagen. Rekord: ')+(streak.best||streak.current)));v.appendChild(streakCard);}
     var featured=el('div','profile-feature-grid');
     function feature(id, cls, art, title, caption, action){
       var button=el('button','profile-feature '+cls), copy=el('span','profile-feature-copy');
@@ -23699,10 +23738,6 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
     more.appendChild(ch);
     v.appendChild(more);
     renderExtras(v);
-    var storyButton=el('button','pd-button secondary story-setting-entry',
-      tr('Обстановка чата','Chat setting','Gesprächsort')+(s.starter_story?' · '+s.starter_story.label:''));
-    storyButton.onclick=openStorySetting;
-    v.appendChild(storyButton);
     var channel=el('a','pd-channel',tr('Наш канал','Our channel','Unser Kanal'));
     channel.href=s.channel;
     var channelPicture=el('img');channelPicture.src='/assets/channel_avatar.webp';channelPicture.alt='';
@@ -23760,7 +23795,7 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
     v.appendChild(sub);
     v.appendChild(el('h3',null,tr('Фото от персонажа · осталось ','Character photos remaining · ','Charakterfotos übrig · ')+(s.photos||{}).total));
     v.appendChild(el('p','note',tr('Купленные фото остаются на балансе до использования.','Purchased photos stay available until used.','Gekaufte Fotos bleiben bis zur Nutzung verfügbar.')));
-    (s.purchase_products||[]).forEach(function(o){var card=el('div','photo-pack');var im=el('img');im.src=o.image;im.alt='';im.onerror=function(){im.hidden=true;};card.appendChild(im);card.appendChild(el('b',null,o.amount+tr(' фото',' photos',' Fotos')));card.appendChild(el('small','pack-unit',new Intl.NumberFormat(document.documentElement.lang,{maximumFractionDigits:1}).format(o.stars/o.amount)+' ⭐ / '+tr('фото','photo','Foto')));card.appendChild(payRow(o.payload,{stars_label:o.stars,rub:o.rub}));v.appendChild(card);});
+    (s.purchase_products||[]).forEach(function(o){var card=el('div','photo-pack');var im=el('img');im.src=o.image;im.alt='';im.onerror=function(){im.hidden=true;};card.appendChild(im);card.appendChild(el('b',null,o.amount+tr(' фото',' photos',' Fotos')));var saving=Math.max(0,Math.round((1-o.stars/o.amount/10)*100));card.appendChild(el('small','pack-unit',tr('Выгода ','Save ','Ersparnis ')+saving+'% · '+new Intl.NumberFormat(document.documentElement.lang,{maximumFractionDigits:1}).format(o.stars/o.amount)+' ⭐ / '+tr('фото','photo','Foto')));card.appendChild(payRow(o.payload,{stars_label:o.stars,rub:o.rub}));v.appendChild(card);});
     renderEconomy(v);
     var promo=el('div','card welcome-promo');promo.appendChild(el('h4',null,tr('Промокод','Promo code','Aktionscode')));
     var offer=s.welcome_pro;
@@ -24943,6 +24978,7 @@ async def run_webapp_server():
     app_web.router.add_post("/api/app/hot", api_app_hot_handler)
     app_web.router.add_post("/api/app/hot/start", api_app_hot_start_handler)
     app_web.router.add_post("/api/app/journey", api_app_journey_handler)
+    app_web.router.add_post("/api/app/leave", api_app_leave_handler)
     app_web.router.add_get("/api/staff", api_staff_handler)
     app_web.router.add_post("/api/staff", api_staff_handler)
     app_web.router.add_post("/api/app/support", api_app_support_handler)
