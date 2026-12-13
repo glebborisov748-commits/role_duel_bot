@@ -94,7 +94,10 @@
     var content = available(event, tr);
     if (button.dataset.content === content) return button;
     button.dataset.content = content;
-    button.replaceChildren(el("span", "winter-mark", "❄"));
+    var wreath = art("winter_wreath");
+    wreath.src = "/assets/winter_wreath.svg";
+    wreath.className = "winter-wreath";
+    button.replaceChildren(wreath);
     var copy = el("span", "winter-entry-copy");
     copy.append(el("strong", null, title(tr)), el("small", null, content));
     button.append(copy, el("span", "winter-arrow", "›"));
