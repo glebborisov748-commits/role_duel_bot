@@ -1,10 +1,14 @@
 # Model routing — December 11, 2026
 
-Normal chat uses the exact `qwen3-30b-a3b-instruct-2507` ID, verified as available
-in the public provider catalog on December 11. The saved `2026-12-11-fast` profile
-migrates existing chat selections once on startup. Later administrator selections
-persist across restarts. Explicit scene selections are retained. The model has
-no reasoning mode. Live response quality and latency require a configured API key.
+Normal chat now uses `z-ai/glm-4.5-air`, a low-cost general model found in the
+provider catalog used by the existing model comparison. The saved
+`2026-12-13-glm-air` profile migrates existing chat selections once on startup;
+later administrator selections persist across restarts. Explicit scene selections
+are retained. This workspace has no provider key, so the model change has not been
+live-tested here. The Nov 23 catalog snapshot listed GLM 4.5 Air at 16.43 RUB/M
+input and 90.36 RUB/M output, versus 14.80 and 49.34 for the previous Qwen route.
+It is close in input cost but output tokens cost more; check the current catalog
+and run the existing synthetic comparison before making a firm quality claim.
 
 Chief-only controls, in the chief's private bot chat:
 

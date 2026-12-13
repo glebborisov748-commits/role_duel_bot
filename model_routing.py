@@ -2,8 +2,8 @@
 import re
 
 KEY = 'ai_model_routes_v1'
-DEFAULT_MODEL = 'qwen3-30b-a3b-instruct-2507'
-CHAT_PROFILE = '2026-12-11-fast'
+DEFAULT_MODEL = 'z-ai/glm-4.5-air'
+CHAT_PROFILE = '2026-12-13-glm-air'
 ROUTES = ('ai', 'intim')
 
 

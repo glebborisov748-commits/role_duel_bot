@@ -28,7 +28,7 @@
     if (!visible() || !soundEnabled() || !unlocked || !key) { stop(); return; }
     if (activeSound === key) return;
     stop(); activeSound = key;
-    track(key,true,{rainsoft:.028,stormsoft:.032,windambient:.024,snowambient:.018}[key]).play().catch(function () { activeSound = ''; });
+    track(key,true,{rainsoft:.012,stormsoft:.014,windambient:.010,snowambient:.008}[key]).play().catch(function () { activeSound = ''; });
   }
   function haltStorm() {
     clearTimeout(stormTimer);clearTimeout(thunderTimer);clearTimeout(flashTimer);
@@ -51,7 +51,7 @@
       thunderTimer=setTimeout(function(){
         thunderTimer=null;
         if(current==='storm' && visible() && unlocked && soundEnabled()){
-          var audio=track('thunder',false,.035);audio.currentTime=.85;audio.play().catch(function(){});
+          var audio=track('thunder',false,.014);audio.currentTime=.85;audio.play().catch(function(){});
         }
       },200+Math.random()*250);
       scheduleStorm();

@@ -3637,7 +3637,11 @@ def clean_chat_reply(text, user, history=None):
         text = re.sub(r'(?im)^(привет|здравствуй|hi|hello|hallo) (?=\w)', r'\1, ', text)
     if meeting:
         text=roleplay_voice.normalize(text,fandom_catalog.character_name(user))
-        return '\n'.join(line.strip() for line in re.sub(r'\n{3,}','\n\n',re.sub(r'(?<!\*)\*([^*\n]+)\*(?!\*)',lambda m:'\n\n*'+m.group(1).strip()+'*\n\n',text)).strip().splitlines())
+        # Keep the single optional action inline with speech. The view renders both
+        # inside one glass bubble; blank-line wrappers made them look like two bubbles.
+        text=re.sub(r'\s*\n+\s*',' ',text)
+        text=re.sub(r'[ \t]*\*([^*\n]+)\*[ \t]*',lambda m:' *'+m.group(1).strip()+'* ',text)
+        return re.sub(r'[ \t]{2,}',' ',text).strip()
     text = re.sub(r'(?<!\w)\*[^*]+\*', '', text)
     text = re.sub(r'(?m)^\s*\((?:улыба|сме|вздыха|смотр|пожима|кива|smil|laugh|sigh)[^)]*\)\s*', '', text, flags=re.I)
     return re.sub(r'\n{3,}', '\n\n', text).strip() or '…'
@@ -19565,9 +19569,9 @@ PLAY_PAGE_HTML = r"""<!doctype html>
   function api(path, body) {
     var controller = new AbortController();
     var tid = setTimeout(function () { controller.abort(); }, 60000);
-    var opts = { method: body ? "POST" : "GET", headers: { "X-Telegram-Init-Data": initData(), "Content-Type": "application/json" }, signal: controller.signal };
+    var opts = { method: body ? "POST" : "GET", headers: { "X-Telegram-Init-Data": initData(), "Content-Type": "application/json" }, signal: controller.signal, cache:"no-store" };
     if (body) opts.body = JSON.stringify(body);
-    return fetch(path, opts).then(function (r) { clearTimeout(tid); return r.json(); }, function (e) { clearTimeout(tid); throw e; });
+    return fetch(path, opts).then(function (r) { clearTimeout(tid);return r.text().then(function(raw){var data;try{data=JSON.parse(raw);}catch(e){throw new Error('HTTP '+r.status+': сервер вернул не JSON');}if(!r.ok&&!data.message&&!data.error)data.message='HTTP '+r.status;return data;}); }, function (e) { clearTimeout(tid); throw e; });
   }
   function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
   function showFullScreen(text) { ["menu", "arena", "top"].forEach(function (id) { document.getElementById(id).style.display = "none"; });
@@ -20732,9 +20736,9 @@ async def app_generate(user_id, user, *, replace_answer=None):
     try:
         await ai_chat_answer(user, replace_answer=replace_answer)
     except Exception as e:
-        logging.warning(f"app chat: {e}")
         if user.get("app_pending") == pending:
-            user.setdefault("app_notices", []).append(at(user, "gen_error"))
+            logging.exception("App companion reply failed (user_id=%s, model=%s)",user_id,resolve_model('ai'))
+            user.setdefault("app_notices", []).append(at(user, "gen_error")+' Код: '+type(e).__name__)
     finally:
         if user.get("app_pending") == pending:
             user["app_pending"] = None
@@ -21562,7 +21566,7 @@ async def sfx_js_handler(request):
     return web.Response(text=SFX_JS, content_type="application/javascript", headers={"Cache-Control": "public, max-age=3600"})
 
 
-SURFACE_TAG = '<link rel="stylesheet" href="/assets/surfaces.css?v=release6"><link rel="stylesheet" href="/assets/product.css?v=winter6"><script src="/assets/product.js?v=meeting14"></script><script src="/assets/craft_jobs.js?v=balloons1"></script><link rel="stylesheet" href="/assets/polish.css?v=meeting16">'
+SURFACE_TAG = '<link rel="stylesheet" href="/assets/surfaces.css?v=release6"><link rel="stylesheet" href="/assets/product.css?v=winter6"><script src="/assets/product.js?v=meeting14"></script><script src="/assets/craft_jobs.js?v=balloons1"></script><link rel="stylesheet" href="/assets/polish.css?v=meeting17">'
 
 def with_sfx(html):
     if SFX_TAG not in html:
@@ -21982,7 +21986,7 @@ def serialize_referral(user):
 
 
 async def app_page_handler(request):
-    return web.Response(text=with_sfx(APP_PAGE_HTML.replace("</head>", SURFACE_TAG + '<script src="/assets/reactions.js?v=1"></script><link rel="stylesheet" href="/assets/winter.css?v=weather3"><script src="/assets/winter.js?v=polish2"></script><link rel="stylesheet" href="/assets/chat.css?v=glass13"><script src="/assets/weather.js?v=meeting14-4"></script></head>', 1)), content_type="text/html",headers={"Cache-Control":"no-store","X-RoleDuel-Release":"20261124a"})
+    return web.Response(text=with_sfx(APP_PAGE_HTML.replace("</head>", SURFACE_TAG + '<script src="/assets/reactions.js?v=1"></script><link rel="stylesheet" href="/assets/winter.css?v=meeting17"><script src="/assets/winter.js?v=polish2"></script><link rel="stylesheet" href="/assets/chat.css?v=glass13"><script src="/assets/weather.js?v=meeting17"></script></head>', 1)), content_type="text/html",headers={"Cache-Control":"no-store","X-RoleDuel-Release":"20261124a"})
 
 # Нативная кнопка «Назад» Telegram на внутренних страницах (магазин, колесо, игры, работа, гайд) --
 # возвращает в главное приложение /app, так что всё выглядит как одно мини-приложение.
@@ -23015,7 +23019,7 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
   var keyboardClose=el('button','keyboard-dismiss');keyboardClose.type='button';keyboardClose.setAttribute('aria-label','Свернуть клавиатуру');keyboardClose.innerHTML='<span aria-hidden="true">⌄</span>';$('nav').insertAdjacentElement('afterend',keyboardClose);keyboardClose.onclick=function(){$('input').blur();if(tg&&tg.hideKeyboard)tg.hideKeyboard();};
   function keyboardVisual(){var on=document.activeElement===$('input');document.body.classList.toggle('keyboard-open',on);keyboardClose.hidden=!on;}
   var historyTouchY=null;$('msgs').addEventListener('touchstart',function(e){historyTouchY=document.activeElement===$('input')&&e.touches.length===1?e.touches[0].clientY:null;},{passive:true});$('msgs').addEventListener('touchmove',function(e){if(historyTouchY!==null&&e.touches.length===1&&e.touches[0].clientY-historyTouchY>18){keyboardClose.click();historyTouchY=null;}},{passive:true});
-  $('input').addEventListener('focus',keyboardVisual);$('input').addEventListener('focus',function(){var shell=$('composer').querySelector('.input-shell');if(!shell)return;shell.classList.remove('focus-flare');void shell.offsetWidth;shell.classList.add('focus-flare');setTimeout(function(){shell.classList.remove('focus-flare');},2550);});$('input').addEventListener('blur',keyboardVisual);keyboardClose.hidden=true;
+  $('input').addEventListener('focus',keyboardVisual);$('input').addEventListener('focus',function(){var shell=$('composer').querySelector('.input-shell');if(!shell)return;shell.classList.add('focus-flare');});$('input').addEventListener('blur',function(){keyboardVisual();var shell=$('composer').querySelector('.input-shell');if(shell)shell.classList.remove('focus-flare');});keyboardClose.hidden=true;
   var keyboardTouch=null;document.addEventListener('pointerdown',function(e){if(document.activeElement!==$('input')||e.target.closest('button,input,textarea,select,a,.rd-tour,.rd-photo-viewer'))return;keyboardTouch={x:e.clientX,y:e.clientY,node:e.target};},true);
   document.addEventListener('pointerup',function(e){if(!keyboardTouch)return;var t=keyboardTouch;keyboardTouch=null;var dy=e.clientY-t.y,dx=Math.abs(e.clientX-t.x);if(dy>25&&dx<60||Math.abs(dy)<8&&dx<8&&!t.node.closest('.bub'))keyboardClose.click();},true);
   window.addEventListener('message',function(e){if(e.origin!==location.origin||!e.data||!Object.keys(frames).some(function(k){return frames[k]&&frames[k].contentWindow===e.source;}))return;if(e.data.type==='rd-purchase'){window.RDUI.purchase();load();}else if(e.data.type==='rd-surface-notice'&&typeof e.data.text==='string'){toastError(e.data.text.slice(0,320));}});
@@ -23230,7 +23234,7 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
         if (m.card.note) gt.appendChild(el("div", "gnote", "«" + m.card.note + "»"));
         b.appendChild(gt);
       } else { b = el("div", "bub"); if(m.photo){var photo=el("img");photo.src=m.photo;photo.onclick=function(){openPhoto(m.photo);};photo.alt=tr("Фото персонажа","Character photo","Charakterfoto");photo.style.cssText="display:block;max-width:100%;border-radius:14px";b.appendChild(photo);}else {
-        richText(b, m.text, true);
+        richText(b, m.text, meeting);
         if(meeting){
           b.classList.add('meeting-dialogue');
           b.querySelectorAll('.chat-message-part:not(.chat-stage-direction)').forEach(function(part){part.classList.add('spoken-line');});
@@ -23822,7 +23826,7 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
     var xb = el("div", "xpbar"), xi = el("i"); xi.style.width = Math.min(100, st.xp / st.xp_cost * 100) + "%"; xb.appendChild(xi); hero.appendChild(xb);
     hero.appendChild(el("div", "xptxt", ui.xp.replace("{p}", st.xp).replace("{c}", st.xp_cost)));
     var streak=s.chat_streak||{};
-    if(streak.current||streak.best){var flame=el('div','streak-flame-badge');flame.setAttribute('aria-label',tr('Серия общения: ','Chat streak: ','Chat-Serie: ')+streak.current);flame.innerHTML='<svg viewBox="0 0 100 120" aria-hidden="true"><path d="M54 4C61 31 42 34 57 52c4-12 17-19 18-32 20 25 24 47 16 68-8 19-24 29-43 29C23 117 5 100 5 76c0-21 13-37 28-50-1 18 4 24 11 28C37 32 52 24 54 4Z"/><path class="inner" d="M54 62c2 12-9 17-4 28 3-6 9-9 10-16 11 13 12 24 5 32-8 10-23 9-29-1-8-14 2-30 18-43Z"/></svg>';flame.appendChild(el('b','streak-flame-count',String(streak.current||0)));hero.appendChild(flame);}
+    if(streak.current||streak.best){var flame=el('div','streak-flame-badge');flame.setAttribute('aria-label',tr('Серия общения: ','Chat streak: ','Chat-Serie: ')+streak.current);var flameImg=el('img');flameImg.src='/assets/streak_flame.svg';flameImg.alt='';flame.appendChild(flameImg);flame.appendChild(el('b','streak-flame-count',String(streak.current||0)));hero.appendChild(flame);}
     v.appendChild(hero);
 
     var sc = el("div", "card"); sc.appendChild(el("h4", null, ui.stats_title));
@@ -25043,6 +25047,20 @@ async def api_staff_handler(request):
 
 
 @web.middleware
+async def api_error_middleware(request, handler):
+    try:
+        return await handler(request)
+    except web.HTTPException:
+        raise
+    except Exception:
+        if not request.path.startswith('/api/'):
+            raise
+        logging.exception('Web API request failed: %s %s',request.method,request.path)
+        return web.json_response({'ok':False,'error':'server_error',
+            'message':'Внутренняя ошибка сервера. Попробуй ещё раз; подробности записаны в журнал.'},status=500)
+
+
+@web.middleware
 async def section_maintenance_middleware(request, handler):
     settings = staff_settings()
     if not settings.get('maintenance_sections') or not request.path.startswith('/api/'):
@@ -25061,7 +25079,7 @@ async def section_maintenance_middleware(request, handler):
 
 
 async def run_webapp_server():
-    app_web = web.Application(middlewares=[section_maintenance_middleware])
+    app_web = web.Application(middlewares=[api_error_middleware,section_maintenance_middleware])
     app_web.router.add_get("/guide", guide_page_handler)
     app_web.router.add_get("/pay", website_checkout_page)
     app_web.router.add_post("/api/pay", website_checkout_invoice)

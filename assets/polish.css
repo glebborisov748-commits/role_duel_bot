@@ -382,3 +382,40 @@ body.in-meeting[data-section="chat"] #head .chips .chip { background:#241f2a78!i
 .pd-product #view-chat #energy-motion-enable::after { content:''!important;position:absolute!important;left:31px!important;top:17px!important;margin:0!important;width:8px!important;height:13px!important;border:2px solid #fff!important;border-left:0!important;border-top-color:transparent!important;border-bottom-color:transparent!important;border-radius:0 9px 9px 0!important;transform:none!important; }
 .gift-stock { display:inline-flex;margin-top:6px;padding:4px 8px;border-radius:999px;background:#382c4a;color:#dfc8f3;font-weight:650; }
 #gift-action[hidden] { display:none!important; }
+
+/* One shared bubble for the action and the spoken line. */
+.pd-product #view-chat.comic #msgs .row .bub.meeting-dialogue { display:block!important; }
+.pd-product #view-chat.comic #msgs .bub.meeting-dialogue .chat-stage-direction { display:inline!important;padding:0!important;margin:0!important;border:0!important;border-radius:0!important;background:none!important;color:#e3c8ed!important;font-size:.94em!important;font-style:italic!important; }
+.pd-product #view-chat.comic #msgs .bub.meeting-dialogue .chat-stage-direction::before,
+.pd-product #view-chat.comic #msgs .bub.meeting-dialogue .chat-stage-direction::after { content:'*'!important; }
+.pd-product #view-chat.comic #msgs .bub.meeting-dialogue .spoken-line { display:inline!important;padding:0!important;margin:0!important;border:0!important;border-radius:0!important;background:none!important;box-shadow:none!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;color:inherit!important; }
+.pd-product #view-chat.comic #msgs .bub.meeting-dialogue .chat-message-part + .chat-message-part { margin:0!important; }
+
+/* Fit the winter calendar into the left side of the same top row as balances. */
+#view-chat #winter-chat { box-sizing:border-box;width:clamp(136px,calc(100vw - 270px),230px)!important;min-width:136px;min-height:39px;height:39px;margin:5px auto 4px 12px;padding:3px 7px!important;gap:6px;border-radius:13px; }
+#view-chat #winter-chat .winter-mark { font-size:19px; }
+#view-chat #winter-chat .winter-entry-copy { min-width:0;overflow:hidden; }
+#view-chat #winter-chat .winter-entry-copy strong { overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11px;line-height:1.1; }
+#view-chat #winter-chat .winter-entry-copy small { overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:9px;line-height:1.1; }
+#view-chat #winter-chat .winter-arrow { display:none; }
+
+/* Keep the snow rim attached to the top edge of the bubble. */
+.meeting-dialogue .spoken-line::before { top:-7px;height:7px; }
+
+/* Make the streak number look set into the custom flame rather than plain text. */
+.streak-flame-badge { width:60px;height:68px;right:10px;top:11px;filter:drop-shadow(0 0 12px #a85cff); }
+.streak-flame-badge img { width:60px;height:68px;object-fit:contain; }
+.streak-flame-count { top:32px;left:50%;transform:translateX(-50%);min-width:25px;height:25px;display:grid;place-items:center;border:1px solid #f0d7ffb8;border-radius:50%;background:radial-gradient(circle at 35% 25%,#d7b1ff,#7842c4 72%);box-shadow:0 2px 8px #220d49a8,inset 0 1px 2px #fff9;color:white;font:800 12px/1 system-ui;text-shadow:0 1px 3px #38115e; }
+
+@media(max-width:390px) {
+  body.in-meeting[data-section="chat"] #head .chips { gap:3px!important; }
+  body.in-meeting[data-section="chat"] #head .chip { min-width:42px!important;padding-inline:5px!important;font-size:10px!important; }
+  #view-chat #winter-chat { width:136px!important; }
+}
+
+/* A smooth luminous orbit that follows the input's own rounded outline. */
+#composer .input-shell { border-radius:24px!important; }
+#composer .input-shell:focus-within { animation:input-shell-breathe 2.2s ease-in-out infinite!important; }
+#composer .input-shell.focus-flare::after { inset:-1px!important;padding:1.5px!important;border-radius:inherit!important;animation:input-orbit-loop 2.4s linear infinite!important;filter:drop-shadow(0 0 5px #bd78f8)!important; }
+@keyframes input-orbit-loop { from { --input-orbit:0deg; } to { --input-orbit:360deg; } }
+@keyframes input-shell-breathe { 50% { box-shadow:0 0 0 1px #d5a1ff7a,0 0 15px #a954e566!important; } }
