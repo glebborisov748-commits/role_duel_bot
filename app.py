@@ -1368,6 +1368,9 @@ if not BOT_TOKEN or not PROVOD_API_KEY:
 # меняет в поведении бота, пока хостинг не даст реальный публичный HTTPS-адрес и его не пропишут
 # сюда через переменную окружения. См. run_webapp_server/get_profile_keyboard.
 WEBAPP_URL = os.getenv("WEBAPP_URL", "").rstrip("/")
+# Temporary review mode requested by the payment provider.  Keep paid/random
+# wheel offers out of every public surface until compliance approval is done.
+PLATEGA_REVIEW_MODE = os.getenv("PLATEGA_REVIEW_MODE", "1").strip().lower() not in {"0", "off", "false"}
 # Режим «весь бот в мини-приложении»: персонаж пишет только в приложение (/app), а в чат Telegram
 # приходят лишь короткие уведомления с кнопкой «Открыть». Без WEBAPP_URL всё работает по-старому, в чате.
 APP_MODE = bool(WEBAPP_URL)
@@ -3784,8 +3787,12 @@ def get_agreement_kb(user):
     """Ссылка на соглашение + решение — одним экраном (см. proceed_flow)."""
     lang = user.get("lang", "ru")
     url = WEBAPP_URL+"/agreement?lang="+lang if WEBAPP_URL else AGREEMENT_URLS.get(lang, AGREEMENT_URLS["ru"])
+    privacy = WEBAPP_URL+"/privacy?lang="+lang if WEBAPP_URL else "https://telegra.ph/Politika-konfidencialnosti-Role-Duel-09-08"
+    contacts = WEBAPP_URL+"/contacts?lang="+lang if WEBAPP_URL else ("mailto:"+CONTACT_EMAIL if CONTACT_EMAIL else "https://t.me/role_duel_bot")
     return InlineKeyboardMarkup(inline_keyboard=[
         [InlineKeyboardButton(text=get_text(user, "open_agreement"), url=url, style="primary")],
+        [InlineKeyboardButton(text="🔒 Политика конфиденциальности", url=privacy),
+         InlineKeyboardButton(text="🛟 Поддержка", url=contacts)],
         [
             InlineKeyboardButton(text=get_text(user, "agree"), callback_data="agreement_accept", style="success"),
             InlineKeyboardButton(text=get_text(user, "disagree"), callback_data="agreement_decline", style="danger"),
@@ -4729,15 +4736,17 @@ async def send_spin_menu(message: types.Message, user):
     left = free_spins_left(user)
     has_free = left > 0
 
-    keyboard = InlineKeyboardMarkup(inline_keyboard=[
+    rows = [
         [InlineKeyboardButton(
             text=get_text(user, "free", left=left, total=free_spins_allowed(user)) if has_free else get_text(user, "tomorrow"),
             callback_data="spin_free" if has_free else "spin_no",
             style="success" if has_free else None
-        )],
-        [InlineKeyboardButton(text=get_text(user, "spin_paid", price=price_label("spin_paid_20", user)), callback_data="spin_paid", style="success")],
-        [InlineKeyboardButton(text=get_text(user, "back"), callback_data="spin_back", style="danger")]
-    ])
+        )]
+    ]
+    if not PLATEGA_REVIEW_MODE:
+        rows.append([InlineKeyboardButton(text=get_text(user, "spin_paid", price=price_label("spin_paid_20", user)), callback_data="spin_paid", style="success")])
+    rows.append([InlineKeyboardButton(text=get_text(user, "back"), callback_data="spin_back", style="danger")])
+    keyboard = InlineKeyboardMarkup(inline_keyboard=rows)
 
     await message.answer(
         f"{get_text(user, 'spin_title')}\n\n{get_text(user, 'spin_prizes')}\n\n{get_text(user, 'spin_choose')}",
@@ -4779,6 +4788,9 @@ async def spin_free(call: types.CallbackQuery):
 
 @dp.callback_query(lambda c: c.data == "spin_paid")
 async def spin_paid(call: types.CallbackQuery):
+    if PLATEGA_REVIEW_MODE:
+        await call.answer("Платные вращения временно недоступны", show_alert=True)
+        return
     """Платная прокрутка идёт через тот же выбор способа оплаты, что и подписки."""
     user = get_user(call.from_user.id)
     methods = available_payment_methods("spin_paid_20")
@@ -4979,7 +4991,8 @@ async def spin_result(chat_id, user, free=False):
         rows.append([InlineKeyboardButton(
             text=get_text(user, "free", left=free_left, total=free_spins_allowed(user)),
             callback_data="spin_free", style="success")])
-    rows.append([InlineKeyboardButton(text=get_text(user, "spin_more", price=price_label("spin_paid_20", user)), callback_data="spin_paid", style="success")])
+    if not PLATEGA_REVIEW_MODE:
+        rows.append([InlineKeyboardButton(text=get_text(user, "spin_more", price=price_label("spin_paid_20", user)), callback_data="spin_paid", style="success")])
     rows.append([InlineKeyboardButton(text=get_text(user, "back"), callback_data="spin_back", style="danger")])
     keyboard = InlineKeyboardMarkup(inline_keyboard=rows)
 
@@ -14303,7 +14316,7 @@ p, li { font-size:16px; } .muted { color:var(--muted); font-size:14px; }
 footer { border-top:1px solid rgba(127,127,127,.25); margin-top:30px; }
 """
 
-SITE_NAV = [("/", "Главная"), ("/offer", "Оферта"), ("/privacy", "Конфиденциальность"),
+SITE_NAV = [("/", "Главная"), ("/offer", "Оферта"), ("/agreement", "Соглашение"), ("/privacy", "Конфиденциальность"),
             ("/refund", "Возврат"), ("/contacts", "Контакты")]
 
 
@@ -14328,6 +14341,8 @@ def render_site_page(title, body_html):
     pages = SITE_NAV + ([("/pay", "Оплата")] if website_payment_origin() and website_login_client_id() and is_method_enabled("platega") else [])
     nav = "".join(f'<a href="{href}">{label}</a>' for href, label in pages)
     footer = "<br>".join(html_lib.escape(line) for line in _seller_lines())
+    if PLATEGA_REVIEW_MODE:
+        footer += ("<br>" if footer else "") + "Platega test"
     return (
         '<!doctype html><html lang="ru"><head><meta charset="utf-8">'
         '<meta name="viewport" content="width=device-width, initial-scale=1">'
@@ -14352,15 +14367,13 @@ def site_pricing_html():
     # Романтические сцены (intim_scene) на сайт намеренно не выносим -- они продаются только за Stars в боте.
     items = [
         ("STANDARD — 30 дней", "Память 30 сообщений, 5 фото на срок, опыт ×1.25, работа ×1.2, ежедневные бонусы.", "subscribe_standard"),
-        ("PRO — 30 дней", "Память диалога 40 сообщений, дополнительные стили, +2 энергетика в день, бонус к опыту и заработку, 2 бесплатных прокрутки колеса в день.", "subscribe_pro"),
-        ("SUPER PRO — 30 дней", "Память 60 сообщений, все стили, свой персонаж, +3 энергетика в день, 4 бесплатные сцены и 3 прокрутки в день.", "subscribe_super"),
-        ("ELITE — 30 дней", "Память 80 сообщений, максимум бонусов, +5 энергетиков в день, 6 бесплатных сцен и 4 прокрутки в день, постоянная «Удача» колеса.", "subscribe_elite"),
+        ("PRO — 30 дней", "Память диалога 40 сообщений, дополнительные стили, +2 энергетика в день, бонус к опыту и заработку.", "subscribe_pro"),
+        ("SUPER PRO — 30 дней", "Память 60 сообщений, все стили, свой персонаж, +3 энергетика в день и 4 бесплатные сцены.", "subscribe_super"),
+        ("ELITE — 30 дней", "Память 80 сообщений, максимум бонусов, +5 энергетиков в день и 6 бесплатных сцен.", "subscribe_elite"),
         ("Энергетик ×2", "Дополнительная функция: восстанавливает энергию персонажа (она расходуется на сообщения).", "energizer_2"),
         ("Энергетики ×6", "Дополнительная функция: восстанавливает энергию персонажа (она расходуется на сообщения).", "energizer_6"),
         ("Энергетики ×15", "Дополнительная функция: восстанавливает энергию персонажа (она расходуется на сообщения).", "energizer_15"),
         ("Энергетики ×35", "Дополнительная функция: восстанавливает энергию персонажа (она расходуется на сообщения).", "energizer_35"),
-        ("Прокрут колеса", "Один платный прокрут колеса фортуны.", "spin_paid_20"),
-        ("Удача колеса — 24 часа", "Повышенные шансы на редкие призы колеса.", "spin_luck"),
         ("Мгновенное пробуждение", "Мгновенно будит персонажа без энергетика.", "wake_now"),
         ("Дефибриллятор", "Возвращает персонажа, если он «погиб», без потери истории.", "defibrillator"),
     ]
@@ -14376,7 +14389,7 @@ def site_home_html():
         f"<h1>{SITE_NAME} — ИИ-собеседник в Telegram</h1>"
         "<p>Role Duel — это Telegram-бот: виртуальный собеседник на базе искусственного интеллекта. "
         "Вы выбираете мир, пол и характер персонажа и общаетесь с ним в формате ролевого диалога. "
-        "Помимо диалога в сервисе есть дополнительные функции: мини-активности, колесо с призами и "
+        "Помимо диалога в сервисе есть дополнительные функции и мини-активности, а также "
         "магазин дополнительных возможностей для персонажа.</p>"
         '<p><a class="btn" href="https://t.me/role_duel_bot">Открыть бота в Telegram</a></p>'
         "<h2>Возрастные ограничения</h2>"
@@ -14402,7 +14415,7 @@ def site_offer_html():
 <p>Настоящий документ — предложение (оферта) заключить договор на оказание цифровых услуг через Telegram-бота «{SITE_NAME}» (далее — Сервис). Оплата и использование Сервиса означают полное принятие условий оферты.</p>
 <p><b>Исполнитель:</b><br>{seller}</p>
 <h2>2. Предмет договора</h2>
-<p>Исполнитель предоставляет Пользователю доступ к функциям Сервиса: диалог с виртуальным ИИ-персонажем, мини-игры, колесо фортуны, внутриигровые предметы и подписки (PRO, SUPER PRO, ELITE) на срок 7 или 30 дней. Перечень и стоимость указаны на <a href="/">главной странице</a> и в боте.</p>
+<p>Исполнитель предоставляет Пользователю доступ к функциям Сервиса: диалог с виртуальным ИИ-персонажем, мини-игры, внутриигровые предметы и подписки (PRO, SUPER PRO, ELITE) на срок 7 или 30 дней. Перечень и стоимость указаны на <a href="/">главной странице</a> и в боте.</p>
 <h2>3. Возраст и допустимое использование</h2>
 <p>Сервис предназначен для лиц, достигших 18 лет. Пользователь подтверждает совершеннолетие при регистрации. Запрещено использовать Сервис для сцен с несовершеннолетними, насилия, принуждения, а также для противоправных целей. Исполнитель вправе ограничить доступ при нарушении правил.</p>
 <h2>4. Оплата и предоставление услуги</h2>
@@ -14486,7 +14499,8 @@ def website_payment_origin():
 def website_payment_catalog():
     allowed = ("subscribe_standard", "subscribe_pro", "subscribe_super", "subscribe_elite", *WEEKLY_SUBSCRIPTIONS,
                *ENERGIZER_PACKS, *BUCKS_PACKS, *photo_wallet.PACKS)
-    return [key for key in allowed if key not in platega_restricted_products()]
+    restricted = platega_restricted_products() | {"spin_paid_20", "spin_paid_webapp", "spin_luck"}
+    return [key for key in allowed if key not in restricted and product_rub(key) <= 10000]
 
 
 def website_login_client_id():
@@ -14603,6 +14617,8 @@ async def website_checkout_invoice(request):
     if payload not in website_payment_catalog() or not isinstance(method, str) or method not in PLATEGA_METHODS:
         return error("Выбери товар и способ оплаты.", 400)
     amount = product_rub(payload)
+    if amount > 10000:
+        return error("Сумма одной операции не может превышать 10 000 ₽.", 400)
     if body.get("amount") != amount:
         return error("Цена обновилась. Обнови страницу перед оплатой.", 409)
     blocked = payment_blocked_reason(user, payload)
@@ -14727,6 +14743,7 @@ def serialize_spin_state(user):
     в этом списке однозначно определяет, на какой сектор колеса анимация должна "приехать"
     (см. api_spin_free_handler/SPIN_PAGE_HTML)."""
     return {
+        "platega_review": PLATEGA_REVIEW_MODE,
         "price_refs":{k:{"now":product_stars(k,user),"old":regular_stars(k)} for k in ("spin_paid_webapp","spin_luck")},
         "server_day":local_today().isoformat(),
         "reset_at":daily_reset_timestamp(),
@@ -15406,6 +15423,7 @@ del{position:relative;text-decoration:none!important;opacity:.8}del:after{conten
       el.appendChild(note);
     }
 
+    if (s.platega_review) return;
     var paidBtn = document.createElement("button");
     paidBtn.className = "action-btn secondary";
     paidBtn.textContent = cleanWheelCopy(paidStatusText || s.ui.paid_label);
@@ -20487,6 +20505,7 @@ def serialize_app_state(user):
         coupon = at(user, "coupon", n=int(user["coupon"]["discount"] * 100), h=left)
     ui = {k: v for k, v in APP_TEXTS.get(lang, APP_TEXTS["en"]).items() if isinstance(v, str)}
     return {
+        "platega_review": PLATEGA_REVIEW_MODE,
         "winter": winter_event.snapshot(user, local_today()),
         "starter_story": next((story for story in starter_scenarios.choices(lang)["stories"]
                                if story["key"] == user.get("starter_scenario")), None),
@@ -24292,6 +24311,8 @@ async def api_spin_paid_invoice_handler(request):
     через Telegram.WebApp.openInvoice() прямо поверх колеса, без выхода в чат. Сам платёж всё
     равно проводит нативный Telegram (тот же pre_checkout_query/successful_payment апдейт, что
     и у обычных счетов в чате, см. payment_success) — мы только получаем ссылку на него."""
+    if PLATEGA_REVIEW_MODE:
+        return web.json_response({"ok": False, "error": "Платные вращения временно недоступны."}, status=403)
     init_data = request.headers.get("X-Telegram-Init-Data", "")
     user_id, user, error = resolve_webapp_user(init_data)
     if error:
@@ -24315,6 +24336,8 @@ async def api_spin_paid_invoice_handler(request):
 async def api_spin_luck_invoice_handler(request):
     """Ссылка на Stars-счёт за "Удачу" на 24 часа (см. choose_spin_prize) — та же схема, что у
     api_spin_paid_invoice_handler. У ELITE удача и так вечная, счёт не нужен."""
+    if PLATEGA_REVIEW_MODE:
+        return web.json_response({"ok": False, "error": "Платные улучшения колеса временно недоступны."}, status=403)
     init_data = request.headers.get("X-Telegram-Init-Data", "")
     user_id, user, error = resolve_webapp_user(init_data)
     if error:

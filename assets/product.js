@@ -132,7 +132,7 @@
       ),
     );
     wheel.appendChild(wheelCopy);
-    host.appendChild(wheel);
+    if (!ctx.state.platega_review) host.appendChild(wheel);
     var tabs = node("div", "pd-segment");
     tabs.style.setProperty("--pool-index", host.dataset.pool === "games" ? 1 : 0);
     [
