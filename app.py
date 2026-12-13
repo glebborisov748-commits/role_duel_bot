@@ -1504,8 +1504,18 @@ def _call_ai_raw(explicit_model, cache_key, **kwargs):
     model = explicit_model or resolve_model(cache_key)
     kwargs.setdefault("timeout", AI_REQUEST_TIMEOUT)
     def request():
-        # A timed-out generation may already have been billed: never resubmit automatically.
-        response = client.chat.completions.create(model=model, **kwargs)
+        # Do not repeat timed-out requests: the provider may already have completed and billed them.
+        # Explicit 5xx responses are transient server failures and are safe to retry a couple of times.
+        for attempt in range(3):
+            try:
+                response = client.chat.completions.create(model=model, **kwargs)
+                break
+            except Exception as error:
+                if getattr(error, "status_code", None) not in (500, 502, 503, 504) or attempt == 2:
+                    raise
+                logging.warning("AI provider returned HTTP %s; retry %s/2 model=%s",
+                                getattr(error, "status_code", None), attempt + 1, model)
+                time.sleep(0.6 * (2 ** attempt))
         usage = getattr(response, 'usage', None)
         if usage:
             details = getattr(usage, 'prompt_tokens_details', None)
@@ -6580,8 +6590,10 @@ PRODUCTS[WELCOME_PRO_PAYLOAD] = {'stars': WELCOME_PRO_STARS, 'rub': 0}
 
 
 def new_welcome_pro_offer():
+    alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
+    secret = "".join(secrets.choice(alphabet) for _ in range(12))
     return {
-        'code': 'PRO-' + secrets.token_hex(4).upper(),
+        'code': secret[:4] + '-' + secret[4:8] + '-' + secret[8:].lower(),
         'until': (datetime.now() + timedelta(days=2)).isoformat(),
         'redeemed': False,
     }
@@ -6591,6 +6603,9 @@ def welcome_pro_offer(user, *, issue=False):
     if user.get('ever_subscribed') or has_active_subscription(user):
         return None
     offer = user.get('welcome_pro_offer')
+    if offer and str(offer.get('code','')).startswith('PRO-'):
+        offer['code'] = new_welcome_pro_offer()['code']
+        save_data(user_data)
     if not offer and issue and user.get('energy', ENERGY_MAX) <= 0:
         offer = new_welcome_pro_offer()
         user['welcome_pro_offer'] = offer
@@ -8007,6 +8022,8 @@ def apply_user_text(user, text):
 
 def discard_unanswered_app_turns(user):
     """Drop only trailing user turns with no character response, so a failed AI call is not replayed."""
+    if user.get("app_reply_error"):
+        return
     history=user.get("history") or []
     changed=False
     while history and history[-1].get("role")=="user":
@@ -8055,6 +8072,7 @@ async def ai_chat_answer(user, *, replace_answer=None):
     limit = get_history_limit(user)
     if len(user["history"]) > limit:
         user["history"] = user["history"][-limit:]
+    user.pop("app_reply_error", None)
     user["last_activity"] = datetime.now().isoformat()
     apply_activity_stat_cost(user, ENERGY_COST_MESSAGE, SATIETY_COST_MESSAGE, WATER_COST_MESSAGE)
     save_data(user_data)
@@ -18811,11 +18829,13 @@ def serialize_play_state(user):
     ui = {k: gt(user, k) for k in GAME_TEXTS["ru"] if k.startswith("play_") and isinstance(GAME_TEXTS["ru"][k], str)}
     uid = str(user.get("_telegram_id", ""))
     room = next((room for room in online_store().values()
-                 if uid in room.get("players", ()) and room.get("status") in ("waiting", "playing")
+                 if isinstance(room, dict) and uid in room.get("players", ())
+                 and room.get("status") in ("waiting", "playing")
                  and room.get("game") != "rps18"), None)
     owned_fleet = user.get("fleet_match")
-    resumable = [room["game"]] if room else []
-    if owned_fleet and owned_fleet["phase"] != "done":
+    resumable = [room["game"]] if room and room.get("game") else []
+    # Older or partially-written fleet sessions must not break the whole Games page.
+    if isinstance(owned_fleet, dict) and owned_fleet.get("phase") not in (None, "done"):
         resumable.append("fleet")
     return {"pool":games_pool_state(), "lang": user.get("lang","ru"),
             "resumable_games": resumable,
@@ -20576,6 +20596,7 @@ def serialize_app_state(user):
         "destinations":[journeys.location(user,key) for key in ('cafe','park','museum','concert','street','paris','restaurant','beach','forest','cinema','circus','rooftop','visit')],
         "photo_service":photo_service(),"conversation":{**chat_context.snapshot(user), "weather":scene_weather.current(user, bool(winter_event.snapshot(user, local_today())))},"journey":journeys.snapshot(user),"dialogue_actions":journeys.actions(user),"purchase_offer":context_purchase(user),
         "gift_inventory":serialize_app_gift_inventory(user),
+        "travel_tickets":[{"key":key,"label":journeys.DESTINATIONS[key][0][{"ru":0,"en":1,"de":2}.get(lang,0)],"count":int(count or 0)} for key,count in (user.get("travel_tickets") or {}).items() if key in journeys.TICKET_PRICES and int(count or 0)>0],
         "free_spins":free_spins_left(user) if user.get("spin_reminder_enabled",True) else 0,
         "chat_streak":{"current":int(user.get("chat_streak_current",0)),"best":int(user.get("chat_streak_best",0)),"last_day":user.get("chat_streak_last_day")},
         "support":support_snapshot(user.get("_telegram_id",0)),
@@ -20592,6 +20613,7 @@ def serialize_app_state(user):
         "notices": notices,
         "photo_error":user.get("photo_error"),
         "can_reroll": can_reroll_answer(history),
+        "can_retry_reply": bool(user.get("app_reply_error") and history and history[-1].get("role") == "user" and not user.get("app_pending")),
         "character": {
             "avatar": "👤",
             "avatar_url": f"/avatars/{user['avatar']}" if user.get("avatar") else look_image(user),
@@ -20645,8 +20667,10 @@ def serialize_app_state(user):
     }
 
 
-def _app_reply(user, ok=True, error=None):
-    return web.json_response({"ok": ok, "error": error, "state": serialize_app_state(user)})
+def _app_reply(user, ok=True, error=None, promo_notice=None):
+    response={"ok": ok, "error": error, "state": serialize_app_state(user)}
+    if promo_notice:response["promo_notice"]=promo_notice
+    return web.json_response(response)
 
 
 
@@ -20740,6 +20764,7 @@ async def app_generate(user_id, user, *, replace_answer=None):
     except Exception as e:
         if user.get("app_pending") == pending:
             logging.exception("App companion reply failed (user_id=%s, model=%s)",user_id,resolve_model('ai'))
+            user["app_reply_error"] = type(e).__name__
             user.setdefault("app_notices", []).append(at(user, "gen_error")+' Код: '+type(e).__name__)
     finally:
         if user.get("app_pending") == pending:
@@ -20918,6 +20943,7 @@ async def api_app_send_handler(request):
     if ensure_valid_style(user):
         user["style"] = "warm"  # подписка кончилась -- молча возвращаем бесплатный стиль (в чате для этого есть клавиатура)
     discard_unanswered_app_turns(user)
+    user.pop("app_reply_error", None)
     user["editing_message"] = False
     applied = apply_user_text(user, text)
     if applied["notices"]:
@@ -20981,10 +21007,14 @@ async def api_app_reroll_handler(request):
         return err
     app_unstick(user)
     history = user.get("history", [])
-    if user.get("app_pending") or is_asleep(user) or not can_reroll_answer(history):
+    retry_failed = bool(user.get("app_reply_error") and history and history[-1].get("role") == "user")
+    if user.get("app_pending") or is_asleep(user) or (not retry_failed and not can_reroll_answer(history)):
         return _app_reply(user, False, None)
-    ensure_message_ids(user)
-    replace_answer = history[-1]["id"]
+    replace_answer = None
+    if not retry_failed:
+        ensure_message_ids(user)
+        replace_answer = history[-1]["id"]
+    user.pop("app_reply_error", None)
     user["app_pending"] = datetime.now().isoformat()
     save_data(user_data)
     asyncio.create_task(app_generate(user_id, user, replace_answer=replace_answer))
@@ -21568,7 +21598,7 @@ async def sfx_js_handler(request):
     return web.Response(text=SFX_JS, content_type="application/javascript", headers={"Cache-Control": "public, max-age=3600"})
 
 
-SURFACE_TAG = '<link rel="stylesheet" href="/assets/surfaces.css?v=release6"><link rel="stylesheet" href="/assets/product.css?v=winter6"><script src="/assets/product.js?v=meeting14"></script><script src="/assets/craft_jobs.js?v=balloons1"></script><link rel="stylesheet" href="/assets/polish.css?v=meeting19">'
+SURFACE_TAG = '<link rel="stylesheet" href="/assets/surfaces.css?v=release6"><link rel="stylesheet" href="/assets/product.css?v=winter6"><script src="/assets/product.js?v=meeting14"></script><script src="/assets/craft_jobs.js?v=balloons1"></script><link rel="stylesheet" href="/assets/polish.css?v=fullweather1">'
 
 def with_sfx(html):
     if SFX_TAG not in html:
@@ -21996,7 +22026,7 @@ def serialize_referral(user):
 
 
 async def app_page_handler(request):
-    return web.Response(text=with_sfx(APP_PAGE_HTML.replace("</head>", SURFACE_TAG + '<script src="/assets/reactions.js?v=1"></script><link rel="stylesheet" href="/assets/winter.css?v=snowflake2"><script src="/assets/winter.js?v=snowflake2"></script><link rel="stylesheet" href="/assets/chat.css?v=glass13"><script src="/assets/weather.js?v=meeting17"></script></head>', 1)), content_type="text/html",headers={"Cache-Control":"no-store","X-RoleDuel-Release":"20261124a"})
+    return web.Response(text=with_sfx(APP_PAGE_HTML.replace("</head>", SURFACE_TAG + '<script src="/assets/reactions.js?v=1"></script><link rel="stylesheet" href="/assets/winter.css?v=snowflake2"><script src="/assets/winter.js?v=snowflake2"></script><link rel="stylesheet" href="/assets/chat.css?v=glass13"><script src="/assets/weather.js?v=fullsurface1"></script></head>', 1)), content_type="text/html",headers={"Cache-Control":"no-store","X-RoleDuel-Release":"20261124a"})
 
 # Нативная кнопка «Назад» Telegram на внутренних страницах (магазин, колесо, игры, работа, гайд) --
 # возвращает в главное приложение /app, так что всё выглядит как одно мини-приложение.
@@ -22667,9 +22697,8 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
       <section id="reply-choices" aria-label="Reply suggestions" hidden></section>
       <div id="composer"><button id="hide-keyboard" type="button" aria-label="Свернуть клавиатуру" hidden>⌄</button>
         <button id="energy-action" class="composer-action" type="button"><img src="/assets/ui_energizer.webp" alt=""><span id="energy-count"></span></button>
-        <button id="photo-action" class="composer-action" type="button" aria-label="Photo"><span id="photo-count"></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5l2-2h4l2 2h4v15H4V5z" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="12" cy="12" r="4" fill="none" stroke="currentColor" stroke-width="1.8"/></svg></button>
-        <button id="gift-action" class="composer-action" type="button" aria-label="Подарить вещь" hidden><span id="gift-count"></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10h18v11H3zM2 6h20v4H2zM12 6v15M12 6H8.5a2.5 2.5 0 1 1 2.4-3.2L12 6Zm0 0h3.5a2.5 2.5 0 1 0-2.4-3.2L12 6Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
-        <div class="input-shell"><div id="input-ghost" aria-hidden="true"></div><textarea id="input" rows="1"></textarea></div>
+        <button id="inventory-action" class="composer-action" type="button" aria-label="Рюкзак" title="Рюкзак"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7V5.8A2.8 2.8 0 0 1 9.8 3h4.4A2.8 2.8 0 0 1 17 5.8V7M5 8.5A2.5 2.5 0 0 1 7.5 6h9A2.5 2.5 0 0 1 19 8.5v10a2.5 2.5 0 0 1-2.5 2.5h-9A2.5 2.5 0 0 1 5 18.5zM5 12h14M9 12v2.2a3 3 0 0 0 6 0V12" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+        <div class="input-shell"><button id="photo-action" class="composer-action" type="button" aria-label="Photo"><span id="photo-count"></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5l2-2h4l2 2h4v15H4V5z" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="12" cy="12" r="4" fill="none" stroke="currentColor" stroke-width="1.8"/></svg></button><div id="input-ghost" aria-hidden="true"></div><textarea id="input" rows="1"></textarea></div>
         <button id="send" type="button" aria-label="send">➤</button>
       </div>
     </div>
@@ -22970,7 +22999,7 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
     var st = $("h-status");
     updatePresence();
     var photoDown=s.photo_service&&s.photo_service.available===false;$('photo-action').disabled=photoDown;$('photo-action').title=photoDown?s.photo_service.message:'';var serviceNote=$('photo-service-note');if(!serviceNote){serviceNote=el('div','photo-service-note');serviceNote.id='photo-service-note';$('composer').insertAdjacentElement('beforebegin',serviceNote);}serviceNote.hidden=!photoDown;serviceNote.textContent=photoDown?s.photo_service.message:'';
-    var giftCount=(s.gift_inventory||[]).reduce(function(n,item){return n+item.count;},0),giftButton=$('gift-action');giftButton.hidden=!(s.conversation&&s.conversation.mode==='meeting'&&giftCount>0);$('gift-count').textContent=giftCount||'';giftButton.title=tr('Подарить вещь персонажу','Give your companion a gift','Deinem Gegenüber etwas schenken');
+    $('inventory-action').title=tr('Рюкзак: подарки и билеты','Backpack: gifts and tickets','Rucksack: Geschenke und Tickets');
     var wallet=withIcon($("h-bucks"), "icon_bucks", "💵", s.stats.bucks);
     wallet.setAttribute('aria-label',tr('Баланс','Balance','Guthaben')+' · '+s.stats.bucks);
     wallet.title = wallet.getAttribute('aria-label');
@@ -22989,20 +23018,26 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
 
   $('h-ava').onclick=function(){setTab('profile');};$('h-ava').setAttribute('role','button');$('h-ava').setAttribute('aria-label',tr('Профиль персонажа','Character profile','Charakterprofil'));$('h-ava').tabIndex=0;$('h-ava').onkeydown=function(e){if(e.key==='Enter'||e.key===' '){e.preventDefault();setTab('profile');}};
   $('h-bucks').onclick=function(){var box=$('sheet-box');box.innerHTML='';renderEconomy(box);$('sheet').classList.add('on');};
-  $('gift-action').onclick=openGiftPicker;
-  function openGiftPicker(){
-    if(!state.conversation||state.conversation.mode!=='meeting'){toast(tr('Вручить подарок можно только при личной встрече','Gifts can only be given in person','Geschenke kannst du nur persönlich überreichen'));return;}
-    var box=$('sheet-box');box.innerHTML='';box.appendChild(el('h3',null,tr('Подарок персонажу','A gift for your companion','Ein Geschenk für deinen Charakter')));
-    box.appendChild(el('p','note',tr('Подарок спишется из инвентаря. Можно вручить его просто так или добавить свои слова.','The gift will be taken from your inventory. Give it on its own or add a note.','Das Geschenk wird aus deinem Inventar genommen. Überreiche es allein oder mit einer Nachricht.')));
-    var list=el('div','gift-picker');
-    (state.gift_inventory||[]).forEach(function(item){
-      var row=el('section','gift-picker-row');row.appendChild(el('strong',null,item.emoji+' '+item.name+' · '+item.count));
-      if(item.ready_in){row.appendChild(el('small',null,tr('Снова можно вручить через ','Can be given again in ','Wieder überreichbar in ')+item.ready_in));list.appendChild(row);return;}
-      var direct=el('button','btn ghost',tr('Подарить','Give gift','Schenken'));direct.onclick=function(){sendGift(item.key,'',direct);};row.appendChild(direct);
-      var note=el('input','gift-picker-note');note.placeholder=tr('Добавить сообщение к подарку','Add a note to the gift','Nachricht zum Geschenk');note.maxLength=150;row.appendChild(note);
-      var withNote=el('button','btn',tr('Подарить и написать','Give with a message','Mit Nachricht schenken'));withNote.onclick=function(){sendGift(item.key,note.value,withNote);};row.appendChild(withNote);list.appendChild(row);
+  $('inventory-action').onclick=openInventory;
+  function openInventory(){
+    var box=$('sheet-box');box.innerHTML='';box.appendChild(el('h3',null,tr('Рюкзак','Backpack','Rucksack')));
+    var gifts=state.gift_inventory||[],tickets=state.travel_tickets||[],wardrobe=state.content_settings&&state.content_settings.inventory||{};
+    var canGive=!!(state.conversation&&state.conversation.mode==='meeting'&&!(state.journey&&state.journey.active));
+    var list=el('div','backpack-list');
+    list.appendChild(el('h4',null,tr('Подарки','Gifts','Geschenke')));
+    gifts.forEach(function(item){
+      var row=el('section','backpack-row');row.append(el('span','backpack-art',item.emoji),el('strong',null,item.name),el('small','backpack-count','×'+item.count));
+      if(canGive&&!item.ready_in){var send=el('button','btn ghost',tr('Подарить','Give','Schenken'));send.onclick=function(){sendGift(item.key,'',send);};row.appendChild(send);var note=el('input','gift-picker-note');note.placeholder=tr('Добавить слова','Add a note','Nachricht hinzufügen');note.maxLength=150;row.appendChild(note);var sendNote=el('button','btn backpack-note-send',tr('С текстом','With note','Mit Text'));sendNote.onclick=function(){sendGift(item.key,note.value,sendNote);};row.appendChild(sendNote);}
+      else if(item.ready_in)row.appendChild(el('small','backpack-hint',item.ready_in));
+      list.appendChild(row);
     });
-    if(!(state.gift_inventory||[]).length)list.appendChild(el('p','note',tr('Пока нет подарков. Их можно купить в магазине.','No gifts yet. Buy one in the shop.','Noch keine Geschenke. Du kannst eins im Shop kaufen.')));
+    if(!gifts.length)list.appendChild(el('p','note backpack-empty',tr('Подарков пока нет','No gifts yet','Noch keine Geschenke')));
+    if(gifts.length&&!canGive)list.appendChild(el('small','backpack-hint',tr('Подарки можно вручить только при встрече','Gifts can only be given in person','Geschenke kannst du nur persönlich überreichen')));
+    list.appendChild(el('h4',null,tr('Билеты на поездки','Outing tickets','Ausflugstickets')));
+    tickets.forEach(function(ticket){var row=el('section','backpack-row');row.append(el('span','backpack-art','🎟'),el('strong',null,tr('Билет: ','Ticket: ','Ticket: ')+ticket.label),el('small','backpack-count','×'+ticket.count));var choose=el('button','btn ghost',tr('Выбрать место','Choose a place','Ort wählen'));choose.onclick=function(){$('sheet').classList.remove('on');setTab('places');};row.appendChild(choose);list.appendChild(row);});
+    if(!tickets.length)list.appendChild(el('p','note backpack-empty',tr('Билетов пока нет','No tickets yet','Noch keine Tickets')));
+    var owned=Object.keys(wardrobe).filter(function(key){return wardrobe[key];}).length;
+    if(owned){list.appendChild(el('h4',null,tr('Гардероб','Wardrobe','Kleiderschrank')));var row=el('section','backpack-row');row.append(el('span','backpack-art','👕'),el('strong',null,tr('Купленные вещи','Owned items','Gekaufte Kleidung')),el('small','backpack-count','×'+owned));var open=el('button','btn ghost',tr('Открыть','Open','Öffnen'));open.onclick=function(){$('sheet').classList.remove('on');setTab('wardrobe');};row.appendChild(open);list.appendChild(row);}
     box.appendChild(list);$('sheet').classList.add('on');
   }
   function sendGift(key,note,button){
@@ -23274,7 +23309,7 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
     if(s.pending&&!s.photo_pending){
       var footer=el('div','read-footer');footer.id='read-footer';var eye=el('div','read-eye');eye.setAttribute('role','img');footer.appendChild(eye);var slot=el('div','receipt-typing-slot'),r=el('div','row ai gap'),t=el('div','bub typing-bub');t.innerHTML='<i></i><i></i><i></i>';r.appendChild(t);slot.appendChild(r);footer.appendChild(slot);box.appendChild(footer);updateReadIndicators();
     }
-    else if (s.can_reroll && !s.asleep) { var rr = el("button", "reroll", s.ui.reroll.replace(/^🔄\s*/,'')); rr.prepend(RDProduct.icon('refresh')); rr.onclick = reroll; box.appendChild(rr); }
+    else if ((s.can_retry_reply || s.can_reroll) && !s.asleep) { var rr = el("button", "reroll", s.can_retry_reply ? tr('Повторить ответ','Retry reply','Antwort erneut versuchen') : s.ui.reroll.replace(/^🔄\s*/,'')); rr.prepend(RDProduct.icon('refresh')); rr.onclick = reroll; box.appendChild(rr); }
     if (stick) scrollBottom(true);else box.scrollTop=previousScroll;
     chatInitialized=true;lastCount = s.messages.length;requestAnimationFrame(updateChatControls);
     // сон: вместо поля ввода -- способы разбудить
@@ -23973,6 +24008,9 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
       t.appendChild(el("div", "tt", o.title));
       if(tier)t.appendChild(el('p','note',tr('Этот тариф уже активен','Your plan is active','Dein Abo ist aktiv')));
       else{
+        var plan=o.payload.replace('subscribe_','');
+        var tagText={pro:tr('ПОПУЛЯРНЫЙ','POPULAR','BELIEBT'),super_pro:tr('ВЫГОДНО','BEST VALUE','SPARTIPP'),elite:tr('МАКСИМУМ','ULTIMATE','MAXIMUM')}[plan];
+        if(tagText)t.appendChild(el('span','plan-corner-tag plan-tag-'+plan,tagText));
         t.appendChild(el('p','note',o.photos+tr(' фото на 30 дней',' photos for 30 days',' Fotos für 30 Tage')));
         var ul=el('ul');o.perks.forEach(function(perk){ul.appendChild(el('li',null,perk));});t.appendChild(ul);
       }
@@ -23996,16 +24034,17 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
     }
     if(offer&&offer.redeemed)promo.appendChild(payRow('subscribe_pro_welcome',{stars_label:'179 → '+offer.stars}));
     else {
-      var field=el('input');field.placeholder='PRO-…';field.maxLength=24;field.setAttribute('aria-label',tr('Промокод','Promo code','Aktionscode'));
+      var field=el('input');field.placeholder='XTUF-16UY-tuhx';field.maxLength=24;field.setAttribute('aria-label',tr('Промокод','Promo code','Aktionscode'));
       var promoEntry=el('div','promo-entry');
       var paste=el('button','promo-paste','');paste.type='button';paste.setAttribute('aria-label',tr('Вставить промокод из буфера обмена','Paste promo code from clipboard','Aktionscode aus der Zwischenablage einfügen'));paste.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5H6a2 2 0 0 0-2 2v13h12v-2M9 3h9a2 2 0 0 1 2 2v12H9zM12 8h5M12 12h5M12 16h3" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>';
-      paste.onclick=function(){if(offer){field.value=offer.code;field.focus();}else if(navigator.clipboard)navigator.clipboard.readText().then(function(text){field.value=text.trim();}).catch(function(){field.focus();});else field.focus();};
+      paste.onclick=function(){if(navigator.clipboard&&navigator.clipboard.readText){navigator.clipboard.readText().then(function(text){if(text&&text.trim()){field.value=text.trim();field.focus();}else{field.focus();toast(tr('Буфер обмена пуст','Clipboard is empty','Zwischenablage ist leer'));}}).catch(function(){field.focus();toast(tr('Зажми поле и выбери «Вставить»','Touch and hold the field, then choose Paste','Halte das Feld gedrückt und wähle Einfügen'));});}else{field.focus();toast(tr('Зажми поле и выбери «Вставить»','Touch and hold the field, then choose Paste','Halte das Feld gedrückt und wähle Einfügen'));}};
       var apply=el('button','btn',tr('Применить','Apply','Anwenden'));
       apply.onclick=function(){
         apply.disabled=true;
         api('/api/app/settings',{welcome_code:field.value}).then(function(res){
           if(!res.ok){toastError(res.error);return;}
           if(res.state)state=receiveChatState(res.state);
+          field.value='';if(res.promo_notice)toast(res.promo_notice);
           openPurchases();var section=v.querySelector('.welcome-promo');if(section)section.scrollIntoView({block:'end'});
         }).catch(function(){toastError(tr('Нет связи','Connection lost','Keine Verbindung'));}).finally(function(){apply.disabled=false;});
       };
@@ -25561,7 +25600,12 @@ async def api_app_winter_handler(request):
     previous = deepcopy(user)
     # No await between eligibility, granting and saving: simultaneous claims cannot grant twice.
     try:
-        for kind, amount in winter_event.REWARDS[day - 1]:
+        rewards=winter_event.REWARDS[day - 1]
+        if rewards[0][0]=='surprise':
+            surprise=random.choice((('gift','flowers'),('gift','sweets'),('gift','perfume'),('museum',1),('cinema',1),('concert',1)))
+            rewards=(surprise,)
+            user.setdefault('winter_random_rewards',{})[str(day)]=rewards
+        for kind, amount in rewards:
             if kind in ("bucks", "energizers"):
                 user[kind] = user.get(kind, 0) + amount
             elif kind == "photos":
@@ -25569,6 +25613,11 @@ async def api_app_winter_handler(request):
                 photo_wallet.grant(user, amount)
             elif kind == "pro":
                 grant_subscription_days(user, "pro", amount)
+            elif kind == "elite":
+                grant_subscription_days(user, "elite", amount)
+            elif kind == "gift":
+                stock=user.setdefault('gift_inventory',{})
+                stock[amount]=int(stock.get(amount,0))+1
             elif kind == "badge":
                 user["winter_badge"] = True
             elif kind in journeys.TICKET_PRICES:
@@ -25641,15 +25690,29 @@ async def api_app_settings_handler(request):
     if err:
         return err
     if 'welcome_code' in body:
-        offer = welcome_pro_offer(user)
         supplied = body['welcome_code']
+        code=supplied.strip().upper() if isinstance(supplied,str) else ''
+        if code=='HAPPYNEWYEAR':
+            if not winter_event.PREVIEW <= local_today() < winter_event.END:
+                return _app_reply(user,False,'Срок действия этого промокода закончился.')
+            redeemed=user.setdefault('promo_codes_redeemed',[])
+            if code in redeemed:
+                return _app_reply(user,False,{'ru':'Ты уже активировал этот промокод.','en':'You have already redeemed this code.','de':'Du hast diesen Code bereits eingelöst.'}.get(user.get('lang'),'You have already redeemed this code.'))
+            user['bucks']=user.get('bucks',0)+500
+            user['energizers']=user.get('energizers',0)+1
+            photo_wallet.grant(user,1)
+            user.setdefault('gift_inventory',{})['flowers']=int((user.get('gift_inventory') or {}).get('flowers',0))+1
+            redeemed.append(code)
+            save_data(user_data)
+            return _app_reply(user,True,None,{'ru':'🎁 HAPPYNEWYEAR активирован: +500 баксов, энергетик, фото и цветы в рюкзаке!','en':'🎁 HAPPYNEWYEAR redeemed: +500 bucks, an energizer, a photo, and flowers in your backpack!','de':'🎁 HAPPYNEWYEAR eingelöst: +500 Bucks, ein Energydrink, ein Foto und Blumen im Rucksack!'}.get(user.get('lang'),'Promo code redeemed.'))
+        offer = welcome_pro_offer(user)
         if not offer or not isinstance(supplied,str) or not secrets.compare_digest(
-            supplied.strip().upper().encode(), offer['code'].encode()
+            supplied.strip().upper().encode(), offer['code'].upper().encode()
         ):
             return _app_reply(user,False,'Промокод не найден или срок действия истёк.')
         offer['redeemed'] = True
         save_data(user_data)
-        return _app_reply(user)
+        return _app_reply(user,True,None,{'ru':'Скидка на первый месяц PRO активирована.','en':'Your first-month PRO discount is active.','de':'Dein Rabatt für den ersten PRO-Monat ist aktiv.'}.get(user.get('lang'),'Promo code redeemed.'))
     changes = {}
     if 'initiative_enabled' in body:
         if type(body['initiative_enabled']) is not bool:return _app_reply(user,False,'Invalid setting')

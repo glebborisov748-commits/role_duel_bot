@@ -73,6 +73,8 @@
         "outing_pass_circus",
         tr("Билет в цирк", "Circus ticket", "Zirkusticket"),
       ],
+      gift: ["icon_gift", tr("Подарок в рюкзаке", "Gift in backpack", "Geschenk im Rucksack")],
+      surprise: ["icon_star", tr("Сюрприз: подарок или билет", "Surprise: a gift or outing ticket", "Überraschung: Geschenk oder Ausflugsticket")],
       badge: [
         "winter_sleigh",
         tr(
@@ -83,6 +85,14 @@
       ],
     };
     var option = options[kind];
+    if (kind === "gift") {
+      var giftNames = {
+        flowers: tr("Цветы", "Flowers", "Blumen"),
+        sweets: tr("Шоколадки", "Chocolates", "Pralinen"),
+        perfume: tr("Духи", "Perfume", "Parfüm"),
+      };
+      option = ["icon_gift", giftNames[amount] || tr("Подарок в рюкзаке", "Gift in backpack", "Geschenk im Rucksack")];
+    }
     var counted = ["bucks", "energizers", "photos"].indexOf(kind) !== -1;
     return {
       art: option[0],

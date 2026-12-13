@@ -90,10 +90,11 @@
   function update(state, active) {
     last = {state:state, active:active};
     var host = document.getElementById('view-chat');if (!host) return;
+    var root = document.getElementById('root') || host;
     var layer = document.getElementById('weather-layer');
     if (!layer) {
       layer = document.createElement('div'); layer.id = 'weather-layer';
-      layer.className = 'weather-layer'; layer.setAttribute('aria-hidden','true'); host.prepend(layer);
+      layer.className = 'weather-layer'; layer.setAttribute('aria-hidden','true'); root.appendChild(layer);
       for (var i=0;i<48;i++) {
         var drop=document.createElement('i');
         drop.style.cssText='left:'+(Math.random()*110-5)+'%;top:'+(Math.random()*110-10)+'%;--drop-time:'+(0.55+Math.random()*.5)+'s;animation-delay:-'+(Math.random()*2)+'s;opacity:'+(0.2+Math.random()*.45);
@@ -115,6 +116,8 @@
     if(controlHost&&button.parentNode!==controlHost)controlHost.appendChild(button);
     current=conversation.mode==='meeting' ? conversation.weather||'clear' : 'clear';
     host.dataset.weather=current;
+    root.dataset.weather=current;
+    layer.hidden=!active||!!state.onboarding;
     host.dataset.seasonSnow=String(!!state.winter && conversation.mode==='chat' && !(state.journey||{}).active);
     layer.classList.toggle('weather-own-snow',current==='snow' && !document.getElementById('chat-snow'));
     var lang=(state.settings||{}).lang||'ru';
