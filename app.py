@@ -22059,7 +22059,7 @@ async def sfx_js_handler(request):
     return web.Response(text=SFX_JS, content_type="application/javascript", headers={"Cache-Control": "public, max-age=3600"})
 
 
-SURFACE_TAG = '<link rel="stylesheet" href="/assets/surfaces.css?v=release6"><link rel="stylesheet" href="/assets/product.css?v=winter6"><script src="/assets/product.js?v=boxes-cover2"></script><script src="/assets/craft_jobs.js?v=balloons1"></script><link rel="stylesheet" href="/assets/polish.css?v=trip-motion5">'
+SURFACE_TAG = '<link rel="stylesheet" href="/assets/surfaces.css?v=release6"><link rel="stylesheet" href="/assets/product.css?v=winter6"><script src="/assets/product.js?v=boxes-cover2"></script><script src="/assets/craft_jobs.js?v=balloons1"></script><link rel="stylesheet" href="/assets/polish.css?v=trip-dialogue1">'
 
 def with_sfx(html):
     if SFX_TAG not in html:
@@ -23409,6 +23409,10 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
     if(journeyBusy)return;if(state.pending){toast(tr('Дождись ответа персонажа','Wait for the reply','Warte auf die Antwort'));return;}journeyBusy=true;
     api('/api/app/journey',{offer_id:id,action:action,destination:destination}).then(function(res){journeyBusy=false;if(res.state)state=receiveChatState(res.state);if(!res.ok)toast(res.error||'Error');render();schedulePoll();}).catch(function(){journeyBusy=false;toast(tr('Не удалось сохранить выбор','Could not save your choice','Auswahl nicht gespeichert'));});
   }
+  // Travel shares the meeting presentation, without unlocking on-site actions.
+  function liveDialogue(s){
+    return !!((s.journey&&s.journey.active)||(s.conversation&&s.conversation.mode==='meeting'));
+  }
   function renderScene(){
     var chat=$('view-chat'),backdrop=$('location-backdrop');
     if(!backdrop){
@@ -23423,8 +23427,9 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
     var meeting=!!(conversation&&conversation.mode==='meeting');
     var url=active?'/assets/location_'+(active.transport||'street')+'.webp':meeting?conversation.background:null;
     chat.classList.toggle('has-location',!!url);
-    chat.classList.toggle('comic',meeting&&!active);
-    document.body.classList.toggle('in-meeting',meeting&&!active);
+    chat.classList.toggle('comic',liveDialogue(state));
+    document.body.classList.toggle('in-meeting',liveDialogue(state));
+    journeyPanel.classList.toggle('travelling',!!active);
     if(meeting&&sceneUrl&&(wasTravelling||url!==sceneUrl)&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
       var curtain=el('div','scene-arrival');chat.appendChild(curtain);
       setTimeout(function(){curtain.remove();},850);
@@ -23467,7 +23472,7 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
     var signature=JSON.stringify([trip&&trip.id,saved&&saved.id,meeting&&state.conversation.location,data.meeting_until,data.rest_blocked,state.settings&&state.settings.lang]);
     journeyPanel.hidden=tab!=='chat'||!trip&&!saved&&!meeting;
     if(signature===journeySignature){journeyTick();return;}journeySignature=signature;journeyPanel.innerHTML='';journeyAwaiting=null;
-    if(trip){var travelTitle=trip.destination==='home'?tr('Едем домой','Heading home','Fahrt nach Hause'):(trip.travel_verb+' '+trip.travel_phrase);journeyPanel.appendChild(el('strong',null,travelTitle));var progress=el('progress');progress.max=1;progress.value=trip.progress;progress.setAttribute('aria-label',tr('Прогресс поездки','Journey progress','Reisefortschritt'));journeyPanel.appendChild(progress);journeyPanel.appendChild(el('span','journey-clock'));if(trip.destination!=='home'&&trip.offer_id!=='outing-ended'){var cancel=el('button',null,tr('Отменить поездку','Cancel journey','Reise abbrechen'));cancel.onclick=function(){journeyAction(trip.id,'cancel');};journeyPanel.appendChild(cancel);}journeyTick();}
+    if(trip){var travelTitle=trip.destination==='home'?tr('Едем домой','Heading home','Fahrt nach Hause'):(trip.travel_verb+' '+trip.travel_phrase);journeyPanel.appendChild(el('strong',null,travelTitle));var progress=el('progress');progress.max=1;progress.value=trip.progress;progress.setAttribute('aria-label',tr('Прогресс поездки','Journey progress','Reisefortschritt'));journeyPanel.appendChild(progress);journeyPanel.appendChild(el('span','journey-clock'));if(trip.destination!=='home'&&trip.offer_id!=='outing-ended'){var cancel=el('button',null,tr('Отменить','Cancel','Abbrechen'));cancel.onclick=function(){journeyAction(trip.id,'cancel');};journeyPanel.appendChild(cancel);}journeyTick();}
     else if(meeting){var note=el('span','meeting-note',state.conversation.label);var progress=el('progress','meeting-progress');progress.max=1;progress.value=data.meeting_progress||0;var clock=el('span','journey-clock meeting-clock');journeyPanel.append(note,progress,clock);var leave=el('button','meeting-leave',tr('Разойтись','Say goodbye','Verabschieden'));leave.onclick=function(){leave.disabled=true;api('/api/app/leave',{method:'POST'}).then(function(res){if(res.state)state=receiveChatState(res.state);render();schedulePoll();}).catch(function(){leave.disabled=false;});};journeyPanel.appendChild(leave);journeyTick();}
     else if(saved){journeyPanel.appendChild(el('span',null,tr('Отложено: ','Saved for later: ','Vorgemerkt: ')+saved.label+' · '+durationLabel(saved.seconds)));var resume=el('button',null,tr('Поехать сейчас','Go now','Jetzt los'));resume.disabled=!!data.rest_blocked;if(saved.ticket_price&&!saved.has_ticket){resume.textContent=tr('Купить билет','Get ticket','Ticket kaufen');resume.disabled=false;resume.onclick=function(){setTab('shop','/shop?category=event');};}else resume.onclick=function(){journeyAction(saved.id,'resume');};journeyPanel.appendChild(resume);}
   }
@@ -23733,10 +23738,10 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
     if (window.RDReactions) window.RDReactions.mount(button, emoji, options);
   }
 
-  function revealMeetingSpeech(bubble){
+  function revealMeetingSpeech(bubble,delay){
     if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;
     var parts=Array.from(bubble.querySelectorAll('.chat-message-part'));
-    var elapsed=180;
+    var elapsed=180+delay;
     parts.forEach(function(part){
       var action=part.classList.contains('chat-stage-direction');
       if(action){part.animate([{opacity:0,transform:'translateY(3px)'},{opacity:1,transform:'translateY(0)'}],{duration:280,delay:elapsed,fill:'backwards'});elapsed+=480;return;}
@@ -23764,9 +23769,9 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
     if (!s.messages.length && !s.pending) box.appendChild(el("div", "empty", s.ui.empty));
     if(!s.messages.length&&!s.pending){var discover=el('button','pd-button',tr('Выбрать место для встречи','Find a place to meet','Treffpunkt wählen'));discover.onclick=function(){setTab('places');};box.appendChild(discover);}
 
-    box.classList.toggle('meeting',!!(s.conversation&&s.conversation.mode==='meeting'));
+    var meeting=liveDialogue(s);
+    box.classList.toggle('meeting',meeting);
     var prev = null;
-    var meeting=s.conversation&&s.conversation.mode==='meeting';
     s.messages.forEach(function (m, i) {
       var renderKey=JSON.stringify([meeting?"meeting":"phone",m,s.dialogue_actions&&String(s.dialogue_actions.message_id)===String(m.id)?s.dialogue_actions:null]);if(cachedRows[renderKey]){box.appendChild(cachedRows[renderKey]);prev=m.role;return;}
       if (m.role === "assistant" && /^💢/.test(m.text)) { var sy = el("div", "sys"); sy.appendChild(el("span", null, m.text)); box.appendChild(sy); prev = null; return; }
@@ -23806,9 +23811,12 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
       if (m.reaction) reactionBar.appendChild(el("span", "react", m.reaction));
       if(reactionBar.childNodes.length){w.classList.add('has-reactions');b.after(reactionBar);}
       row.dataset.messageId=m.id;row.dataset.renderKey=renderKey;
-      if(m.role==='assistant'){if(chatInitialized&&!seenReplies.has(String(m.id))){row.classList.add('reply-enter');if(meeting&&!m.card&&!m.photo)revealMeetingSpeech(b);
+      if(m.role==='assistant'){if(chatInitialized&&!seenReplies.has(String(m.id))){var delay=Math.max(0,flightEndsAt-performance.now());
+        row.classList.add('reply-enter');
+        if(delay)row.style.setProperty('animation-delay',delay+'ms','important');
+        if(meeting&&!m.card&&!m.photo)revealMeetingSpeech(b,delay);
         row.addEventListener('animationend',function(event){if(event.target===row)row.classList.remove('reply-enter');});
-        setTimeout(function(){row.classList.remove('reply-enter');},850);}seenReplies.add(String(m.id));}
+        setTimeout(function(){row.classList.remove('reply-enter');row.style.removeProperty('animation-delay');},850+delay);}seenReplies.add(String(m.id));}
       if(meeting&&m.role==='user'&&!m.id)row.classList.add('spoken-enter');
       row.appendChild(w); box.appendChild(row);
       prev = m.role;
@@ -23873,19 +23881,21 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
     Object.assign(flight.style,{left:end.left+'px',top:end.top+'px',width:end.width+'px',height:end.height+'px'});
     document.body.appendChild(flight);
     $('msgs').classList.add('message-in-flight');
+    var flightDuration=690;
+    flightEndsAt=performance.now()+flightDuration;
     var motion=flight.animate([
       {transform:'translate('+dx+'px,'+dy+'px) scale('+scale+')',opacity:.75},
       {transform:'translate('+dx+'px,'+dy+'px) scale('+scale*.76+')',opacity:.48,offset:.18},
       {transform:'translate('+dx*.08+'px,'+dy*.19+'px) scale(.94)',opacity:1,offset:.72},
       {transform:'none',opacity:1}
-    ],{duration:690,easing:'cubic-bezier(.28,.11,.25,1)'});
+    ],{duration:flightDuration,easing:'cubic-bezier(.28,.11,.25,1)'});
     cancelChatFlight=function(){
-      flight.remove();$('msgs').classList.remove('message-in-flight');
+      flightEndsAt=0;flight.remove();$('msgs').classList.remove('message-in-flight');
       cancelChatFlight=function(){};
     };
     motion.onfinish=cancelChatFlight;
   }
-  var cancelChatFlight=function(){};
+  var flightEndsAt=0,cancelChatFlight=function(){};
   $('send').addEventListener('pointerdown',function(e){if(document.activeElement===$('input'))e.preventDefault();});
   var readPhaseTimer=null;
   var CHAT_ENTER_MS=300,CHAT_READ_MS=500,CHAT_TYPE_MS=800,CHAT_IDLE_MS=45000;
@@ -24083,7 +24093,7 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
     chatMutation++;var sendVersion=chatMutation;cancelChatTurn();chatTurn={started:Date.now(),text:text,wasOffline:!characterOnline()};chatActivity=Date.now();
 
     window.rdReadSince=Date.now();document.dispatchEvent(new CustomEvent('rd-tutorial-send'));
-    sending = true; haptic("light"); if (sndOn() && window.RDSFX && !(state.conversation&&state.conversation.mode==='meeting')) window.RDSFX.sent();
+    sending = true; haptic("light"); if (sndOn() && window.RDSFX && !liveDialogue(state)) window.RDSFX.sent();
     // Сразу показываем отправленное сообщение; этапы прочтения не задерживают ответ сервера.
     state.messages.push({ role: "user", text: text }); state.pending = true; state.can_reroll = false;
     inp.value = ""; autosize();ghostComplete(); renderChat(); renderHead(); scrollBottom(true);
@@ -25096,7 +25106,7 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
       }
     }
     if (state.notices && state.notices.length) { flushNotices(); haptic("success"); state.notices = []; }
-    if (lastPending && !state.pending && !(state.conversation&&state.conversation.mode==='meeting')) { haptic('light'); if(sndOn()&&window.RDSFX)RDSFX.received(); }
+    if (lastPending && !state.pending && !liveDialogue(state)) { haptic('light'); if(sndOn()&&window.RDSFX)RDSFX.received(); }
     lastPending = state.pending;
     if (!tourStarted && !state.settings.tour_seen && (!state.service||state.service.mode==='off'||(state.staff.permissions||[]).indexOf('preview')>=0)) { tourStarted = true; setTimeout(startTour, 700); }
   }

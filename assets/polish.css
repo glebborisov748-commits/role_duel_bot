@@ -1047,3 +1047,12 @@ body #catch-field #catch-basket { display:grid;place-items:center;width:84px!imp
 body #catch-field #catch-basket.wide-active { width:113px!important; }
 body #catch-field #catch-basket>.sprite { width:100%!important;height:100%!important;object-fit:fill;transform:none; }
 body #catch-field #catch-basket .catch-mouth { width:88%;height:16px;top:12%;bottom:auto; }
+
+/* Keep the journey clock above the meeting-style chat and wallet. */
+body.in-meeting[data-section="chat"] #root #journey-panel.travelling:not([hidden]) {
+  position:relative;overflow:hidden;min-height:31px;font-size:12px;padding-right:12px!important;
+}
+#root #journey-panel.travelling strong { min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis; }
+#root #journey-panel.travelling .journey-clock { min-width:0;white-space:nowrap; }
+#root #journey-panel.travelling progress { position:absolute;bottom:0;left:0;height:2px; }
+#root #journey-panel.travelling button { flex:none;border-radius:20px;background:#27262c;min-height:30px; }
