@@ -13650,7 +13650,7 @@ del,.old-price,s.old-price{display:inline-block!important;width:max-content!impo
 .collection-favorite{font-size:11px!important;width:100%}.card-footer:has(.collection-favorite){flex-wrap:wrap}
 .wardrobe-photo{width:100%;min-width:0;box-sizing:border-box;padding:14px;border:1px solid #59466a;border-radius:18px;margin:14px 0;background:#161524}.wardrobe-photo h3{margin:0 0 12px}.wardrobe-photo .wardrobe-result{display:block;width:100%;height:auto;max-height:420px;object-fit:contain;margin:0 auto 12px;border-radius:14px;cursor:zoom-in}.wardrobe-photo button{position:static!important;width:100%!important;max-width:100%;min-width:0;white-space:normal!important;overflow-wrap:anywhere;box-sizing:border-box}.card-footer{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:auto;min-width:0}.card-footer .buy-btn{min-width:0;max-width:100%;flex:1 1 92px;white-space:normal;overflow-wrap:anywhere}.card-footer .price{white-space:nowrap;flex:0 0 auto}.card{min-width:0}.card-name{overflow-wrap:anywhere}.card-effects{min-width:0}
 </style>
-<script src="/assets/photo_viewer.js"></script><script src="/assets/ui_motion.js?v=nova16"></script></head>
+<script src="/assets/photo_viewer.js"></script><script src="/assets/ui_motion.js?v=nova17"></script></head>
 <body>
   <div id="stats"></div>
   <div id="illness-badge"></div>
@@ -16770,7 +16770,7 @@ WORK_PAGE_HTML = r"""<!doctype html>
 #game-farm{position:relative;padding-bottom:72px}#farm-plots{grid-template-columns:repeat(2,minmax(0,1fr));align-items:stretch;gap:12px}.farm-plot,.farm-plot.has-bed{height:auto!important;min-height:265px;display:flex;flex-direction:column;align-items:stretch;padding:10px;overflow:visible!important}.farm-scene,.farm-scene.has-bed{position:relative!important;top:auto!important;left:auto!important;right:auto!important;bottom:auto!important;flex:0 0 120px;height:120px!important;width:100%!important;margin:6px 0 12px}.farm-status,.farm-preview,.farm-actions,.farm-watered-pips{position:relative!important;inset:auto!important;transform:none!important;width:100%!important;height:auto!important;box-sizing:border-box}.farm-watered-pips{display:flex;justify-content:center;min-height:8px}.farm-status{font-size:13px!important;line-height:1.45;min-height:38px;white-space:normal!important;margin:0 0 6px;padding:5px!important}.farm-preview{font-size:11px!important;line-height:1.45;opacity:.8;margin:0 0 8px;padding:0!important}.farm-actions{margin-top:auto;display:flex;justify-content:flex-end;align-items:center;min-height:42px;gap:6px}.farm-action-btn{position:static!important;max-width:100%;min-width:0;white-space:normal;line-height:1.3;padding:9px!important;box-sizing:border-box}.fertilizer-use{width:36px!important;min-height:36px!important;border-radius:12px!important;font-size:19px!important}.farm-plot-empty,.farm-plot-buy{justify-content:center}.farm-plot-empty{position:static!important;margin:auto}.fertilizer-dock{position:sticky;bottom:12px;float:right;clear:both;margin:8px 0 0 auto;z-index:12;width:46px}.fertilizer-dock>summary{list-style:none;display:grid;place-items:center;width:46px;height:46px;border-radius:16px;background:#244536;border:1px solid #85b79877;cursor:pointer;box-shadow:0 4px 16px #0004}.fertilizer-dock>summary::-webkit-details-marker{display:none}.fertilizer-dock .fertilizer-card{position:absolute;bottom:54px;right:0;width:min(310px,calc(100vw - 64px));box-sizing:border-box;background:#1a2b24;margin:0;box-shadow:0 12px 30px #0007;animation:fertilizerOpen .22s ease-out}.fertilizer-dock:not([open]) .fertilizer-card{display:none}.fertilizer-actions button{white-space:normal;min-width:0}.farm-test{clear:both}@keyframes fertilizerOpen{from{opacity:0;transform:translateY(8px) scale(.97)}to{opacity:1;transform:none}}@media(min-width:600px){#farm-plots{grid-template-columns:repeat(3,minmax(0,1fr))}}
 #game-farm .fertilizer-dock{position:fixed;right:14px;bottom:18px;float:none;margin:0;width:46px}.fertilizer-dock>summary img{width:29px;height:29px;object-fit:contain}.farm-plot-buy{min-height:180px!important;align-self:start}.farm-plot-buy button{width:100%;margin:auto 0}
 </style>
-<script src="/assets/ui_motion.js?v=nova16"></script></head>
+<script src="/assets/ui_motion.js?v=nova17"></script></head>
 <body>
   <div id="topbar">
     <button id="work-back" type="button" aria-label="Назад к развлечениям">←</button><div id="title"></div>
@@ -20749,27 +20749,52 @@ def at(user, key, **kw):
     return text.format(**kw) if kw and isinstance(text, str) else text
 
 
+def streak_bucks(day):
+    if day == 1:
+        return 50
+    if day <= 0 or day % 5:
+        return 0
+    return {5: 150, 10: 400}.get(day, min(day * 40, 1500))
+
+
+def streak_snapshot(user):
+    today = local_today()
+    last = user.get("chat_streak_last_day")
+    live = last in (today.isoformat(), (today - timedelta(days=1)).isoformat())
+    count = int(user.get("chat_streak_current", 0)) if live else 0
+    claimed = user.get("chat_streak_milestones") or {}
+    upcoming = (count // 5 + 1) * 5
+    while claimed.get(str(upcoming)):
+        upcoming += 5
+    # Always include the next unclaimed reward after a streak restarts.
+    days = sorted({1, 5, 10, 15, 20, 25, 30, upcoming, upcoming + 5,
+                   *range(max(5, (count // 5 - 1) * 5), count + 1, 5)})
+    return dict(current=count, best=int(user.get("chat_streak_best", 0)), last_day=last,
+                milestones=[dict(day=d, bucks=streak_bucks(d), claimed=bool(claimed.get(str(d))))
+                            for d in days])
+
+
 def update_chat_streak(user):
     """Advance the once-per-day conversation streak when a user actually sends text."""
-    today = local_today().isoformat()
+    date_now = local_today()
+    today = date_now.isoformat()
     last = user.get("chat_streak_last_day")
     if last == today:
         return False
-    yesterday = (local_today() - timedelta(days=1)).isoformat()
+    yesterday = (date_now - timedelta(days=1)).isoformat()
     current = int(user.get("chat_streak_current", 0)) if last == yesterday else 0
-    current += int(last == yesterday)
+    current += 1
     user["chat_streak_current"] = current
     user["chat_streak_last_day"] = today
     user["chat_streak_best"] = max(current, int(user.get("chat_streak_best", 0)))
-    milestones = {1: (50, 0), 5: (150, 1), 10: (400, 2), 25: (1000, 5)}
+    bucks = streak_bucks(current)
     claimed = user.setdefault("chat_streak_milestones", {})
-    if current in milestones and not claimed.get(str(current)):
-        bucks, scenes = milestones[current]
+    if bucks and not claimed.get(str(current)):
+        scenes = {5: 1, 10: 2, 25: 5}.get(current, 0)
         user["bucks"] = user.get("bucks", 0) + bucks
         user["intim_scenes"] = user.get("intim_scenes", 0) + scenes
         claimed[str(current)] = today
-        reward = f" +{bucks}💵" + (f" и +{scenes} сцены" if scenes else "")
-        user.setdefault("app_notices", []).append({"id": f"streak:{today}", "text": f"🔥 Серия общения: {current} день! Награда:{reward}", "kind": "streak"})
+        user.setdefault("app_notices", []).append({"id": f"streak:{today}", "text": f"Серия общения · День {current} · +{bucks} баксов", "kind": "streak"})
     return True
 
 
@@ -21028,7 +21053,7 @@ def serialize_app_state(user):
         "gift_inventory":serialize_app_gift_inventory(user),
         "travel_tickets":[{"key":key,"label":journeys.DESTINATIONS[key][0][{"ru":0,"en":1,"de":2}.get(lang,0)],"count":int(count or 0)} for key,count in (user.get("travel_tickets") or {}).items() if key in journeys.TICKET_PRICES and int(count or 0)>0],
         "free_spins":free_spins_left(user) if user.get("spin_reminder_enabled",True) else 0,
-        "chat_streak":{"current":int(user.get("chat_streak_current",0)),"best":int(user.get("chat_streak_best",0)),"last_day":user.get("chat_streak_last_day")},
+        "chat_streak":streak_snapshot(user),
         "support":support_snapshot(user.get("_telegram_id",0)),
         "messages": [{"id": m["id"], "role": m["role"], "text": m["content"], "reaction": m.get("reaction"), "user_reaction": m.get("user_reaction"), "reaction_animated": bool(m.get("reaction_animated")), "edited": bool(m.get("edited")), "card": m.get("card"), "photo": m.get("photo")}
                      for m in history],
@@ -22096,14 +22121,14 @@ setTimeout(function () { if (window.__tgSdkOnSettle) window.__tgSdkOnSettle(); }
 _SDK_TAG_RE = re.compile(r'<script src="/tg-sdk\.js"[^>]*>\s*</script>', re.S)
 
 
-SFX_TAG = '<script src="/sfx.js?v=sound16"></script>'
+SFX_TAG = '<script src="/sfx.js?v=sound17"></script>'
 
 
 async def sfx_js_handler(request):
     return web.Response(text=SFX_JS, content_type="application/javascript", headers={"Cache-Control": "public, max-age=3600"})
 
 
-SURFACE_TAG = '<link rel="stylesheet" href="/assets/surfaces.css?v=release6"><link rel="stylesheet" href="/assets/product.css?v=winter6"><script src="/assets/product.js?v=team16"></script><script src="/assets/craft_jobs.js?v=balloons1"></script><link rel="stylesheet" href="/assets/polish.css?v=dec16-7">'
+SURFACE_TAG = '<link rel="stylesheet" href="/assets/surfaces.css?v=release6"><link rel="stylesheet" href="/assets/product.css?v=winter6"><script src="/assets/product.js?v=team16"></script><script src="/assets/craft_jobs.js?v=balloons1"></script><link rel="stylesheet" href="/assets/polish.css?v=dec17-1">'
 
 def with_sfx(html):
     if SFX_TAG not in html:
@@ -22540,7 +22565,7 @@ def serialize_referral(user):
 
 
 async def app_page_handler(request):
-    return web.Response(text=with_sfx(APP_PAGE_HTML.replace("</head>", SURFACE_TAG + '<script src="/assets/reactions.js?v=1"></script><link rel="stylesheet" href="/assets/winter.css?v=winter16"><script src="/assets/winter.js?v=winter16"></script><link rel="stylesheet" href="/assets/chat.css?v=glass13"><script src="/assets/weather.js?v=fullsurface1"></script></head>', 1)), content_type="text/html",headers={"Cache-Control":"no-store","X-RoleDuel-Release":"20261124a"})
+    return web.Response(text=with_sfx(APP_PAGE_HTML.replace("</head>", SURFACE_TAG + '<script src="/assets/reactions.js?v=1"></script><link rel="stylesheet" href="/assets/winter.css?v=winter16"><script src="/assets/winter.js?v=winter17"></script><link rel="stylesheet" href="/assets/chat.css?v=glass13"><script src="/assets/weather.js?v=fullsurface1"></script></head>', 1)), content_type="text/html",headers={"Cache-Control":"no-store","X-RoleDuel-Release":"20261124a"})
 
 # Нативная кнопка «Назад» Telegram на внутренних страницах (магазин, колесо, игры, работа, гайд) --
 # возвращает в главное приложение /app, так что всё выглядит как одно мини-приложение.
@@ -22581,7 +22606,11 @@ SFX_JS = r"""// Общий звуковой движок мини-приложе
   function enabled() { try{return localStorage.getItem('rd_sound')!=='off';}catch(e){return true;} }
   function init() {
     if (master) master.gain.value = enabled() ? .85 : 0;
-    if (ctx) { if (ctx.state === "suspended") { try { ctx.resume(); } catch (e) {} } return ctx; }
+    if (ctx && ctx.state !== 'closed') {
+      if(enabled() && (ctx.state==='suspended'||ctx.state==='interrupted'))ctx.resume().catch(function(){});
+      return ctx;
+    }
+    primed=false;
     var AC = window.AudioContext || window.webkitAudioContext;
     if (!AC) return null;
     try { ctx = new AC(); } catch (e) { return null; }
@@ -22594,6 +22623,7 @@ SFX_JS = r"""// Общий звуковой движок мини-приложе
     master.connect(soft); soft.connect(comp);
     master.connect(rev); rev.connect(wet); wet.connect(comp);
     comp.connect(ctx.destination);
+    if(ctx.state==='suspended'&&enabled())ctx.resume().catch(function(){});
     return ctx;
   }
   function out() { init(); return master; }
@@ -22742,8 +22772,17 @@ SFX_JS = r"""// Общий звуковой движок мини-приложе
     feedback('energy-purchase');
     if(!enabled())return;
     var tier=amount>=35?3:amount>=15?2:amount>=6?1:0;
+    if(tier===3){
+      noise(.46,.036,290,0,1900,'bandpass');
+      tone(156,.26,'sine',.09,.5,55);
+      noise(.072,.048,2200,.82,580,'bandpass');
+      tone(310,.14,'triangle',.046,.85,142);
+      noise(.45,.029,800,1.15,4300,'bandpass');
+      [392,587,784,988,1175,1568].forEach(function(f,i){bell(f,.56,.035,1.24+i*.085);});
+      return;
+    }
     for(var strike=0;strike<=tier;strike++){
-      var time=strike*.135;
+      var time=strike*(tier===2 ? .37 : .135);
       noise(.055,.008+strike*.002,3100,time,850,'bandpass');
       tone(820+strike*90,.11,'triangle',.035,time,210);
     }
@@ -22786,7 +22825,38 @@ SFX_JS = r"""// Общий звуковой движок мини-приложе
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',function(){new MutationObserver(scheduleCurrency).observe(document.body,{subtree:true,childList:true,characterData:true});scheduleCurrency();});
   else {new MutationObserver(scheduleCurrency).observe(document.body,{subtree:true,childList:true,characterData:true});scheduleCurrency();}
 
-  document.addEventListener("pointerdown", function () { try { if ((localStorage.getItem("rd_sound") || "on") !== "off") init(); } catch (e) { init(); } }, true);
+  // WKWebView may suspend the graph on backgrounding or after an invoice.
+  // Resume from the original gesture, before asynchronous requests or postMessage.
+  var primed=false;
+  function unlockAudio(){
+    if(!enabled()){if(master)master.gain.value=0;return;}
+    if(ctx&&ctx.state==='running'&&primed){master.gain.value=.85;return;}
+    try{
+      if(navigator.audioSession)navigator.audioSession.type='playback';
+    }catch(e){}
+    var c=init();
+    if(!c)return;
+    if(c.state!=='running'&&primed)primed=false;
+    if(!primed){
+      var silent=c.createBufferSource();
+      silent.buffer=c.createBuffer(1,1,c.sampleRate);
+      silent.connect(c.destination);silent.start();
+      primed=true;
+    }
+  }
+  window.RDSFX.unlock=unlockAudio;
+  function gesture(){
+    unlockAudio();
+    try{
+      if(window.parent!==window&&window.parent.RDSFX)window.parent.RDSFX.unlock();
+    }catch(e){}
+  }
+  ['pointerdown','touchend','click','keydown'].forEach(function(type){
+    document.addEventListener(type,gesture,{capture:true,passive:true});
+  });
+  document.addEventListener('visibilitychange',function(){
+    if(!document.hidden&&ctx&&enabled())unlockAudio();
+  });
 })();
 
 """
@@ -23210,7 +23280,7 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
   .message-reactions .reaction-vector:has(.reaction-burst) { z-index:8; }
   @media (prefers-reduced-motion: reduce) { .reaction-burst { display:none; } }
 </style>
-<script src="/assets/photo_viewer.js"></script><script src="/assets/ui_motion.js?v=nova16"></script></head>
+<script src="/assets/photo_viewer.js"></script><script src="/assets/ui_motion.js?v=nova17"></script></head>
 <body>
 <div id="bgfx"></div>
 <div id="root">
@@ -23304,42 +23374,83 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
     if(noticeActive||!noticeQueue.length)return;noticeActive=noticeQueue.shift();var t=$('toast');t.innerHTML='';t.setAttribute('role','status');t.setAttribute('aria-live','polite');var text=el(noticeActive.kind==='companion'&&tab!=='chat'?'button':'span','notice-message',noticeActive.text),close=el('button',null,'×');close.type='button';close.setAttribute('aria-label',tr('Закрыть уведомление','Dismiss notification','Hinweis schließen'));close.onclick=function(){dismissNotice('pieces');};if(text.tagName==='BUTTON'){text.type='button';text.onclick=function(){dismissNotice();setTab('chat');};}t.appendChild(text);t.appendChild(close);t.dataset.kind=noticeActive.kind||'info';t.classList.add('on');if(noticeActive.kind==='error')playErrorNotice();toastT=setTimeout(dismissNotice,Math.min(6500,Math.max(3000,noticeActive.text.length*35)));
   }
   var swipeStart=null;
-  $('toast').addEventListener('pointerdown',function(e){
-    if(!e.isPrimary||noticeClosing)return;
-    swipeStart=e.clientY;
+  var banner=$('toast');
+  banner.addEventListener('pointerdown',function(e){
+    if(!e.isPrimary||noticeClosing||!noticeActive||e.button!==0)return;
+    swipeStart={id:e.pointerId,y:e.clientY,start:performance.now()};
+    clearTimeout(toastT);
+    // Keep button clicks targeted at the original element even outside its bounds.
+    e.target.setPointerCapture(e.pointerId);
   });
-  $('toast').addEventListener('pointermove',function(e){
-    if(swipeStart===null||!e.isPrimary)return;
-    var dy=Math.min(0,e.clientY-swipeStart);
-    if(dy<-5){this.setPointerCapture(e.pointerId);this.style.translate='0 '+dy+'px';}
-    if(dy<-35)dismissNotice('up');
-  });
-  ['pointerup','pointercancel','lostpointercapture'].forEach(function(type){
-    $('toast').addEventListener(type,function(){swipeStart=null;if(!noticeClosing)this.style.translate='';});
-  });
+  function dragNotice(e){
+    if(!swipeStart||swipeStart.id!==e.pointerId)return;
+    var dy=Math.min(0,e.clientY-swipeStart.y);
+    banner.style.translate='0 '+dy+'px';
+    if(dy<=-28) dismissNotice('up');
+  }
+  banner.addEventListener('pointermove',dragNotice);
+  function releaseNotice(e){
+    if(!swipeStart||swipeStart.id!==e.pointerId)return;
+    if(e.type==='pointerup'){
+      var dy=swipeStart.y-e.clientY;
+      if(dy>=24||(dy>=11&&performance.now()-swipeStart.start<210)){
+        dismissNotice('up');return;
+      }
+    }
+    swipeStart=null;
+    banner.style.translate='';
+    toastT=setTimeout(dismissNotice,3000);
+  }
+  ['pointerup','pointercancel','lostpointercapture'].forEach(function(type){banner.addEventListener(type,releaseNotice);});
+  banner.addEventListener('click',function(e){if(noticeClosing){e.stopImmediatePropagation();e.preventDefault();}},true);
+  function noticeDust(t){
+    var r=t.getBoundingClientRect(),dust=document.createElement('canvas');
+    var w=r.width+40,h=r.height+80;
+    dust.width=w*2;dust.height=h*2;
+    dust.style.cssText='position:fixed;pointer-events:none;z-index:2147483647;left:'+(r.left-20)+'px;top:'+(r.top-70)+'px;width:'+w+'px;height:'+h+'px';
+    document.body.appendChild(dust);
+    var c=dust.getContext('2d'),start=performance.now();
+    c.scale(2,2);
+    var points=Array.from({length:160},function(){
+      return [Math.random(),Math.random(),Math.random()*32-16,15+Math.random()*54,.6+Math.random()*1.7];
+    });
+    function tick(now){
+      var dt=now-start;
+      c.clearRect(0,0,w,h);
+      points.forEach(function(p,i){
+        var k=(dt-260*(1-p[0]))/390;
+        if(k<0||k>=1)return;
+        c.fillStyle=i%3?'#fff':t.dataset.kind==='error'?'#ff8e9d':'#b3c5ff';
+        c.globalAlpha=.83*(1-k);
+        c.beginPath();c.arc(20+p[0]*r.width+k*p[2],70+p[1]*r.height-p[3]*k*k,p[4]*(1-k),0,7);c.fill();
+      });
+      if(dt<660)requestAnimationFrame(tick);else dust.remove();
+    }
+    requestAnimationFrame(tick);
+  }
   function dismissNotice(mode){
     if(noticeClosing||!noticeActive)return;
     noticeClosing=true;swipeStart=null;clearTimeout(toastT);
-    var t=$('toast'),reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+    var t=banner,reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
     if(mode==='pieces'&&!reduce){
-      var r=t.getBoundingClientRect();
-      for(var i=0;i<12;i++){
-        var piece=t.cloneNode(true);piece.removeAttribute('id');piece.className='notice-shard';piece.inert=true;
-        piece.setAttribute('aria-hidden','true');
-        var x=i%6,y=Math.floor(i/6);
-        Object.assign(piece.style,{left:r.left+'px',top:r.top+'px',width:r.width+'px',height:r.height+'px',
-          clipPath:'inset('+y*50+'% '+(5-x)*100/6+'% '+(1-y)*50+'% '+x*100/6+'%)'});
-        document.body.appendChild(piece);
-        piece.animate([{opacity:.95},{transform:'translate('+(x-2.5)*12+'px,'+(-15-Math.random()*46)+'px) scale(.94)',opacity:0}],
-          {duration:380+Math.random()*140,fill:'both'}).onfinish=function(){this.effect.target.remove();};
-      }
+      noticeDust(t);
+      t.animate([{clipPath:'inset(0 0 0 0)',opacity:1},{clipPath:'inset(0 100% 0 0)',opacity:0,filter:'blur(6px)'}],{duration:280,fill:'forwards'}).onfinish=function(){this.cancel();};
     }
-    if(mode==='up'&&!reduce)t.animate([{translate:t.style.translate},{translate:'0 -200px',opacity:0}],{duration:290});
+    if(mode==='up'&&!reduce)t.animate([{translate:t.style.translate},{translate:'0 -240px',opacity:0}],{duration:240,easing:'ease-out'});
     t.classList.remove('on');
-    if(mode==='pieces')t.style.visibility='hidden';
-    setTimeout(function(){t.style.translate='';t.style.visibility='';noticeActive=null;noticeClosing=false;nextNotice();},reduce?50:400);
+    setTimeout(function(){t.style.translate='';noticeActive=null;noticeClosing=false;nextNotice();},reduce?50:325);
   }
-  function toast(value){var item=typeof value==='string'?{text:value}:value;if(!item||typeof item.text!=='string'||!item.text.trim())return;var key=item.id||item.text,now=Date.now();if(item.kind==='error'){if(noticeActive&&noticeActive.text===item.text||noticeQueue.some(function(n){return n.text===item.text;}))return;}else if(noticeSeen.has(key)&&now-noticeSeen.get(key)<30000)return;noticeSeen.set(key,now);if(noticeSeen.size>100)noticeSeen.delete(noticeSeen.keys().next().value);noticeQueue.push(item);nextNotice();}
+  function toast(value){
+    var item=typeof value==='string'?{text:value}:value;
+    if(!item||typeof item.text!=='string'||!item.text.trim())return;
+    if(item.id){
+      var now=Date.now();
+      if(now-noticeSeen.get(item.id)<30000)return;
+      noticeSeen.set(item.id,now);
+      if(noticeSeen.size>100)noticeSeen.delete(noticeSeen.keys().next().value);
+    }else if((!noticeClosing&&noticeActive&&noticeActive.text===item.text)||noticeQueue.some(function(n){return n.text===item.text;}))return;
+    noticeQueue.push(item);nextNotice();
+  }
   function flushNotices(){var notices=state.notices||[];state.notices=[];notices.forEach(function(n){if(n&&n.kind==='companion'&&tab==='chat'){haptic('light');if(sndOn()&&window.RDSFX)window.RDSFX.received();return;}toast(n);});}
   function toastError(text){
     if(noticeActive&&noticeActive.kind==='error'&&noticeActive.text===text){
@@ -24136,22 +24247,57 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
       setTimeout(function(){perksButton.disabled=false;perksButton.classList.add('ready');},wait);
     });
   }
+  function flameStage(count){
+    return count>=30?4:count>=20?3:count>=10?2:count>=5?1:0;
+  }
+  function decorateFire(flame,count){
+    var stage=flameStage(count);
+    flame.dataset.heat=stage;
+    flame.style.setProperty('--fire-size',Math.min(1,2.4/String(count).length));
+    var image=el('img');
+    image.src='/assets/streak_live.svg';image.alt='';
+    flame.appendChild(image);
+    if(stage>=2){
+      var halo=el('i','fire-halo');halo.setAttribute('aria-hidden','true');
+      flame.appendChild(halo);
+    }
+    var sparks=el('div','streak-sparks');sparks.setAttribute('aria-hidden','true');
+    for(var i=0;i<4+stage*4;i++){
+      var spark=el('i');spark.style.setProperty('--ember-x',(-60+Math.random()*120)+'px');
+      spark.style.setProperty('--ember-delay',(-Math.random()*1600)+'ms');sparks.appendChild(spark);
+    }
+    flame.appendChild(sparks);
+  }
+  function openFireCalendar(streak){
+    var box=$('sheet-box'),count=streak.current||0;
+    var list=streak.milestones||[];
+    var next=list.find(function(m){return m.day>count&&!m.claimed;});
+    box.replaceChildren();box.scrollTop=0;
+    box.appendChild(el('h3',null,tr('Серия общения','Chat streak','Chat-Serie')));
+    box.appendChild(el('p','note',tr('Дней подряд','Days in a row','Tage in Folge')+' · '+count+'   /   '+tr('Рекорд','Best','Rekord')+' · '+streak.best));
+    if(next){
+      var bar=el('progress','fire-progress');bar.max=next.day;bar.value=count;
+      box.append(el('strong',null,tr('До следующего подарка','Until next reward','Bis zur Belohnung')+' · '+(next.day-count)+tr(' дн.',' days',' Tage')+'  ·  +'+next.bucks+tr(' баксов',' bucks',' Bucks')),bar);
+    }
+    box.appendChild(el('p','note',tr('Напиши персонажу хотя бы раз в день. За каждый рубеж баксы начисляются автоматически один раз.','Send a message each day. Each milestone pays once automatically.','Schreibe jeden Tag. Jede Belohnung wird einmal automatisch gutgeschrieben.')));
+    list.forEach(function(m){
+      var line=el('div','fire-day');
+      var badge=el('span','fire-mini');badge.dataset.heat=flameStage(m.day);
+      var mark=el('img');mark.alt='';mark.src='/assets/streak_live.svg';badge.appendChild(mark);
+      line.append(badge,el('b',null,tr('День ','Day ','Tag ')+m.day),el('span',null,'+'+m.bucks+' '+tr('баксов','bucks','Bucks')));
+      if(m.claimed)line.appendChild(el('small',null,tr('Получено','Claimed','Erhalten')));
+      if(m===next)line.classList.add('upcoming');
+      box.appendChild(line);
+    });
+    var close=el('button','btn',tr('Закрыть','Close','Schließen'));
+    close.onclick=function(){$('sheet').classList.remove('on');};
+    box.appendChild(close);$('sheet').classList.add('on');
+  }
   function showStreakCelebration(count){
     if(count<1)return;
     var overlay=el('div','streak-celebration');overlay.setAttribute('role','status');overlay.setAttribute('aria-live','polite');
-    var flame=el('div','streak-celebration-flame'),art=el('img');
-    art.src='/assets/streak_flame_dec15.webp';art.alt='';flame.appendChild(art);
-    var sparks=el('div','streak-sparks');sparks.setAttribute('aria-hidden','true');
-    for(var i=0;i<8;i++){
-      var spark=el('i');spark.style.setProperty('--ember-x',(-66+i*19)+'px');
-      spark.style.setProperty('--ember-delay',(i%4*95)+'ms');sparks.appendChild(spark);
-    }
-    flame.appendChild(sparks);
-    for(var j=0;j<9;j++){
-      var tongue=el('i','flame-light');
-      tongue.style.cssText='left:'+(16+j*8)+'%;height:'+(34+Math.random()*37)+'%;animation-delay:'+(-Math.random())+'s';
-      flame.prepend(tongue);
-    }
+    var flame=el('div','streak-celebration-flame');
+    decorateFire(flame,count);
     var number=el('b','streak-celebration-count',String(Math.max(1,count-1)));flame.appendChild(number);overlay.appendChild(flame);overlay.appendChild(el('div','streak-celebration-label',state.character.title+' · '+tr('Серия общения','Chat streak','Chat-Serie')));document.body.appendChild(overlay);
     requestAnimationFrame(function(){overlay.classList.add('on');setTimeout(function(){number.textContent=String(count);number.classList.add('changed');},610);setTimeout(function(){overlay.classList.remove('on');setTimeout(function(){overlay.remove();},360);},2650);});
   }
@@ -24670,7 +24816,13 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
     var xb = el("div", "xpbar"), xi = el("i"); xi.style.width = Math.min(100, st.xp / st.xp_cost * 100) + "%"; xb.appendChild(xi); hero.appendChild(xb);
     hero.appendChild(el("div", "xptxt", ui.xp.replace("{p}", st.xp).replace("{c}", st.xp_cost)));
     var streak=s.chat_streak||{};
-    if(streak.current||streak.best){var flame=el('div','streak-flame-badge');flame.setAttribute('aria-label',tr('Серия общения: ','Chat streak: ','Chat-Serie: ')+streak.current);var flameImg=el('img');flameImg.src='/assets/streak_flame_dec15.webp';flameImg.alt='';flame.appendChild(flameImg);flame.appendChild(el('b','streak-flame-count',String(streak.current||0)));hero.appendChild(flame);}
+    var flame=el('button','streak-flame-badge');
+    flame.type='button';
+    flame.setAttribute('aria-label',tr('Серия и награды','Streak rewards','Serienbelohnungen')+' · '+(streak.current||0));
+    decorateFire(flame,streak.current||0);
+    flame.appendChild(el('b','streak-flame-count',String(streak.current||0)));
+    flame.onclick=function(){openFireCalendar(streak);};
+    hero.appendChild(flame);
     v.appendChild(hero);
 
     var sc = el("div", "card"); sc.appendChild(el("h4", null, ui.stats_title));
@@ -24986,7 +25138,7 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
       var t = el("button", "tg" + (on ? " on" : "") + (locked ? " locked" : "")); t.onclick = fn;
       r.appendChild(l); r.appendChild(t); c.appendChild(r);
     }
-    row(tr('Звуки интерфейса','Interface sounds','Oberflächentöne'),sndOn(),false,'',function(){try{localStorage.setItem('rd_sound',sndOn()?'off':'on');}catch(e){}render();});
+    row(tr('Звуки интерфейса','Interface sounds','Oberflächentöne'),sndOn(),false,'',function(){try{localStorage.setItem('rd_sound',sndOn()?'off':'on');}catch(e){}if(window.RDSFX){RDSFX.unlock();if(sndOn())RDSFX.received();}render();});
     var ambienceOn=true;
     try{ambienceOn=localStorage.getItem('rd_ambience')!=='off';}catch(e){}
     row(tr('Фоновые звуки','Ambient audio','Hintergrundgeräusche'),ambienceOn,false,'',function(){
@@ -25229,6 +25381,7 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
           haptic('success');render();
           var delivered=document.querySelector('#view-winter [data-day="'+day+'"]');
           if(delivered)delivered.focus({preventScroll:true});
+          if(res.delivered)RDWinter.receipt(day,res.delivered,tr);
         }).catch(function(){toast(tr('Не удалось забрать подарок. Попробуй ещё раз.','Could not claim the gift. Try again.','Geschenk konnte nicht abgeholt werden. Versuche es erneut.'));render();});
       }
     });
@@ -26492,7 +26645,9 @@ async def api_app_winter_handler(request):
             surprise=random.choice((('gift','flowers'),('gift','sweets'),('gift','perfume'),('museum',1),('cinema',1),('concert',1)))
             rewards=(surprise,)
             user.setdefault('winter_random_rewards',{})[str(day)]=rewards
+        delivered = []
         for kind, amount in rewards:
+            delivered.append((kind, amount))
             if kind in ("bucks", "energizers"):
                 user[kind] = user.get(kind, 0) + amount
             elif kind == "photos":
@@ -26500,6 +26655,7 @@ async def api_app_winter_handler(request):
                 photo_wallet.grant(user, amount)
             elif kind == "pro":
                 grant_subscription_days(user, "pro", amount)
+                delivered[-1] = (user["subscription"]["level"], amount)
             elif kind == "elite":
                 grant_subscription_days(user, "elite", amount)
             elif kind == "gift":
@@ -26511,6 +26667,7 @@ async def api_app_winter_handler(request):
                 tickets = user.setdefault("travel_tickets", {})
                 if tickets.get(kind) or (user.get("journey") or {}).get("destination") == kind:
                     user["bucks"] = user.get("bucks", 0) + journeys.TICKET_PRICES[kind]
+                    delivered[-1] = ("bucks", journeys.TICKET_PRICES[kind])
                 else:
                     tickets[kind] = 1
         winter_event.record_claim(user, day)
@@ -26519,7 +26676,7 @@ async def api_app_winter_handler(request):
         user.clear()
         user.update(previous)
         raise
-    return _app_reply(user)
+    return web.json_response({"ok": True, "state": serialize_app_state(user), "delivered": delivered})
 
 
 async def api_app_task_handler(request):

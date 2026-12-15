@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 90 170">
+ <defs>
+  <linearGradient id="steel"><stop stop-color="#331c83"/><stop offset=".09" stop-color="#fff"/><stop offset=".22" stop-color="#5586bd"/><stop offset=".5" stop-color="#101829"/><stop offset=".8" stop-color="#b9ddff"/><stop offset=".96" stop-color="#443970"/><stop offset="1" stop-color="#fb76ff"/></linearGradient>
+  <linearGradient id="ink"><stop stop-color="#120534"/><stop offset=".06" stop-color="#3242bf"/><stop offset=".14" stop-color="#090e36"/><stop offset=".25" stop-color="#1762ac"/><stop offset=".38" stop-color="#081544"/><stop offset=".69" stop-color="#060821"/><stop offset=".83" stop-color="#190e61"/><stop offset=".94" stop-color="#810bb2"/><stop offset="1" stop-color="#150729"/></linearGradient>
+  <linearGradient id="flash" x2="0" y2="1"><stop stop-color="#80edff"/><stop offset=".55" stop-color="#fff"/><stop offset="1" stop-color="#13ceff"/></linearGradient>
+  <path id="bolt" d="M56 35 17 95 43 90 30 140 74 73 47 79Z"/>
+  <filter id="aura" x="-60%" y="-40%" width="220%" height="180%"><feGaussianBlur stdDeviation="5"/></filter>
+ </defs>
+ <ellipse cx="45" cy="155" rx="35" ry="12" fill="url(#steel)" stroke="#d4e5ff"/>
+ <path d="M9 13Q9 21 3 28V146Q4 163 45 163T87 146V28Q81 21 81 13Z" fill="url(#ink)" stroke="#8165fc" stroke-width="2"/>
+ <path d="M5 33L29 69 6 55M84 122L57 144 84 108M84 32L58 68 84 45" fill="#627eff" opacity=".55"/>
+ <path d="M5 104L24 126 5 113M84 67L62 116 84 91M6 22L37 35 6 29" fill="#bc2af7"/>
+ <use href="#bolt" stroke="#0348ff" stroke-width="12" filter="url(#aura)"/>
+ <use href="#bolt" fill="url(#flash)" stroke="#0eeaff" stroke-width="2"/>
+ <ellipse cx="45" cy="14" rx="37" ry="12" fill="url(#steel)" stroke="#c6ecff" stroke-width="2"/>
+ <ellipse cx="45" cy="13" rx="32" ry="9" fill="#2c3758" stroke="#7595b5"/>
+ <ellipse cx="43" cy="16" rx="12" ry="4" fill="#030916"/>
+ <ellipse cx="47" cy="11" rx="8" ry="3" fill="none" stroke="#cee5ff" stroke-width="3"/>
+ <path d="M5 146Q29 170 85 149" fill="none" stroke="#5d9afb" stroke-width="2"/>
+</svg>

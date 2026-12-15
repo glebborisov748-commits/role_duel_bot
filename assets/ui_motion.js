@@ -20,6 +20,42 @@
     else{f.animate([{opacity:0},{opacity:1,offset:.24},{opacity:.86,offset:.58},{opacity:0}],{duration:1000,easing:'ease-out'});setTimeout(function(){f.remove();},1020);}
     if(window.RDSFX&&window.RDSFX.purchase)window.RDSFX.purchase();
   }
+  function cans(stage,crate){
+    for(var i=0;i<15;i++){
+      var can=new Image();
+      can.alt='';
+      can.src='/assets/charge_can.svg';
+      var row=Math.floor(i/5),col=i%5;
+      stage.appendChild(can);
+      if(crate){
+        can.style.left=(5+col*18)+'%';
+        can.style.transform='translateZ('+(-2+row*2)+'em)';
+        var rise=119-row*15+4*Math.sin(col*2);
+        can.animate([{translate:'0 0'},{translate:'0 -'+(rise+9)+'%',offset:.68},{translate:'0 -'+rise+'%'}],
+          {delay:1180+col*42+row*66,duration:520,fill:'both'});
+      }else{
+        // Five columns per wave, with each successive wave offset.
+        can.style.left=((i*3%5)*20+row*3-3)+'%';
+        can.animate([{transform:'translateY(-125%) rotate('+(i%2?40:-55)+'deg)'},
+          {transform:'translateY(112vh) rotate('+(i%2?-170:205)+'deg)'}],
+          {delay:i*93,duration:1150,fill:'both',easing:'cubic-bezier(.39,.05,.75,.49)'});
+      }
+    }
+  }
+  function bigPack(f,crate){
+    f.classList.add('pack-stage');
+    var stage=document.createElement('div');
+    stage.className=crate?'volt-crate':'can-fall';
+    if(crate){
+      stage.innerHTML='<div class="volt-back"></div><div class="volt-side"></div><div class="volt-side right"></div>'+
+        '<div class="volt-hinge"><div class="volt-cover"></div><div class="volt-lip"></div></div>'+
+        '<div class="volt-light"></div><div class="volt-front"><div class="volt-mark"></div></div>';
+    }
+    var score=document.createElement('strong');
+    score.textContent=crate?'+35':'+15';
+    f.append(stage,score);
+    cans(stage,crate);
+  }
   function energyPurchase(amount){
     var tier=amount>=35?3:amount>=15?2:amount>=6?1:0;
     var f=document.createElement('div');
@@ -28,31 +64,15 @@
     var pack=[2,6,15,35][tier],duration=[1200,1550,1850,2200][tier];
     f.innerHTML='<div class="charge-burst"><img alt="" src="/assets/energizer_'+pack+'.png"><strong>+'+pack+'</strong></div>';
     document.body.appendChild(f);
-    if(!reduced){
+    if(!reduced && tier>=2){
+      f.replaceChildren();
+      duration=tier===3?3200:2650;
+      bigPack(f,tier===3);
+    }else if(!reduced){
       var burst=f.firstChild;
-      if(tier===2){
-        for(var n=0;n<15;n++){
-          var can=document.createElement('img');
-          can.src='/assets/energy_can.webp';
-          can.alt='';
-          can.style.cssText='position:absolute;top:0;left:'+((n*7)%15*6.6)+'%;width:clamp(32px,10vw,66px)';
-          f.appendChild(can);
-          can.animate([{transform:'translateY(-120%) rotate(-25deg)'},{transform:'translateY(110vh) rotate('+(n%2?160:-150)+'deg)'}],
-            {delay:n*44,duration:1120,fill:'both',easing:'cubic-bezier(.4,0,.85,.6)'});
-        }
-      }
-      if(tier===3){
-        var lid=document.createElement('div');
-        lid.className='charge-lid';
-        burst.appendChild(lid);
-        lid.animate([{transform:'perspective(440px) rotateX(0deg)'},{transform:'perspective(440px) rotateX(105deg)',opacity:1,offset:.8},{transform:'perspective(440px) rotateX(130deg)',opacity:0}],
-          {delay:520,duration:490,easing:'ease-in-out',fill:'both'});
-      }
       var entry=[
         'translateY(30px) scale(.64)',
-        'translateY(24px) scale(.68)',
-        'scale(1.7) rotate(10deg)',
-        'perspective(500px) rotateX(65deg) translateY(85px) scale(.34)'
+        'translateY(24px) scale(.68)'
       ][tier];
       burst.animate([
         {opacity:0,transform:entry},
@@ -66,16 +86,6 @@
         f.appendChild(ripple);
         ripple.animate([{transform:'scale(.35)',opacity:0},{opacity:.9,offset:.25},{transform:'scale('+(1.55+tier*.4)+')',opacity:0}],
           {delay:110+i*225,duration:770,fill:'both'});
-      }
-      if(tier===3){
-        for(var side of [-1,1]){
-          var beam=document.createElement('span');
-          beam.className='charge-column';
-          beam.style[side<0?'left':'right']='0';
-          f.appendChild(beam);
-          beam.animate([{transform:'scaleY(0)',opacity:.1},{transform:'scaleY(1)',opacity:.85,offset:.35},{opacity:0}],
-            {duration:1550,delay:250,fill:'both'});
-        }
       }
       for(var j=0;j<6+tier*7;j++){
         var spark=document.createElement('b'),angle=Math.random()*Math.PI*2;

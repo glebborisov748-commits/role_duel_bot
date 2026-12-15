@@ -84,7 +84,7 @@
         ),
       ],
     };
-    var option = options[kind];
+    var option = options[kind] || ["icon_star", kind];
     if (kind === "gift") {
       var giftNames = {
         flowers: tr("Цветы", "Flowers", "Blumen"),
@@ -298,7 +298,37 @@
     host.replaceChildren(back, head, note, grid, details);
     choose(event.rewards[selected - 1] || event.rewards[0]);
   }
+  function receipt(day, rewards, tr) {
+    var panel = el("dialog", "winter-receipt");
+    panel.setAttribute("aria-label", title(tr));
+    var card = el("div", "winter-receipt-card");
+    card.append(
+      el("small", null, title(tr) + " · " + tr("День ", "Day ", "Tag ") + day),
+      el("h2", null, tr("Получено", "Received", "Erhalten"))
+    );
+    rewards.forEach(function (item) {
+      var kind = item[0], amount = item[1];
+      var info = rewardInfo(kind, amount, tr);
+      if (["pro", "super_pro", "elite"].includes(kind)) {
+        info = {art:"icon_star", text:kind.replace("_"," ").toUpperCase() + " · +" + amount + tr(" дн.", " days", " Tage")};
+      }
+      var reward = el("div", "winter-receipt-item");
+      var image = art(kind === "gift" ? "gift_" + amount : info.art);
+      if (kind === "energizers") image.src = "/assets/charge_can.svg";
+      reward.append(image, el("strong", null, info.text));
+      card.appendChild(reward);
+    });
+    var done = el("button", "btn", tr("Продолжить", "Continue", "Weiter"));
+    done.onclick = function () { panel.close(); };
+    panel.onclose = function () { panel.remove(); };
+    card.appendChild(done);
+    panel.appendChild(card);
+    document.body.appendChild(panel);
+    panel.showModal();
+    if (window.RDSFX) window.RDSFX.reward();
+  }
   window.RDWinter = {
+    receipt: receipt,
     season: function (active) {
       document.body.classList.toggle("winter-season", active);
       var ambient = document.getElementById("chat-snow");
