@@ -13637,7 +13637,7 @@ del,.old-price,s.old-price{display:inline-block!important;width:max-content!impo
 .collection-favorite{font-size:11px!important;width:100%}.card-footer:has(.collection-favorite){flex-wrap:wrap}
 .wardrobe-photo{width:100%;min-width:0;box-sizing:border-box;padding:14px;border:1px solid #59466a;border-radius:18px;margin:14px 0;background:#161524}.wardrobe-photo h3{margin:0 0 12px}.wardrobe-photo .wardrobe-result{display:block;width:100%;height:auto;max-height:420px;object-fit:contain;margin:0 auto 12px;border-radius:14px;cursor:zoom-in}.wardrobe-photo button{position:static!important;width:100%!important;max-width:100%;min-width:0;white-space:normal!important;overflow-wrap:anywhere;box-sizing:border-box}.card-footer{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:auto;min-width:0}.card-footer .buy-btn{min-width:0;max-width:100%;flex:1 1 92px;white-space:normal;overflow-wrap:anywhere}.card-footer .price{white-space:nowrap;flex:0 0 auto}.card{min-width:0}.card-name{overflow-wrap:anywhere}.card-effects{min-width:0}
 </style>
-<script src="/assets/photo_viewer.js"></script><script src="/assets/ui_motion.js?v=energy-bolt2"></script></head>
+<script src="/assets/photo_viewer.js"></script><script src="/assets/ui_motion.js?v=violet-charge1"></script></head>
 <body>
   <div id="stats"></div>
   <div id="illness-badge"></div>
@@ -13972,7 +13972,7 @@ del,.old-price,s.old-price{display:inline-block!important;width:max-content!impo
         preview.onclick=function(){
           preview.disabled=true;
           api('/api/app/admin-grant-product',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({payload:item.key})})
-            .then(function(res){if(!res.ok){shopError(res.error);return;}playEnergyPurchase();refreshState();})
+            .then(function(res){if(!res.ok){shopError(res.error);return;}playEnergyPurchase(item.key);refreshState();})
             .catch(function(){shopError(s.ui.webapp_shop_invoice_error);})
             .finally(function(){preview.disabled=false;});
         };
@@ -14085,11 +14085,15 @@ del,.old-price,s.old-price{display:inline-block!important;width:max-content!impo
     try {
       renderStats(state);renderExchange(state);
       var banner = document.getElementById("promo-banner");
-      banner.innerHTML = "";
+      var promoSignature=String(state.promo_max)+"|"+String(state.promo_banner);
+      if(banner.dataset.promoSignature!==promoSignature){
+      banner.dataset.promoSignature=promoSignature;banner.innerHTML="";
       if (state.promo_max) {
         var tag = document.createElement("div");
         tag.className = "promo-tag";
-        tag.textContent = "−" + state.promo_max + "%";
+        var tagArt=document.createElement('img');
+        tagArt.src='/assets/shop_discount_tag.webp';tagArt.alt='';
+        tag.append(tagArt,document.createTextNode('−'+state.promo_max+'%'));
         var body = document.createElement("div");
         body.className = "promo-body";
         var title = document.createElement("div");
@@ -14102,6 +14106,7 @@ del,.old-price,s.old-price{display:inline-block!important;width:max-content!impo
         body.appendChild(list);
         banner.appendChild(tag);
         banner.appendChild(body);
+      }
       }
       banner.style.display = state.promo_max ? "flex" : "none";
       var cnote = document.getElementById("coupon-note");
@@ -14198,9 +14203,10 @@ del,.old-price,s.old-price{display:inline-block!important;width:max-content!impo
     }).catch(function () { delete busyKeys[itemKey]; render(); });
   }
 
-  function playEnergyPurchase(){
-    if(window.parent!==window)window.parent.postMessage({type:'rd-energy-purchase'},location.origin);
-    else window.RDUI.energyPurchase();
+  function playEnergyPurchase(key){
+    var amount=Number(String(key).split('_').pop())||2;
+    if(window.parent!==window)window.parent.postMessage({type:'rd-energy-purchase',amount:amount},location.origin);
+    else window.RDUI.energyPurchase(amount);
   }
 
   function buyEnergizer(key) {
@@ -14226,7 +14232,7 @@ del,.old-price,s.old-price{display:inline-block!important;width:max-content!impo
       tg.openInvoice(res.invoice_url, function (result) {
         delete busyKeys[itemKey];
         if ((typeof result === "string" ? result : result && result.status) === "paid") {
-          playEnergyPurchase();
+          playEnergyPurchase(key);
           setTimeout(refreshState, 1200);
         } else {
           render();
@@ -15410,11 +15416,11 @@ del{position:relative;text-decoration:none!important;opacity:.8}del:after{conten
   (function bindSoundToggle() {
     var btn = document.getElementById("sound-toggle");
     if (!btn) return;
-    btn.textContent = sfxOn ? "🔊" : "🔇";
+    btn.textContent="";btn.classList.add("rd-sound-icon");btn.setAttribute("aria-pressed",String(sfxOn));btn.setAttribute("aria-label","Sound");
     btn.onclick = function () {
       sfxOn = !sfxOn;
       try { localStorage.setItem("rd_sound", sfxOn ? "on" : "off"); } catch (e) {}
-      btn.textContent = sfxOn ? "🔊" : "🔇";
+      btn.textContent="";btn.classList.add("rd-sound-icon");btn.setAttribute("aria-pressed",String(sfxOn));btn.setAttribute("aria-label","Sound");
       if (sfxOn) { sfxUnlock(); fx("tick"); }
     };
   })();
@@ -16722,7 +16728,7 @@ WORK_PAGE_HTML = r"""<!doctype html>
 #game-farm{position:relative;padding-bottom:72px}#farm-plots{grid-template-columns:repeat(2,minmax(0,1fr));align-items:stretch;gap:12px}.farm-plot,.farm-plot.has-bed{height:auto!important;min-height:265px;display:flex;flex-direction:column;align-items:stretch;padding:10px;overflow:visible!important}.farm-scene,.farm-scene.has-bed{position:relative!important;top:auto!important;left:auto!important;right:auto!important;bottom:auto!important;flex:0 0 120px;height:120px!important;width:100%!important;margin:6px 0 12px}.farm-status,.farm-preview,.farm-actions,.farm-watered-pips{position:relative!important;inset:auto!important;transform:none!important;width:100%!important;height:auto!important;box-sizing:border-box}.farm-watered-pips{display:flex;justify-content:center;min-height:8px}.farm-status{font-size:13px!important;line-height:1.45;min-height:38px;white-space:normal!important;margin:0 0 6px;padding:5px!important}.farm-preview{font-size:11px!important;line-height:1.45;opacity:.8;margin:0 0 8px;padding:0!important}.farm-actions{margin-top:auto;display:flex;justify-content:flex-end;align-items:center;min-height:42px;gap:6px}.farm-action-btn{position:static!important;max-width:100%;min-width:0;white-space:normal;line-height:1.3;padding:9px!important;box-sizing:border-box}.fertilizer-use{width:36px!important;min-height:36px!important;border-radius:12px!important;font-size:19px!important}.farm-plot-empty,.farm-plot-buy{justify-content:center}.farm-plot-empty{position:static!important;margin:auto}.fertilizer-dock{position:sticky;bottom:12px;float:right;clear:both;margin:8px 0 0 auto;z-index:12;width:46px}.fertilizer-dock>summary{list-style:none;display:grid;place-items:center;width:46px;height:46px;border-radius:16px;background:#244536;border:1px solid #85b79877;cursor:pointer;box-shadow:0 4px 16px #0004}.fertilizer-dock>summary::-webkit-details-marker{display:none}.fertilizer-dock .fertilizer-card{position:absolute;bottom:54px;right:0;width:min(310px,calc(100vw - 64px));box-sizing:border-box;background:#1a2b24;margin:0;box-shadow:0 12px 30px #0007;animation:fertilizerOpen .22s ease-out}.fertilizer-dock:not([open]) .fertilizer-card{display:none}.fertilizer-actions button{white-space:normal;min-width:0}.farm-test{clear:both}@keyframes fertilizerOpen{from{opacity:0;transform:translateY(8px) scale(.97)}to{opacity:1;transform:none}}@media(min-width:600px){#farm-plots{grid-template-columns:repeat(3,minmax(0,1fr))}}
 #game-farm .fertilizer-dock{position:fixed;right:14px;bottom:18px;float:none;margin:0;width:46px}.fertilizer-dock>summary img{width:29px;height:29px;object-fit:contain}.farm-plot-buy{min-height:180px!important;align-self:start}.farm-plot-buy button{width:100%;margin:auto 0}
 </style>
-<script src="/assets/ui_motion.js?v=energy-bolt2"></script></head>
+<script src="/assets/ui_motion.js?v=violet-charge1"></script></head>
 <body>
   <div id="topbar">
     <button id="work-back" type="button" aria-label="Назад к развлечениям">←</button><div id="title"></div>
@@ -17105,7 +17111,7 @@ WORK_PAGE_HTML = r"""<!doctype html>
   var courierStoplineFrozen = false; // true только пока стоим на красной линии
 
   var BASKET_WIDTH_PCT = 26;
-  var CATCH_PARCELS = ["courier_parcel", "catch_bills", "catch_coins", "crop_strawberry", "crop_mango", "crop_pineapple"];
+  var CATCH_PARCELS = ["📦", "🎁", "🪙", "💵", "🧸", "🎀"];
   var BOMB_EMOJI = "💣";
   var BOMB_CHANCE = 0.32; // was 0.22 -- more bombs, harder to just drag across blindly
   var SLOWFALL_EMOJI = "🐌";
@@ -17286,11 +17292,11 @@ WORK_PAGE_HTML = r"""<!doctype html>
   (function bindSoundToggle() {
     var btn = document.getElementById("sound-toggle");
     if (!btn) return;
-    btn.textContent = sfxOn ? "🔊" : "🔇";
+    btn.textContent="";btn.classList.add("rd-sound-icon");btn.setAttribute("aria-pressed",String(sfxOn));btn.setAttribute("aria-label","Sound");
     btn.onclick = function () {
       sfxOn = !sfxOn;
       try { localStorage.setItem("rd_sound", sfxOn ? "on" : "off"); } catch (e) {}
-      btn.textContent = sfxOn ? "🔊" : "🔇";
+      btn.textContent="";btn.classList.add("rd-sound-icon");btn.setAttribute("aria-pressed",String(sfxOn));btn.setAttribute("aria-label","Sound");
       if (sfxOn) { sfxUnlock(); fx("good"); }
     };
   })();
@@ -17792,20 +17798,20 @@ WORK_PAGE_HTML = r"""<!doctype html>
       return;
     }
     if (isBomb) {
-      appendFallingItem(field, x, "catch-item bomb", BOMB_EMOJI, { bomb: "1" }, "catch_bomb");
+      appendFallingItem(field, x, "catch-item bomb", BOMB_EMOJI, { bomb: "1" });
     } else if (isSlowFall) {
-      appendFallingItem(field, x, "catch-item", state.work_v2?"❄️":SLOWFALL_EMOJI, { slowfall: "1" }, "catch_slow");
+      appendFallingItem(field, x, "catch-item", state.work_v2?"❄️":SLOWFALL_EMOJI, { slowfall: "1" });
     } else if (isMagnet) {
-      appendFallingItem(field, x, "catch-item", MAGNET_EMOJI, { magnet: "1" }, "catch_magnet");
+      appendFallingItem(field, x, "catch-item", MAGNET_EMOJI, { magnet: "1" });
     } else if (isDouble) {
-      appendFallingItem(field, x, "catch-item", DOUBLE_EMOJI, { double: "1" }, "catch_double");
+      appendFallingItem(field, x, "catch-item", DOUBLE_EMOJI, { double: "1" });
     } else if (isWide) {
-      appendFallingItem(field,x,"catch-item","↔️",{wide:"1"},"catch_wide");
+      appendFallingItem(field,x,"catch-item","↔️",{wide:"1"});
     } else if (isShield) {
-      appendFallingItem(field, x, "catch-item", SHIELD_EMOJI, { shield: "1" }, "catch_shield");
+      appendFallingItem(field, x, "catch-item", SHIELD_EMOJI, { shield: "1" });
     } else {
-      var choices=state.winter_active?CATCH_PARCELS.concat(["winter_parcel","winter_sleigh"]):CATCH_PARCELS;
-      appendFallingItem(field,x,"catch-item","",{},choices[Math.floor(Math.random()*choices.length)]);
+      var choices=state.winter_active?CATCH_PARCELS.concat(["🛷","🔔"]):CATCH_PARCELS;
+      appendFallingItem(field,x,"catch-item",choices[Math.floor(Math.random()*choices.length)],{});
 
     }
   }
@@ -17863,8 +17869,8 @@ WORK_PAGE_HTML = r"""<!doctype html>
         var left = mouth.left - marginPx, right = mouth.right + marginPx;
         var previousBottom = item._rdCatchBottom;
         item._rdCatchBottom = itemBottom;
-        var overlap = isBig || item.dataset.bomb === "1" ? 0 : r.width * .19;
-        if (previousBottom !== undefined && previousBottom <= mouth.bottom && itemBottom >= mouth.top &&
+        var overlap = isBig || item.dataset.bomb === "1" ? 0 : r.width * .33;
+        if ((previousBottom === undefined ? itemBottom <= mouth.bottom : previousBottom <= mouth.bottom + 5) && itemBottom >= mouth.top - 4 &&
             itemCenterX + overlap >= left && itemCenterX - overlap <= right) {
           item.dataset.caught = "1";
           if (item.dataset.bomb === "1" || isBig) {
@@ -19623,7 +19629,7 @@ async def api_play_quit_handler(request):
 
 
 async def play_page_handler(request):
-    return page_response(request, PLAY_PAGE_HTML.replace("</head>", '<script src="/assets/fleet.js?v=rules1"></script><script src="/assets/lantern_game.js?v=1"></script></head>', 1))
+    return page_response(request, PLAY_PAGE_HTML.replace("</head>", '<script src="/assets/fleet.js?v=turn2"></script><script src="/assets/dots_boxes.js?v=1"></script></head>', 1))
 
 
 # Страница игр -- статичная, всё состояние через /api/play/* (как у колеса и магазина).
@@ -19785,9 +19791,9 @@ PLAY_PAGE_HTML = r"""<!doctype html>
     else if (k === "big") { [523, 659, 784, 1047, 1319].forEach(function (f, i) { tone(f, .16, "triangle", .1, i * .09); }); haptic("heavy"); }
   }
   var soundBtn = document.getElementById("sound-toggle");
-  soundBtn.textContent = sfxOn ? '♫' : '×';
+  soundBtn.textContent="";soundBtn.classList.add("rd-sound-icon");soundBtn.setAttribute("aria-pressed",String(sfxOn));soundBtn.setAttribute("aria-label","Sound");
   soundBtn.onclick = function () { sfxOn = !sfxOn; try { localStorage.setItem("rd_sound", sfxOn ? "on" : "off"); } catch (e) {}
-    soundBtn.textContent = sfxOn ? '♫' : '×'; if (sfxOn) { sfxUnlock(); fx("draw"); } };
+    soundBtn.textContent="";soundBtn.classList.add("rd-sound-icon");soundBtn.setAttribute("aria-pressed",String(sfxOn));soundBtn.setAttribute("aria-label","Sound"); if (sfxOn) { sfxUnlock(); fx("draw"); } };
 
   function initData() { return tg ? tg.initData : ""; }
   function api(path, body) {
@@ -19842,13 +19848,18 @@ PLAY_PAGE_HTML = r"""<!doctype html>
   }
 
   var fleetOpen=false,gameFilter='all';
+  var directGame=new URLSearchParams(location.search).get('game');
+  function backToGameList(){
+    if(directGame&&window.__rdNav){window.__rdNav('activities');return;}
+    renderMenu();
+  }
   function openFleet(){
     if(!window.RDFleet)return;
     fleetOpen=true;
     document.getElementById('arena').style.display='none';
     document.getElementById('talkv').style.display='none';
     RDFleet.mount(document.getElementById('menu'),api,gameLabel,function(){
-      fleetOpen=false;load();
+      fleetOpen=false;backToGameList();
     },state.companion);
   }
 
@@ -19866,8 +19877,7 @@ PLAY_PAGE_HTML = r"""<!doctype html>
       rps:gameLabel('Камень, ножницы, бумага','Rock, paper, scissors','Schere, Stein, Papier'),
       cities:gameLabel('Города','Cities','Städte'),
       fleet:gameLabel('Морской бой','Fleet Duel','Flottenduell'),
-      lantern:gameLabel('Огни на мосту','Bridge Lights','Brückenlichter'),
-      courier_route:gameLabel('Ночной маршрут','Night Route','Nachtroute')
+      dots:gameLabel('Точки и квадраты','Dots and Boxes','Käsekästchen')
     };
     var title=el('header','pd-heading arcade-title');
     title.appendChild(el('h1',null,gameLabel('Во что сыграем?','What shall we play?','Was spielen wir?')));
@@ -19878,8 +19888,7 @@ PLAY_PAGE_HTML = r"""<!doctype html>
     function open(key){
       if(key==='cities')start('cities');
       else if(key==='fleet')openFleet();
-      else if(key==='lantern')RDLantern.mount(menu,gameLabel,renderMenu);
-      else if(key==='courier_route')RDLantern.mountRoute(menu,gameLabel,renderMenu);
+      else if(key==='dots')RDDots.mount(menu,gameLabel,backToGameList);
       else openOnline(key);
     }
     (state.resumable_games||[]).filter(function(key){return titles[key];}).forEach(function(key){
@@ -19900,11 +19909,11 @@ PLAY_PAGE_HTML = r"""<!doctype html>
     });
     menu.appendChild(filters);
     var shelf=el('div','game-shelf');
-    var board=['chess','connect4','fleet'];
-    ['lantern','courier_route'].concat(pool.active||[]).filter(function(key){return titles[key]&&(gameFilter==='all'||board.includes(key)===(gameFilter==='board'));}).forEach(function(key,index){
+    var board=['chess','connect4','fleet','dots'];
+    (pool.mode==='hidden'?[]:['dots'].concat(pool.active||[])).filter(function(key){return titles[key]&&(gameFilter==='all'||board.includes(key)===(gameFilter==='board'));}).forEach(function(key,index){
       var tile=el('button','arcade-tile');
       tile.type='button';tile.dataset.game=key;tile.style.setProperty('--tile-order',index);
-      var art=key==='lantern'?el('span','lantern-tile-art'):key==='courier_route'?el('span','route-tile-art'):el('img','game-menu-art');
+      var art=key==='dots'?el('span','dots-tile-art'):el('img','game-menu-art');
       if(art.tagName==='IMG'){art.alt='';art.src='/assets/game_menu_'+key+'.webp';}
       tile.append(art,el('strong',null,titles[key]));
       tile.onclick=function(){open(key);};
@@ -20146,6 +20155,7 @@ PLAY_PAGE_HTML = r"""<!doctype html>
         history.replaceState(null,'',location.pathname+(new URLSearchParams(location.search).has('embed')?'?embed=1':''));
         openFleet();
       }
+      if(want==='dots'&&state.pool.mode!=='hidden')RDDots.mount(document.getElementById('menu'),gameLabel,backToGameList);
       var target = !state.game && { strip: ".strip-card" }[want];
       if (target && document.querySelector(target)) document.querySelector(target).scrollIntoView();
     }).catch(function (e) { showFullScreen("Network error: " + (e && e.message || "unknown")); });
@@ -20665,9 +20675,13 @@ def app_sub_offers(user):
             "elite": text('Бирюзовый перелив и усиленный след при отправке', 'Teal shimmer and a brighter trail when sending', 'Türkises Schimmern und hellere Lichtspur beim Senden'),
         }
         messages = math.floor(ENERGIZER_RESTORE_AMOUNT / (ENERGY_COST_MESSAGE * STAT_DECAY_MULTIPLIER[tier]))
-        benefits.append(text(f"Один энергетик — примерно {messages} ответов, включая повторы",
-                             f"One energizer covers about {messages} replies, including retries",
-                             f"Ein Energydrink reicht für etwa {messages} Antworten einschließlich Wiederholungen"))
+        drinks = ENERGIZERS_DAILY_STIPEND[tier]
+        daily_replies = drinks * messages
+        benefits[2] = text(
+            f'Энергетики в день: {drinks} (≈ {daily_replies} ответов, включая повторы) · сцены: {FREE_INTIM_SCENES[tier]}',
+            f'Daily energizers: {drinks} (about {daily_replies} replies, including retries) · scenes: {FREE_INTIM_SCENES[tier]}',
+            f'Energydrinks pro Tag: {drinks} (ca. {daily_replies} Antworten inkl. Wiederholungen) · Szenen: {FREE_INTIM_SCENES[tier]}',
+        )
         model = subscription_chat_model(tier)
         label = model_routing.MODEL_LABELS.get(model, model)
         if tier in plan_economy.PREMIUM_TURNS:
@@ -21605,11 +21619,6 @@ async def api_app_create_handler(request):
                 acquaintance=body.get('acquaintance') if body.get('acquaintance') in chat_context.ACQUAINTANCES else 'new',last_activity=datetime.now().isoformat())
     user.pop('chat_location',None);user.pop('starter_scenario',None)
     for key in ('journey','journey_deferred','journey_handled_offer','last_journey'):user.pop(key,None)
-    if story is not None:
-        user['history'] = [{"role": "assistant", "content": starter_scenarios.start(user, story, setting)}]
-    elif body.get('acquaintance') in chat_context.ACQUAINTANCES:
-        greeting={'ru':'Привет! Кажется, мы где-то пересекались. Можно познакомиться?','en':'Hi! I think we may have crossed paths. Want to get to know each other?','de':'Hallo! Ich glaube, wir sind uns schon begegnet. Wollen wir uns kennenlernen?'} if user['acquaintance']=='new' else {'ru':'Привет! Как проходит твой день?','en':'Hey! How is your day going?','de':'Hallo! Wie läuft dein Tag?'}
-        user['history']=[{'role':'assistant','content':greeting.get(user.get('lang'),greeting['en'])}]
     if race=='human' and user['appearance'].get('species') in ('cat','elf'):user['race']='catfolk' if user['appearance']['species']=='cat' else 'elf'
     award_referral(user)
     request_character_portrait(user)
@@ -21896,14 +21905,14 @@ setTimeout(function () { if (window.__tgSdkOnSettle) window.__tgSdkOnSettle(); }
 _SDK_TAG_RE = re.compile(r'<script src="/tg-sdk\.js"[^>]*>\s*</script>', re.S)
 
 
-SFX_TAG = '<script src="/sfx.js?v=purchase2"></script>'
+SFX_TAG = '<script src="/sfx.js?v=tier-sound1"></script>'
 
 
 async def sfx_js_handler(request):
     return web.Response(text=SFX_JS, content_type="application/javascript", headers={"Cache-Control": "public, max-age=3600"})
 
 
-SURFACE_TAG = '<link rel="stylesheet" href="/assets/surfaces.css?v=release6"><link rel="stylesheet" href="/assets/product.css?v=winter6"><script src="/assets/product.js?v=documents1"></script><script src="/assets/craft_jobs.js?v=balloons1"></script><link rel="stylesheet" href="/assets/polish.css?v=profile-documents1">'
+SURFACE_TAG = '<link rel="stylesheet" href="/assets/surfaces.css?v=release6"><link rel="stylesheet" href="/assets/product.css?v=winter6"><script src="/assets/product.js?v=interface-fixes1"></script><script src="/assets/craft_jobs.js?v=balloons1"></script><link rel="stylesheet" href="/assets/polish.css?v=interface-fixes1">'
 
 def with_sfx(html):
     if SFX_TAG not in html:
@@ -22530,18 +22539,28 @@ SFX_JS = r"""// Общий звуковой движок мини-приложе
   }
   window.addEventListener('storage',function(){if(master) master.gain.value=enabled()?.85:0;});
   function purchase(){if(!enabled())return;[1046.5,1396.9,1568].forEach(function(f,i){bell(f,.16,.025,i*.055);});}
-  function energyPurchase(){
+  function energyPurchase(amount){
     feedback('energy-purchase');
     if(!enabled())return;
-    noise(.18,.055,5100,0,1200,'bandpass');
-    tone(840,.20,'triangle',.040,0,180);
-    noise(.24,.105,950,.18,85,'lowpass');
-    tone(150,.28,'sine',.08,.18,48);
+    var tier=amount>=35?3:amount>=15?2:amount>=6?1:0;
+    for(var strike=0;strike<=tier;strike++){
+      var time=strike*.135;
+      noise(.095,.026+strike*.009,6200,time,1350,'bandpass');
+      tone(820+strike*90,.11,'triangle',.035,time,210);
+    }
+    noise(.27,.065+tier*.013,720,.14+tier*.08,72,'lowpass');
+    tone(106,.34,'sine',.055+tier*.012,.15+tier*.08,45);
   }
   function subscriptionPurchase(level){
     if(!enabled())return;
-    var root={standard:440,pro:493.88,super_pro:523.25,elite:587.33}[level]||440;
-    [1,1.25,1.5,2].forEach(function(interval,index){bell(root*interval,.42,.032,index*.10);});
+    var notes={
+      standard:[440,550,660,880],
+      pro:[493.88,587.33,739.99,987.77,1174.66],
+      super_pro:[392,523.25,659.25,783.99,1046.5,1318.51],
+      elite:[440,659.25,880,1318.51,1760,2093,2637.02]
+    }[level]||[440,550,660,880];
+    notes.forEach(function(f,index){bell(f,level==='elite'?.62:.42,level==='elite'&&index>3?.018:.032,index*.095);});
+    if(level==='elite')noise(.29,.015,8700,.30,4200,'bandpass');
   }
   function reward(kind){if(!enabled())return;if(kind==='none'){tone(392,.15,'sine',.025);return;}var notes=kind==='gold'||kind==='rainbow'?[523.25,659.25,783.99]:[659.25,783.99];notes.forEach(function(f,i){bell(f,.42,.035,i*.09);});}
   window.RDSFX = {purchase:purchase,energyPurchase:energyPurchase,subscriptionPurchase:subscriptionPurchase,reward:reward, game:gameSound, burst:burst, feedback:feedback, sample:sample, care:care, effect:effect, impact:impact, ctx: init, out: out, tone: tone, bell: bell, pluck: pluck, pad: pad, sparkle: sparkle, noise: noise,
@@ -22992,7 +23011,7 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
   .message-reactions .reaction-vector:has(.reaction-burst) { z-index:8; }
   @media (prefers-reduced-motion: reduce) { .reaction-burst { display:none; } }
 </style>
-<script src="/assets/photo_viewer.js"></script><script src="/assets/ui_motion.js?v=energy-bolt2"></script></head>
+<script src="/assets/photo_viewer.js"></script><script src="/assets/ui_motion.js?v=violet-charge1"></script></head>
 <body>
 <div id="bgfx"></div>
 <div id="root">
@@ -23013,7 +23032,7 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
       <div id="composer"><button id="hide-keyboard" type="button" aria-label="Свернуть клавиатуру" hidden>⌄</button>
         <button id="energy-action" class="composer-action" type="button"><img src="/assets/ui_energizer.webp" alt=""><span id="energy-count"></span></button>
         <button id="inventory-action" class="composer-action" type="button" aria-label="Рюкзак" title="Рюкзак"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7V5.8A2.8 2.8 0 0 1 9.8 3h4.4A2.8 2.8 0 0 1 17 5.8V7M5 8.5A2.5 2.5 0 0 1 7.5 6h9A2.5 2.5 0 0 1 19 8.5v10a2.5 2.5 0 0 1-2.5 2.5h-9A2.5 2.5 0 0 1 5 18.5zM5 12h14M9 12v2.2a3 3 0 0 0 6 0V12" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
-        <div class="input-shell"><button id="photo-action" class="composer-action" type="button" aria-label="Photo"><span id="photo-count"></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5l2-2h4l2 2h4v15H4V5z" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="12" cy="12" r="4" fill="none" stroke="currentColor" stroke-width="1.8"/></svg></button><div id="input-ghost" aria-hidden="true"></div><textarea id="input" rows="1"></textarea></div>
+        <div class="input-shell"><button id="meeting-character" type="button" class="composer-action" aria-label="Персонаж" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="7" r="3"/><path d="M5 20c0-8 14-8 14 0"/></svg></button><button id="photo-action" class="composer-action" type="button" aria-label="Photo"><span id="photo-count"></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5l2-2h4l2 2h4v15H4V5z" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="12" cy="12" r="4" fill="none" stroke="currentColor" stroke-width="1.8"/></svg></button><div id="input-ghost" aria-hidden="true"></div><textarea id="input" rows="1"></textarea></div>
         <button id="send" type="button" aria-label="send">➤</button>
       </div>
     </div>
@@ -23146,28 +23165,28 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
   // ---- навигация ----
   var TABS = [['chat','Чат','Chat','Chat'],['places','Места','Places','Orte'],['activities','Развлечения','Activities','Unterhaltung'],['shop','Магазин','Shop','Shop'],['profile','Профиль','Profile','Profil']];
   var FRAME_PATH = { games: "/play", shop: "/shop", spin: "/spin", work: "/work", wardrobe:"/shop?wardrobe=1" };
-  var frames = {}, hiddenAt = {};
+  var frames = {};
   // Раздел грузится один раз во вкладку (iframe) и дальше просто показывается -- без нового мини-приложения.
   function showFrame(name, path) {
     var view = $("view-" + name), src = (path || FRAME_PATH[name]);
     src += (src.indexOf("?") >= 0 ? "&" : "?") + "embed=1" + location.hash;
     var f = frames[name];
-    var stale = hiddenAt[name] && Date.now() - hiddenAt[name] > 20000;
     if (!f || (path && f.getAttribute("data-path") !== path)) {
       view.innerHTML = ""; view.appendChild(el("div", "frame-load", "…"));
       f = document.createElement("iframe"); f.src = src; f.setAttribute("data-path", path || FRAME_PATH[name]);
       view.appendChild(f); frames[name] = f;
-    } else if (stale) { safe(function () { f.contentWindow.location.reload(); }); }
-    hiddenAt[name] = 0;
+    }
+    safe(function(){if(f.contentWindow&&f.contentWindow.__rdResume)f.contentWindow.__rdResume();});
   }
   var winterReturnTab='profile';
   try { winterReturnTab=sessionStorage.getItem('rd_winter_return')||'profile';if(!['chat','profile','places','activities','shop','hot'].includes(winterReturnTab))winterReturnTab='profile'; } catch(e) {}
   function setTab(name, path) {
     if(state&&!RDProduct.guard(state,name))return;
     var previous=tab;
+    if(name!==tab)cancelChatFlight();
+    if(name===tab&&!path)return;
     if(name==='winter'&&previous!=='winter'){winterReturnTab=previous;try{sessionStorage.setItem('rd_winter_return',previous);}catch(e){}}
     if (FRAME_PATH[tab] && tab !== name) {
-      hiddenAt[tab] = Date.now();
       safe(function () { var w = frames[tab] && frames[tab].contentWindow; if (w && w.__rdPause) w.__rdPause(); });
     }
     tab = name;
@@ -23178,7 +23197,7 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
     try { sessionStorage.setItem("rd_tab", FRAME_PATH[name] ? "chat" : name); } catch (e) {}
     if (FRAME_PATH[name]) showFrame(name, path || (name==='shop'?FRAME_PATH[name]:null));
     render();
-    if(previous!==name&&!window.matchMedia('(prefers-reduced-motion: reduce)').matches){var target=$('view-'+name);if(target&&target.animate)target.animate([{opacity:.4,transform:'translateY(7px)'},{opacity:1,transform:'translateY(0)'}],{duration:210,easing:'cubic-bezier(.2,.8,.2,1)'});}
+    if(previous!==name&&!FRAME_PATH[name]&&!window.matchMedia('(prefers-reduced-motion: reduce)').matches){var target=$('view-'+name);if(target&&target.animate)target.animate([{opacity:.4,transform:'translateY(7px)'},{opacity:1,transform:'translateY(0)'}],{duration:210,easing:'cubic-bezier(.2,.8,.2,1)'});}
     if (name === "chat") { scrollBottom(true); load(true); }
     if (name === 'places') load(true);
   }
@@ -23333,7 +23352,13 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
     ["standard", "pro", "super_pro", "elite"].forEach(function (t) { $("root").classList.toggle("tier-" + t, lvl === t); document.body.classList.toggle("tier-" + t, lvl === t); });
     updatePresence();
     var photoDown=s.photo_service&&s.photo_service.available===false;$('photo-action').disabled=photoDown;$('photo-action').title=photoDown?s.photo_service.message:'';var serviceNote=$('photo-service-note');if(!serviceNote){serviceNote=el('div','photo-service-note');serviceNote.id='photo-service-note';$('composer').insertAdjacentElement('beforebegin',serviceNote);}serviceNote.hidden=!photoDown;serviceNote.textContent=photoDown?s.photo_service.message:'';
-    $('inventory-action').title=tr('Рюкзак: подарки и билеты','Backpack: gifts and tickets','Rucksack: Geschenke und Tickets');
+    var meeting=s.conversation&&s.conversation.mode==='meeting'&&!(s.journey&&s.journey.active);
+    $('energy-action').classList.toggle('empty-stock',!s.stats.energizers);
+    $('inventory-action').hidden=!meeting;
+    $('inventory-action').title=tr('Инвентарь','Inventory','Inventar');
+    $('inventory-action').setAttribute('aria-label',$('inventory-action').title);
+    $('photo-action').hidden=!!meeting;
+    $('meeting-character').hidden=!meeting;
     var wallet=withIcon($("h-bucks"), "icon_bucks", "💵", s.stats.bucks);
     wallet.setAttribute('aria-label',tr('Баланс','Balance','Guthaben')+' · '+s.stats.bucks);
     wallet.title = wallet.getAttribute('aria-label');
@@ -23353,8 +23378,9 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
   $('h-ava').onclick=function(){setTab('profile');};$('h-ava').setAttribute('role','button');$('h-ava').setAttribute('aria-label',tr('Профиль персонажа','Character profile','Charakterprofil'));$('h-ava').tabIndex=0;$('h-ava').onkeydown=function(e){if(e.key==='Enter'||e.key===' '){e.preventDefault();setTab('profile');}};
   $('h-bucks').onclick=function(){var box=$('sheet-box');box.innerHTML='';renderEconomy(box);$('sheet').classList.add('on');};
   $('inventory-action').onclick=openInventory;
+  $('meeting-character').onclick=function(){setTab('profile');};
   function openInventory(){
-    var box=$('sheet-box');box.innerHTML='';box.appendChild(el('h3',null,tr('Рюкзак','Backpack','Rucksack')));
+    var box=$('sheet-box');box.innerHTML='';box.appendChild(el('h3',null,tr('Инвентарь','Inventory','Inventar')));
     var gifts=state.gift_inventory||[],tickets=state.travel_tickets||[],wardrobe=state.content_settings&&state.content_settings.inventory||{};
     var canGive=!!(state.conversation&&state.conversation.mode==='meeting'&&!(state.journey&&state.journey.active));
     var list=el('div','backpack-list');
@@ -23391,7 +23417,7 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
   $('input').addEventListener('focus',keyboardVisual);$('input').addEventListener('focus',function(){var shell=$('composer').querySelector('.input-shell');if(!shell)return;shell.classList.add('focus-flare');});$('input').addEventListener('blur',function(){keyboardVisual();var shell=$('composer').querySelector('.input-shell');if(shell)shell.classList.remove('focus-flare');});keyboardClose.hidden=true;
   var keyboardTouch=null;document.addEventListener('pointerdown',function(e){if(document.activeElement!==$('input')||e.target.closest('button,input,textarea,select,a,.rd-tour,.rd-photo-viewer'))return;keyboardTouch={x:e.clientX,y:e.clientY,node:e.target};},true);
   document.addEventListener('pointerup',function(e){if(!keyboardTouch)return;var t=keyboardTouch;keyboardTouch=null;var dy=e.clientY-t.y,dx=Math.abs(e.clientX-t.x);if(dy>25&&dx<60||Math.abs(dy)<8&&dx<8&&!t.node.closest('.bub'))keyboardClose.click();},true);
-  window.addEventListener('message',function(e){if(e.origin!==location.origin||!e.data||!Object.keys(frames).some(function(k){return frames[k]&&frames[k].contentWindow===e.source;}))return;if(e.data.type==='rd-purchase'){window.RDUI.purchase();load();}else if(e.data.type==='rd-energy-purchase'&&frames.shop&&e.source===frames.shop.contentWindow){window.RDUI.energyPurchase();load();}else if(e.data.type==='rd-surface-notice'&&typeof e.data.text==='string'){toastError(e.data.text.slice(0,320));}});
+  window.addEventListener('message',function(e){if(e.origin!==location.origin||!e.data||!Object.keys(frames).some(function(k){return frames[k]&&frames[k].contentWindow===e.source;}))return;if(e.data.type==='rd-purchase'){window.RDUI.purchase();load();}else if(e.data.type==='rd-energy-purchase'&&frames.shop&&e.source===frames.shop.contentWindow){window.RDUI.energyPurchase(e.data.amount);load();}else if(e.data.type==='rd-surface-notice'&&typeof e.data.text==='string'){toastError(e.data.text.slice(0,320));}});
   $('jump-latest').onclick=function(){$('msgs').scrollTo({top:$('msgs').scrollHeight,behavior:'smooth'});};$('hide-keyboard').onclick=function(){$('input').blur();this.hidden=true;};$('msgs').addEventListener('scroll',updateChatControls);$('input').addEventListener('focus',updateChatControls);$('input').addEventListener('blur',updateChatControls);if(window.visualViewport)visualViewport.addEventListener('resize',updateChatControls);
   function scrollBottom(force) { var m = $("msgs"); if (force || nearBottom()){if(chatScrollFrame)cancelAnimationFrame(chatScrollFrame);chatScrollFrame=requestAnimationFrame(function () {chatScrollFrame=null;m.scrollTop = m.scrollHeight;});} }
   function renderReplyChoices() {
@@ -23677,12 +23703,30 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
     $("input").placeholder = s.ui.placeholder;
   }
 
-  function animateOutgoing() {
+  function animateOutgoing(origin){
     if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;
-    var row=$('msgs').querySelector('.row.me:last-of-type');
-    if(!row){var rows=$('msgs').querySelectorAll('.row.me');row=rows[rows.length-1];}
-    if(row)row.classList.add('rd-outgoing-message');
+    var bubbles=$('msgs').querySelectorAll('.row.me .bub'), bubble=bubbles[bubbles.length-1];
+    if(!bubble||!origin.width)return;
+    $('msgs').scrollTop=$('msgs').scrollHeight;
+    var end=bubble.getBoundingClientRect(), flight=bubble.cloneNode(true);
+    cancelChatFlight();
+    flight.classList.add('message-flight');
+    flight.setAttribute('aria-hidden','true');
+    Object.assign(flight.style,{left:end.left+'px',top:end.top+'px',width:end.width+'px',height:end.height+'px',background:getComputedStyle(bubble).backgroundColor});
+    document.body.appendChild(flight);
+    bubble.classList.add('flight-wait');
+    var dx=origin.left+origin.width*.5-end.left-end.width*.5;
+    var dy=origin.top+origin.height*.5-end.top-end.height*.5;
+    var motion=flight.animate([
+      {transform:'translate('+dx+'px,'+dy+'px) scale(.78)',opacity:.8},
+      {transform:'translate('+dx+'px,'+dy+'px) scale(.54)',opacity:.36,offset:.24},
+      {transform:'translate('+dx*.24+'px,'+dy*.25+'px) scale(.72)',opacity:.84,offset:.74},
+      {transform:'none',opacity:1}
+    ],{duration:610,easing:'cubic-bezier(.22,.68,.16,1)'});
+    cancelChatFlight=function(){flight.remove();bubble.classList.remove('flight-wait');cancelChatFlight=function(){};};
+    motion.onfinish=function(){if(flight.isConnected)cancelChatFlight();};
   }
+  var cancelChatFlight=function(){};
   $('send').addEventListener('pointerdown',function(e){if(document.activeElement===$('input'))e.preventDefault();});
   var readPhaseTimer=null;
   var CHAT_ENTER_MS=300,CHAT_READ_MS=500,CHAT_TYPE_MS=800,CHAT_IDLE_MS=45000;
@@ -23844,6 +23888,7 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
   function send() {
     var inp = $("input"), text = inp.value.trim();
     if (!text || sending || state.pending) return;
+    var origin=inp.getBoundingClientRect();
     chatMutation++;var sendVersion=chatMutation;cancelChatTurn();chatTurn={started:Date.now(),text:text,wasOffline:!characterOnline()};chatActivity=Date.now();
 
     window.rdReadSince=Date.now();document.dispatchEvent(new CustomEvent('rd-tutorial-send'));
@@ -23851,14 +23896,14 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
     // Сразу показываем отправленное сообщение; этапы прочтения не задерживают ответ сервера.
     state.messages.push({ role: "user", text: text }); state.pending = true; state.can_reroll = false;
     inp.value = ""; autosize();ghostComplete(); renderChat(); renderHead(); scrollBottom(true);
-    animateOutgoing();
+    animateOutgoing(origin);
     var previousStreak=state.chat_streak||{};
     api("/api/app/send", { text: text }).then(function (res) {
       if(sendVersion!==chatMutation)return;
       sending = false;
       if(!res.ok)cancelChatTurn();
       if (res.state) state = receiveChatState(res.state);
-      if (!res.ok && res.error) { toastError(res.error); if (!res.state || !res.state.pending) inp.value = text; }
+      if (!res.ok && res.error) { cancelChatFlight();toastError(res.error); if (!res.state || !res.state.pending) inp.value = text; }
       var streak=state.chat_streak;
       if(res.ok&&streak&&streak.current&&streak.last_day!==previousStreak.last_day)showStreakCelebration(streak.current);
       render(); schedulePoll();
@@ -24108,7 +24153,7 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
     function doc(){frame=steps[index].frame&&frames[steps[index].frame];try{return frame?frame.contentDocument:document;}catch(e){return null;}}
     function locate(){var d=doc();if(!d)return null;if(!watchedDocs.has(d)){['pointerdown','click','keydown','focusin'].forEach(function(type){d.addEventListener(type,guard,true);});d.addEventListener('click',onClick,true);watchedDocs.add(d);}var list=d.querySelectorAll(steps[index].target);if(steps[index].action==='equip')return Array.from(list).find(function(n){return !n.disabled&&Array.from(n.options).some(function(o){return o.value&&!o.disabled;});})||null;return list[0]||null;}
     function position(){
-      if(!tourOpen)return;target=locate();var vp=window.visualViewport,top=vp?vp.offsetTop:0,height=vp?vp.height:innerHeight,width=vp?vp.width:innerWidth;var safe=Math.max(Number(tg&&tg.contentSafeAreaInset&&tg.contentSafeAreaInset.top)||0,Number(tg&&tg.safeAreaInset&&tg.safeAreaInset.top)||0);top+=safe;height-=safe;var navTop=$('nav').getBoundingClientRect().top,limit=target&&target.closest('#nav')?top+height-6:Math.min(top+height-10,navTop-7);height=Math.max(120,limit-top);
+      if(!tourOpen)return;target=locate();var vp=window.visualViewport,top=vp?vp.offsetTop:0,height=vp?vp.height:innerHeight,width=vp?vp.width:innerWidth;var safe=Math.max(Number(tg&&tg.contentSafeAreaInset&&tg.contentSafeAreaInset.top)||0,Number(tg&&tg.safeAreaInset&&tg.safeAreaInset.top)||0);safe=Math.max(safe,tg&&tg.isFullscreen?64:18);top+=safe;height-=safe;var navTop=$('nav').getBoundingClientRect().top,limit=target&&target.closest('#nav')?top+height-6:Math.min(top+height-10,navTop-7);height=Math.max(120,limit-top);
       if(!target){ring.hidden=true;finger.hidden=true;panel.style.top=(top+18)+'px';if(Date.now()-startedAt>5000&&!waiting){waiting=true;panel.appendChild(el('p','tour-wait',tr('Элемент пока недоступен. Можно пропустить этот шаг.','This element is unavailable. You can skip this step.','Dieses Element ist noch nicht verfügbar. Du kannst diesen Schritt überspringen.')));var skip=el('button','btn ghost tour-next',tr('Далее','Next','Weiter'));skip.onclick=next;panel.appendChild(skip);}frameId=requestAnimationFrame(position);return;}
       if(scrolled!==target){scrolled=target;target.scrollIntoView({block:'center',behavior:'instant'});}
       var r=target.getBoundingClientRect(),f=frame&&frame.getBoundingClientRect(),left=r.left+(f?f.left:0),right=r.right+(f?f.left:0),y=r.top+(f?f.top:0),bottom=r.bottom+(f?f.top:0);
@@ -24163,6 +24208,25 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
     accountText.appendChild(el('strong',null,accountName));
     if(plan)accountText.appendChild(el('span','profile-plan-badge',tr('Владелец ','Member · ','Mitglied · ')+plan));
     identity.appendChild(accountText);
+    accountText.appendChild(el('small','profile-level',tr('Уровень ','Level ','Stufe ')+st.level));
+    var nameSettings=el('div','player-name-settings');
+    var playerName=el('input','ob-in');playerName.maxLength=24;playerName.value=s.player_name||'';
+    playerName.placeholder=tr('Как к тебе обращаться','Your preferred name','Dein gewünschter Name');
+    playerName.setAttribute('aria-label',playerName.placeholder);
+    var saveName=el('button','btn ghost',tr('Сохранить имя','Save name','Name speichern'));
+    saveName.onclick=function(){
+      saveName.disabled=true;
+      api('/api/app/settings',{player_name:playerName.value}).then(function(res){
+        if(!res.ok){toastError(res.error||res.message);return;}
+        state=receiveChatState(res.state);toast(tr('Имя сохранено','Name saved','Name gespeichert'));
+      }).catch(function(){toastError(tr('Не удалось сохранить имя','Could not save name','Name konnte nicht gespeichert werden'));}).finally(function(){saveName.disabled=false;});
+    };
+    nameSettings.append(playerName,saveName);identity.appendChild(nameSettings);
+    if(s.is_main_admin){
+      var testError=el('button','btn ghost profile-test-error',tr('Тест ошибки','Test error','Fehler testen'));
+      testError.onclick=function(){toastError(tr('Тестовое уведомление об ошибке','Test error notification','Test-Fehlermeldung'));};
+      identity.appendChild(testError);
+    }
     v.appendChild(identity);
     var documents=el('div','profile-documents');
     documents.append(
@@ -24187,12 +24251,12 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
       }
       featured.appendChild(button);
     }
-    feature('profile-romance','profile-romance','icon_hot',tr('Горячие сцены','Romantic scenes','Romantische Szenen'),
-      tr('Выбрать историю','Choose a story','Geschichte wählen'),function(){setTab('hot');});
     feature('profile-premium','premium-store-entry','icon_star',tr('Премиум-магазин','Premium store','Premium-Shop'),
       tr('Подписки и фото','Subscriptions and photos','Abos und Fotos'),openPurchases);
+    feature('profile-romance','profile-romance','icon_hot',tr('Горячие сцены','Romantic scenes','Romantische Szenen'),
+      tr('Выбрать историю','Choose a story','Geschichte wählen'),function(){setTab('hot');});
+    if(s.winter&&window.RDWinter) featured.appendChild(RDWinter.entry(s.winter,tr,function(){setTab('winter');}));
     v.appendChild(featured);
-    if(s.winter&&window.RDWinter) v.appendChild(RDWinter.entry(s.winter,tr,function(){setTab('winter');}));
     if(s.winter_badge&&window.RDWinter) identity.classList.add('winter-avatar-frame');
     if(s.winter_badge) accountText.appendChild(el('small','winter-owned',tr('Зимнее сияние','Winter Glow','Winterglanz')));
     var hero = el("div", "card hero");
@@ -24263,7 +24327,6 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
 
     renderQuests(v);
     renderSettings(v);
-    var contentButton=el('button','btn ghost',tr('⚙️ Настройки контента','⚙️ Content settings','⚙️ Inhaltseinstellungen'));contentButton.id='content-settings';contentButton.onclick=showContentSettings;v.appendChild(contentButton);
     var more = el("div", "card");
     var guide = el("button", "btn ghost", ui.guide_btn);
     guide.onclick = showGuide;
@@ -24297,19 +24360,7 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
     channel.prepend(channelPicture);
     channel.onclick=function(e){if(tg&&tg.openTelegramLink){e.preventDefault();tg.openTelegramLink(channel.href);}};
     var channelFooter=el("div","profile-channel-footer");channelFooter.appendChild(channel);v.appendChild(channelFooter);
-    var nameSettings=el('div','card player-name-settings');
-    var playerName=el('input','ob-in');playerName.maxLength=24;playerName.value=s.player_name||'';
-    playerName.placeholder=tr('Как к тебе обращаться','Your preferred name','Dein gewünschter Name');
-    playerName.setAttribute('aria-label',playerName.placeholder);
-    var saveName=el('button','btn ghost',tr('Сохранить имя','Save name','Name speichern'));
-    saveName.onclick=function(){
-      saveName.disabled=true;
-      api('/api/app/settings',{player_name:playerName.value}).then(function(res){
-        if(!res.ok){toastError(res.error||res.message);return;}
-        state=receiveChatState(res.state);toast(tr('Имя сохранено','Name saved','Name gespeichert'));
-      }).catch(function(){toastError(tr('Не удалось сохранить имя','Could not save name','Name konnte nicht gespeichert werden'));}).finally(function(){saveName.disabled=false;});
-    };
-    nameSettings.append(playerName,saveName);v.appendChild(nameSettings);
+
 
   }
   window.addEventListener('message',function(e){if(e.origin===location.origin&&e.data){if(e.data.type==='rd-work-back'&&frames.work&&e.source===frames.work.contentWindow)setTab('activities');if(e.data.type==='rd-open-purchases')openPurchases();if(e.data.type==='rd-generate-avatar')requestProfileAvatar();}});

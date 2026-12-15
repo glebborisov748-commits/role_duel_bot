@@ -5,7 +5,7 @@ START = date(2026, 12, 11)
 PREVIEW = START - timedelta(days=1)
 END = date(2027, 1, 21)
 REWARDS = (
-    (("bucks", 500),), (("energizers", 2),), (("photos", 1),),
+    (("bucks", 500),), (("bucks", 550),), (("photos", 1),),
     (("bucks", 650),), (("surprise", 1),), (("bucks", 750),),
     (("cinema", 1),), (("energizers", 3),), (("photos", 1),),
     (("bucks", 900),), (("energizers", 2), ("bucks", 500)),

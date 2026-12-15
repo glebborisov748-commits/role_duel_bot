@@ -21,6 +21,8 @@
       profile: "M16 7a4 4 0 11-8 0 4 4 0 018 0zM4 21c0-9 16-9 16 0",
       back: "M15.5 5l-7 7 7 7",
       settings: "M4 7h16M8 3v8M4 17h16m-5-4v8",
+      goods: "M3 9l2-5h14l2 5v3H3zM5 12v8h14v-8M10 20v-5h4v5",
+      hanger: "M10 7a2 2 0 114 0c0 1-2 2-2 3l8 5a1 1 0 01-.5 2h-15A1 1 0 014 15l8-5",
       shop: "M4 8h16l-2 13H6zM9 8V5a3 3 0 016 0v3",
       channel: "M3 11l18-7-4 16-6-5-3 3v-4zm5 3l8-6",
       forward: "M9 5l7 7-7 7",
@@ -215,7 +217,7 @@
       );
     } else {
       grid.classList.add("games-activity-grid");
-      (data.active || []).forEach(function (key) {
+      ["dots"].concat(data.active || []).forEach(function (key) {
         var names = {
             chess: "Шахматы",
             connect4: "Четыре в ряд",
@@ -223,26 +225,26 @@
             rps: "Камень, ножницы, бумага",
             cities: "Города",
             fleet: "Морской бой",
+            dots: "Точки и квадраты",
           },
           b = button(
             "",
             function () {
               ctx.navigate(
                 "games",
-                ["cities", "fleet"].includes(key)
+                ["cities", "fleet", "dots"].includes(key)
                   ? "/play?game=" + key
                   : "/online?game=" + key,
               );
             },
             "pd-activity-card",
           );
-        var art = node("img", "pd-object");
-        art.src =
-          key === "cities"
-            ? "/assets/game_menu_cities.webp"
-            : "/assets/game_menu_" + key + ".webp";
-        if (key === "cities") art.classList.add("pd-city-cover");
-        art.alt = "";
+        var art = key==="dots"?node("span","dots-tile-art"):node("img","pd-object");
+        if(key!=="dots"){
+          art.src="/assets/game_menu_"+key+".webp";
+          art.alt="";
+          if(key==="cities")art.classList.add("pd-city-cover");
+        }
         b.appendChild(art);
         var copy = node("span", "pd-card-copy");
         copy.appendChild(node("strong", "", names[key]));
@@ -361,6 +363,10 @@
     return false;
   }
   function shortcut(host, tab, ctx) {
+    var lang = (ctx.state.settings && ctx.state.settings.lang) || document.documentElement.lang;
+    var key = tab + "|" + lang;
+    if (host.dataset.shortcutKey === key) return;
+    host.dataset.shortcutKey = key;
     host.innerHTML = "";
     var group = {
       games: "activities",
@@ -371,7 +377,6 @@
     host.hidden = !group;
     host.dataset.group = group || "";
     if (!group) return;
-    var lang = (ctx.state.settings && ctx.state.settings.lang) || document.documentElement.lang;
     host
       .appendChild(
         button(
@@ -413,6 +418,7 @@
           tab === pair[0] ? "on" : "",
         );
         control.dataset.destination = pair[0];
+        if(pair[0]!=="premium")control.prepend(icon(pair[0]==="wardrobe"?"hanger":"goods"));
         host.appendChild(control);
       });
       var label = {ru: "Условия возврата", de: "Rückgabebedingungen"}[lang] || "Refund policy";
@@ -423,7 +429,8 @@
     var d = modal("Команда и разработка"),
       body = node("div", "pd-staff");
     d.appendChild(body);
-    var opened = [];
+    var activeSection = "";
+    var sections, toolNav;
     var message = node("p", "pd-caption", "Загружаем состояние…");
     body.appendChild(message);
     function request(data) {
@@ -433,13 +440,22 @@
         return res.staff;
       });
     }
+    function showTool(title) {
+      activeSection = title;
+      sections.forEach(function (entry) {
+        var selected = entry.title === title;
+        entry.panel.hidden = !selected;
+        entry.control.setAttribute("aria-pressed", String(selected));
+      });
+    }
     function group(title) {
-      var details = node("details", "pd-settings-group"),
-        summary = node("summary", "", title);
-      details.appendChild(summary);
-      details.open = opened.indexOf(title) >= 0;
-      body.appendChild(details);
-      return details;
+      var panel = node("section", "staff-tool");
+      panel.appendChild(node("h3", "", title));
+      var control = button(title, function () { showTool(title); }, "staff-tool-tab");
+      toolNav.appendChild(control);
+      body.appendChild(panel);
+      sections.push({title:title,panel:panel,control:control});
+      return panel;
     }
     function input(parent, label, value, kind) {
       var l = node("label", "pd-field", label),
@@ -484,11 +500,6 @@
       parent.appendChild(b);
     }
     function draw(data) {
-      opened = Array.from(body.querySelectorAll("details[open]>summary")).map(
-        function (s) {
-          return s.textContent;
-        },
-      );
       body.innerHTML = "";
       message = node(
         "p",
@@ -517,6 +528,7 @@
             : "Частичные техработы",
       );
       body.appendChild(service);
+      sections=[];toolNav=node("nav","staff-tool-nav");toolNav.setAttribute("aria-label","Инструменты");body.appendChild(toolNav);
       if (data.role === "chief") {
         var maint = group("Доступность разделов"),
           mode = select(
@@ -760,6 +772,7 @@
           tickets.appendChild(card);
         });
       }
+      if(sections.length)showTool(sections.some(function(entry){return entry.title===activeSection;})?activeSection:sections[0].title);
     }
     request()
       .then(draw)

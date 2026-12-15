@@ -12,7 +12,9 @@
       active = true,
       tab = "enemy",
       message = "",
-      last = null;
+      last = null,
+      opponentTurn = "",
+      turnTimer;
     var heading = tr("Морской бой", "Fleet Duel", "Flottenduell");
     function button(label, fn, cls) {
       var b = el("button", cls || "pd-button", label);
@@ -22,6 +24,8 @@
     }
     function exit() {
       active = false;
+      clearTimeout(turnTimer);
+      host.removeAttribute("aria-busy");
       back();
     }
     function submit(action, cell, request) {
@@ -70,6 +74,26 @@
             submit("new");
             return;
           }
+          if (res.ok && action === "fire" && game.last_round?.opponent_cell != null) {
+            busy = true;
+            tab = "own";
+            opponentTurn = "aim";
+            host.setAttribute("aria-busy", "true");
+            render();
+            turnTimer = setTimeout(function () {
+              opponentTurn = "impact";
+              if (window.RDSFX) RDSFX.game(game.last_round.opponent === "miss" ? "drop" : "reveal");
+              render();
+              turnTimer = setTimeout(function () {
+                busy = false;
+                opponentTurn = "";
+                tab = game.phase === "done" ? "own" : "enemy";
+                host.removeAttribute("aria-busy");
+                render();
+              }, 1050);
+            }, 500);
+            return;
+          }
           render();
           if (action === "fire" && game && game.phase === "playing") {
             var next = host.querySelector(".fleet-cell:not(:disabled)");
@@ -89,7 +113,7 @@
         });
     }
     function render() {
-      var shell = el("section", "fleet-shell");
+      var shell = el("section", "fleet-shell" + (opponentTurn ? " fleet-opponent-turn" : ""));
       shell.append(
         button(
           tr("‹ Игры", "‹ Games", "‹ Spiele"),
@@ -162,7 +186,7 @@
           hit:tr("Попадание. Проверь соседние клетки.","Hit. Check the nearby squares.","Treffer. Prüfe benachbarte Felder."),
           sunk:tr("Корабль потоплен.","Ship sunk.","Schiff versenkt.")
         };
-        var response=round.opponent==="sunk"?tr("Мой выстрел потопил твой корабль.","My shot sank your ship.","Mein Schuss versenkte dein Schiff."):
+        var response=opponentTurn==="aim"?tr("Теперь мой ход…","My turn now…","Jetzt bin ich dran…"):round.opponent==="sunk"?tr("Мой выстрел потопил твой корабль.","My shot sank your ship.","Mein Schuss versenkte dein Schiff."):
           round.opponent==="hit"?tr("Мой выстрел попал.","My shot hit.","Mein Schuss traf."):
           round.opponent==="miss"?tr("Мой выстрел прошёл мимо.","My shot missed.","Mein Schuss ging daneben."):"";
         var report=el("aside","fleet-report");
@@ -185,6 +209,7 @@
             },
             "",
           );
+          b.disabled = busy;
           b.setAttribute("aria-pressed", String(tab === data[0]));
           filters.appendChild(b);
         });
@@ -211,7 +236,7 @@
         board.appendChild(coordinate);
         for (var x = 0; x < limit; x++) {
           var id = row * limit + x,
-            hasShot = own ? game.received.includes(id) : fires.has(id);
+            hasShot = own ? game.received.includes(id) && !(opponentTurn === "aim" && id === game.last_round?.opponent_cell) : fires.has(id);
           var hit = own ? ownShips.has(id) && hasShot : !!fires.get(id);
           var cell = el(own || done ? "div" : "button", "fleet-cell");
           cell.classList.toggle(hit ? "fleet-hit" : "fleet-miss", hasShot);
@@ -286,7 +311,9 @@
                 : tr("Партия завершена", "Match finished", "Partie beendet"),
           ),
           button(tr("Новая партия", "New match", "Neue Partie"), function () {
-            last = null;
+            last = null,
+      opponentTurn = "",
+      turnTimer;
             submit("new");
           }),
         );
