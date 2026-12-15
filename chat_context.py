@@ -1,5 +1,5 @@
 """Conservative, explicit transitions between remote chat and an ordinary meeting."""
-import re
+import re,time
 import journeys
 import starter_scenarios
 ACQUAINTANCES={'new':('Недавно познакомились','New acquaintances','Gerade kennengelernt'),'friends':('Давние знакомые','Old acquaintances','Alte Bekannte'),'neighbors':('Соседи','Neighbors','Nachbarn'),'colleagues':('Коллеги','Colleagues','Kollegen')}
@@ -15,14 +15,17 @@ def apply(user,text):
  if user.get("journey") or user.get("illness"):return False
  t=text.lower()
  if re.search(r'вернулись к переписке|снова переписываемся|пишу тебе из дома|back to (?:texting|chat)',t):
-  changed=bool(user.pop('chat_location',None));user['scene']='phone';return changed
+  user.pop('meeting_until',None);changed=bool(user.pop('chat_location',None));user['scene']='phone';return changed
  patterns={'cafe':r'(?:мы (?:уже )?(?:встретились|сидим|пришли|заходим)|я (?:уже )?(?:приш[её]л|пришла)).{0,30}(?:кафе|cafe)', 'park':r'(?:мы (?:уже )?(?:встретились|гуляем|пришли)|я (?:уже )?(?:приш[её]л|пришла)).{0,30}(?:парк|park)', 'visit':r'я (?:уже )?(?:у тебя в гостях|приш[её]л к тебе|пришла к тебе)'}
  for key,value in journeys.DESTINATIONS.items():
   if key not in patterns:patterns[key]=r'(?:мы (?:уже )?(?:встретились|пришли|заходим|приехали)|я (?:уже )?(?:приш[её]л|пришла|приехал|приехала)).{0,30}(?:'+value[2]+')'
  for place,pattern in patterns.items():
   if re.search(pattern,t):
    if place in journeys.TICKET_PRICES and user.get('chat_location')!=place:return False
-   changed=user.get('chat_location')!=place;user.update(chat_location=place,scene='live');return changed
+   changed=user.get('chat_location')!=place
+   if changed or not user.get('meeting_until'):
+    user['meeting_until']=time.time()+journeys.STAY_SECONDS[place]
+   user.update(chat_location=place,scene='live');return changed
  return False
 
 def instruction(user):

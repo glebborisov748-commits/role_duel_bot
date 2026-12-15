@@ -71,3 +71,27 @@ class InitiativeTests(unittest.TestCase):
     j.choose(u,u['journey_deferred']['id'],'resume',now=1002)
     self.assertTrue(j.advance(u,1002+j.DESTINATIONS[destination][1]))
     self.assertEqual(u['chat_location'],destination);self.assertFalse(j.location(u,destination)['has_ticket'])
+
+class TravelContextTests(unittest.TestCase):
+ def test_transport_and_route_are_consistent(self):
+  for destination, transport, wording in [('restaurant','street','по улице'),('museum','car','в машине'),('paris','plane','в самолёте')]:
+   with self.subTest(destination=destination):
+    u=user()
+    u['travel_tickets']={destination:1}
+    j.choose(u,'catalog','catalog',destination,1000)
+    self.assertEqual(j.snapshot(u,1001)['active']['transport'],transport)
+    self.assertIn(wording,j.instruction(u,1001))
+    self.assertIn(j.TRAVEL_TO[destination][0],j.instruction(u,1001))
+ def test_existing_meeting_gets_one_stable_deadline(self):
+  u=dict(user(),chat_location='cafe')
+  self.assertTrue(j.advance(u,100))
+  end=100+j.STAY_SECONDS['cafe']
+  self.assertEqual(u['meeting_until'],end)
+  self.assertFalse(j.advance(u,end-1))
+  self.assertTrue(j.advance(u,end))
+  self.assertEqual(u['journey']['destination'],'home')
+ def test_text_meeting_cannot_inherit_previous_deadline(self):
+  u=dict(user(),chat_location='park',meeting_until=101)
+  with patch('journeys.time.time',return_value=100):
+   self.assertTrue(chat_context.apply(u,'Мы уже сидим в кафе'))
+   self.assertEqual(u['meeting_until'],100+j.STAY_SECONDS['cafe'])

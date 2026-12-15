@@ -22,22 +22,53 @@
   }
   function energyPurchase(amount){
     var tier=amount>=35?3:amount>=15?2:amount>=6?1:0;
-    var f=document.createElement('div');f.className='energy-purchase-fx';f.setAttribute('aria-hidden','true');
-    var bolts=[
-      'M212 -45 165 98 206 143 143 252 181 301 126 423 163 472 139 566 177 610 124 795',
-      'M63 8 89 113 59 163 102 228 78 326 133 395 91 502 141 582 100 754',
-      'M324 0 284 127 322 194 264 267 287 337 238 456 280 534 214 697 233 798',
-      'M290 0 240 99 272 138 214 235 245 313 193 367 229 466 174 537 200 600 177 790'
-    ];
-    var paths=bolts.slice(0,tier+1).map(function(path,index){
-      var delay=index*.12;
-      return '<g style="--bolt-delay:'+delay+'s"><path class="energy-bolt-violet" pathLength="1" d="'+path+'"/><path class="energy-bolt-core" pathLength="1" d="'+path+'"/></g>';
-    });
-    paths.push('<path class="energy-bolt-violet energy-fork" pathLength="1" d="M143 252 103 274 71 339 25 370 M126 423 206 436 223 488 297 512 M177 610 219 645 277 656 307 714"/>');
-    f.innerHTML='<svg class="energy-bolt-tree" viewBox="0 0 360 800" preserveAspectRatio="none" aria-hidden="true">'+paths.join('')+'</svg><i class="energy-edge energy-edge-left"></i><i class="energy-edge energy-edge-right"></i><i class="energy-edge energy-edge-bottom"></i><i class="energy-impact-ring"></i>';
+    var f=document.createElement('div');
+    f.className='charge-show charge-'+tier;
+    f.setAttribute('aria-hidden','true');
+    var pack=[2,6,15,35][tier],duration=[1200,1550,1850,2200][tier];
+    f.innerHTML='<div class="charge-burst"><img alt="" src="/assets/energizer_'+pack+'.png"><strong>+'+pack+'</strong></div>';
     document.body.appendChild(f);
-    if(reduced){f.classList.add('reduced');setTimeout(function(){f.remove();},800);}
-    else setTimeout(function(){f.remove();},1250);
+    if(!reduced){
+      var burst=f.firstChild;
+      var entry=[
+        'translateY(30px) scale(.64)',
+        'translateY(55px) scale(.52) rotate(-14deg)',
+        'scale(1.7) rotate(10deg)',
+        'perspective(500px) rotateX(65deg) translateY(85px) scale(.34)'
+      ][tier];
+      burst.animate([
+        {opacity:0,transform:entry},
+        {opacity:1,transform:'scale(1.1)',offset:.25},
+        {opacity:1,transform:'scale(1)',offset:.39},
+        {opacity:1,transform:'translateY(-9px)',offset:.78},
+        {opacity:0,transform:'translateY(-44px) scale(.8)'}
+      ],{duration:duration,fill:'both'});
+      for(var i=0;i<=tier;i++){
+        var ripple=document.createElement('i');
+        f.appendChild(ripple);
+        ripple.animate([{transform:'scale(.35)',opacity:0},{opacity:.9,offset:.25},{transform:'scale('+(1.55+tier*.4)+')',opacity:0}],
+          {delay:110+i*225,duration:770,fill:'both'});
+      }
+      if(tier===3){
+        for(var side of [-1,1]){
+          var beam=document.createElement('span');
+          beam.className='charge-column';
+          beam.style[side<0?'left':'right']='0';
+          f.appendChild(beam);
+          beam.animate([{transform:'scaleY(0)',opacity:.1},{transform:'scaleY(1)',opacity:.85,offset:.35},{opacity:0}],
+            {duration:1550,delay:250,fill:'both'});
+        }
+      }
+      for(var j=0;j<6+tier*7;j++){
+        var spark=document.createElement('b'),angle=Math.random()*Math.PI*2;
+        f.appendChild(spark);
+        var move='rotate('+angle+'rad) translateY(';
+        spark.animate([{transform:move+'42px)',opacity:0},{opacity:1,offset:.22},
+          {transform:move+(105+Math.random()*(80+tier*64))+'px) scale(.24)',opacity:0}],
+          {delay:90+Math.random()*(100+240*tier),duration:760,fill:'both'});
+      }
+    }
+    setTimeout(function(){f.remove();},reduced?800:duration);
     if(window.RDSFX&&window.RDSFX.energyPurchase)window.RDSFX.energyPurchase(amount);
     else if(window.RDSFX&&window.RDSFX.feedback)window.RDSFX.feedback('reward');
   }
