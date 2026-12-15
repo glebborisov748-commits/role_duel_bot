@@ -136,7 +136,10 @@
     back.type = "button";
     back.onclick = ctx.back;
     var head = el("header", "winter-hero");
-    head.append(snow(10), art("winter_sleigh"));
+    var sleigh = art("winter_sleigh");
+    if (host.classList.contains("winter-visited")) sleigh.style.animation = "none";
+    host.classList.add("winter-visited");
+    head.append(snow(10), sleigh);
     var copy = el("div", "winter-hero-copy");
     copy.appendChild(el("h1", null, title(tr)));
     copy.appendChild(

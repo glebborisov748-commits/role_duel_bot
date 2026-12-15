@@ -30,9 +30,27 @@
     document.body.appendChild(f);
     if(!reduced){
       var burst=f.firstChild;
+      if(tier===2){
+        for(var n=0;n<15;n++){
+          var can=document.createElement('img');
+          can.src='/assets/energy_can.webp';
+          can.alt='';
+          can.style.cssText='position:absolute;top:0;left:'+((n*7)%15*6.6)+'%;width:clamp(32px,10vw,66px)';
+          f.appendChild(can);
+          can.animate([{transform:'translateY(-120%) rotate(-25deg)'},{transform:'translateY(110vh) rotate('+(n%2?160:-150)+'deg)'}],
+            {delay:n*44,duration:1120,fill:'both',easing:'cubic-bezier(.4,0,.85,.6)'});
+        }
+      }
+      if(tier===3){
+        var lid=document.createElement('div');
+        lid.className='charge-lid';
+        burst.appendChild(lid);
+        lid.animate([{transform:'perspective(440px) rotateX(0deg)'},{transform:'perspective(440px) rotateX(105deg)',opacity:1,offset:.8},{transform:'perspective(440px) rotateX(130deg)',opacity:0}],
+          {delay:520,duration:490,easing:'ease-in-out',fill:'both'});
+      }
       var entry=[
         'translateY(30px) scale(.64)',
-        'translateY(55px) scale(.52) rotate(-14deg)',
+        'translateY(24px) scale(.68)',
         'scale(1.7) rotate(10deg)',
         'perspective(500px) rotateX(65deg) translateY(85px) scale(.34)'
       ][tier];

@@ -527,6 +527,74 @@
       );
       body.appendChild(service);
       sections=[];toolNav=node("nav","staff-tool-nav");toolNav.setAttribute("aria-label","Инструменты");body.appendChild(toolNav);
+      if (["chief","developer"].includes(data.role)) {
+        var sandbox=group("Проверка");
+        sandbox.appendChild(button("Показать экран восстановления",function(){
+          d.close();ctx.previewRecovery();
+        },"pd-button secondary"));
+        var sleep=button("Усыпить своего персонажа",async function(){
+          sleep.disabled=true;
+          try{
+            await request({action:"account",operation:"sleep",target:"self"});
+            d.close();ctx.navigate("chat");
+          }catch(e){message.textContent=e.message;sleep.disabled=false;}
+        },"pd-button secondary");
+        sandbox.appendChild(sleep);
+        if(data.role==="chief"){
+          var days=input(sandbox,"Дней в серии","7","number");
+          sandbox.appendChild(button("Посмотреть огонёк",function(){
+            d.close();ctx.streak(Math.max(1,Math.min(9999,parseInt(days.value,10)||1)));
+          },"pd-button secondary"));
+          submit(sandbox,"Установить серию себе",function(){
+            return {action:"account",operation:"streak",target:"self",amount:Number(days.value)};
+          });
+          var accounts=group("Прогресс");
+          var targetId=input(accounts,"Telegram ID",String(data.self_id));
+          var operation=select(accounts,"Действие",[
+            ["level","Установить уровень"],["subscription","Снять подписку"],
+            ["character","Сбросить персонажа и переписку"],["account","Сбросить весь аккаунт"]
+          ],"level");
+          var level=input(accounts,"Уровень 1–10","1","number");
+          var confirmId=input(accounts,"Для подтверждения повтори Telegram ID","");
+          function fields(){
+            level.parentNode.hidden=operation.value!=="level";
+            confirmId.parentNode.hidden=operation.value==="level";
+            confirmId.value="";
+          }
+          operation.onchange=targetId.oninput=fields;fields();
+          var applyAction=button("Применить",async function(){
+            var target=targetId.value.trim(),op=operation.value;
+            if(!/^\d+$/.test(target)||op!=="level"&&target!==confirmId.value.trim()){
+              message.textContent="Проверь Telegram ID и подтверждение";return;
+            }
+            applyAction.disabled=true;
+            try{
+              var result=await request({action:"account",operation:op,target:target,
+                confirmation:op+":"+confirmId.value.trim(),amount:Number(level.value)});
+              if(target===String(data.self_id)){location.reload();return;}
+              draw(result);message.textContent="Готово · "+target;
+            }catch(e){message.textContent=e.message;applyAction.disabled=false;}
+          },"pd-button");
+          accounts.appendChild(applyAction);
+          var danger=node("details","staff-bulk");
+          danger.appendChild(node("summary","","Сброс персонажей всех пользователей"));
+          danger.appendChild(node("p","pd-caption","Будут удалены персонажи, переписки и прогресс отношений у всех пользователей. Балансы и подписки сохранятся."));
+          var phrase="СБРОСИТЬ ВСЕХ ПЕРСОНАЖЕЙ";
+          var confirmation=input(danger,"Введи «"+phrase+"»","");
+          var clearAll=button("Сбросить всех персонажей",async function(){
+            if(confirmation.value!==phrase)return;
+            clearAll.disabled=true;
+            try{
+              await request({action:"account",operation:"all_characters",confirmation:confirmation.value});
+              location.reload();
+            }catch(e){message.textContent=e.message;clearAll.disabled=false;}
+          },"pd-button secondary");
+          clearAll.disabled=true;
+          confirmation.oninput=function(){clearAll.disabled=confirmation.value!==phrase;};
+          danger.appendChild(clearAll);
+          accounts.appendChild(danger);
+        }
+      }
       if (data.role === "chief") {
         var maint = group("Доступность разделов"),
           mode = select(
