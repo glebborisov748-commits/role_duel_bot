@@ -239,12 +239,10 @@
             },
             "pd-activity-card",
           );
-        var art = key==="dots"?node("span","dots-tile-art"):node("img","pd-object");
-        if(key!=="dots"){
-          art.src="/assets/game_menu_"+key+".webp";
-          art.alt="";
-          if(key==="cities")art.classList.add("pd-city-cover");
-        }
+        var art = node("img","pd-object");
+        art.src="/assets/game_menu_"+key+".webp";
+        art.alt="";
+        if(key==="cities")art.classList.add("pd-city-cover");
         b.appendChild(art);
         var copy = node("span", "pd-card-copy");
         copy.appendChild(node("strong", "", names[key]));

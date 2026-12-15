@@ -5439,7 +5439,7 @@ FIRST_BUY_COUPON_HOURS = 72
 
 
 def sub_sale_active():
-    return False
+    return local_now().weekday() in SUB_SALE_WEEKDAYS
 
 
 def coupon_active(user):
@@ -6285,7 +6285,10 @@ def product_rub(payload, user=None):
     """Цена картой: от цены в звёздах для этого пользователя (распродажи и купон учитываются так же)."""
     if payload in SUBSCRIPTION_PRICES:
         if payload=='subscribe_pro' and datetime.now().isoformat()<PHOTO_PROMO_UNTIL:return min(300,SUBSCRIPTION_PRICES[payload][1])
-        return SUBSCRIPTION_PRICES[payload][1]
+        base = SUBSCRIPTION_PRICES[payload][1]
+        if payload in SUB_SALE_PRODUCTS and sub_sale_active():
+            return round(base * (1 - SUB_SALE_DISCOUNT))
+        return base
     return max(10, int(round(product_stars(payload, user) * RUB_PER_STAR)))
 
 
@@ -14126,7 +14129,7 @@ del,.old-price,s.old-price{display:inline-block!important;width:max-content!impo
         tag.className = "promo-tag";
         var tagArt=document.createElement('img');
         tagArt.src='/assets/shop_discount_tag.webp';tagArt.alt='';
-        tag.append(tagArt,document.createTextNode('−'+state.promo_max+'%'));
+        tag.appendChild(tagArt);
         var body = document.createElement("div");
         body.className = "promo-body";
         var title = document.createElement("div");
@@ -14141,7 +14144,7 @@ del,.old-price,s.old-price{display:inline-block!important;width:max-content!impo
         banner.appendChild(body);
       }
       }
-      banner.style.display = state.promo_max ? "flex" : "none";
+      banner.style.display = state.promo_max && !wardrobeOnly && !['wardrobe','adult_shop','toys'].includes(activeTab) ? "flex" : "none";
       var cnote = document.getElementById("coupon-note");
       cnote.textContent = state.coupon_note || "";
       cnote.style.display = state.coupon_note ? "block" : "none";
@@ -19946,7 +19949,7 @@ PLAY_PAGE_HTML = r"""<!doctype html>
     (pool.mode==='hidden'?[]:['dots'].concat(pool.active||[])).filter(function(key){return titles[key]&&(gameFilter==='all'||board.includes(key)===(gameFilter==='board'));}).forEach(function(key,index){
       var tile=el('button','arcade-tile');
       tile.type='button';tile.dataset.game=key;tile.style.setProperty('--tile-order',index);
-      var art=key==='dots'?el('span','dots-tile-art'):el('img','game-menu-art');
+      var art=el('img','game-menu-art');
       if(art.tagName==='IMG'){art.alt='';art.src='/assets/game_menu_'+key+'.webp';}
       tile.append(art,el('strong',null,titles[key]));
       tile.onclick=function(){open(key);};
@@ -20261,7 +20264,7 @@ APP_TEXTS = {
                         "+4⚡ в день, 3 прокрута колеса", "Раз в неделю — бесплатное пробуждение"],
         "per_month": "/ мес",
         "coupon": "🎟 Твоя скидка −{n}% ещё {h} ч",
-        "sale": "🔥 Распродажа: SUPER PRO и ELITE −{n}%",
+        "sale": "🔥 На 30 дней · SUPER PRO и ELITE −{n}%",
         "ob_name": "Как зовут персонажа?",
         "ob_name_hint": "Например, Аня — можно оставить пустым",
         "ob_avatar": "🖼 Аватарка (SUPER PRO)",
@@ -20367,7 +20370,7 @@ APP_TEXTS = {
                         "+4⚡ a day, 3 wheel spins", "A free wake-up once a week"],
         "per_month": "/ mo",
         "coupon": "🎟 Your −{n}% discount, {h}h left",
-        "sale": "🔥 Sale: SUPER PRO and ELITE −{n}%",
+        "sale": "🔥 30 days · SUPER PRO and ELITE −{n}%",
         "ob_name": "What's your companion's name?",
         "ob_name_hint": "E.g. Anna — can be left empty",
         "ob_avatar": "🖼 Avatar (SUPER PRO)",
@@ -21371,7 +21374,7 @@ async def api_app_admin_grant_product_handler(request):
     if user_id != MAIN_ADMIN_ID:
         raise web.HTTPForbidden()
     payload = body.get('payload')
-    products = ENERGIZER_PACKS.keys() | BUCKS_PACKS.keys() | photo_wallet.PACKS.keys() | {'avatar_generate'}
+    products = ENERGIZER_PACKS.keys()
     if not isinstance(payload, str) or payload not in products:
         return _app_reply(user, False, 'Этот товар не поддерживает тестовое начисление.')
     await grant_product(user, payload, user_id, notify=False, mark_purchase=False)
@@ -21945,7 +21948,7 @@ async def sfx_js_handler(request):
     return web.Response(text=SFX_JS, content_type="application/javascript", headers={"Cache-Control": "public, max-age=3600"})
 
 
-SURFACE_TAG = '<link rel="stylesheet" href="/assets/surfaces.css?v=release6"><link rel="stylesheet" href="/assets/product.css?v=winter6"><script src="/assets/product.js?v=interface-fixes1"></script><script src="/assets/craft_jobs.js?v=balloons1"></script><link rel="stylesheet" href="/assets/polish.css?v=price-notice1">'
+SURFACE_TAG = '<link rel="stylesheet" href="/assets/surfaces.css?v=release6"><link rel="stylesheet" href="/assets/product.css?v=winter6"><script src="/assets/product.js?v=boxes-cover2"></script><script src="/assets/craft_jobs.js?v=balloons1"></script><link rel="stylesheet" href="/assets/polish.css?v=mobile-review3">'
 
 def with_sfx(html):
     if SFX_TAG not in html:
@@ -23375,6 +23378,7 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
     $("h-name").textContent = c.title;
     $("h-level").textContent = tr('ур. ','lvl. ','Stufe ')+s.stats.level;
     var progress = s.stats.xp_cost > 0 ? Math.max(0, Math.min(s.stats.xp / s.stats.xp_cost, 1)) : 1;
+    $("h-closeness").classList.toggle("rainbow",s.stats.level>=10);
     $("h-closeness").style.setProperty('--level-progress', (100 * progress) + '%');
     var xpMultiplier = s.subscription.xp_multiplier || 1;
     var multiplier = $("h-xp-multiplier");
@@ -23741,23 +23745,33 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
     var bubbles=$('msgs').querySelectorAll('.row.me .bub'), bubble=bubbles[bubbles.length-1];
     if(!bubble||!origin.width)return;
     $('msgs').scrollTop=$('msgs').scrollHeight;
-    var end=bubble.getBoundingClientRect(), flight=bubble.cloneNode(true);
     cancelChatFlight();
-    flight.classList.add('message-flight');
-    flight.setAttribute('aria-hidden','true');
-    Object.assign(flight.style,{left:end.left+'px',top:end.top+'px',width:end.width+'px',height:end.height+'px',background:getComputedStyle(bubble).backgroundColor});
-    document.body.appendChild(flight);
-    bubble.classList.add('flight-wait');
+    var end=bubble.getBoundingClientRect();
     var dx=origin.left+origin.width*.5-end.left-end.width*.5;
     var dy=origin.top+origin.height*.5-end.top-end.height*.5;
+    var scale=Math.min(.78,origin.width/end.width,origin.height/end.height);
+    // Keep the actual typography and tier gradient while crossing the scroll boundary.
+    var flight=bubble.cloneNode(true);
+    var style=getComputedStyle(bubble);
+    ['background','border','border-radius','padding','box-shadow','font-family','font-weight','font-size','line-height','letter-spacing','white-space','overflow-wrap','color','text-align','word-break'].forEach(function(key){
+      flight.style.setProperty(key,style.getPropertyValue(key),'important');
+    });
+    flight.className='message-flight';
+    flight.setAttribute('aria-hidden','true');
+    Object.assign(flight.style,{left:end.left+'px',top:end.top+'px',width:end.width+'px',height:end.height+'px'});
+    document.body.appendChild(flight);
+    $('msgs').classList.add('message-in-flight');
     var motion=flight.animate([
-      {transform:'translate('+dx+'px,'+dy+'px) scale(.78)',opacity:.8},
-      {transform:'translate('+dx+'px,'+dy+'px) scale(.54)',opacity:.36,offset:.24},
-      {transform:'translate('+dx*.24+'px,'+dy*.25+'px) scale(.72)',opacity:.84,offset:.74},
+      {transform:'translate('+dx+'px,'+dy+'px) scale('+scale+')',opacity:.75},
+      {transform:'translate('+dx+'px,'+dy+'px) scale('+scale*.68+')',opacity:.32,offset:.22},
+      {transform:'translate('+dx*.2+'px,'+dy*.24+'px) scale(.84)',opacity:.9,offset:.74},
       {transform:'none',opacity:1}
-    ],{duration:610,easing:'cubic-bezier(.22,.68,.16,1)'});
-    cancelChatFlight=function(){flight.remove();bubble.classList.remove('flight-wait');cancelChatFlight=function(){};};
-    motion.onfinish=function(){if(flight.isConnected)cancelChatFlight();};
+    ],{duration:640,easing:'cubic-bezier(.32,.12,.22,1)'});
+    cancelChatFlight=function(){
+      flight.remove();$('msgs').classList.remove('message-in-flight');
+      cancelChatFlight=function(){};
+    };
+    motion.onfinish=cancelChatFlight;
   }
   var cancelChatFlight=function(){};
   $('send').addEventListener('pointerdown',function(e){if(document.activeElement===$('input'))e.preventDefault();});
@@ -23843,13 +23857,23 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
     items.forEach(function(text){perks.appendChild(el('div','subscription-perk',text));});
     perksButton.onclick=function(){
       if(!perks.hidden)return;
+      var initialHeight=card.offsetHeight;
       perks.hidden=false;perksButton.hidden=true;
-      var step=matchMedia('(prefers-reduced-motion: reduce)').matches?0:135;
-      Array.prototype.forEach.call(perks.children,function(item,index){
-        item.style.setProperty('--perk-delay',(index*step)+'ms');
+      var reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
+      if(!reduced){
+        card.animate([{height:initialHeight+'px'},{height:card.offsetHeight+'px'}],
+          {duration:620,easing:'cubic-bezier(.2,.75,.3,1)'});
+      }
+      var index=0;
+      function reveal(){
+        if(!overlay.isConnected)return;
+        var item=perks.children[index++];
+        if(!item){closeText.hidden=false;return;}
         item.classList.add('shown');
-      });
-      closeText.hidden=false;closeText.focus({preventScroll:true});
+        if(reduced)reveal();
+        else setTimeout(reveal,210);
+      }
+      reveal();
     };
     card.appendChild(close);
     if(badge){
@@ -24146,7 +24170,6 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
       row.appendChild(el('span','rd-saving',new Intl.NumberFormat(document.documentElement.lang,{maximumFractionDigits:1}).format(pack.amount/pack.stars)+tr(' баксов за ⭐',' bucks per ⭐',' Bucks pro ⭐')));
       var buy = el('button', 'btn', pack.stars + ' ⭐'); buy.onclick = function () { pay(pack.payload, 'stars'); };
       row.appendChild(buy);
-      if(state.is_main_admin)row.appendChild(testProductButton(pack.payload));
       card.appendChild(row);
     });
     v.appendChild(card);
@@ -24244,6 +24267,21 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
     var s = state, ui = s.ui, st = s.stats, v = $("view-profile");
     v.innerHTML = "";
     var tier = s.subscription.level;
+    if(!$('profile-stars')){
+      var sky=el('div');sky.id='profile-stars';sky.setAttribute('aria-hidden','true');
+      function scatter(star){
+        star.style.left=Math.random()*99+'%';star.style.top=Math.random()*98+'%';
+        star.style.width=(2+Math.random()*6)+'px';
+      }
+      for(var i=0;i<42;i++){
+        var star=el('i');scatter(star);
+        star.style.animationDuration=(3+Math.random()*6)+'s';
+        star.style.animationDelay=(-Math.random()*6)+'s';
+        star.onanimationiteration=function(){scatter(this);};
+        sky.appendChild(star);
+      }
+      v.before(sky);
+    }
     var plan = {standard:'STANDARD',pro:'PRO',super_pro:'SUPER PRO',elite:'ELITE'}[tier];
     var account=tg&&tg.initDataUnsafe&&tg.initDataUnsafe.user||{}, identity=el('div','pd-account');
     var avatar=el('div','pd-account-avatar');
@@ -24258,9 +24296,13 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
     accountText.appendChild(el('small','profile-level',tr('Уровень ','Level ','Stufe ')+st.level));
     var nameSettings=el('div','player-name-settings');
     var playerName=el('input','ob-in');playerName.maxLength=24;playerName.value=s.player_name||'';
-    playerName.placeholder=tr('Как к тебе обращаться','Your preferred name','Dein gewünschter Name');
+    playerName.placeholder=tr('Имя','Name','Name');
     playerName.setAttribute('aria-label',playerName.placeholder);
-    var saveName=el('button','btn ghost',tr('Сохранить имя','Save name','Name speichern'));
+    var label=el('label',null,tr('Как к вам обращаться?','Preferred name','Anrede'));
+    playerName.id='profile-name';label.htmlFor=playerName.id;
+    var saveName=el('button','save-player-name','✓');
+    saveName.setAttribute('aria-label',tr('Сохранить имя','Save name','Name speichern'));
+    playerName.onkeydown=function(e){if(e.key==='Enter'&&!e.isComposing)saveName.click();};
     saveName.onclick=function(){
       saveName.disabled=true;
       api('/api/app/settings',{player_name:playerName.value}).then(function(res){
@@ -24268,11 +24310,12 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
         state=receiveChatState(res.state);toast(tr('Имя сохранено','Name saved','Name gespeichert'));
       }).catch(function(){toastError(tr('Не удалось сохранить имя','Could not save name','Name konnte nicht gespeichert werden'));}).finally(function(){saveName.disabled=false;});
     };
-    nameSettings.append(playerName,saveName);identity.appendChild(nameSettings);
+    nameSettings.append(label,playerName,saveName);identity.appendChild(nameSettings);
     if(s.is_main_admin){
       var testError=el('button','btn ghost profile-test-error',tr('Тест ошибки','Test error','Fehler testen'));
       testError.onclick=function(){toastError(tr('Тестовое уведомление об ошибке','Test error notification','Test-Fehlermeldung'));};
-      identity.appendChild(testError);
+      testError.setAttribute('aria-label',testError.textContent);
+      testError.innerHTML='<svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="2" y="5" width="20" height="14" rx="4"/><path d="M12 8v5m0 2v1"/></svg>';
     }
     v.appendChild(identity);
     var documents=el('div','profile-documents');
@@ -24407,6 +24450,7 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
     channel.prepend(channelPicture);
     channel.onclick=function(e){if(tg&&tg.openTelegramLink){e.preventDefault();tg.openTelegramLink(channel.href);}};
     var channelFooter=el("div","profile-channel-footer");channelFooter.appendChild(channel);v.appendChild(channelFooter);
+    if(testError)v.appendChild(testError);
 
 
   }
@@ -24536,24 +24580,8 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
     var button=el('button','btn',state.ui.buy_stars.replace('{price}',o.stars_label));
     button.onclick=function(){pay(payload,'stars',button);};
     row.appendChild(button);
-    if(state.is_main_admin&&(/^(bucks_|photo_)/.test(payload)||payload==='avatar_generate')){
-      row.appendChild(testProductButton(payload,openPurchases));
-    }
     return row;
   }
-  function testProductButton(payload,refresh){
-    var zero=el('button','btn ghost admin-buy-zero',tr('0 Stars · тест','0 Stars · test','0 Stars · Test'));
-    zero.onclick=function(){
-      zero.disabled=true;
-      api('/api/app/admin-grant-product',{payload:payload}).then(function(res){
-        if(!res.ok){toastError(res.error||res.message||tr('Не удалось начислить товар','Could not grant this item'));return;}
-        window.RDUI.purchase();return load(true).then(refresh);
-      }).catch(function(){toastError(tr('Не удалось начислить товар','Could not grant this item','Artikel konnte nicht gutgeschrieben werden'));})
-        .finally(function(){zero.disabled=false;});
-    };
-    return zero;
-  }
-
   // ---- иконки: нарисованные картинки из assets, а если не загрузилась -- эмодзи ----
   function icon(name, emoji, cls) {
     var im = document.createElement("img"); im.className = cls || "ii"; im.alt = emoji; im.src = "/assets/" + name + ".webp";
