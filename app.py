@@ -9833,7 +9833,7 @@ def serialize_shop_state(user):
     inventory=user.get('inventory') or {}
     for adult,category,title in ((False,'wardrobe',{'ru':'👗 Гардероб','de':'Garderobe'}.get(lang,'Wardrobe')),(True,'adult_shop',{'ru':'🔞 Секс-шоп','de':'18+ Shop'}.get(lang,'18+ shop'))):
         level=get_intimacy_level(user);locked=adult and (level<5 or fandom_catalog.family_friendly(user));items=[]
-        for key,item in profile_options.WARDROBE.items():
+        for key,item in (() if locked else profile_options.WARDROBE.items()):
             if item.get('group')=='toys' or item['adult']!=adult or not profile_options.gender_matches(user,key):continue
             image_key=profile_options.catalog_image(key,user.get('gender','female'))
             image='/assets/'+image_key+'.webp' if os.path.isfile(os.path.join(ASSETS_DIR,image_key+'.webp')) else None
@@ -13794,7 +13794,13 @@ del,.old-price,s.old-price{display:inline-block!important;width:max-content!impo
       btn.setAttribute('aria-pressed',String(c.key===activeTab));
       var art={energizer:'icon_energy',drinks:'icon_water',food:'icon_food',event:'gift_date',gift:'nav_shop',custom:'gift_flowers',medicine:'icon_heart',wardrobe:'nav_wardrobe'}[c.key];
       if(art){var img=document.createElement('img');img.src='/assets/'+art+'.webp';img.alt='';btn.appendChild(img);}
-      btn.appendChild(document.createTextNode(c.name.replace(/[\p{Extended_Pictographic}\uFE0F]/gu,'').trim()));
+      if(c.key==='adult_shop'){
+        var restriction=document.createElement('span');restriction.className='wardrobe-age-mark';
+        restriction.setAttribute('role','img');restriction.setAttribute('aria-label','18+');restriction.textContent='🔞';
+        btn.appendChild(restriction);
+      }
+      var label=c.name.replace(/[\p{Extended_Pictographic}\uFE0F]/gu,'').trim();
+      btn.appendChild(document.createTextNode(c.key==='adult_shop'?label.replace(/^18\+\s*/,''):label));
       btn.onclick = function () { activeTab = c.key; render(); };
       el.appendChild(btn);
     });
@@ -14058,7 +14064,17 @@ del,.old-price,s.old-price{display:inline-block!important;width:max-content!impo
     el.innerHTML = "";
     if (!current) return;
     var clothing=current.key==='wardrobe'||current.key==='adult_shop';
-    if(current.locked&&(current.key==='adult_shop'||current.key==='toys')){var lock=document.createElement('p');lock.className='wardrobe-lock';lock.textContent=current.lock_reason||(s.lang==='ru'?'🔒 Откроется с '+current.required_level+' уровня сближения':'🔒 Unlocks at relationship level '+current.required_level);el.appendChild(lock);return;}
+    if(current.locked&&current.key==='adult_shop'){
+      var lockedView=document.createElement('section');lockedView.className='wardrobe-locked-view';
+      var preview=document.createElement('div');preview.className='wardrobe-locked-preview';preview.setAttribute('aria-hidden','true');
+      for(var i=0;i<4;i++)preview.appendChild(document.createElement('span'));
+      var lockedCaption=document.createElement('p');lockedCaption.className='wardrobe-locked-caption';lockedCaption.setAttribute('role','status');
+      var level=current.required_level;
+      var captions={ru:'Доступно с '+level+' уровня',de:'Ab Stufe '+level+' verfügbar'};
+      lockedCaption.textContent=current.lock_reason||captions[s.lang]||'Available from level '+level;
+      lockedView.append(preview,lockedCaption);el.appendChild(lockedView);return;
+    }
+    if(current.locked&&current.key==='toys'){var lock=document.createElement('p');lock.className='wardrobe-lock';lock.textContent=current.lock_reason||(s.lang==='ru'?'🔒 Откроется с '+current.required_level+' уровня сближения':'🔒 Unlocks at relationship level '+current.required_level);el.appendChild(lock);return;}
     if(current.key==='wardrobe')el.appendChild(fittingRoom(s));
     if(clothing){
       var filter=document.createElement('div');filter.className='clothing-filter';
@@ -21912,7 +21928,7 @@ async def sfx_js_handler(request):
     return web.Response(text=SFX_JS, content_type="application/javascript", headers={"Cache-Control": "public, max-age=3600"})
 
 
-SURFACE_TAG = '<link rel="stylesheet" href="/assets/surfaces.css?v=release6"><link rel="stylesheet" href="/assets/product.css?v=winter6"><script src="/assets/product.js?v=interface-fixes1"></script><script src="/assets/craft_jobs.js?v=balloons1"></script><link rel="stylesheet" href="/assets/polish.css?v=interface-fixes1">'
+SURFACE_TAG = '<link rel="stylesheet" href="/assets/surfaces.css?v=release6"><link rel="stylesheet" href="/assets/product.css?v=winter6"><script src="/assets/product.js?v=interface-fixes1"></script><script src="/assets/craft_jobs.js?v=balloons1"></script><link rel="stylesheet" href="/assets/polish.css?v=plan-gems1">'
 
 def with_sfx(html):
     if SFX_TAG not in html:
@@ -23761,6 +23777,14 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
     if(!payload)return null;
     return map[String(payload).replace(/_week$/,'').replace('_welcome','')]||null;
   }
+  function planGem(level){
+    var name={pro:'pro',super:'super_pro',super_pro:'super_pro',elite:'elite'}[level];
+    if(!name)return null;
+    var gem=el('img','plan-gem plan-gem-'+name);
+    gem.src='/assets/subscription_gem_'+name+'.webp';
+    gem.alt='';
+    return gem;
+  }
   function showSubscriptionCelebration(level,payload,incoming){
     var active=document.querySelector('.subscription-celebration');
     if(active)active.remove();
@@ -23783,7 +23807,7 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
         if(savedFocus&&savedFocus.isConnected)savedFocus.focus({preventScroll:true});
       },360);
     };
-    var badge=el('div','subscription-celebration-badge',level==='elite'?'✦':level==='super_pro'?'✧':'◆');
+    var badge=planGem(level);
     var name={standard:'STANDARD',pro:'PRO',super_pro:'SUPER PRO',elite:'ELITE'}[level]||level.toUpperCase();
     var title=el('div','subscription-celebration-title',tr('Подписка','Subscription','Abonnement'));
     var plan=el('h2','subscription-celebration-plan',name);plan.id='subscription-activated-plan';
@@ -23810,7 +23834,13 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
       });
       closeText.hidden=false;closeText.focus({preventScroll:true});
     };
-    card.append(close,badge,title,plan,activated,term,perksButton,perks,closeText);
+    card.appendChild(close);
+    if(badge){
+      var crest=el('div','subscription-celebration-crest');
+      crest.appendChild(badge);
+      card.appendChild(crest);
+    }
+    card.append(title,plan,activated,term,perksButton,perks,closeText);
     var rim=el('div','subscription-rim');rim.setAttribute('aria-hidden','true');
     overlay.append(rim,card);document.body.classList.add('subscription-celebrating');document.body.appendChild(overlay);
     overlay.onkeydown=function(event){
@@ -24366,7 +24396,11 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
   window.addEventListener('message',function(e){if(e.origin===location.origin&&e.data){if(e.data.type==='rd-work-back'&&frames.work&&e.source===frames.work.contentWindow)setTab('activities');if(e.data.type==='rd-open-purchases')openPurchases();if(e.data.type==='rd-generate-avatar')requestProfileAvatar();}});
   function planHeader(title,plan){
     var header=el('div','plan-card-head');
-    header.appendChild(el('div','tt',title));
+    var heading=el('div','plan-name');
+    var gem=planGem(plan);
+    if(gem)heading.appendChild(gem);
+    heading.appendChild(el('div','tt',title));
+    header.appendChild(heading);
     var labels={pro:tr('Популярно','Popular','Beliebt'),super:tr('Выгодно','Best value','Spartipp'),elite:tr('Максимум','Ultimate','Maximum')};
     if(labels[plan])header.appendChild(el('span','plan-corner-tag plan-tag-'+plan,labels[plan]));
     return header;

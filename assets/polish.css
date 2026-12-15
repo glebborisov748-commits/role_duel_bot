@@ -363,8 +363,6 @@ body.in-meeting[data-section="chat"] #head .chips .chip { background:#241f2a78!i
 .subscription-celebration-card { position:relative;z-index:1;width:min(460px,calc(100vw - 34px));max-height:calc(100dvh - 40px);box-sizing:border-box;overflow:auto;padding:34px 24px 25px;text-align:center;border:1px solid color-mix(in srgb,var(--sub-a) 62%,#ffffff);border-radius:26px;background:radial-gradient(ellipse at 50% 0%,color-mix(in srgb,var(--sub-a) 22%,transparent),transparent 54%),linear-gradient(145deg,#211a30f5,#13111df7 74%);box-shadow:0 0 0 1px #ffffff12 inset,0 14px 65px #0009,0 0 46px color-mix(in srgb,var(--sub-a) 23%,transparent);transform:translateY(24px) scale(.94);transition:transform .65s cubic-bezier(.18,.82,.25,1); }
 .subscription-celebration.on .subscription-celebration-card { transform:translateY(0) scale(1); }
 .subscription-celebration-close { position:absolute;right:12px;top:10px;width:34px;height:34px;border:1px solid #ffffff26;border-radius:50%;background:#ffffff0b;color:#eee7f7;font-size:23px;line-height:1; }
-.subscription-celebration-badge { width:58px;height:58px;display:grid;place-items:center;margin:0 auto 13px;border:1px solid color-mix(in srgb,var(--sub-a) 72%,white);border-radius:18px;background:radial-gradient(circle at 35% 25%,color-mix(in srgb,var(--sub-a) 55%,white),color-mix(in srgb,var(--sub-b) 55%,#181322) 72%);color:#fff;font-size:32px;text-shadow:0 0 18px var(--sub-a);box-shadow:0 0 28px color-mix(in srgb,var(--sub-a) 38%,transparent),inset 0 1px #fff8;animation:subscription-badge-arrive .85s cubic-bezier(.16,.8,.25,1) both; }
-@keyframes subscription-badge-arrive { 0%{transform:scale(.3) rotate(-24deg);opacity:0} 62%{transform:scale(1.16) rotate(5deg);opacity:1} 100%{transform:scale(1) rotate(0)} }
 .subscription-celebration-title { color:#e8deefb8;font-size:15px;letter-spacing:.18em;text-transform:uppercase; }
 .subscription-celebration-plan { margin:5px 0 0;color:#fff;font-size:clamp(30px,9vw,46px);line-height:1.04;font-weight:900;letter-spacing:.055em;text-shadow:0 0 24px color-mix(in srgb,var(--sub-a) 64%,transparent); }
 .subscription-celebration-activated { margin:8px 0 0;color:var(--sub-a);font-size:13px;font-weight:800;letter-spacing:.24em; }
@@ -380,7 +378,7 @@ body.in-meeting[data-section="chat"] #head .chips .chip { background:#241f2a78!i
 .subscription-perk.shown { opacity:1;transform:translateY(0); }
 .subscription-celebration-done { margin-top:16px;min-height:43px;background:#ffffff0b;box-shadow:none; }
 @media(max-width:390px) { .subscription-celebration-card{padding:30px 15px 20px}.subscription-perk{font-size:13px;padding:9px 10px}.subscription-celebration-perks{gap:6px} }
-@media(prefers-reduced-motion:reduce) { .subscription-celebration,.subscription-celebration::before,.subscription-celebration-card,.subscription-celebration-badge,.subscription-perks-button,.subscription-perk{animation:none!important;transition:none!important} }
+@media(prefers-reduced-motion:reduce) { .subscription-celebration,.subscription-celebration::before,.subscription-celebration-card,.subscription-celebration-crest,.subscription-perks-button,.subscription-perk{animation:none!important;transition:none!important} }
 
 /* Calm, glassy notices that ease in from a compact state. */
 #toast,.pd-product #toast { border:1px solid #f6f0ff9c!important;background:linear-gradient(145deg,#393245f2,#211d2cf5)!important;box-shadow:inset 0 1px #ffffff32,0 0 12px #fff1,0 9px 26px #08071099!important;position:fixed!important;overflow:hidden;transform:translate(-50%,-16px) scale(.88)!important;transform-origin:50% 0;opacity:0;transition:opacity .56s ease,transform .62s cubic-bezier(.16,1,.3,1)!important; }
@@ -843,3 +841,33 @@ body[data-catalog="wardrobe"] .fitting-controls :is(.outfit-picker,.complete-loo
 }
 body[data-catalog="wardrobe"] .fitting-controls :is(.outfit-picker,.complete-looks)[open] { padding-bottom:8px; }
 body[data-catalog="wardrobe"] .fitting-controls :is(.outfit-picker,.complete-looks) > :not(summary) { margin-inline:9px; }
+
+body[data-catalog="wardrobe"] #tabs .wardrobe-age-mark { flex:none;font-size:14px;line-height:1; }
+.wardrobe-locked-view { grid-column:1/-1;position:relative;isolation:isolate;overflow:hidden;border:1px solid #efddf046;border-radius:18px;background:#211a2a; }
+.wardrobe-locked-preview { display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;padding:9px;filter:blur(6px);opacity:.62;pointer-events:none; }
+.wardrobe-locked-preview span { display:grid;justify-items:center;align-content:center;gap:10px;min-height:106px;border:1px solid #fff3;border-radius:14px;background:linear-gradient(145deg,#4a3a52,#2a2235); }
+.wardrobe-locked-preview span::before,.wardrobe-locked-preview span::after { content:"";display:block;border-radius:8px;background:#e2c7ef51; }
+.wardrobe-locked-preview span::before { width:42%;height:37px; }
+.wardrobe-locked-preview span::after { width:54%;height:8px; }
+.wardrobe-locked-caption { position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:max-content;max-width:calc(100% - 24px);box-sizing:border-box;margin:0;padding:10px 14px;border:1px solid #fff8;border-radius:12px;background:#231b30de;color:#fbf0ff;text-align:center;font-weight:650; }
+
+.plan-name { display:flex;align-items:center;gap:7px;min-width:0; }
+.pd-product #sheet .tier[data-plan] .plan-name .tt { margin:0;overflow-wrap:anywhere; }
+.plan-gem { display:block;object-fit:contain;width:clamp(29px,9vw,41px);height:clamp(29px,9vw,41px);flex:none; }
+.plan-gem-pro { --gem-color:#9962fc; }
+.plan-gem-super_pro { --gem-color:#ffcd6e; }
+.plan-gem-elite { --gem-color:#8ce5f6; }
+.plan-gem { filter:drop-shadow(0 0 7px color-mix(in srgb,var(--gem-color) 58%,transparent)); }
+.pd-product #sheet .tier .plan-gem { animation:plan-gem-shop .58s ease-out both; }
+@keyframes plan-gem-shop { from{opacity:.4;transform:translateY(3px) scale(.91)} to{opacity:1;transform:none} }
+.subscription-celebration-crest { position:relative;display:grid;place-items:center;width:78px;height:78px;margin:0 auto 12px; }
+.subscription-celebration-crest .plan-gem { width:100%;height:100%; }
+.sub-tier-pro.on .subscription-celebration-crest { animation:pro-gem-appear .8s cubic-bezier(.18,.82,.25,1) both; }
+.sub-tier-super_pro.on .subscription-celebration-crest { animation:super-gem-appear .9s cubic-bezier(.18,.82,.25,1) both; }
+.sub-tier-elite.on .subscription-celebration-crest { animation:elite-gem-appear 1.1s cubic-bezier(.18,.82,.25,1) both; }
+@keyframes pro-gem-appear { from{opacity:0;transform:scale(.5) rotate(-16deg)} 66%{opacity:1;transform:scale(1.06) rotate(4deg)} to{transform:none} }
+@keyframes super-gem-appear { from{opacity:0;transform:translateY(-13px) scale(.65)} 62%{opacity:1;transform:translateY(2px) scale(1.09)} to{transform:none} }
+@keyframes elite-gem-appear { from{opacity:0;transform:perspective(180px) rotateY(-34deg) scale(.68);filter:brightness(1.6)} 68%{opacity:1;transform:perspective(180px) rotateY(7deg) scale(1.06);filter:brightness(1.18)} to{transform:none;filter:none} }
+.sub-tier-elite.subscription-celebration { --sub-a:#b1edef;--sub-b:#868de8; }
+.pd-product #sheet .tier[data-plan="elite"] { --plan-edge:#a8dff5;background:linear-gradient(145deg,#3c5770,#463d66 53%,#241b31);border-color:#a5d8f4aa; }
+@media(prefers-reduced-motion:reduce){.pd-product #sheet .tier .plan-gem,.subscription-celebration.on .subscription-celebration-crest{animation:none;}}
