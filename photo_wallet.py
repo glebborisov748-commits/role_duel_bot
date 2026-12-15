@@ -1,9 +1,7 @@
 """Durable photo entitlements. No provider calls or energy side effects."""
 from datetime import datetime, timedelta
 import secrets
-MONTHLY={'standard':5,'pro':20,'super_pro':45,'elite':90}
-WEEKLY={'standard':1,'pro':5,'super_pro':10,'elite':21}
-PACKS={'photo_3':(3,25),'photo_8':(8,60),'photo_20':(20,140)}
+from plan_economy import MONTHLY_PHOTOS as MONTHLY, WEEKLY_PHOTOS as WEEKLY, PHOTO_PACKS as PACKS
 LEGACY_PACKS={'photo_1':(1,10),'photo_5':(5,45),'photo_15':(15,120)}
 ALL_PACKS={**LEGACY_PACKS,**PACKS}
 

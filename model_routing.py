@@ -8,14 +8,17 @@ ROUTES = ('ai', 'intim')
 TIER_ROUTES = ('free', 'pro', 'super_pro', 'elite')
 TIER_DEFAULTS = {
     'free': 'deepseek-v3.2',
-    'pro': 'mistral-large-2512',
-    'super_pro': 'deepseek-v4-pro',
+    'pro': 'deepseek-v4.1-flash',
+    'super_pro': 'deepseek-v4-pro-0813',
     'elite': 'gpt-4.1',
 }
 TIER_LABELS = {'free': 'FREE / STANDARD', 'pro': 'PRO', 'super_pro': 'SUPER PRO', 'elite': 'ELITE'}
 MODEL_LABELS = {
     'deepseek-v3.2': 'DeepSeek V3.2',
     'mistral-large-2512': 'Mistral Large 3',
+    'deepseek-v4.1-flash': 'DeepSeek V4.1 Flash',
+    'deepseek-v4-pro-0813': 'DeepSeek V4 Pro 0813',
+    'gpt-4.1-mini': 'GPT-4.1 mini',
     'deepseek-v4-pro': 'DeepSeek V4 Pro',
     'gpt-4.1': 'GPT-4.1',
 }

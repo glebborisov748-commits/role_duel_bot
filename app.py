@@ -38,6 +38,7 @@ import mine
 import archaeology
 import companion_initiative
 import photo_wallet
+import plan_economy
 import premium_rules
 import photo_generation
 import asyncio
@@ -1446,14 +1447,14 @@ def subscription_chat_model(level):
     return model_routing.tier_model(user_data.get('__settings__', {}), level, configured)
 
 
-def call_ai(explicit_model, cache_key, *, chat_plan_model=None, **kwargs):
+def call_ai(explicit_model, cache_key, *, chat_plan_model=None, chat_fallback_model=None, **kwargs):
     """Freeze the saved model for this turn, including timeout/language retries.
 
     Model changes affect subsequent requests, never an answer already in flight.
     """
     fallback = None
     if cache_key in model_routing.ROUTES:
-        base_model = resolve_model(cache_key)
+        base_model = chat_fallback_model or resolve_model(cache_key)
         explicit_model = chat_plan_model or base_model
         if chat_plan_model and explicit_model != base_model:
             fallback = base_model
@@ -1520,7 +1521,7 @@ def _language_glitch(text):
 def _call_ai_raw(explicit_model, cache_key, **kwargs):
     model = explicit_model or resolve_model(cache_key)
     kwargs.setdefault("timeout", AI_REQUEST_TIMEOUT)
-    if model == "deepseek-v4-pro":
+    if model in {"deepseek-v4-pro", "deepseek-v4-pro-0813", "deepseek-v4.1-flash"}:
         # This exact Provod model advertises "none". Keep the reply budget for visible text.
         kwargs["extra_body"] = {**(kwargs.get("extra_body") or {}), "reasoning_effort": "none"}
     def request():
@@ -5454,7 +5455,7 @@ def product_discount(payload, user=None):
 
 def product_stars(payload, user=None):
     """Цена товара в звёздах для этого пользователя сейчас -- одна точка правды для счетов и подписей."""
-    if payload in ("avatar_generate","farm_fertilizer"):return 5
+    if payload == "farm_fertilizer":return 5
     if payload == "subscribe_pro_welcome":return WELCOME_PRO_STARS
     if payload in ("upgrade_to_pro","upgrade_to_super","upgrade_to_elite"):
         quote=premium_rules.upgrade(user or {})
@@ -6031,7 +6032,7 @@ PAYMENT_TIMEOUT_MINUTES = 60  # через сколько снимаем нео�
 BUCKS_PACKS = {"bucks_5000": 5000, "bucks_15000": 15000, "bucks_50000": 50000}
 
 PRODUCTS = {
-    "avatar_generate": {"stars":5},
+    "avatar_generate": {"stars":plan_economy.AVATAR_STARS},
     "bucks_5000": {"stars": 10},
     "bucks_15000": {"stars": 18},
     "bucks_50000": {"stars": 35},
@@ -6068,11 +6069,7 @@ for _product in PRODUCTS.values():
 
 # Сколько энергетиков даёт каждый пакет — покупаются прямо в Mini App магазина через
 # openInvoice (см. api_shop_energizer_invoice_handler), без чатового каталога.
-SUBSCRIPTION_PRICES = {
-    'subscribe_standard': (99, 119), 'subscribe_standard_week': (39, 49),
-    'subscribe_pro': (179, 229), 'subscribe_super': (419, 499), 'subscribe_elite': (829, 999),
-    'subscribe_pro_week': (79, 99), 'subscribe_super_week': (169, 209), 'subscribe_elite_week': (339, 419),
-}
+SUBSCRIPTION_PRICES = plan_economy.SUBSCRIPTION_PRICES
 PHOTO_PROMO_UNTIL=os.getenv('PRO_PHOTO_PROMO_UNTIL','2026-12-02T00:00:00')
 WEEKLY_SUBSCRIPTIONS = {
     f'subscribe_{product}_week': (tier, *SUBSCRIPTION_PRICES[f'subscribe_{product}_week'])
@@ -6628,7 +6625,7 @@ def get_payment_methods_kb(user, payload):
 
 
 WELCOME_PRO_PAYLOAD = 'subscribe_pro_welcome'
-WELCOME_PRO_STARS = 119
+WELCOME_PRO_STARS = plan_economy.WELCOME_PRO_STARS
 PRODUCTS[WELCOME_PRO_PAYLOAD] = {'stars': WELCOME_PRO_STARS, 'rub': 0}
 
 
@@ -6670,6 +6667,8 @@ def payment_blocked_reason(user, payload):
     if not photo_service()["available"] and payload in (set(photo_wallet.ALL_PACKS)|{"avatar_generate","scene_photo"}):return photo_service()["message"]
     if not SCENES_ENABLED and payload in {"intim_scene", "scene_photo"}:
         return SCENES_PAUSED
+    if payload in photo_wallet.LEGACY_PACKS:
+        return "Этот пакет больше не продаётся. Актуальные пакеты есть в премиум-магазине."
     if payload == WELCOME_PRO_PAYLOAD:
         offer = welcome_pro_offer(user)
         if not offer or not offer.get('redeemed'):
@@ -8096,10 +8095,21 @@ async def ai_chat_answer(user, *, replace_answer=None):
             return None, ""
         history = history[:-1]
     system_prompt = build_prompt(user)
+    tier = get_subscription_level(user)
+    model = subscription_chat_model(tier)
+    fallback = None
+    if tier in plan_economy.PREMIUM_TURNS:
+        fallback = 'gpt-4.1-mini' if tier == 'elite' else 'deepseek-v4.1-flash'
+        if model != fallback:
+            if plan_economy.reserve_premium_turn(user, tier, local_today().isoformat()):
+                save_data(user_data)
+            else:
+                model = fallback
     response = await asyncio.to_thread(
         call_ai, AI_MODEL, "ai",
         messages=ai_budget.chat_messages(system_prompt, history),
-        chat_plan_model=subscription_chat_model(get_subscription_level(user)),
+        chat_plan_model=model,
+        chat_fallback_model=fallback,
         temperature=0.75,
         max_tokens=ai_budget.reply_limit(user)
     )
@@ -9892,6 +9902,7 @@ def serialize_shop_state(user):
                           owned=journeys.location(user,key)["has_ticket"] or (user.get("journey") or {}).get("destination")==key,
                           effects={"ru":"Одна поездка","de":"Eine Reise"}.get(lang,"One trip"))
                      for key,price in journeys.TICKET_PRICES.items()]}],
+        "avatar_price_stars": product_stars("avatar_generate", user),
         "complete_looks":fitting_looks.choices(user,lang,level),"fitting_layers":profile_options.fitting_state(user)["layers"],"wardrobe_race":user.get("race","human"),"wardrobe_fitting":profile_options.fitting_preview(user),"wardrobe_generation_credits":user.get("portrait_credits",0),"wardrobe_pending":bool(user.get("avatar_job")),"wardrobe_error":user.get("avatar_error"),"wardrobe_gender":user.get("gender","female"),"photo_balance":photo_wallet.balance(user),
         "wardrobe_preview":"/avatars/"+user["avatar_fullbody"] if user.get("avatar_fullbody") else None,
         "slot_locks":profile_options.slot_locks(user),
@@ -13786,7 +13797,7 @@ del,.old-price,s.old-price{display:inline-block!important;width:max-content!impo
     var title=document.createElement('h3');title.textContent=s.lang==='ru'?'Фото в выбранном образе':'Photo in this outfit';scene.appendChild(title);
     if(s.wardrobe_preview){var result=document.createElement('img');result.className='wardrobe-result';result.src=s.wardrobe_preview;result.alt=s.lang==='ru'?'Фото персонажа':'Character photo';result.onclick=function(){window.RDPhotoViewer.open(s.wardrobe_preview);};scene.appendChild(result);}
     var status=document.createElement('p');status.className='note';status.textContent=s.wardrobe_pending?(s.lang==='ru'?'Готовим фото… Можно продолжать пользоваться приложением.':'Preparing photo… You can keep using the app.'):s.wardrobe_error?(s.lang==='ru'?'Не удалось создать фото. Попытка возвращена.':'Photo failed. Your credit was returned.'):(s.lang==='ru'?'На фото учитывается надетая одежда.':'The photo uses your equipped outfit.');scene.appendChild(status);
-    generate.textContent=s.wardrobe_pending?(s.lang==='ru'?'Создаём фото…':'Creating photo…'):(s.lang==='ru'?'Создать фото · ':'Create photo · ')+(s.wardrobe_generation_credits>0?(s.lang==='ru'?'оплачено':'paid'):s.photo_balance>0?(s.lang==='ru'?'1 фото':'1 photo'):'5 ⭐');if(s.photo_service&&s.photo_service.available===false){generate.disabled=true;generate.textContent=s.photo_service.message;}scene.appendChild(generate);return scene;
+    generate.textContent=s.wardrobe_pending?(s.lang==='ru'?'Создаём фото…':'Creating photo…'):(s.lang==='ru'?'Создать фото · ':'Create photo · ')+(s.wardrobe_generation_credits>0?(s.lang==='ru'?'оплачено':'paid'):s.photo_balance>0?(s.lang==='ru'?'1 фото':'1 photo'):s.avatar_price_stars+' ⭐');if(s.photo_service&&s.photo_service.available===false){generate.disabled=true;generate.textContent=s.photo_service.message;}scene.appendChild(generate);return scene;
   }
   var fittingItem=null;
   function fittingRoom(s){
@@ -13802,7 +13813,7 @@ del,.old-price,s.old-price{display:inline-block!important;width:max-content!impo
     var slotsBox=document.createElement('details');slotsBox.className='outfit-picker';var slotsSummary=document.createElement('summary');slotsSummary.textContent=s.lang==='ru'?'Выбрать одежду по категориям':'Choose clothing by category';slotsBox.appendChild(slotsSummary);controls.appendChild(slotsBox);
     (s.outfit_slots||[]).forEach(function(slot){var label=document.createElement('label');label.textContent=slot.label;var select=document.createElement('select');select.dataset.slot=slot.key;var blocked=(s.slot_locks||{})[slot.key];select.disabled=!!s.wardrobe_pending||!!blocked;var empty=document.createElement('option');empty.value='';var owner=items.find(function(i){return i.key===blocked;});empty.textContent=owner?('Занято: '+owner.name):(s.lang==='ru'?'Не выбрано':'None');select.appendChild(empty);items.filter(function(item){return item.slot===slot.key&&item.owned&&!item.catalog_only;}).forEach(function(item){var option=document.createElement('option');option.value=item.key;option.textContent=item.name;option.disabled=!!item.locked_level;select.appendChild(option);});select.value=active[slot.key]||'';select.onchange=function(){select.disabled=true;api('/api/wardrobe',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({outfit:select.value||null,slot:slot.key})}).then(function(res){if(res.state)state=res.state;if(!res.ok)alert(res.error);else if(window.parent!==window)window.parent.postMessage({type:'rd-tutorial-equipped'},location.origin);render();});};if(blocked){label.classList.add('slot-occupied');label.title=owner?owner.name:'';}label.appendChild(select);slotsBox.appendChild(label);});
     var note=document.createElement('p');note.className='fitting-note';note.textContent=s.lang==='ru'?'Примерка бесплатна. Комплекты занимают несколько мест. Чтобы изменить занятую деталь, сначала сними комплект. На стойке — пример сочетания одежды. Фото учитывает все выбранные детали, расу и внешность. Изображения остаются неоткровенными.':'Free fitting. The stand shows the main outfit. Character photos include all equipped details.';controls.appendChild(note);
-    var generate=document.createElement('button');generate.type='button';generate.id='wardrobe-generate';generate.textContent=s.wardrobe_pending?'Создаю образ…':(s.wardrobe_generation_credits>0?'Показать на персонаже · оплачено':s.photo_balance>0?'Показать на персонаже · 1 фото':'Показать на персонаже · 5 ⭐');generate.disabled=!!s.wardrobe_pending||!!(s.photo_service&&s.photo_service.available===false);
+    var generate=document.createElement('button');generate.type='button';generate.id='wardrobe-generate';generate.textContent=s.wardrobe_pending?'Создаю образ…':(s.wardrobe_generation_credits>0?'Показать на персонаже · оплачено':s.photo_balance>0?'Показать на персонаже · 1 фото':'Показать на персонаже · '+s.avatar_price_stars+' ⭐');generate.disabled=!!s.wardrobe_pending||!!(s.photo_service&&s.photo_service.available===false);
     generate.onclick=function(){
       if(window.parent!==window){generate.disabled=true;window.parent.postMessage({type:'rd-generate-avatar'},location.origin);var tries=0;var watch=setInterval(function(){load();if(++tries>=8)clearInterval(watch);},2500);return;}
       generate.disabled=true;
@@ -14887,7 +14898,7 @@ async def site_page_handler(request):
 
 
 # Гайд прямо на сайте бота (/guide) -- его легко держать в актуальном состоянии вместе с кодом, в отличие от Telegraph.
-GUIDE_HTML = {'ru': '<h1>Быстрый гид по Role Duel</h1>\n<h2>💬 Персонаж и общение</h2><p>При создании выбери внешность, характер и имя. С SUPER PRO и ELITE можно описать своего героя, его вселенную и историю. «Переписка» — обычный чат, «Ролеплей» — общение с описаниями действий. Стартовые подсказки появляются только в начале беседы.</p>\n<h2>📷 Фото и аватарка</h2><p>Камера создаёт фото по последнему контексту: сначала немного пообщайтесь. Готовую фотографию можно открыть нажатием. Через карандаш возле аватарки можно бесплатно загрузить своё изображение или запустить генерацию. Фото с баланса подходит и для аватарки, и для образа в гардеробе. Отдельная генерация аватара стоит 5 ⭐, если попыток нет. Неудачная генерация возвращает попытку.</p>\n<h2>👗 Гардероб</h2><p>Купленные вещи остаются в инвентаре. Открой категории купленной одежды или готовые сочетания. Базовые белые верх и шорты заменяются только в выбранных местах. Цельный костюм занимает несколько мест: чтобы сменить занятую деталь, сними комплект. Просмотр и переодевание бесплатны. «Показать на персонаже» создаёт новое фото за попытку либо отдельную оплату. Одежда 18+ открывается с 5-го уровня близости, каталог игрушек — с 9-го. Игрушки пока не продаются и не участвуют в фото. Изображения остаются неоткровенными.</p>\n<h2>⚡ Потребности и энергетик</h2><p>Сообщения расходуют энергию. Для энергетика встряхни банку пальцем или телефоном, затем потяни кольцо вверх. Подсказки показывают жесты. Во время сна и критического состояния доступны соответствующие способы помощи. В ELITE можно отключить расход голода и воды.</p>\n<h2>⛏ Работа и задания</h2><p>Ежедневно доступны актуальные занятия во вкладке «Работа», Тихий сад доступен ежедневно. В шахте ходи стрелками, поворачивай фонарь круговым регулятором или свайпом, ищи руду и поднимай добычу. В раскопках стрелки ведут археолога и прокапывают землю; инструменты влияют на скорость и сохранность находок. Забирай добычу или выбирай улучшение для продолжения. Задания открываются после проверки подписки на канал внутри списка заданий.</p>\n<h2>💎 Покупки и помощь</h2><p>В профиле открой «Премиум-магазин»: подписки, улучшение тарифа и пакеты фото находятся там. Стоимость и срок видны перед оплатой. Подписки не продлеваются автоматически. Энергетики находятся в магазине. Обучение в профиле проведёт по первым действиям и дождётся нажатий. За баксы доступен один товар на общий период 48 часов, купить его можно один раз. Вопросы и ошибки — /support. Условия — <a href="/agreement">соглашение</a>.</p>', 'en': '<h1>Role Duel quick guide</h1><h2>Character and chat</h2><p>Choose appearance, name and personality. SUPER PRO and ELITE support a custom character description and fictional universe. Messages mode is ordinary chat; roleplay includes action captions. Opening suggestions appear only at the beginning.</p><h2>Photos and wardrobe</h2><p>The camera follows your recent conversation. Tap a photo to enlarge it. The avatar pencil offers free upload or generation. Your photo balance can be used to create an avatar or wardrobe image; a separate avatar generation costs 5 Stars when no attempts remain. Failed generation refunds the attempt. Owned outfits stay in inventory. Clothing categories show owned items first. Base white clothes remain in empty slots. Free prepared previews and outfit changes do not use your photo balance. Full outfits lock occupied slots. Adult clothing unlocks at intimacy level 5; the toys catalog unlocks at level 9 and has no purchases or photo generation. Images remain non-explicit.</p><h2>Care and work</h2><p>Messages use energy. Shake an energizer and pull its tab; graphic gestures show how. Three active jobs rotate daily and the farm stays open. Mine: move with arrows, aim the flashlight using the round control or a swipe, find ore and haul it out. Excavation: arrows move the explorer and dig, tools trade speed for artifact condition. Cash out or pick an expedition upgrade.</p><h2>Purchases and support</h2><p>Open Premium Store through Profile for subscriptions, upgrades and photo packs. Price and duration appear before payment; subscriptions do not renew automatically. Energizers are in Shop. Daily quests include the channel subscription check. Support: /support.</p>', 'de': '<h1>Role Duel — Kurzanleitung</h1><h2>Charakter und Chat</h2><p>Wähle Aussehen, Namen und Persönlichkeit. SUPER PRO und ELITE erlauben eine eigene Beschreibung und ein fiktives Universum. Nachrichten sind normaler Chat; Rollenspiel enthält Handlungen. Startvorschläge erscheinen nur zu Beginn.</p><h2>Fotos und Kleidung</h2><p>Die Kamera berücksichtigt das letzte Gespräch. Ein Foto lässt sich antippen und vergrößern. Der Stift am Avatar bietet kostenlosen Upload oder Erstellung. Das Fotoguthaben lässt sich auch für Avatare und Kleidungsbilder nutzen; separat kostet die Avatar-Erstellung 5 Sterne. Bei technischen Fehlern wird der Versuch erstattet. Gekaufte Kleidung bleibt im Inventar. Weiße Basiskleidung bleibt an freien Plätzen. Vorschau und Umziehen belasten das Fotoguthaben nicht. Komplette Outfits sperren belegte Plätze. 18+-Kleidung öffnet ab Nähe-Stufe 5; der Spielzeugkatalog ab Stufe 9, ohne Kauf oder Fotogenerierung. Bilder bleiben nicht explizit.</p><h2>Pflege und Arbeit</h2><p>Nachrichten benötigen Energie. Energydrink schütteln und den Ring hochziehen; Gesten zeigen die Bedienung. Täglich wechseln drei Arbeiten, die Farm bleibt offen. Mine: Pfeile bewegen, Rundregler oder Wischen richtet die Taschenlampe aus. Ausgrabung: Pfeile bewegen und graben, Werkzeuge beeinflussen Geschwindigkeit und Fundzustand. Beute abgeben oder Expedition verbessern.</p><h2>Käufe und Hilfe</h2><p>Der Premium-Shop im Profil enthält Abos, Upgrades und Fotopakete. Preis und Laufzeit stehen vor der Zahlung fest; keine automatische Verlängerung. Energydrinks gibt es im Shop. Der Kanal-Check steht bei den Tagesaufgaben. Hilfe: /support.</p>'}
+GUIDE_HTML = {'ru': '<h1>Быстрый гид по Role Duel</h1>\n<h2>💬 Персонаж и общение</h2><p>При создании выбери внешность, характер и имя. С SUPER PRO и ELITE можно описать своего героя, его вселенную и историю. «Переписка» — обычный чат, «Ролеплей» — общение с описаниями действий. Стартовые подсказки появляются только в начале беседы.</p>\n<h2>📷 Фото и аватарка</h2><p>Камера создаёт фото по последнему контексту: сначала немного пообщайтесь. Готовую фотографию можно открыть нажатием. Через карандаш возле аватарки можно бесплатно загрузить своё изображение или запустить генерацию. Фото с баланса подходит и для аватарки, и для образа в гардеробе. Если попыток нет, в меню аватарки покажется цена отдельной генерации. Неудачная генерация возвращает попытку.</p>\n<h2>👗 Гардероб</h2><p>Купленные вещи остаются в инвентаре. Открой категории купленной одежды или готовые сочетания. Базовые белые верх и шорты заменяются только в выбранных местах. Цельный костюм занимает несколько мест: чтобы сменить занятую деталь, сними комплект. Просмотр и переодевание бесплатны. «Показать на персонаже» создаёт новое фото за попытку либо отдельную оплату. Одежда 18+ открывается с 5-го уровня близости, каталог игрушек — с 9-го. Игрушки пока не продаются и не участвуют в фото. Изображения остаются неоткровенными.</p>\n<h2>⚡ Потребности и энергетик</h2><p>Сообщения расходуют энергию. Для энергетика встряхни банку пальцем или телефоном, затем потяни кольцо вверх. Подсказки показывают жесты. Во время сна и критического состояния доступны соответствующие способы помощи. В ELITE можно отключить расход голода и воды.</p>\n<h2>⛏ Работа и задания</h2><p>Ежедневно доступны актуальные занятия во вкладке «Работа», Тихий сад доступен ежедневно. В шахте ходи стрелками, поворачивай фонарь круговым регулятором или свайпом, ищи руду и поднимай добычу. В раскопках стрелки ведут археолога и прокапывают землю; инструменты влияют на скорость и сохранность находок. Забирай добычу или выбирай улучшение для продолжения. Задания открываются после проверки подписки на канал внутри списка заданий.</p>\n<h2>💎 Покупки и помощь</h2><p>В профиле открой «Премиум-магазин»: подписки, улучшение тарифа и пакеты фото находятся там. Стоимость и срок видны перед оплатой. Подписки не продлеваются автоматически. Энергетики находятся в магазине. Обучение в профиле проведёт по первым действиям и дождётся нажатий. За баксы доступен один товар на общий период 48 часов, купить его можно один раз. Вопросы и ошибки — /support. Условия — <a href="/agreement">соглашение</a>.</p>', 'en': '<h1>Role Duel quick guide</h1><h2>Character and chat</h2><p>Choose appearance, name and personality. SUPER PRO and ELITE support a custom character description and fictional universe. Messages mode is ordinary chat; roleplay includes action captions. Opening suggestions appear only at the beginning.</p><h2>Photos and wardrobe</h2><p>The camera follows your recent conversation. Tap a photo to enlarge it. The avatar pencil offers free upload or generation. Your photo balance can be used to create an avatar or wardrobe image; the current price for a separate generation appears when no attempts remain. Failed generation refunds the attempt. Owned outfits stay in inventory. Clothing categories show owned items first. Base white clothes remain in empty slots. Free prepared previews and outfit changes do not use your photo balance. Full outfits lock occupied slots. Adult clothing unlocks at intimacy level 5; the toys catalog unlocks at level 9 and has no purchases or photo generation. Images remain non-explicit.</p><h2>Care and work</h2><p>Messages use energy. Shake an energizer and pull its tab; graphic gestures show how. Three active jobs rotate daily and the farm stays open. Mine: move with arrows, aim the flashlight using the round control or a swipe, find ore and haul it out. Excavation: arrows move the explorer and dig, tools trade speed for artifact condition. Cash out or pick an expedition upgrade.</p><h2>Purchases and support</h2><p>Open Premium Store through Profile for subscriptions, upgrades and photo packs. Price and duration appear before payment; subscriptions do not renew automatically. Energizers are in Shop. Daily quests include the channel subscription check. Support: /support.</p>', 'de': '<h1>Role Duel — Kurzanleitung</h1><h2>Charakter und Chat</h2><p>Wähle Aussehen, Namen und Persönlichkeit. SUPER PRO und ELITE erlauben eine eigene Beschreibung und ein fiktives Universum. Nachrichten sind normaler Chat; Rollenspiel enthält Handlungen. Startvorschläge erscheinen nur zu Beginn.</p><h2>Fotos und Kleidung</h2><p>Die Kamera berücksichtigt das letzte Gespräch. Ein Foto lässt sich antippen und vergrößern. Der Stift am Avatar bietet kostenlosen Upload oder Erstellung. Das Fotoguthaben lässt sich auch für Avatare und Kleidungsbilder nutzen; separat kostet die Avatar-Erstellung 5 Sterne. Bei technischen Fehlern wird der Versuch erstattet. Gekaufte Kleidung bleibt im Inventar. Weiße Basiskleidung bleibt an freien Plätzen. Vorschau und Umziehen belasten das Fotoguthaben nicht. Komplette Outfits sperren belegte Plätze. 18+-Kleidung öffnet ab Nähe-Stufe 5; der Spielzeugkatalog ab Stufe 9, ohne Kauf oder Fotogenerierung. Bilder bleiben nicht explizit.</p><h2>Pflege und Arbeit</h2><p>Nachrichten benötigen Energie. Energydrink schütteln und den Ring hochziehen; Gesten zeigen die Bedienung. Täglich wechseln drei Arbeiten, die Farm bleibt offen. Mine: Pfeile bewegen, Rundregler oder Wischen richtet die Taschenlampe aus. Ausgrabung: Pfeile bewegen und graben, Werkzeuge beeinflussen Geschwindigkeit und Fundzustand. Beute abgeben oder Expedition verbessern.</p><h2>Käufe und Hilfe</h2><p>Der Premium-Shop im Profil enthält Abos, Upgrades und Fotopakete. Preis und Laufzeit stehen vor der Zahlung fest; keine automatische Verlängerung. Energydrinks gibt es im Shop. Der Kanal-Check steht bei den Tagesaufgaben. Hilfe: /support.</p>'}
 
 
 async def guide_page_handler(request):
@@ -20609,10 +20620,14 @@ def app_sub_offers(user):
                              f"Ein Energydrink reicht für etwa {messages} Antworten einschließlich Wiederholungen"))
         model = subscription_chat_model(tier)
         label = model_routing.MODEL_LABELS.get(model, model)
-        if tier == "elite":
+        if tier in plan_economy.PREMIUM_TURNS:
+            turns = plan_economy.PREMIUM_TURNS[tier]
+            fallback_label = 'GPT-4.1 mini' if tier == 'elite' else 'DeepSeek V4.1 Flash'
+            benefits.append(text(f"{label}: до {turns} запросов в день, затем {fallback_label}",
+                                 f"{label}: up to {turns} requests a day, then {fallback_label}",
+                                 f"{label}: bis zu {turns} Anfragen täglich, danach {fallback_label}"))
+        elif tier == "pro":
             benefits.append(text(f"Модель чата: {label}", f"Chat model: {label}", f"Chat-Modell: {label}"))
-        elif tier != "standard":
-            benefits.append(text("Отдельная модель для диалогов", "Dedicated dialogue model", "Eigenes Dialogmodell"))
         if tier in photo_generation.PORTRAIT_MODELS:
             benefits.append(text("Отдельные модели для реалистичных и аниме-фото",
                                  "Separate models for realistic and anime portraits",
@@ -20767,7 +20782,10 @@ def serialize_app_state(user):
         "initiative_enabled":user.get("initiative_enabled",True),"ever_subscribed":bool(user.get("ever_subscribed")),
         "content_settings":profile_options.state(user),"avatar_presets":[],
         "photos":photo_wallet.snapshot(user),
-        "purchase_products":[{"payload":k,"amount":v[0],"stars":product_stars(k,user),"rub":product_rub(k,user),"image":"/assets/photo_pack_"+str(v[0])+".webp"} for k,v in photo_wallet.PACKS.items()],
+        "avatar_price_stars": product_stars("avatar_generate", user),
+        "purchase_products":[{"payload":k,"amount":v[0],"stars":product_stars(k,user),"rub":product_rub(k,user),
+                              "saving":max(0,round(100*(1-(v[1]/v[0])/(photo_wallet.PACKS['photo_3'][1]/3)))),
+                              "image":"/assets/photo_pack_"+str(v[0])+".webp"} for k,v in photo_wallet.PACKS.items()],
         "release":"20261124a",
         "reply_choices": serialize_reply_choices(user),
         "pending": bool(user.get("app_pending")),"photo_pending":bool(user.get("photo_pending")),
@@ -21591,7 +21609,7 @@ async def api_profile_avatar_generate_handler(request):
     if get_display_style(user)=='temptation':return _app_reply(user,False,'«Искушение» — только переписка, без фото.')
     if user.get('avatar_job') or user.get('photo_pending'):return _app_reply(user,False,at(user,'wait_reply'))
     if not photo_generation.token():return _app_reply(user,False,'Генерация временно недоступна. Баланс фото сохранён.')
-    if not photo_wallet.reserve_portrait(user):return _app_reply(user,False,'Фото закончились. Можно создать аватарку за 5 ⭐ в меню аватарки.')
+    if not photo_wallet.reserve_portrait(user):return _app_reply(user,False,'Фото закончились. Цену отдельной генерации можно посмотреть в меню аватарки.')
     job_id=secrets.token_hex(12);user['avatar_job']={'id':job_id,'started':datetime.now().isoformat()};save_data(user_data)
     asyncio.create_task(generate_profile_avatar(user,job_id))
     return _app_reply(user)
@@ -24214,7 +24232,7 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
     };
     av.textContent=tr('Поставить своё фото · бесплатно','Upload photo · free','Foto hochladen · kostenlos');
     var pencil=el('button','avatar-pencil','✎');pencil.setAttribute('aria-label',tr('Изменить аватарку','Edit avatar','Avatar ändern'));ava.style.position='relative';ava.appendChild(pencil);
-    pencil.onclick=function(){var box=$('sheet-box');box.innerHTML='';box.appendChild(el('h3',null,tr('Аватар персонажа','Character avatar','Avatar')));av.className='btn ghost';box.appendChild(av);var generate=el('button','btn',s.character.avatar_pending?tr('Создаю…','Creating…','Erstellen…'):s.character.avatar_credits>0?tr('Использовать оплаченную генерацию','Use paid generation','Bezahlte Erstellung nutzen'):((s.photos||{}).total>0)?tr('Использовать 1 фото','Use 1 photo','1 Foto nutzen'):tr('Сгенерировать · 5 ⭐','Generate · 5 ⭐','Erstellen · 5 ⭐'));generate.id='generate-avatar';generate.disabled=s.character.avatar_pending;generate.onclick=function(){$('sheet').classList.remove('on');requestProfileAvatar();};box.appendChild(generate);if(s.character.custom_photo){var rm=el('button','btn ghost',ui.avatar_remove);rm.onclick=function(){api('/api/app/avatar',{remove:true}).then(function(res){if(res.state)state=receiveChatState(res.state);$('sheet').classList.remove('on');render();});};box.appendChild(rm);}if(s.character.avatar_error)box.appendChild(el('p','note',tr('Не получилось. Оплаченная попытка сохранена.','Failed. Your paid attempt is preserved.','Bezahlter Versuch bleibt erhalten.')));$('sheet').classList.add('on');};
+    pencil.onclick=function(){var box=$('sheet-box');box.innerHTML='';box.appendChild(el('h3',null,tr('Аватар персонажа','Character avatar','Avatar')));av.className='btn ghost';box.appendChild(av);var generate=el('button','btn',s.character.avatar_pending?tr('Создаю…','Creating…','Erstellen…'):s.character.avatar_credits>0?tr('Использовать оплаченную генерацию','Use paid generation','Bezahlte Erstellung nutzen'):((s.photos||{}).total>0)?tr('Использовать 1 фото','Use 1 photo','1 Foto nutzen'):tr('Сгенерировать · ','Generate · ','Erstellen · ')+s.avatar_price_stars+' ⭐');generate.id='generate-avatar';generate.disabled=s.character.avatar_pending;generate.onclick=function(){$('sheet').classList.remove('on');requestProfileAvatar();};box.appendChild(generate);if(s.character.custom_photo){var rm=el('button','btn ghost',ui.avatar_remove);rm.onclick=function(){api('/api/app/avatar',{remove:true}).then(function(res){if(res.state)state=receiveChatState(res.state);$('sheet').classList.remove('on');render();});};box.appendChild(rm);}if(s.character.avatar_error)box.appendChild(el('p','note',tr('Не получилось. Оплаченная попытка сохранена.','Failed. Your paid attempt is preserved.','Bezahlter Versuch bleibt erhalten.')));$('sheet').classList.add('on');};
     hero.appendChild(hb2);if(s.character.portrait_pending)hero.appendChild(el('p','note',tr('Создаю персональный портрет…','Creating your portrait…','Dein Porträt entsteht…')));
     if(s.character.portrait_error){var retry=el('button','btn ghost',tr('Портрет не получился · повторить','Portrait failed · retry','Porträt fehlgeschlagen · erneut'));retry.onclick=function(){api('/api/app/appearance',{appearance:s.character.appearance}).then(function(res){if(res.state)state=receiveChatState(res.state);render();schedulePoll();});};hero.appendChild(retry);}
     hero.appendChild(el("div", "lvl", "❤️ " + ui.level.replace("{n}", st.level)));
@@ -24372,7 +24390,7 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
     v.appendChild(sub);
     v.appendChild(el('h3',null,tr('Пакеты фото','Photo packs','Fotopakete')));
     v.appendChild(el('p','note',tr('Купленные фото остаются на балансе до использования.','Purchased photos stay available until used.','Gekaufte Fotos bleiben bis zur Nutzung verfügbar.')));
-    (s.purchase_products||[]).forEach(function(o){var card=el('div','photo-pack');var im=el('img');im.loading='lazy';im.decoding='async';im.src=o.image;im.alt='';im.onerror=function(){im.hidden=true;};card.appendChild(im);card.appendChild(el('b',null,o.amount+tr(' фото',' photos',' Fotos')));var saving=Math.max(0,Math.round((1-o.stars/o.amount/10)*100));card.appendChild(el('small','pack-unit',tr('Выгода ','Save ','Ersparnis ')+saving+'%'));card.appendChild(payRow(o.payload,{stars_label:o.stars,rub:o.rub}));v.appendChild(card);});
+    (s.purchase_products||[]).forEach(function(o){var card=el('div','photo-pack');var im=el('img');im.loading='lazy';im.decoding='async';im.src=o.image;im.alt='';im.onerror=function(){im.hidden=true;};card.appendChild(im);card.appendChild(el('b',null,o.amount+tr(' фото',' photos',' Fotos')));if(o.saving>0)card.appendChild(el('small','pack-unit',tr('Выгода ','Save ','Ersparnis ')+o.saving+'%'));card.appendChild(payRow(o.payload,{stars_label:o.stars,rub:o.rub}));v.appendChild(card);});
     renderEconomy(v);
     var promo=el('div','card welcome-promo');promo.appendChild(el('h4',null,tr('Промокод','Promo code','Aktionscode')));
     var offer=s.welcome_pro;
@@ -24382,7 +24400,7 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
       details.append(el('code',null,offer.code),el('p','note',tr('Действует до ','Valid until ','Gültig bis ')+expires));
       promo.appendChild(details);
     }
-    if(offer&&offer.redeemed)promo.appendChild(payRow('subscribe_pro_welcome',{stars_label:'179 → '+offer.stars}));
+    if(offer&&offer.redeemed)promo.appendChild(payRow('subscribe_pro_welcome',{stars_label:(s.offers.find(function(o){return o.payload==='subscribe_pro';})||{}).old_stars+' → '+offer.stars}));
     else {
       var field=el('input');field.placeholder='XTUF-16UY-tuhx';field.maxLength=24;field.setAttribute('aria-label',tr('Промокод','Promo code','Aktionscode'));
       var promoEntry=el('div','promo-entry');
