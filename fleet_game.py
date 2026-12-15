@@ -41,6 +41,7 @@ def view(game):
         "received": game["received"], "sunk": [ship for ship in enemy if fired.issuperset(ship)],
         "own_lost": sum(received.issuperset(ship) for ship in own),
         "result": game.get("result"),
+        "last_round": game.get("last_round"),
     }
 
 
@@ -71,6 +72,13 @@ def action(user, body, rng=None):
         if type(cell) is not int or not 0 <= cell < CELLS or cell in game["fired"]:
             raise ValueError("Выбери ещё не проверенную клетку.")
         game["fired"].append(cell)
+        hit_ship = next((ship for ship in game["enemy"] if cell in ship), None)
+        last_round = {
+            "player": "sunk" if hit_ship and set(hit_ship).issubset(game["fired"]) else "hit" if hit_ship else "miss",
+            "opponent": None,
+            "opponent_cell": None,
+        }
+        game["last_round"] = last_round
         if all(set(ship).issubset(game["fired"]) for ship in game["enemy"]):
             game.update(phase="done", result="win")
         else:
@@ -84,6 +92,9 @@ def action(user, body, rng=None):
                                      if 0 <= r < SIZE and 0 <= c < SIZE)
             target = rng.choice(sorted(neighbors - hits) or sorted(set(range(CELLS)) - hits))
             game["received"].append(target)
+            target_ship = next((ship for ship in game["own"] if target in ship), None)
+            last_round["opponent"] = "sunk" if target_ship and set(target_ship).issubset(game["received"]) else "hit" if target_ship else "miss"
+            last_round["opponent_cell"] = target
             if all(set(ship).issubset(game["received"]) for ship in game["own"]):
                 game.update(phase="done", result="lose")
     elif game["phase"] == "playing" and kind == "leave":

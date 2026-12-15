@@ -16,8 +16,8 @@ PRODUCT_BY_TIER = {
     'super_pro': 'subscribe_super',
     'elite': 'subscribe_elite',
 }
-MONTHLY_PHOTOS = {'standard': 4, 'pro': 12, 'super_pro': 24, 'elite': 36}
-WEEKLY_PHOTOS = {'standard': 1, 'pro': 3, 'super_pro': 6, 'elite': 9}
+MONTHLY_PHOTOS = {'standard': 5, 'pro': 14, 'super_pro': 27, 'elite': 40}
+WEEKLY_PHOTOS = {'standard': 1, 'pro': 3, 'super_pro': 7, 'elite': 10}
 PHOTO_PACKS = {'photo_3': (3, 59), 'photo_8': (8, 149), 'photo_20': (20, 349)}
 AVATAR_STARS = 19
 WELCOME_PRO_STARS = 119

@@ -4,6 +4,8 @@ State, escrow and account balances are saved together in the application's atomi
 Never run multiple bot writers against this file. No network/model calls in this module.
 """
 import random
+import re
+import unicodedata
 import secrets
 import time
 import chess
@@ -67,6 +69,7 @@ def finish(room, winner, accounts, reason='finished'):
     if room['status'] in FINISHED:
         return
     room.update(status='done', winner=winner, reason=reason, finished=time.time())
+    room.pop('social', None)
     stake = room['bet']
     # Waiting rooms have one escrow deposit. Live rooms have two.
     for seat, uid in enumerate(room['players']):
@@ -333,6 +336,44 @@ def leave(room, accounts, uid):
     accounts[uid].pop('online_room',None)
 
 
+REACTIONS = ('👏', '👍', '🤝', '✦', '🙂')
+
+
+def room_social(room, uid, action, payload, now=None):
+    """Room-scoped reactions and optional text in private invitations."""
+    if room is None or room.get('status') != 'playing' or 'bot' in room['players'] or room.get('maintenance_paused_at'):
+        raise GameError('chat_closed')
+    seat = seat_of(room, uid)
+    social = room.setdefault('social', {'consent': [False, False], 'events': [], 'sequence': 0})
+    if action == 'chat_consent':
+        if room.get('kind') != 'friend' or type(payload) is not bool:
+            raise GameError('chat_closed')
+        social['consent'][seat] = payload
+        if not payload:
+            social['events'] = [event for event in social['events'] if event['type'] == 'reaction']
+        return
+    if action == 'reaction':
+        if payload not in REACTIONS:
+            raise GameError('invalid_request')
+        text = payload
+    else:
+        if room.get('kind') != 'friend' or not all(social['consent']):
+            raise GameError('chat_closed')
+        if not isinstance(payload, str) or not 1 <= len(payload.strip()) <= 150:
+            raise GameError('chat_invalid_text')
+        text = ' '.join(unicodedata.normalize('NFKC', payload).split())
+        # Keep private invitations in the game. Don't expose contact links or phone numbers.
+        if re.search(r'[@/\\]|\w[.。．]\w|(?:\d[\s().+-]*){7,}', text) or any(unicodedata.category(c) == 'Cf' for c in text):
+            raise GameError('chat_invalid_text')
+    now = time.time() if now is None else now
+    last = next((event for event in reversed(social['events']) if event['seat'] == seat), None)
+    if last and now - last['at'] < 1.4:
+        raise GameError('chat_rate')
+    social['sequence'] += 1
+    social['events'].append({'id': social['sequence'], 'seat': seat, 'at': now, 'type': action, 'text': text})
+    social['events'] = social['events'][-24:]
+
+
 def view(room, uid):
     if not room or room["status"] == "cancelled" or room.get("reason") in {"queue_expired", "cancelled"}:
         return None
@@ -340,6 +381,17 @@ def view(room, uid):
     game = room['game']
     data = {key:room.get(key) for key in ('id','game','bet','kind','status','turn','seq','deadline','winner','reason','round','scores','last','reveal','counts')}
     data.update(seat=seat,opponent='bot' if 'bot' in room['players'] else 'player',players=len(room['players']),paused=room.get('maintenance_paused_at') is not None)
+    if room['status']=='playing' and 'bot' not in room['players']:
+        social = room.get('social') or {}
+        consent = social.get('consent', [False, False])
+        text_available = room.get('kind') == 'friend'
+        data['social'] = {
+            'text_available': text_available, 'accepted': consent[seat],
+            'text_open': text_available and all(consent), 'reactions': REACTIONS,
+            'events': [{**event, 'mine': event['seat'] == seat}
+                       for event in social.get('events', [])
+                       if event['type'] == 'reaction' or (text_available and all(consent))],
+        }
     if room['status']=='waiting':
         return data
     if game == 'dice':

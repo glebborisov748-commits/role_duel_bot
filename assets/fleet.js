@@ -146,6 +146,31 @@
               game.own_lost,
       );
       shell.appendChild(score);
+      var rules=el("details","fleet-rules");
+      rules.open=setup;
+      rules.append(el("summary",null,tr("Правила партии","Match rules","Spielregeln")),
+        el("p",null,tr(
+          "У каждого по четыре корабля. На поле соперника выбери одну клетку. После твоего выстрела соперник отвечает, даже если ты попал. Точка означает промах, крест — попадание. Побеждает тот, кто первым потопит весь флот. После каждого хода можно проверить своё поле.",
+          "Each side has four ships. Choose one square on the opponent’s board. The opponent fires back even after a hit. A dot marks a miss and a cross marks a hit. Sink the entire fleet to win. Check your own board after any turn.",
+          "Beide Seiten haben vier Schiffe. Wähle ein Feld. Auch nach einem Treffer feuert der Gegner zurück. Ein Punkt bedeutet Fehlschuss, ein Kreuz bedeutet Treffer. Versenke alle Schiffe, um zu gewinnen."
+        )));
+      shell.appendChild(rules);
+      if(game.last_round){
+        var round=game.last_round;
+        var resultText={
+          miss:tr("Мимо. Попробуй другой участок.","Miss. Try another sector.","Daneben. Versuche ein anderes Feld."),
+          hit:tr("Попадание. Проверь соседние клетки.","Hit. Check the nearby squares.","Treffer. Prüfe benachbarte Felder."),
+          sunk:tr("Корабль потоплен.","Ship sunk.","Schiff versenkt.")
+        };
+        var response=round.opponent==="sunk"?tr("Мой выстрел потопил твой корабль.","My shot sank your ship.","Mein Schuss versenkte dein Schiff."):
+          round.opponent==="hit"?tr("Мой выстрел попал.","My shot hit.","Mein Schuss traf."):
+          round.opponent==="miss"?tr("Мой выстрел прошёл мимо.","My shot missed.","Mein Schuss ging daneben."):"";
+        var report=el("aside","fleet-report");
+        report.setAttribute("role","status");
+        report.append(el("strong",null,companion||tr("Соперник","Opponent","Gegner")),el("p",null,resultText[round.player]+" "+response));
+        shell.appendChild(report);
+      }
+
       if (!setup) {
         var filters = el("div", "arcade-filters fleet-side");
         [
@@ -190,7 +215,7 @@
           var hit = own ? ownShips.has(id) && hasShot : !!fires.get(id);
           var cell = el(own || done ? "div" : "button", "fleet-cell");
           cell.classList.toggle(hit ? "fleet-hit" : "fleet-miss", hasShot);
-          cell.classList.toggle("fleet-last", !own && id === last && hasShot);
+          cell.classList.toggle("fleet-last", hasShot && (own ? id === game.last_round?.opponent_cell : id === last));
           if (cell.tagName === "BUTTON") {
             cell.type = "button";
             cell.disabled = hasShot || busy;

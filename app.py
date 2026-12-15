@@ -6409,10 +6409,11 @@ def grant_first_subscription_bonus(user):
     user["intim_scenes"] = user.get("intim_scenes", 0) + FIRST_SUBSCRIPTION_BONUS_SCENES
 
 
-async def grant_product(user, payload, chat_id, *, notify=True):
+async def grant_product(user, payload, chat_id, *, notify=True, mark_purchase=True):
     """Единая выдача товара: и для Stars, и для внешних платёжек.
     Раньше эта логика жила прямо в payment_success и работала только для Stars."""
-    user["has_purchased"] = True
+    if mark_purchase:
+        user["has_purchased"] = True
     if payload == WELCOME_PRO_PAYLOAD:
         payload = "subscribe_pro"
 
@@ -9881,6 +9882,7 @@ def serialize_shop_state(user):
 
     return {
         "lang": lang,"photo_service":photo_service(),
+        "is_main_admin": int(user.get("_telegram_id") or 0)==MAIN_ADMIN_ID,
         "bucks": user.get("bucks", 0),
         "energizers": user.get("energizers", 0),
         "energy": int(round(user.get("energy", ENERGY_MAX))),
@@ -13950,6 +13952,18 @@ del,.old-price,s.old-price{display:inline-block!important;width:max-content!impo
       if (busyKeys[itemKey]) starsBtn.disabled = true;
       starsBtn.onclick = function () { buyEnergizer(item.key); };
       footer.appendChild(starsBtn);
+      if(s.is_main_admin){
+        var preview=document.createElement('button');preview.type='button';preview.className='buy-btn buy-btn-wide admin-buy-zero';
+        preview.textContent='0 Stars · тест';
+        preview.onclick=function(){
+          preview.disabled=true;
+          api('/api/app/admin-grant-product',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({payload:item.key})})
+            .then(function(res){if(!res.ok){shopError(res.error);return;}playEnergyPurchase();refreshState();})
+            .catch(function(){shopError(s.ui.webapp_shop_invoice_error);})
+            .finally(function(){preview.disabled=false;});
+        };
+        footer.appendChild(preview);
+      }
       if (item.rub) {
         var cardBtn = document.createElement("button");
         cardBtn.className = "buy-btn buy-btn-wide buy-btn-card";
@@ -14087,6 +14101,19 @@ del,.old-price,s.old-price{display:inline-block!important;width:max-content!impo
     }
   }
 
+  function shopError(value) {
+    var message=String(value||'Не удалось завершить покупку').replace(/^\s*[❌⚠️]+\s*/u,'').replace(/💵/gu,' баксов');
+    if(window.__rdEmbedded){
+      window.parent.postMessage({type:'rd-surface-notice',text:message},location.origin);
+      return;
+    }
+    var notice=document.getElementById('shop-error');
+    if(!notice){notice=document.createElement('div');notice.id='shop-error';notice.setAttribute('role','alert');document.body.appendChild(notice);}
+    notice.textContent=message;notice.classList.remove('visible');void notice.offsetWidth;notice.classList.add('visible');
+    clearTimeout(notice.hideTimer);notice.hideTimer=setTimeout(function(){notice.classList.remove('visible');},3200);
+    if(window.RDSFX){RDSFX.feedback('error');RDSFX.tone(225,.18,'triangle',.04,0,100);}
+  }
+
   function buy(category, key, note) {
     var itemKey = category + ":" + key;
     busyKeys[itemKey] = true;
@@ -14115,13 +14142,12 @@ del,.old-price,s.old-price{display:inline-block!important;width:max-content!impo
           safe(function () { tg.showPopup({message: res.toast || state.ui.webapp_bought_toast}); });
         }
       } else {
-        safe(function () { tg.HapticFeedback.notificationOccurred("error"); });
-        safe(function () { tg.showAlert(res.error || res.message || "Error"); });
+        shopError(res.error || res.message);
       }
       render();
     }).catch(function () {
       delete busyKeys[itemKey];
-      render();
+      shopError(state.ui.webapp_shop_invoice_error);render();
     });
   }
 
@@ -14152,7 +14178,7 @@ del,.old-price,s.old-price{display:inline-block!important;width:max-content!impo
     }).then(function (res) {
       delete busyKeys[itemKey];
       render();
-      if (!res.ok) { safe(function () { tg.showAlert(res.error || state.ui.webapp_shop_invoice_error); }); return; }
+      if (!res.ok) { shopError(res.error || state.ui.webapp_shop_invoice_error); return; }
       safe(function () { tg.openLink(res.url); });
       setTimeout(function(){refreshState(true);}, 15000);
     }).catch(function () { delete busyKeys[itemKey]; render(); });
@@ -14167,7 +14193,7 @@ del,.old-price,s.old-price{display:inline-block!important;width:max-content!impo
     var itemKey = "energizer:" + key;
     if (busyKeys[itemKey]) return;
     if (!tg || !tg.openInvoice) {
-      safe(function () { tg.showAlert(state.ui.webapp_shop_invoice_error); });
+      shopError(state.ui.webapp_shop_invoice_error);
       return;
     }
     busyKeys[itemKey] = true;
@@ -14179,7 +14205,7 @@ del,.old-price,s.old-price{display:inline-block!important;width:max-content!impo
     }).then(function (res) {
       if (!res.ok) {
         delete busyKeys[itemKey];
-        safe(function () { tg.showAlert(res.error || state.ui.webapp_shop_invoice_error); });
+        shopError(res.error || state.ui.webapp_shop_invoice_error);
         render();
         return;
       }
@@ -14194,7 +14220,7 @@ del,.old-price,s.old-price{display:inline-block!important;width:max-content!impo
       });
     }).catch(function () {
       delete busyKeys[itemKey];
-      render();
+      shopError(state.ui.webapp_shop_invoice_error);render();
     });
   }
 
@@ -14214,12 +14240,12 @@ del,.old-price,s.old-price{display:inline-block!important;width:max-content!impo
         safe(function () { tg.HapticFeedback.notificationOccurred("success"); });
         safe(function () { tg.showPopup({message: state.ui.webapp_bought_toast}); });
       } else {
-        safe(function () { tg.HapticFeedback.notificationOccurred("error"); });
-        safe(function () { tg.showAlert(res.error || res.message || "Error"); });
+        shopError(res.error || res.message);
       }
       render();
     }).catch(function () {
       delete busyKeys["custom:gift"];
+      shopError(state.ui.webapp_shop_invoice_error);
       render();
     });
   }
@@ -15958,7 +15984,7 @@ def serialize_work_state(user):
             "gameover_title": get_text(user, "work_gameover_title"),
             "gameover_lost": get_text(user, "work_gameover_lost", amount="{amount}"),
             "retry_btn": get_text(user, "work_retry_btn"),
-            "catch_hint": ({'ru':'Лови предметы и избегай бомб. ❄️ Заморозка замедляет падение, 🧲 магнит притягивает, 💰 удваивает доход, 🛡️ щит защищает, ↔️ расширение увеличивает корзину на 8 секунд.',
+            "catch_hint": ({'ru':'Лови предметы и избегай бомб. Заморозка замедляет падение, магнит притягивает, множитель удваивает доход, щит поглощает взрыв, расширение увеличивает корзину на 8 секунд.',
                            'en':'Catch items and dodge bombs. Freeze slows the fall, magnet attracts, x2 doubles income, shield protects, and wide basket lasts 8 seconds.',
                            'de':'Fange Gegenstände und weiche Bomben aus. Eis verlangsamt, Magnet zieht an, x2 verdoppelt, Schild schützt; breiter Korb für 8 Sekunden.'}.get(lang) if work_v2(user) else get_text(user,'work_catch_hint')),
             "courier_hint": get_text(user, "work_rhythm_hint"),
@@ -17022,7 +17048,7 @@ WORK_PAGE_HTML = r"""<!doctype html>
   var SPRITE_KEYS = [];
   var PERSON_KEYS = ["person_wave", "person_coffee", "person_arms", "person_point"];
   var SPRITES = {};
-  function setSprite(el,key,fallbackText){if(key==='farm_bed_dry'||key==='farm_bed_wet'){el.textContent='';var sprite=document.createElement('img');sprite.className='neon-bed';sprite.src='/assets/garden_bed.webp';sprite.alt='';sprite.draggable=false;el.appendChild(sprite);return;}var aliases={catch_bomb:'bomb',catch_bighazard:'bomb',catch_bills:'bills',catch_coins:'coins',catch_magnet:'magnet',catch_slow:'slow',catch_double:'double',catch_shield:'shield',farm_bed_dry:'bed_dry',farm_bed_wet:'bed_wet',farm_drop:'drop',farm_can:'can',crop_seedling:'seedling',crop_young:'young',crop_pumpkin:'pumpkin',crop_carrot:'carrot',crop_wheat:'wheat',crop_tomato:'tomato',crop_corn:'corn',crop_melon:'melon',crop_strawberry:'strawberry',crop_chili:'chili',crop_pineapple:'pineapple',crop_mango:'mango',crop_v3_seedling:'farm_v3_seedling',crop_v3_young:'farm_v3_young',courier_parcel:'parcel'};var image=document.createElement('img');image.className='sprite';var special=key==='catch_basket'?(state&&state.work_v2?'work_basket_v2':'catch_basket'):(state&&state.work_v2?{catch_slow:'work_freeze_v2',catch_wide:'work_wide_v2'}[key]:null);image.src='/assets/'+(special||'work_'+(aliases[key]||'parcel'))+'.webp';image.alt='';image.draggable=false;el.textContent='';el.appendChild(image);}
+  function setSprite(el,key,fallbackText){if(key==='farm_bed_dry'||key==='farm_bed_wet'){el.textContent='';var sprite=document.createElement('img');sprite.className='neon-bed';sprite.src='/assets/garden_bed.webp';sprite.alt='';sprite.draggable=false;el.appendChild(sprite);return;}var aliases={catch_bomb:'bomb',catch_bighazard:'bomb',catch_bills:'bills',catch_coins:'coins',catch_magnet:'magnet',catch_slow:'slow',catch_double:'double',catch_shield:'shield',farm_bed_dry:'bed_dry',farm_bed_wet:'bed_wet',farm_drop:'drop',farm_can:'can',crop_seedling:'seedling',crop_young:'young',crop_pumpkin:'pumpkin',crop_carrot:'carrot',crop_wheat:'wheat',crop_tomato:'tomato',crop_corn:'corn',crop_melon:'melon',crop_strawberry:'strawberry',crop_chili:'chili',crop_pineapple:'pineapple',crop_mango:'mango',crop_v3_seedling:'farm_v3_seedling',crop_v3_young:'farm_v3_young',courier_parcel:'parcel'};var image=document.createElement('img');image.className='sprite';var special=key==='catch_basket'?(state&&state.work_v2?'work_basket_v2':'catch_basket'):({winter_parcel:'collection_gift',winter_sleigh:'winter_sleigh'}[key]||(state&&state.work_v2?{catch_slow:'work_freeze_v2',catch_wide:'work_wide_v2'}[key]:null));image.src='/assets/'+(special||'work_'+(aliases[key]||'parcel'))+'.webp';image.alt='';image.draggable=false;el.textContent='';el.appendChild(image);}
   var spritesPending = SPRITE_KEYS.length;
   SPRITE_KEYS.forEach(function (k) {
     var img = new Image();
@@ -17065,7 +17091,7 @@ WORK_PAGE_HTML = r"""<!doctype html>
   var courierStoplineFrozen = false; // true только пока стоим на красной линии
 
   var BASKET_WIDTH_PCT = 26;
-  var CATCH_EMOJIS = ["🍎", "💧", "🎁", "🍪", "🥤", "🍕", "🧀", "🥐", "💎", "🍩", "🍓", "🧃", "💵", "🪙", "🍬", "🧸"];
+  var CATCH_PARCELS = ["courier_parcel", "catch_bills", "catch_coins", "crop_strawberry", "crop_mango", "crop_pineapple"];
   var BOMB_EMOJI = "💣";
   var BOMB_CHANCE = 0.32; // was 0.22 -- more bombs, harder to just drag across blindly
   var SLOWFALL_EMOJI = "🐌";
@@ -17764,8 +17790,8 @@ WORK_PAGE_HTML = r"""<!doctype html>
     } else if (isShield) {
       appendFallingItem(field, x, "catch-item", SHIELD_EMOJI, { shield: "1" }, "catch_shield");
     } else {
-      var choices=state.winter_active?CATCH_EMOJIS.concat(['🎁','🎄','🧤','🔔']):CATCH_EMOJIS;
-      appendFallingItem(field,x,"catch-item",choices[Math.floor(Math.random()*choices.length)],{});
+      var choices=state.winter_active?CATCH_PARCELS.concat(["winter_parcel","winter_sleigh"]):CATCH_PARCELS;
+      appendFallingItem(field,x,"catch-item","",{},choices[Math.floor(Math.random()*choices.length)]);
 
     }
   }
@@ -17789,6 +17815,8 @@ WORK_PAGE_HTML = r"""<!doctype html>
     if(state&&state.work_v2&&field&&Date.now()>=slowFallUntil&&field.classList.contains('slow-active')){field.classList.remove('slow-active');field.querySelectorAll('.catch-item').forEach(function(it){if(it.getAnimations)it.getAnimations().forEach(function(a){a.playbackRate=1;});});}
     if (field && basket && !debuffState.catch) {
       var basketRect = basket.getBoundingClientRect();
+      var opening = basket.querySelector('.catch-mouth');
+      var mouth = opening ? opening.getBoundingClientRect() : basketRect;
       var fieldRect = field.getBoundingClientRect();
       var bigMarginPx = fieldRect.width * (BIG_HAZARD_MARGIN_PCT / 100);
       var magnetMarginPx = fieldRect.width * (MAGNET_MARGIN_PCT / 100);
@@ -17816,15 +17844,13 @@ WORK_PAGE_HTML = r"""<!doctype html>
         // всегда используют свою исходную/штрафную границу, иначе баф случайно облегчал бы их "поймать".
         var marginPx = isBig ? bigMarginPx : ((magnetActive && item.dataset.bomb !== "1") ? magnetMarginPx : 0);
         var r = bounds[i];
-        var itemBottom = r.top + r.height * 0.88;
+        var itemBottom = r.top + r.height * 0.82;
         var itemCenterX = r.left + r.width * 0.5;
-        var hazardWidth=state.work_v2&&Date.now()<wideUntil&&(item.dataset.bomb==='1'||isBig)?70:basketRect.width;
-        var center=(basketRect.left+basketRect.right)/2;
-        var left=center-hazardWidth/2-marginPx,right=center+hazardWidth/2+marginPx;
-        var previousBottom=item._rdCatchBottom===undefined?itemBottom:item._rdCatchBottom;
-        item._rdCatchBottom=itemBottom;
-        var overlap=isBig||item.dataset.bomb==="1"?0:r.width*.24;
-        if (itemBottom >= basketRect.top && previousBottom <= basketRect.bottom + 10 &&
+        var left = mouth.left - marginPx, right = mouth.right + marginPx;
+        var previousBottom = item._rdCatchBottom;
+        item._rdCatchBottom = itemBottom;
+        var overlap = isBig || item.dataset.bomb === "1" ? 0 : r.width * .19;
+        if (previousBottom !== undefined && previousBottom <= mouth.bottom && itemBottom >= mouth.top &&
             itemCenterX + overlap >= left && itemCenterX - overlap <= right) {
           item.dataset.caught = "1";
           if (item.dataset.bomb === "1" || isBig) {
@@ -17877,7 +17903,7 @@ WORK_PAGE_HTML = r"""<!doctype html>
             } else if (item.dataset.shield === "1") {
               shieldCharges = 1;shieldUntil=Date.now()+SHIELD_DURATION_MS;
               basket.classList.remove("shield-expiring");basket.classList.add("shield-active");
-              setBuffOrbit("shield",SHIELD_EMOJI,SHIELD_DURATION_MS);
+
             }
           }
         }
@@ -17930,6 +17956,8 @@ WORK_PAGE_HTML = r"""<!doctype html>
 
   function startCatch() {
     var basket=document.getElementById('catch-basket');setSprite(basket,'catch_basket','');
+    var mouth=document.createElement('i');mouth.className='catch-mouth';mouth.setAttribute('aria-hidden','true');
+    basket.appendChild(mouth);
     setBasketLeft(50);
     lastCatchRead=0;
     catchSpawnInterval = setInterval(spawnCatchItem, 530);
@@ -18916,6 +18944,10 @@ async def api_online_handler(request):
                     raise online_games.GameError('adult_required')
                 online_games.join(store,user_data,uid,code)
                 user.pop('online_invite',None)
+        elif action in ('chat', 'reaction', 'chat_consent'):
+            if not room or body.get('room') != room['id']:
+                raise online_games.GameError('not_member')
+            online_games.room_social(room, uid, action, body.get('value'))
         elif action in ('move','leave'):
             if not room or body.get('room') != room['id']:
                 raise online_games.GameError('not_member')
@@ -19577,7 +19609,7 @@ async def api_play_quit_handler(request):
 
 
 async def play_page_handler(request):
-    return page_response(request, PLAY_PAGE_HTML.replace("</head>", '<script src="/assets/fleet.js?v=hull1"></script></head>', 1))
+    return page_response(request, PLAY_PAGE_HTML.replace("</head>", '<script src="/assets/fleet.js?v=rules1"></script><script src="/assets/lantern_game.js?v=1"></script></head>', 1))
 
 
 # Страница игр -- статичная, всё состояние через /api/play/* (как у колеса и магазина).
@@ -19739,9 +19771,9 @@ PLAY_PAGE_HTML = r"""<!doctype html>
     else if (k === "big") { [523, 659, 784, 1047, 1319].forEach(function (f, i) { tone(f, .16, "triangle", .1, i * .09); }); haptic("heavy"); }
   }
   var soundBtn = document.getElementById("sound-toggle");
-  soundBtn.textContent = sfxOn ? "🔊" : "🔇";
+  soundBtn.textContent = sfxOn ? '♫' : '×';
   soundBtn.onclick = function () { sfxOn = !sfxOn; try { localStorage.setItem("rd_sound", sfxOn ? "on" : "off"); } catch (e) {}
-    soundBtn.textContent = sfxOn ? "🔊" : "🔇"; if (sfxOn) { sfxUnlock(); fx("draw"); } };
+    soundBtn.textContent = sfxOn ? '♫' : '×'; if (sfxOn) { sfxUnlock(); fx("draw"); } };
 
   function initData() { return tg ? tg.initData : ""; }
   function api(path, body) {
@@ -19808,6 +19840,7 @@ PLAY_PAGE_HTML = r"""<!doctype html>
 
   function renderMenu() {
     var menu=document.getElementById('menu');
+    menu.classList.add('arcade-hub');
     menu.replaceChildren();menu.style.display='block';
     document.getElementById('arena').style.display='none';
     document.getElementById('outcome').textContent='';
@@ -19818,7 +19851,9 @@ PLAY_PAGE_HTML = r"""<!doctype html>
       dice:gameLabel('Кости','Liar’s Dice','Würfel'),
       rps:gameLabel('Камень, ножницы, бумага','Rock, paper, scissors','Schere, Stein, Papier'),
       cities:gameLabel('Города','Cities','Städte'),
-      fleet:gameLabel('Морской бой','Fleet Duel','Flottenduell')
+      fleet:gameLabel('Морской бой','Fleet Duel','Flottenduell'),
+      lantern:gameLabel('Огни на мосту','Bridge Lights','Brückenlichter'),
+      courier_route:gameLabel('Ночной маршрут','Night Route','Nachtroute')
     };
     var title=el('header','pd-heading arcade-title');
     title.appendChild(el('h1',null,gameLabel('Во что сыграем?','What shall we play?','Was spielen wir?')));
@@ -19829,6 +19864,8 @@ PLAY_PAGE_HTML = r"""<!doctype html>
     function open(key){
       if(key==='cities')start('cities');
       else if(key==='fleet')openFleet();
+      else if(key==='lantern')RDLantern.mount(menu,gameLabel,renderMenu);
+      else if(key==='courier_route')RDLantern.mountRoute(menu,gameLabel,renderMenu);
       else openOnline(key);
     }
     (state.resumable_games||[]).filter(function(key){return titles[key];}).forEach(function(key){
@@ -19839,7 +19876,6 @@ PLAY_PAGE_HTML = r"""<!doctype html>
       resume.onclick=function(){open(key);};
       menu.appendChild(resume);
     });
-    if(!(pool.active||[]).length)return;
     var filters=el('div','arcade-filters');
     [['all',gameLabel('Все','All','Alle')],['board',gameLabel('Настольные','Board games','Brettspiele')],
       ['quick',gameLabel('Быстрые','Quick','Schnell')]].forEach(function(filter){
@@ -19851,11 +19887,11 @@ PLAY_PAGE_HTML = r"""<!doctype html>
     menu.appendChild(filters);
     var shelf=el('div','game-shelf');
     var board=['chess','connect4','fleet'];
-    pool.active.filter(function(key){return titles[key]&&(gameFilter==='all'||board.includes(key)===(gameFilter==='board'));}).forEach(function(key,index){
+    ['lantern','courier_route'].concat(pool.active||[]).filter(function(key){return titles[key]&&(gameFilter==='all'||board.includes(key)===(gameFilter==='board'));}).forEach(function(key,index){
       var tile=el('button','arcade-tile');
       tile.type='button';tile.dataset.game=key;tile.style.setProperty('--tile-order',index);
-      var art=el('img','game-menu-art');art.alt='';
-      art.src='/assets/game_menu_'+key+'.webp';
+      var art=key==='lantern'?el('span','lantern-tile-art'):key==='courier_route'?el('span','route-tile-art'):el('img','game-menu-art');
+      if(art.tagName==='IMG'){art.alt='';art.src='/assets/game_menu_'+key+'.webp';}
       tile.append(art,el('strong',null,titles[key]));
       tile.onclick=function(){open(key);};
       shelf.appendChild(tile);
@@ -21267,6 +21303,20 @@ async def api_app_invoice_handler(request):
         return web.json_response({"ok": False, "error": get_text(user, "webapp_shop_invoice_error")})
 
 
+async def api_app_admin_grant_product_handler(request):
+    user_id, user, body, err = await _app_request(request, allow_dead=True)
+    if err:
+        return err
+    if user_id != MAIN_ADMIN_ID:
+        raise web.HTTPForbidden()
+    payload = body.get('payload')
+    products = ENERGIZER_PACKS.keys() | BUCKS_PACKS.keys() | photo_wallet.PACKS.keys() | {'avatar_generate'}
+    if not isinstance(payload, str) or payload not in products:
+        return _app_reply(user, False, 'Этот товар не поддерживает тестовое начисление.')
+    await grant_product(user, payload, user_id, notify=False, mark_purchase=False)
+    return web.json_response({'ok': True})
+
+
 async def api_app_test_subscription_handler(request):
     """Chief-only free weekly activation to preview the real subscription celebration."""
     user_id, user, body, err = await _app_request(request, allow_dead=True)
@@ -21839,7 +21889,7 @@ async def sfx_js_handler(request):
     return web.Response(text=SFX_JS, content_type="application/javascript", headers={"Cache-Control": "public, max-age=3600"})
 
 
-SURFACE_TAG = '<link rel="stylesheet" href="/assets/surfaces.css?v=release6"><link rel="stylesheet" href="/assets/product.css?v=winter6"><script src="/assets/product.js?v=meeting14"></script><script src="/assets/craft_jobs.js?v=balloons1"></script><link rel="stylesheet" href="/assets/polish.css?v=dec15b">'
+SURFACE_TAG = '<link rel="stylesheet" href="/assets/surfaces.css?v=release6"><link rel="stylesheet" href="/assets/product.css?v=winter6"><script src="/assets/product.js?v=meeting14"></script><script src="/assets/craft_jobs.js?v=balloons1"></script><link rel="stylesheet" href="/assets/polish.css?v=shop-game-chat2">'
 
 def with_sfx(html):
     if SFX_TAG not in html:
@@ -23113,7 +23163,6 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
     if(state&&!RDProduct.guard(state,name))return;
     var previous=tab;
     if(name==='winter'&&previous!=='winter'){winterReturnTab=previous;try{sessionStorage.setItem('rd_winter_return',previous);}catch(e){}}
-    if(previous==='chat'&&name!=='chat')finishOutgoing();
     if (FRAME_PATH[tab] && tab !== name) {
       hiddenAt[tab] = Date.now();
       safe(function () { var w = frames[tab] && frames[tab].contentWindow; if (w && w.__rdPause) w.__rdPause(); });
@@ -23576,13 +23625,20 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
       row.dataset.messageId=m.id;row.dataset.renderKey=renderKey;
       if(m.role==='assistant'){if(chatInitialized&&!seenReplies.has(String(m.id))){row.classList.add('reply-enter');if(meeting&&!m.card&&!m.photo)revealMeetingSpeech(b);
         row.addEventListener('animationend',function(event){if(event.target===row)row.classList.remove('reply-enter');});
-        setTimeout(function(){row.classList.remove('reply-enter');},580);}seenReplies.add(String(m.id));}
+        setTimeout(function(){row.classList.remove('reply-enter');},850);}seenReplies.add(String(m.id));}
       if(meeting&&m.role==='user'&&!m.id)row.classList.add('spoken-enter');
       row.appendChild(w); box.appendChild(row);
       prev = m.role;
     });
     if(s.photo_pending){var ph=el('div','photo-loading');ph.appendChild(el('div','photo-orb'));ph.appendChild(el('span',null,tr('Создаёт фото…','Creating photo…','Foto entsteht…')));box.appendChild(ph);}
     if(readPhaseTimer){clearTimeout(readPhaseTimer);readPhaseTimer=null;}
+    if(s.pending&&!s.photo_pending){
+      var typing=el('div','rd-chat-typing');
+      typing.id='rd-chat-typing';typing.setAttribute('role','status');typing.setAttribute('aria-label',s.ui.typing);
+      for(var dot=0;dot<3;dot++)typing.appendChild(el('i'));
+      box.appendChild(typing);
+      updateReadIndicators();
+    }
     if(!s.pending && (s.can_retry_reply || s.can_reroll) && !s.asleep) { var rr = el("button", "reroll", s.can_retry_reply ? tr('Повторить ответ','Retry reply','Antwort erneut versuchen') : s.ui.reroll.replace(/^🔄\s*/,'')); rr.prepend(RDProduct.icon('refresh')); rr.onclick = reroll; box.appendChild(rr); }
     if (stick) scrollBottom(true);else box.scrollTop=previousScroll;
     chatInitialized=true;lastCount = s.messages.length;requestAnimationFrame(updateChatControls);
@@ -23613,70 +23669,12 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
     $("input").placeholder = s.ui.placeholder;
   }
 
-  var outgoingFlight=null;
-  function flightTarget(){
-    var rows=$('msgs').querySelectorAll('.row.me .bub');
-    return rows[rows.length-1];
+  function animateOutgoing() {
+    if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+    var row=$('msgs').querySelector('.row.me:last-of-type');
+    if(!row){var rows=$('msgs').querySelectorAll('.row.me');row=rows[rows.length-1];}
+    if(row)row.classList.add('rd-outgoing-message');
   }
-  function finishOutgoing(){
-    if(!outgoingFlight)return;
-    $('msgs').classList.remove('message-in-flight');
-    if(outgoingFlight.layer)outgoingFlight.layer.remove();
-    outgoingFlight=null;
-  }
-  function animateOutgoing(source,text,tier){
-    if(!source||!source.width||matchMedia('(prefers-reduced-motion: reduce)').matches||!Element.prototype.animate)return;
-    finishOutgoing();
-    var flight={layer:null};
-    outgoingFlight=flight;
-    $('msgs').classList.add('message-in-flight');
-    requestAnimationFrame(function(){
-      if(outgoingFlight!==flight)return;
-      var bubble=flightTarget();
-      if(tab!=='chat'||!bubble){finishOutgoing();return;}
-      var to=bubble.getBoundingClientRect(),history=$('msgs').getBoundingClientRect();
-      if(to.bottom>source.bottom+1||to.width<1||to.height<1){finishOutgoing();return;}
-      var layer=el('div','chat-flight-layer');
-      layer.setAttribute('aria-hidden','true');
-      layer.style.clipPath='inset('+Math.max(0,history.top)+'px 0 '+Math.max(0,innerHeight-source.bottom)+'px 0)';
-      var card=el('div','chat-flight-card');
-      richText(card,text,true);
-      card.dataset.tier=tier||'free';
-      card.classList.toggle('comic-flight',$('view-chat').classList.contains('comic'));
-      card.style.cssText='left:'+to.left+'px;top:'+to.top+'px;width:'+to.width+'px;height:'+to.height+'px;';
-      var targetStyle=getComputedStyle(bubble);
-      ['fontFamily','fontSize','lineHeight','padding','letterSpacing'].forEach(function(prop){card.style[prop]=targetStyle[prop];});
-      layer.appendChild(card);
-      if(tier==='super_pro'||tier==='elite'){
-        var ribbon=el('i','chat-flight-trail '+tier);
-        layer.appendChild(ribbon);
-      }
-      document.body.appendChild(layer);
-      flight.layer=layer;
-      var dx=source.left+source.width/2-(to.left+to.width/2);
-      var dy=source.top+source.height/2-(to.top+to.height/2);
-      var duration=tier==='elite'?515:tier==='super_pro'?475:395;
-      var motion=card.animate([
-        {transform:'translate('+dx+'px,'+dy+'px) scale('+Math.min(1,source.width/to.width)+','+Math.min(1,source.height/to.height)+')',borderRadius:'16px',opacity:.98},
-        {transform:'translate('+dx*.82+'px,'+dy*.72+'px) rotate(-8deg) scale(.50,.64)',borderRadius:'40%',offset:.24},
-        {transform:'translate('+dx*.21+'px,'+dy*.20+'px) rotate(3deg) scale(.85,1.08)',offset:.63},
-        {transform:'translate(0,-2px) scale(1.025,.965)',borderRadius:targetStyle.borderRadius,offset:.85},
-        {transform:'none',borderRadius:targetStyle.borderRadius}
-      ],{duration:duration,easing:'cubic-bezier(.24,.57,.27,1)',fill:'both'});
-      if(ribbon){
-        ribbon.style.left=(to.left+to.width/2)+'px';
-        ribbon.style.top=(to.top+to.height/2)+'px';
-        ribbon.animate([
-          {transform:'translate('+dx+'px,'+dy+'px) scale(.65)',opacity:0},
-          {transform:'translate('+dx*.58+'px,'+dy*.64+'px) scale(1.15)',opacity:.78,offset:.34},
-          {transform:'translate('+dx*.18+'px,'+dy*.2+'px) scale(.9)',opacity:.38,offset:.77},
-          {transform:'scale(.4)',opacity:0}
-        ],{duration:duration,fill:'both'});
-      }
-      motion.onfinish=function(){if(outgoingFlight===flight)finishOutgoing();};
-    });
-  }
-  if(window.visualViewport)window.visualViewport.addEventListener('resize',finishOutgoing);
   $('send').addEventListener('pointerdown',function(e){if(document.activeElement===$('input'))e.preventDefault();});
   var readPhaseTimer=null;
   var CHAT_ENTER_MS=300,CHAT_READ_MS=500,CHAT_TYPE_MS=800,CHAT_IDLE_MS=45000;
@@ -23698,7 +23696,7 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
     var away=online&&!s.pending&&!s.photo_pending&&!c.avatar_pending&&Date.now()-chatActivity>=15000;var ava=$('h-ava'),status=$('h-status');ava.classList.toggle('away',away);ava.classList.toggle('offline',!online);ava.dataset.presence=away?'away':online?'online':'offline';status.dataset.phase=phase;status.className='status'+(phase==='typing'?' typing':'');
     if(s.journey&&s.journey.active){ava.classList.add('in-person');status.textContent=tr('В дороге','On our way','Unterwegs');return;}
     if(s.conversation&&s.conversation.mode==='meeting'){ava.classList.add('in-person');status.textContent=s.conversation.label;return;}ava.classList.remove('in-person');
-    var text=c.avatar_pending?tr('создаёт аватарку…','creating avatar…','Avatar entsteht…'):s.photo_pending?tr('отправляет фото…','sending a photo…','sendet ein Foto…'):s.asleep?s.ui.asleep:!online?tr('не в сети','offline','offline'):away?tr('отошёл','away','kurz weg').replace('отошёл',c.gender==='female'?'отошла':'отошёл'):(s.illness&&!s.pending?s.illness+' · '+s.ui.sick:s.ui.online);
+    var text=c.avatar_pending?tr('создаёт аватарку…','creating avatar…','Avatar entsteht…'):s.photo_pending?tr('отправляет фото…','sending a photo…','sendet ein Foto…'):s.asleep?s.ui.asleep:!online?tr('не в сети','offline','offline'):phase==='typing'?s.ui.typing:away?tr('отошёл','away','kurz weg').replace('отошёл',c.gender==='female'?'отошла':'отошёл'):(s.illness&&!s.pending?s.illness+' · '+s.ui.sick:s.ui.online);
     if(status.textContent!==text)status.textContent=text;
   }
   function cancelChatTurn(){chatTurn=null;}
@@ -23827,22 +23825,17 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
   }
   function updateReadIndicators(){
     if(readPhaseTimer){clearTimeout(readPhaseTimer);readPhaseTimer=null;}
-    updatePresence();var footer=$('read-footer');if(!footer||!state||!state.pending)return;if(state.conversation&&state.conversation.mode==='meeting'||state.journey&&state.journey.active){footer.hidden=true;return;}
-    var elapsed=readElapsed(),opened=elapsed>=CHAT_READ_MS,eye=footer.querySelector('.read-eye'),slot=footer.querySelector('.receipt-typing-slot');
-    if(eye.dataset.readState!==(opened?'read':'sent')){
-      eye.dataset.readState=opened?'read':'sent';eye.className='read-eye '+(opened?'open':'closed');eye.setAttribute('aria-label',opened?tr('Прочитано','Read','Gelesen'):tr('Отправлено','Sent','Gesendet'));
-      eye.innerHTML=opened?'<svg width="22" height="16" viewBox="0 0 24 16" aria-hidden="true"><path d="M1 8 Q12 -5 23 8 Q12 21 1 8Z" fill="none" stroke="currentColor" stroke-width="1.7"/><circle cx="12" cy="8" r="3" fill="currentColor"/></svg>':'<svg width="22" height="16" viewBox="0 0 24 16" aria-hidden="true"><path d="M2 5 Q12 15 22 5 M5 8 L3 11 M12 10 L12 14 M19 8 L21 11" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>';
-      if(opened)eye.firstChild.style.animationDelay=(-(elapsed-CHAT_READ_MS)/1000)+'s';
-    }
-    var typing=elapsed>=CHAT_TYPE_MS;slot.classList.toggle('visible',typing);slot.setAttribute('aria-hidden',String(!typing));
-    var boundary=[CHAT_ENTER_MS,CHAT_READ_MS,CHAT_TYPE_MS].find(function(n){return elapsed<n;});
-    if(boundary)readPhaseTimer=setTimeout(updateReadIndicators,Math.max(1,boundary-elapsed));
+    updatePresence();
+    var indicator=$('rd-chat-typing');if(!indicator||!state.pending)return;
+    var remaining=Math.max(0,950-readElapsed());
+    if(remaining){readPhaseTimer=setTimeout(updateReadIndicators,remaining);return;}
+    indicator.classList.add('show');
+    if(nearBottom())scrollBottom(true);
   }
   setInterval(function(){if(state&&!state.onboarding)updatePresence();},250);
   function send() {
     var inp = $("input"), text = inp.value.trim();
     if (!text || sending || state.pending) return;
-    var origin=$('composer').querySelector('.input-shell').getBoundingClientRect();
     chatMutation++;var sendVersion=chatMutation;cancelChatTurn();chatTurn={started:Date.now(),text:text,wasOffline:!characterOnline()};chatActivity=Date.now();
 
     window.rdReadSince=Date.now();document.dispatchEvent(new CustomEvent('rd-tutorial-send'));
@@ -23850,18 +23843,18 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
     // Сразу показываем отправленное сообщение; этапы прочтения не задерживают ответ сервера.
     state.messages.push({ role: "user", text: text }); state.pending = true; state.can_reroll = false;
     inp.value = ""; autosize();ghostComplete(); renderChat(); renderHead(); scrollBottom(true);
-    if(!state.conversation||state.conversation.mode!=='meeting')animateOutgoing(origin,text,state.subscription.level);
+    animateOutgoing();
     var previousStreak=state.chat_streak||{};
     api("/api/app/send", { text: text }).then(function (res) {
       if(sendVersion!==chatMutation)return;
       sending = false;
       if(!res.ok)cancelChatTurn();
       if (res.state) state = receiveChatState(res.state);
-      if (!res.ok && res.error) { finishOutgoing();toastError(res.error); if (!res.state || !res.state.pending) inp.value = text; }
+      if (!res.ok && res.error) { toastError(res.error); if (!res.state || !res.state.pending) inp.value = text; }
       var streak=state.chat_streak;
       if(res.ok&&streak&&streak.current&&streak.last_day!==previousStreak.last_day)showStreakCelebration(streak.current);
       render(); schedulePoll();
-    }).catch(function () { finishOutgoing();sending = false; cancelChatTurn();inp.value = text; toastError(tr('Нет связи. Черновик сохранён.','Connection lost. Draft restored.','Keine Verbindung. Entwurf wiederhergestellt.')); load(); });
+    }).catch(function () { sending = false; cancelChatTurn();inp.value = text; toastError(tr('Нет связи. Черновик сохранён.','Connection lost. Draft restored.','Keine Verbindung. Entwurf wiederhergestellt.')); load(); });
   }
   function reroll() {
     if (state.pending) return;
@@ -24052,7 +24045,9 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
       row.appendChild(el('b', null, pack.amount.toLocaleString()));
       row.appendChild(el('span','rd-saving',new Intl.NumberFormat(document.documentElement.lang,{maximumFractionDigits:1}).format(pack.amount/pack.stars)+tr(' баксов за ⭐',' bucks per ⭐',' Bucks pro ⭐')));
       var buy = el('button', 'btn', pack.stars + ' ⭐'); buy.onclick = function () { pay(pack.payload, 'stars'); };
-      row.appendChild(buy); card.appendChild(row);
+      row.appendChild(buy);
+      if(state.is_main_admin)row.appendChild(testProductButton(pack.payload));
+      card.appendChild(row);
     });
     v.appendChild(card);
   }
@@ -24316,6 +24311,13 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
 
   }
   window.addEventListener('message',function(e){if(e.origin===location.origin&&e.data){if(e.data.type==='rd-work-back'&&frames.work&&e.source===frames.work.contentWindow)setTab('activities');if(e.data.type==='rd-open-purchases')openPurchases();if(e.data.type==='rd-generate-avatar')requestProfileAvatar();}});
+  function planHeader(title,plan){
+    var header=el('div','plan-card-head');
+    header.appendChild(el('div','tt',title));
+    var labels={pro:tr('Популярно','Popular','Beliebt'),super:tr('Выгодно','Best value','Spartipp'),elite:tr('Максимум','Ultimate','Maximum')};
+    if(labels[plan])header.appendChild(el('span','plan-corner-tag plan-tag-'+plan,labels[plan]));
+    return header;
+  }
   function openPurchases(){
     var s=state,ui=s.ui,tier=s.subscription.level,v=$('sheet-box');v.innerHTML='';
     v.scrollTop=0;
@@ -24342,19 +24344,16 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
       if(tier!=='elite')sub.appendChild(el('p','note premium-plan-note',tr('При продлении купленные дни прибавляются к текущему сроку.', 'Renewal adds the purchased days to your current term.', 'Gekaufte Tage werden zur aktuellen Laufzeit addiert.')));
     }
     if (s.upgrade) {
-      var up = el('div','tier');up.dataset.plan=s.upgrade.target==='super_pro'?'super':s.upgrade.target; up.appendChild(el('div','tt','Улучшить до '+s.upgrade.target.replace('_',' ').toUpperCase()));
+      var up = el('div','tier');up.dataset.plan=s.upgrade.target==='super_pro'?'super':s.upgrade.target; up.appendChild(planHeader(tr('Улучшить до ','Upgrade to ','Upgrade auf ')+s.upgrade.target.replace('_',' ').toUpperCase(),up.dataset.plan));
       up.appendChild(el('p','note',tr('Срок сохраняется до ','Current expiry preserved: ','Laufzeit bleibt: ')+s.subscription.until));up.appendChild(payRow(s.upgrade.payload, s.upgrade)); sub.appendChild(up);
     }
     var planPayload={standard:'subscribe_standard',pro:'subscribe_pro',super_pro:'subscribe_super',elite:'subscribe_elite'};
     s.offers.filter(function(o){return tier!=='elite'&&!o.payload.endsWith('_week')&&(!tier||o.payload===planPayload[tier]);}).forEach(function (o) {
       var t = el("div", "tier" + (o.payload === "subscribe_super" ? " super" : o.payload === "subscribe_elite" ? " elite" : ""));
       t.dataset.plan=o.payload.replace('subscribe_','');
-      t.appendChild(el("div", "tt", o.title));
+      t.appendChild(planHeader(o.title,t.dataset.plan));
       if(tier)t.appendChild(el('p','note',tr('Этот тариф уже активен','Your plan is active','Dein Abo ist aktiv')));
       else{
-        var plan=t.dataset.plan;
-        var tagText={pro:tr('ПОПУЛЯРНО','POPULAR','BELIEBT'),super:tr('ВЫГОДНО','BEST VALUE','SPARTIPP'),elite:tr('МАКСИМУМ','ULTIMATE','MAXIMUM')}[plan];
-        if(tagText)t.appendChild(el('span','plan-corner-tag plan-tag-'+plan,tagText));
         t.appendChild(el('p','note',o.photos+tr(' фото на 30 дней',' photos for 30 days',' Fotos für 30 Tage')));
         var ul=el('ul');o.perks.forEach(function(perk){ul.appendChild(el('li',null,perk));});t.appendChild(ul);
       }
@@ -24433,7 +24432,22 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
     var button=el('button','btn',state.ui.buy_stars.replace('{price}',o.stars_label));
     button.onclick=function(){pay(payload,'stars',button);};
     row.appendChild(button);
+    if(state.is_main_admin&&(/^(bucks_|photo_)/.test(payload)||payload==='avatar_generate')){
+      row.appendChild(testProductButton(payload,openPurchases));
+    }
     return row;
+  }
+  function testProductButton(payload,refresh){
+    var zero=el('button','btn ghost admin-buy-zero',tr('0 Stars · тест','0 Stars · test','0 Stars · Test'));
+    zero.onclick=function(){
+      zero.disabled=true;
+      api('/api/app/admin-grant-product',{payload:payload}).then(function(res){
+        if(!res.ok){toastError(res.error||res.message||tr('Не удалось начислить товар','Could not grant this item'));return;}
+        window.RDUI.purchase();return load(true).then(refresh);
+      }).catch(function(){toastError(tr('Не удалось начислить товар','Could not grant this item','Artikel konnte nicht gutgeschrieben werden'));})
+        .finally(function(){zero.disabled=false;});
+    };
+    return zero;
   }
 
   // ---- иконки: нарисованные картинки из assets, а если не загрузилась -- эмодзи ----
@@ -25598,6 +25612,7 @@ async def run_webapp_server():
     app_web.router.add_get("/api/appearance-preview.svg", appearance_preview_handler)
     app_web.router.add_post("/api/app/settings", api_app_settings_handler)
     app_web.router.add_post("/api/app/test-subscription", api_app_test_subscription_handler)
+    app_web.router.add_post("/api/app/admin-grant-product", api_app_admin_grant_product_handler)
     app_web.router.add_post("/api/app/task", api_app_task_handler)
     app_web.router.add_post("/api/app/winter", api_app_winter_handler)
     app_web.router.add_post("/api/app/reroll", api_app_reroll_handler)
