@@ -25,8 +25,12 @@ def new_board(rng):
     return ships
 
 
+def valid_game(game):
+    return isinstance(game, dict) and {"own", "enemy", "phase", "revision", "fired", "received"} <= game.keys()
+
+
 def view(game):
-    if not game:
+    if not valid_game(game):
         return None
     own, enemy = game["own"], game["enemy"]
     fired, received = set(game["fired"]), set(game["received"])
@@ -43,6 +47,8 @@ def view(game):
 def action(user, body, rng=None):
     rng = rng or random.SystemRandom()
     game = user.get("fleet_match")
+    if not valid_game(game):
+        game = None
     kind = body.get("action")
     if kind == "new":
         if game and game["phase"] != "done":

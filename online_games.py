@@ -334,7 +334,7 @@ def leave(room, accounts, uid):
 
 
 def view(room, uid):
-    if not room:
+    if not room or room["status"] == "cancelled" or room.get("reason") in {"queue_expired", "cancelled"}:
         return None
     seat = seat_of(room,uid)
     game = room['game']

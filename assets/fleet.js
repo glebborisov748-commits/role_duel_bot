@@ -179,16 +179,16 @@
         board.appendChild(el("span", "fleet-coordinate", alphabet[col]));
       var fires = new Map(game.fired),
         ownShips = new Set(game.own.flat()),
-        sunkShips = new Set(game.sunk.flat());
+        sunkShips = game.sunk;
       for (var row = 0; row < limit; row++) {
-        board.appendChild(el("span", "fleet-coordinate", String(row + 1)));
+        var coordinate = el("span", "fleet-coordinate", String(row + 1));
+        coordinate.style.gridArea = (row + 2) + " / 1";
+        board.appendChild(coordinate);
         for (var x = 0; x < limit; x++) {
           var id = row * limit + x,
             hasShot = own ? game.received.includes(id) : fires.has(id);
           var hit = own ? ownShips.has(id) && hasShot : !!fires.get(id);
           var cell = el(own || done ? "div" : "button", "fleet-cell");
-          cell.classList.toggle("fleet-ship", own && ownShips.has(id));
-          cell.classList.toggle("fleet-sunk", !own && sunkShips.has(id));
           cell.classList.toggle(hit ? "fleet-hit" : "fleet-miss", hasShot);
           cell.classList.toggle("fleet-last", !own && id === last && hasShot);
           if (cell.tagName === "BUTTON") {
@@ -200,6 +200,7 @@
               };
             })(id);
           }
+          cell.style.gridArea = (row + 2) + " / " + (x + 2);
           cell.setAttribute(
             "aria-label",
             alphabet[x] +
@@ -214,6 +215,17 @@
           board.appendChild(cell);
         }
       }
+      (own ? game.own : sunkShips).forEach(function (ship) {
+        var start = ship[0];
+        var vertical = ship[1] - start === limit;
+        var hull = el("div", "fleet-hull" + (vertical ? " vertical" : ""));
+        hull.classList.toggle("sunk", !own || ship.every(function(cell){return game.received.includes(cell);}));
+        hull.style.gridRow = (Math.floor(start / limit) + 2) + " / span " + (vertical ? ship.length : 1);
+        hull.style.gridColumn = (start % limit + 2) + " / span " + (vertical ? 1 : ship.length);
+        hull.setAttribute("aria-hidden", "true");
+        hull.append(el("i", "fleet-deck"), el("i", "fleet-bridge"), el("i", "fleet-deck"));
+        board.appendChild(hull);
+      });
       shell.appendChild(board);
       var controls = el("div", "fleet-controls");
       if (setup) {
