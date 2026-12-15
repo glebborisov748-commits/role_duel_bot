@@ -1441,8 +1441,9 @@ def invalidate_model_cache(cache_key):
 
 
 def subscription_chat_model(level):
-    group = "FREE" if level in (None, "standard") else level.upper()
-    return os.getenv(f"AI_CHAT_MODEL_{group}", "").strip()
+    group = model_routing.tier_key(level).upper()
+    configured = os.getenv(f"AI_CHAT_MODEL_{group}", "").strip()
+    return model_routing.tier_model(user_data.get('__settings__', {}), level, configured)
 
 
 def call_ai(explicit_model, cache_key, *, chat_plan_model=None, **kwargs):
@@ -1450,16 +1451,19 @@ def call_ai(explicit_model, cache_key, *, chat_plan_model=None, **kwargs):
 
     Model changes affect subsequent requests, never an answer already in flight.
     """
+    fallback = None
     if cache_key in model_routing.ROUTES:
-        explicit_model = chat_plan_model or resolve_model(cache_key)
+        base_model = resolve_model(cache_key)
+        explicit_model = chat_plan_model or base_model
+        if chat_plan_model and explicit_model != base_model:
+            fallback = base_model
     if kwargs.get("messages"):
         # В истории бывают служебные поля для мини-приложения (реакция, карточка подарка) -- в ИИ только роль и текст.
         kwargs["messages"] = [{"role": m["role"], "content": m["content"]} for m in kwargs["messages"]]
     try:
         response = _call_ai_raw(explicit_model, cache_key, **kwargs)
     except Exception as error:
-        fallback = resolve_model(cache_key) if chat_plan_model else None
-        if not fallback or fallback == explicit_model or getattr(error, "status_code", None) not in (404, 500, 502, 503, 504):
+        if not fallback or getattr(error, "status_code", None) not in (404, 500, 502, 503, 504):
             raise
         logging.warning("Chat model %s unavailable, switching to configured route %s", explicit_model, fallback)
         explicit_model = fallback
@@ -1516,6 +1520,9 @@ def _language_glitch(text):
 def _call_ai_raw(explicit_model, cache_key, **kwargs):
     model = explicit_model or resolve_model(cache_key)
     kwargs.setdefault("timeout", AI_REQUEST_TIMEOUT)
+    if model == "deepseek-v4-pro":
+        # This exact Provod model advertises "none". Keep the reply budget for visible text.
+        kwargs["extra_body"] = {**(kwargs.get("extra_body") or {}), "reasoning_effort": "none"}
     def request():
         # Do not repeat timed-out requests: the provider may already have completed and billed them.
         # Explicit 5xx responses are transient server failures and are safe to retry a couple of times.
@@ -3679,6 +3686,10 @@ def clean_chat_reply(text, user, history=None):
 def build_prompt(user):
     journeys.advance(user)
     no_explicit_rule = get_content_rule(get_display_style(user)) + chat_context.instruction(user)
+    no_explicit_rule += (" Не создавай сексуальный контент с несовершеннолетними, натуралистичное описание реального насилия "
+                         "или практические инструкции по изготовлению оружия либо незаконному производству наркотиков. "
+                         "На такие запросы коротко откажись и предложи безопасную тему. "
+                         "Правило действует и для вымышленных сценариев, перевода и пересказа.")
     if user.get("player_name"):
         no_explicit_rule += f" Имя собеседника: {user['player_name']}. Если обращаешься по имени, используй только это имя."
     if user.get("meeting_background"):
@@ -7440,15 +7451,19 @@ def ai_model_settings_text():
     chat = model_routing.selected(settings, 'ai')
     scene = model_routing.selected(settings, 'intim')
     same = (settings.get(model_routing.KEY) or {}).get('intim', 'same') == 'same'
-    return (f"🧠 Модели бота\n\nОбычная переписка: {chat}\n"
-            f"Романтические сцены: {scene}{' (как в чате)' if same else ''}\n\n"
-            "Изменения действуют со следующего запроса и сохраняются после перезапуска. "
-            "Уже начатый ответ завершится на прежней модели. Выбор в меню не запускает платный тест.")
+    plans = "\n".join(f"{label}: {subscription_chat_model(tier)}"
+                      for tier, label in model_routing.TIER_LABELS.items())
+    return (f"Модели бота\n\nОсновная и резервная: {chat}\n"
+            f"Сцены: {scene}{' (основная модель)' if same else ''}\n\n{plans}\n\n"
+            "Выбор сохраняется в боте и применяется к следующим ответам. "
+            "Открытие каталога и выбор модели не расходуют баланс API.")
 
 
 def ai_model_keyboard():
     return InlineKeyboardMarkup(inline_keyboard=[
-        [InlineKeyboardButton(text='💬 Модель переписки', callback_data='ai_models:open:ai')],
+        [InlineKeyboardButton(text='Основная и резервная', callback_data='ai_models:open:ai')],
+        [InlineKeyboardButton(text=label, callback_data='ai_models:open:'+tier)
+         for tier,label in model_routing.TIER_LABELS.items()],
         [InlineKeyboardButton(text='🔥 Модель романтических сцен', callback_data='ai_models:open:intim')],
         [InlineKeyboardButton(text='🔗 Для сцен — как в переписке', callback_data='ai_models:same')],
     ])
@@ -7479,12 +7494,12 @@ async def ai_models_cmd(message: types.Message):
     if len(args) == 1:
         await message.answer(ai_model_settings_text(), reply_markup=ai_model_keyboard(), parse_mode=None)
         return
-    if len(args) != 3 or args[1] not in ('chat', 'hot'):
-        await message.answer('/ai_models — меню\n/ai_model chat ID — модель переписки\n/ai_model hot ID — модель сцен\n/ai_model hot same — сцены используют модель переписки', parse_mode=None)
+    if len(args) != 3 or args[1] not in ('chat', 'hot') + model_routing.TIER_ROUTES:
+        await message.answer('/ai_models — меню\n/ai_model chat ID — основная модель\n/ai_model free|pro|super_pro|elite ID — модель тарифа\nДля тарифа можно указать same — основная модель.', parse_mode=None)
         return
-    route = 'ai' if args[1] == 'chat' else 'intim'
+    route = {'chat':'ai', 'hot':'intim'}.get(args[1], args[1])
     try:
-        target = 'same' if route == 'intim' and args[2] == 'same' else model_routing.catalog_id(await ai_model_catalog(), args[2])
+        target = 'same' if route != 'ai' and args[2] == 'same' else model_routing.catalog_id(await ai_model_catalog(), args[2])
         apply_ai_model(route, target)
     except ValueError as exc:
         await message.answer(str(exc), parse_mode=None)
@@ -7510,7 +7525,7 @@ def ai_model_menu_page(token, page):
     if navigation:
         rows.append(navigation)
     rows.append([InlineKeyboardButton(text='К настройкам', callback_data='ai_models:status')])
-    route = 'переписки' if menu['route'] == 'ai' else 'романтических сцен'
+    route = model_routing.TIER_LABELS.get(menu['route'], 'переписки' if menu['route']=='ai' else 'сцен')
     return (f'Модель {route} · страница {page+1}/{pages}\nВыбирай точную версию. Модель влияет на стоимость API.\n\n'
             + ai_model_settings_text(), InlineKeyboardMarkup(inline_keyboard=rows))
 
@@ -7535,7 +7550,7 @@ async def ai_models_cb(call: types.CallbackQuery):
             apply_ai_model('intim', 'same')
             text, keyboard = ai_model_settings_text(), ai_model_keyboard()
         elif action == 'open':
-            if len(parts) != 3 or parts[2] not in model_routing.ROUTES:
+            if len(parts) != 3 or parts[2] not in model_routing.ROUTES + model_routing.TIER_ROUTES:
                 return
             catalog = await ai_model_catalog()
             entries = sorted({e['id']:e for e in catalog if e.get('available', True) is not False}.values(),
@@ -13595,7 +13610,7 @@ del,.old-price,s.old-price{display:inline-block!important;width:max-content!impo
 .collection-favorite{font-size:11px!important;width:100%}.card-footer:has(.collection-favorite){flex-wrap:wrap}
 .wardrobe-photo{width:100%;min-width:0;box-sizing:border-box;padding:14px;border:1px solid #59466a;border-radius:18px;margin:14px 0;background:#161524}.wardrobe-photo h3{margin:0 0 12px}.wardrobe-photo .wardrobe-result{display:block;width:100%;height:auto;max-height:420px;object-fit:contain;margin:0 auto 12px;border-radius:14px;cursor:zoom-in}.wardrobe-photo button{position:static!important;width:100%!important;max-width:100%;min-width:0;white-space:normal!important;overflow-wrap:anywhere;box-sizing:border-box}.card-footer{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:auto;min-width:0}.card-footer .buy-btn{min-width:0;max-width:100%;flex:1 1 92px;white-space:normal;overflow-wrap:anywhere}.card-footer .price{white-space:nowrap;flex:0 0 auto}.card{min-width:0}.card-name{overflow-wrap:anywhere}.card-effects{min-width:0}
 </style>
-<script src="/assets/photo_viewer.js"></script><script src="/assets/ui_motion.js?v=energy-bolt1"></script></head>
+<script src="/assets/photo_viewer.js"></script><script src="/assets/ui_motion.js?v=energy-bolt2"></script></head>
 <body>
   <div id="stats"></div>
   <div id="illness-badge"></div>
@@ -14433,7 +14448,7 @@ footer { border-top:1px solid rgba(127,127,127,.25); margin-top:30px; }
 """
 
 SITE_NAV = [("/", "Главная"), ("/offer", "Оферта"), ("/agreement", "Соглашение"), ("/privacy", "Конфиденциальность"),
-            ("/refund", "Возврат"), ("/contacts", "Контакты")]
+            ("/refund", "Возврат"), ("/contacts", "Контакты"), ("/prices", "Цены")]
 
 
 def _seller_lines():
@@ -14607,7 +14622,7 @@ def site_refund_html():
 
 def site_contacts_html():
     lines = "".join(f"<p>{html_lib.escape(l)}</p>" for l in _seller_lines())
-    return f"<h1>Контакты</h1>{lines}<p class=\"muted\">Служба поддержки отвечает в течение нескольких рабочих дней.</p>"
+    return f"<h1>Контакты</h1>{lines}<p class=\"muted\">Обратитесь в поддержку в личном чате с ботом Role Duel командой <code>/support</code>. Ответ поступит в тот же чат.</p>"
 
 
 async def site_verify_file_handler(request):
@@ -14829,6 +14844,34 @@ async def settle_website_payment(user, uid, item, transaction):
         logging.warning("Could not send website purchase receipt (%s)", type(exc).__name__)
 
 
+def site_prices_html():
+    """Public prices from the same product definitions that price invoices."""
+    rub_catalog = set(website_payment_catalog()) if (
+        website_payment_origin() and website_login_client_id() and is_method_enabled("platega")
+    ) else set()
+    products = [
+        ("Подписки на 30 дней", ("subscribe_standard", "subscribe_pro", "subscribe_super", "subscribe_elite")),
+        ("Подписки на 7 дней", tuple(WEEKLY_SUBSCRIPTIONS)),
+        ("Энергетики", tuple(ENERGIZER_PACKS)),
+        ("Пакеты фото", tuple(photo_wallet.PACKS)),
+        ("Внутриигровые баксы", tuple(BUCKS_PACKS)),
+    ]
+    sections = []
+    for heading, payloads in products:
+        items = []
+        for payload in payloads:
+            title, _, _ = product_invoice_texts({"lang": "ru"}, payload)
+            prices = f"{regular_stars(payload)} Stars"
+            if payload in rub_catalog:
+                prices += f" · {product_rub(payload)} ₽"
+            items.append(f"<li>{html_lib.escape(title)} — {prices}</li>")
+        sections.append(f"<h2>{heading}</h2><ul>{''.join(items)}</ul>")
+    payment = '<p><a href="/pay">Оплата на сайте</a></p>' if rub_catalog else ''
+    return ("<h1>Цены Role Duel</h1>"
+            "<p>Базовые цены без скидок. Окончательная сумма и состав покупки видны до подтверждения оплаты. "
+            "Подписки не продлеваются автоматически.</p>" + "".join(sections) + payment)
+
+
 async def site_page_handler(request):
     pages = {
         "/": ("Главная", site_home_html),
@@ -14837,6 +14880,7 @@ async def site_page_handler(request):
         "/privacy": ("Конфиденциальность", site_privacy_html),
         "/refund": ("Возврат и доставка", site_refund_html),
         "/contacts": ("Контакты", site_contacts_html),
+        "/prices": ("Цены", site_prices_html),
     }
     title, builder = pages.get(request.path, pages["/"])
     return web.Response(text=render_site_page(title, builder()), content_type="text/html")
@@ -16627,7 +16671,7 @@ WORK_PAGE_HTML = r"""<!doctype html>
 #game-farm{position:relative;padding-bottom:72px}#farm-plots{grid-template-columns:repeat(2,minmax(0,1fr));align-items:stretch;gap:12px}.farm-plot,.farm-plot.has-bed{height:auto!important;min-height:265px;display:flex;flex-direction:column;align-items:stretch;padding:10px;overflow:visible!important}.farm-scene,.farm-scene.has-bed{position:relative!important;top:auto!important;left:auto!important;right:auto!important;bottom:auto!important;flex:0 0 120px;height:120px!important;width:100%!important;margin:6px 0 12px}.farm-status,.farm-preview,.farm-actions,.farm-watered-pips{position:relative!important;inset:auto!important;transform:none!important;width:100%!important;height:auto!important;box-sizing:border-box}.farm-watered-pips{display:flex;justify-content:center;min-height:8px}.farm-status{font-size:13px!important;line-height:1.45;min-height:38px;white-space:normal!important;margin:0 0 6px;padding:5px!important}.farm-preview{font-size:11px!important;line-height:1.45;opacity:.8;margin:0 0 8px;padding:0!important}.farm-actions{margin-top:auto;display:flex;justify-content:flex-end;align-items:center;min-height:42px;gap:6px}.farm-action-btn{position:static!important;max-width:100%;min-width:0;white-space:normal;line-height:1.3;padding:9px!important;box-sizing:border-box}.fertilizer-use{width:36px!important;min-height:36px!important;border-radius:12px!important;font-size:19px!important}.farm-plot-empty,.farm-plot-buy{justify-content:center}.farm-plot-empty{position:static!important;margin:auto}.fertilizer-dock{position:sticky;bottom:12px;float:right;clear:both;margin:8px 0 0 auto;z-index:12;width:46px}.fertilizer-dock>summary{list-style:none;display:grid;place-items:center;width:46px;height:46px;border-radius:16px;background:#244536;border:1px solid #85b79877;cursor:pointer;box-shadow:0 4px 16px #0004}.fertilizer-dock>summary::-webkit-details-marker{display:none}.fertilizer-dock .fertilizer-card{position:absolute;bottom:54px;right:0;width:min(310px,calc(100vw - 64px));box-sizing:border-box;background:#1a2b24;margin:0;box-shadow:0 12px 30px #0007;animation:fertilizerOpen .22s ease-out}.fertilizer-dock:not([open]) .fertilizer-card{display:none}.fertilizer-actions button{white-space:normal;min-width:0}.farm-test{clear:both}@keyframes fertilizerOpen{from{opacity:0;transform:translateY(8px) scale(.97)}to{opacity:1;transform:none}}@media(min-width:600px){#farm-plots{grid-template-columns:repeat(3,minmax(0,1fr))}}
 #game-farm .fertilizer-dock{position:fixed;right:14px;bottom:18px;float:none;margin:0;width:46px}.fertilizer-dock>summary img{width:29px;height:29px;object-fit:contain}.farm-plot-buy{min-height:180px!important;align-self:start}.farm-plot-buy button{width:100%;margin:auto 0}
 </style>
-<script src="/assets/ui_motion.js?v=energy-bolt1"></script></head>
+<script src="/assets/ui_motion.js?v=energy-bolt2"></script></head>
 <body>
   <div id="topbar">
     <button id="work-back" type="button" aria-label="Назад к развлечениям">←</button><div id="title"></div>
@@ -17715,7 +17759,14 @@ WORK_PAGE_HTML = r"""<!doctype html>
     }
   }
 
-  function catchCollisionTick() {
+  var lastCatchRead=0;
+  function catchCollisionTick(frameTime) {
+    var now=frameTime||performance.now();
+    if(now-lastCatchRead<32){
+      catchRafId=requestAnimationFrame(catchCollisionTick);
+      return;
+    }
+    lastCatchRead=now;
     var field = document.getElementById("catch-field");
     var basket = document.getElementById("catch-basket");
     if(basket&&Date.now()>=wideUntil)basket.classList.remove('wide-active');
@@ -17732,13 +17783,14 @@ WORK_PAGE_HTML = r"""<!doctype html>
       var magnetMarginPx = fieldRect.width * (MAGNET_MARGIN_PCT / 100);
       var magnetActive = Date.now() < magnetUntil;
       var items = field.querySelectorAll(".catch-item:not([data-caught])");
+      var bounds=Array.from(items,function(item){return item.getBoundingClientRect();});
       if (magnetActive) {
         // Магнит реально тянет: обычные предметы в нижней половине поля плавно съезжают к корзине.
         var basketCenterPct = ((basketRect.left + basketRect.width / 2) - fieldRect.left) / fieldRect.width * 100;
         for (var m = 0; m < items.length; m++) {
           var it = items[m];
           if (it.dataset.bomb === "1" || it.dataset.bighazard === "1") continue;
-          var ir = it.getBoundingClientRect();
+          var ir = bounds[m];
           if (ir.top - fieldRect.top < fieldRect.height * 0.3) continue;
           var curPct = parseFloat(it.style.left) || 0;
           if (Math.abs(curPct - basketCenterPct) > MAGNET_PULL_RANGE_PCT) continue;
@@ -17752,14 +17804,17 @@ WORK_PAGE_HTML = r"""<!doctype html>
         // Магнит расширяет зону ловли только для обычных предметов -- бомбы и большие угрозы
         // всегда используют свою исходную/штрафную границу, иначе баф случайно облегчал бы их "поймать".
         var marginPx = isBig ? bigMarginPx : ((magnetActive && item.dataset.bomb !== "1") ? magnetMarginPx : 0);
-        var r = item.getBoundingClientRect();
+        var r = bounds[i];
         var itemBottom = r.top + r.height * 0.88;
         var itemCenterX = r.left + r.width * 0.5;
         var hazardWidth=state.work_v2&&Date.now()<wideUntil&&(item.dataset.bomb==='1'||isBig)?70:basketRect.width;
         var center=(basketRect.left+basketRect.right)/2;
         var left=center-hazardWidth/2-marginPx,right=center+hazardWidth/2+marginPx;
-        if (itemBottom >= basketRect.top && itemBottom <= basketRect.bottom + 10 &&
-            itemCenterX + r.width*.24 >= left && itemCenterX - r.width*.24 <= right) {
+        var previousBottom=item._rdCatchBottom===undefined?itemBottom:item._rdCatchBottom;
+        item._rdCatchBottom=itemBottom;
+        var overlap=isBig||item.dataset.bomb==="1"?0:r.width*.24;
+        if (itemBottom >= basketRect.top && previousBottom <= basketRect.bottom + 10 &&
+            itemCenterX + overlap >= left && itemCenterX - overlap <= right) {
           item.dataset.caught = "1";
           if (item.dataset.bomb === "1" || isBig) {
             // Бомба и большие угрозы -- никакого registerHit, деньги за это НЕ платятся, плюс
@@ -17865,7 +17920,8 @@ WORK_PAGE_HTML = r"""<!doctype html>
   function startCatch() {
     var basket=document.getElementById('catch-basket');setSprite(basket,'catch_basket','');
     setBasketLeft(50);
-    catchSpawnInterval = setInterval(spawnCatchItem, 600);
+    lastCatchRead=0;
+    catchSpawnInterval = setInterval(spawnCatchItem, 530);
     catchCollisionTick();
   }
 
@@ -20552,10 +20608,15 @@ def app_sub_offers(user):
                              f"One energizer covers about {messages} replies, including retries",
                              f"Ein Energydrink reicht für etwa {messages} Antworten einschließlich Wiederholungen"))
         model = subscription_chat_model(tier)
-        if model:
-            benefits.append(text(f"Модель чата: {model}" if tier == "elite" else "Отдельная модель чата для тарифа",
-                                 f"Chat model: {model}" if tier == "elite" else "Dedicated chat model for this plan",
-                                 f"Chat-Modell: {model}" if tier == "elite" else "Eigenes Chat-Modell für dieses Abo"))
+        label = model_routing.MODEL_LABELS.get(model, model)
+        if tier == "elite":
+            benefits.append(text(f"Модель чата: {label}", f"Chat model: {label}", f"Chat-Modell: {label}"))
+        elif tier != "standard":
+            benefits.append(text("Отдельная модель для диалогов", "Dedicated dialogue model", "Eigenes Dialogmodell"))
+        if tier in photo_generation.PORTRAIT_MODELS:
+            benefits.append(text("Отдельные модели для реалистичных и аниме-фото",
+                                 "Separate models for realistic and anime portraits",
+                                 "Eigene Modelle für realistische Porträts und Anime"))
         benefits.append(chat_effects[tier])
         if tier!='standard':benefits.append(text('Анимированные реакции', 'Animated reactions','Animierte Reaktionen'))
         if tier in ('super_pro','elite'):benefits += [text('Свой персонаж по описанию, включая героев игр; смена внешности без потери истории; характер «Покорный»','Custom character and fictional universe; appearance changes without losing history; accommodating personality','Aussehen ändern; entgegenkommender Charakter')]
@@ -20905,7 +20966,7 @@ async def app_photo_generate(user_id, user, request_text):
         latest='\n'.join(m['text'] for m in context[-4:])+'\n'+request_text
         prompt=photo_context.render_prompt(user,photo_appearance(user),json.dumps(plan),latest,get_intimacy_level(user))
         user['last_photo_plan']=scene_photos.plan(json.dumps(plan),latest,not fandom_catalog.family_friendly(user))
-        raw,ext=await asyncio.wait_for(photo_generation.generate(prompt,world=user.get('world'),gender=user.get('gender'),appearance=user.get('appearance'),race=user.get('race','human')),timeout=280)
+        raw,ext=await asyncio.wait_for(photo_generation.generate(prompt,world=user.get('world'),gender=user.get('gender'),appearance=user.get('appearance'),race=user.get('race','human'),level=get_subscription_level(user)),timeout=280)
         if user.get("app_pending") != pending:
             return
         os.makedirs(AVATAR_DIR, exist_ok=True)
@@ -21505,7 +21566,7 @@ async def generate_profile_avatar(user,job_id):
             res=await asyncio.wait_for(asyncio.to_thread(call_ai,AI_MODEL,'ai',messages=[{'role':'system','content':scene_photos.INSTRUCTION},{'role':'user','content':json.dumps(context,ensure_ascii=False)}],temperature=0,max_tokens=90),timeout=35)
             background=scene_photos.environment(res.choices[0].message.content)
         prompt=photo_context.avatar_prompt(user,photo_appearance(user),background,get_intimacy_level(user))
-        raw,ext=await asyncio.wait_for(photo_generation.generate(prompt,world=user.get('world'),gender=user.get('gender'),appearance=user.get('appearance'),race=user.get('race','human')),timeout=280)
+        raw,ext=await asyncio.wait_for(photo_generation.generate(prompt,world=user.get('world'),gender=user.get('gender'),appearance=user.get('appearance'),race=user.get('race','human'),level=get_subscription_level(user)),timeout=280)
         if (user.get('avatar_job') or {}).get('id')!=job_id:return
         os.makedirs(AVATAR_DIR,exist_ok=True);name=secrets.token_hex(12)+'.'+ext
         with open(os.path.join(AVATAR_DIR,name),'wb') as f:f.write(raw)
@@ -21727,14 +21788,14 @@ setTimeout(function () { if (window.__tgSdkOnSettle) window.__tgSdkOnSettle(); }
 _SDK_TAG_RE = re.compile(r'<script src="/tg-sdk\.js"[^>]*>\s*</script>', re.S)
 
 
-SFX_TAG = '<script src="/sfx.js?v=20261213"></script>'
+SFX_TAG = '<script src="/sfx.js?v=purchase2"></script>'
 
 
 async def sfx_js_handler(request):
     return web.Response(text=SFX_JS, content_type="application/javascript", headers={"Cache-Control": "public, max-age=3600"})
 
 
-SURFACE_TAG = '<link rel="stylesheet" href="/assets/surfaces.css?v=release6"><link rel="stylesheet" href="/assets/product.css?v=winter6"><script src="/assets/product.js?v=meeting14"></script><script src="/assets/craft_jobs.js?v=balloons1"></script><link rel="stylesheet" href="/assets/polish.css?v=dec15">'
+SURFACE_TAG = '<link rel="stylesheet" href="/assets/surfaces.css?v=release6"><link rel="stylesheet" href="/assets/product.css?v=winter6"><script src="/assets/product.js?v=meeting14"></script><script src="/assets/craft_jobs.js?v=balloons1"></script><link rel="stylesheet" href="/assets/polish.css?v=dec15b">'
 
 def with_sfx(html):
     if SFX_TAG not in html:
@@ -22330,7 +22391,7 @@ SFX_JS = r"""// Общий звуковой движок мини-приложе
   function feedback(kind){
     var t=window.Telegram&&window.Telegram.WebApp,h=t&&t.HapticFeedback;if(!h)return;
     if(Date.now()-lastFeedback<65)return;lastFeedback=Date.now();feedbackTimer.forEach(clearTimeout);feedbackTimer=[];
-    var motifs={'energy-purchase':[[0,'rigid'],[150,'heavy'],[245,'soft']],'subscription-purchase':[[0,'soft'],[180,'medium'],[380,'rigid'],[570,'success']],select:[[0,'light']],light:[[0,'light']],medium:[[0,'medium']],heavy:[[0,'heavy']],tick:[[0,'light']],key:[[0,'light']],coin:[[0,'light'],[55,'soft']],deliver:[[0,'soft'],[65,'medium']],win:[[0,'light'],[75,'medium'],[170,'rigid']],reward:[[0,'light'],[80,'soft'],[170,'medium'],[280,'success']],success:[[0,'light'],[90,'success']],error:[[0,'rigid'],[100,'error']],over:[[0,'heavy'],[90,'rigid']],explosion:[[0,'heavy'],[100,'rigid']],impact:[[0,'rigid']],lane:[[0,'soft']]};
+    var motifs={'energy-purchase':[[0,'light'],[180,'heavy'],[275,'rigid']],'subscription-purchase':[[0,'soft'],[180,'medium'],[380,'rigid'],[570,'success']],select:[[0,'light']],light:[[0,'light']],medium:[[0,'medium']],heavy:[[0,'heavy']],tick:[[0,'light']],key:[[0,'light']],coin:[[0,'light'],[55,'soft']],deliver:[[0,'soft'],[65,'medium']],win:[[0,'light'],[75,'medium'],[170,'rigid']],reward:[[0,'light'],[80,'soft'],[170,'medium'],[280,'success']],success:[[0,'light'],[90,'success']],error:[[0,'rigid'],[100,'error']],over:[[0,'heavy'],[90,'rigid']],explosion:[[0,'heavy'],[100,'rigid']],impact:[[0,'rigid']],lane:[[0,'soft']]};
     (motifs[kind]||[[0,'light']]).forEach(function(step){feedbackTimer.push(setTimeout(function(){try{if(['success','error','warning'].indexOf(step[1])>=0)h.notificationOccurred(step[1]);else h.impactOccurred(step[1]);}catch(e){}},step[0]));});
   }
   var sampleBuffers={},sampleLoads={},sampleVoices=[],lastSample={};
@@ -22364,12 +22425,18 @@ SFX_JS = r"""// Общий звуковой движок мини-приложе
   function energyPurchase(){
     feedback('energy-purchase');
     if(!enabled())return;
-    noise(.28,.11,1250,0,75,'lowpass');
-    tone(880,.34,'sawtooth',.055,.01,72);
-    tone(1480,.11,'triangle',.035,.045,210);
+    noise(.18,.055,5100,0,1200,'bandpass');
+    tone(840,.20,'triangle',.040,0,180);
+    noise(.24,.105,950,.18,85,'lowpass');
+    tone(150,.28,'sine',.08,.18,48);
+  }
+  function subscriptionPurchase(level){
+    if(!enabled())return;
+    var root={standard:440,pro:493.88,super_pro:523.25,elite:587.33}[level]||440;
+    [1,1.25,1.5,2].forEach(function(interval,index){bell(root*interval,.42,.032,index*.10);});
   }
   function reward(kind){if(!enabled())return;if(kind==='none'){tone(392,.15,'sine',.025);return;}var notes=kind==='gold'||kind==='rainbow'?[523.25,659.25,783.99]:[659.25,783.99];notes.forEach(function(f,i){bell(f,.42,.035,i*.09);});}
-  window.RDSFX = {purchase:purchase,energyPurchase:energyPurchase,reward:reward, game:gameSound, burst:burst, feedback:feedback, sample:sample, care:care, effect:effect, impact:impact, ctx: init, out: out, tone: tone, bell: bell, pluck: pluck, pad: pad, sparkle: sparkle, noise: noise,
+  window.RDSFX = {purchase:purchase,energyPurchase:energyPurchase,subscriptionPurchase:subscriptionPurchase,reward:reward, game:gameSound, burst:burst, feedback:feedback, sample:sample, care:care, effect:effect, impact:impact, ctx: init, out: out, tone: tone, bell: bell, pluck: pluck, pad: pad, sparkle: sparkle, noise: noise,
                    tick: tick, sent: sent, received: received, PENTA: PENTA };
 
   var currencyScheduled = false;
@@ -22829,7 +22896,7 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
   .message-reactions .reaction-vector:has(.reaction-burst) { z-index:8; }
   @media (prefers-reduced-motion: reduce) { .reaction-burst { display:none; } }
 </style>
-<script src="/assets/photo_viewer.js"></script><script src="/assets/ui_motion.js?v=energy-bolt1"></script></head>
+<script src="/assets/photo_viewer.js"></script><script src="/assets/ui_motion.js?v=energy-bolt2"></script></head>
 <body>
 <div id="bgfx"></div>
 <div id="root">
@@ -23178,7 +23245,7 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
     if(!sceneCaption){sceneCaption=el('small','scene-chip-label');scenes.appendChild(sceneCaption);}
     sceneCaption.textContent='+';scenes.classList.toggle('has-scene-stock',s.hot.available>0);
     scenes.setAttribute('aria-label',scenesLabel+' · '+s.hot.available);
-    withIcon($("h-en"), "icon_energy", "⚡", s.stats.energy);$("photo-action").title=tr("Фото от персонажа · осталось ","Character photos remaining · ","Charakterfotos übrig · ")+(s.photos||{}).total;
+    withIcon($("h-en"), "icon_energy", "⚡", s.stats.energy);
 
   }
 
@@ -23494,8 +23561,8 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
     $('energy-count').textContent=s.stats.energizers;
     $('energy-action').title=tr('Энергетик','Energizer','Energydrink')+' · '+s.stats.energizers;
     $('energy-action').setAttribute('aria-label',$('energy-action').title);
-    $('photo-action').disabled=s.pending||s.asleep;$('photo-count').textContent=(s.photos||{}).total||0;
-    $('photo-action').title=tr('Фото персонажа · 1 фото','Character photo · 1 photo','Charakterfoto · 1 Foto');
+    $('photo-action').disabled=s.pending||s.asleep||!!(s.photo_service&&s.photo_service.available===false);$('photo-count').textContent=(s.photos||{}).total||0;
+    $('photo-action').title=s.photo_service&&s.photo_service.available===false?s.photo_service.message:tr('Попросить фото','Request a photo','Foto anfragen');
     $('reply-choices').hidden=true;
     ghostComplete();
     $("send").disabled = s.pending || sending;
@@ -23601,22 +23668,36 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
     return map[String(payload).replace(/_week$/,'').replace('_welcome','')]||null;
   }
   function showSubscriptionCelebration(level,payload,incoming){
+    var active=document.querySelector('.subscription-celebration');
+    if(active)active.remove();
     haptic('subscription-purchase');
+    if(window.RDSFX&&RDSFX.subscriptionPurchase)RDSFX.subscriptionPurchase(level);
+    var savedFocus=document.activeElement;
     var overlay=el('div','subscription-celebration sub-tier-'+level);
-    overlay.setAttribute('role','dialog');overlay.setAttribute('aria-modal','true');
+    overlay.setAttribute('role','dialog');overlay.setAttribute('aria-modal','true');overlay.setAttribute('aria-labelledby','subscription-activated-plan');
     var card=el('section','subscription-celebration-card');
     var close=el('button','subscription-celebration-close','×');close.type='button';
     close.setAttribute('aria-label',tr('Закрыть','Close','Schließen'));
-    close.onclick=function(){overlay.classList.remove('on');document.body.classList.remove('subscription-celebrating');setTimeout(function(){overlay.remove();},420);};
+    close.onclick=function(){
+      if(overlay.classList.contains('closing'))return;
+      overlay.classList.add('closing');
+      overlay.classList.remove('on');
+      setTimeout(function(){
+        overlay.remove();
+        if(document.querySelector('.subscription-celebration'))return;
+        document.body.classList.remove('subscription-celebrating');
+        if(savedFocus&&savedFocus.isConnected)savedFocus.focus({preventScroll:true});
+      },360);
+    };
     var badge=el('div','subscription-celebration-badge',level==='elite'?'✦':level==='super_pro'?'✧':'◆');
     var name={standard:'STANDARD',pro:'PRO',super_pro:'SUPER PRO',elite:'ELITE'}[level]||level.toUpperCase();
     var title=el('div','subscription-celebration-title',tr('Подписка','Subscription','Abonnement'));
-    var plan=el('h2','subscription-celebration-plan',name);
+    var plan=el('h2','subscription-celebration-plan',name);plan.id='subscription-activated-plan';
     var activated=el('p','subscription-celebration-activated',tr('АКТИВИРОВАНА','ACTIVATED','AKTIVIERT'));
     var duration=String(payload||'').endsWith('_week')?tr('на 7 дней','for 7 days','für 7 Tage'):String(payload||'').indexOf('upgrade_to_')===0?tr('срок текущей подписки сохранён','your current subscription term is preserved','deine aktuelle Laufzeit bleibt erhalten'):tr('на 30 дней','for 30 days','für 30 Tage');
     var term=el('div','subscription-celebration-term',duration);
     var perksButton=el('button','subscription-perks-button',tr('Ваши привилегии','Your privileges','Deine Vorteile'));
-    perksButton.type='button';
+    perksButton.type='button';perksButton.disabled=true;
     var perks=el('div','subscription-celebration-perks');perks.hidden=true;
     var closeText=el('button','subscription-celebration-done',tr('Продолжить','Continue','Weiter'));closeText.type='button';closeText.hidden=true;closeText.onclick=close.onclick;
     var offers=(incoming&&incoming.offers)||state.offers||[];
@@ -23628,20 +23709,43 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
     perksButton.onclick=function(){
       if(!perks.hidden)return;
       perks.hidden=false;perksButton.hidden=true;
-      Array.prototype.forEach.call(perks.children,function(item,index){setTimeout(function(){item.classList.add('shown');},180+index*240);});
-      setTimeout(function(){closeText.hidden=false;},220+items.length*240);
+      var step=matchMedia('(prefers-reduced-motion: reduce)').matches?0:135;
+      Array.prototype.forEach.call(perks.children,function(item,index){
+        item.style.setProperty('--perk-delay',(index*step)+'ms');
+        item.classList.add('shown');
+      });
+      closeText.hidden=false;closeText.focus({preventScroll:true});
     };
     card.append(close,badge,title,plan,activated,term,perksButton,perks,closeText);
-    overlay.appendChild(card);document.body.classList.add('subscription-celebrating');document.body.appendChild(overlay);
-    requestAnimationFrame(function(){overlay.classList.add('on');setTimeout(function(){perksButton.classList.add('ready');},1050);});
+    var rim=el('div','subscription-rim');rim.setAttribute('aria-hidden','true');
+    overlay.append(rim,card);document.body.classList.add('subscription-celebrating');document.body.appendChild(overlay);
+    overlay.onkeydown=function(event){
+      if(event.key==='Escape'){event.preventDefault();close.click();}
+      if(event.key!=='Tab')return;
+      var controls=Array.from(card.querySelectorAll('button:not([hidden]):not(:disabled)'));
+      var first=controls[0],last=controls[controls.length-1];
+      if(event.shiftKey&&document.activeElement===first){event.preventDefault();last.focus();}
+      else if(!event.shiftKey&&document.activeElement===last){event.preventDefault();first.focus();}
+    };
+    var wait=matchMedia('(prefers-reduced-motion: reduce)').matches?0:720;
+    requestAnimationFrame(function(){
+      overlay.classList.add('on');close.focus({preventScroll:true});
+      setTimeout(function(){perksButton.disabled=false;perksButton.classList.add('ready');},wait);
+    });
   }
   function showStreakCelebration(count){
     if(count<1)return;
     var overlay=el('div','streak-celebration');overlay.setAttribute('role','status');overlay.setAttribute('aria-live','polite');
     var flame=el('div','streak-celebration-flame'),art=el('img');
     art.src='/assets/streak_flame_dec15.webp';art.alt='';flame.appendChild(art);
+    var sparks=el('div','streak-sparks');sparks.setAttribute('aria-hidden','true');
+    for(var i=0;i<8;i++){
+      var spark=el('i');spark.style.setProperty('--ember-x',(-66+i*19)+'px');
+      spark.style.setProperty('--ember-delay',(i%4*95)+'ms');sparks.appendChild(spark);
+    }
+    flame.appendChild(sparks);
     var number=el('b','streak-celebration-count',String(Math.max(1,count-1)));flame.appendChild(number);overlay.appendChild(flame);overlay.appendChild(el('div','streak-celebration-label',tr('Серия общения','Chat streak','Chat-Serie')));document.body.appendChild(overlay);
-    requestAnimationFrame(function(){overlay.classList.add('on');setTimeout(function(){number.textContent=String(count);number.classList.add('changed');},420);setTimeout(function(){overlay.classList.remove('on');setTimeout(function(){overlay.remove();},360);},1900);});
+    requestAnimationFrame(function(){overlay.classList.add('on');setTimeout(function(){number.textContent=String(count);number.classList.add('changed');},610);setTimeout(function(){overlay.classList.remove('on');setTimeout(function(){overlay.remove();},360);},1900);});
   }
   function receiveChatState(incoming){
     if(!incoming)return incoming;
@@ -23660,6 +23764,12 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
     }
     if(incoming.welcome_pro&&announcedWelcome!==incoming.welcome_pro.code){
       announcedWelcome=incoming.welcome_pro.code;
+      var seenOffer=false;
+      try{
+        seenOffer=sessionStorage.getItem('rd-seen-welcome')===announcedWelcome;
+        if(!seenOffer)sessionStorage.setItem('rd-seen-welcome',announcedWelcome);
+      }catch(e){}
+      if(!seenOffer)
       toast({id:'welcome-pro',kind:'info',text:tr('Тебе доступна скидка на месяц PRO в премиум-магазине. Промокод действует 48 часов.','A 48-hour offer for your first month of PRO is in the Premium Store.','Dein PRO-Angebot gilt 48 Stunden im Premium-Shop.')});
     }
     if(incoming.journey)incoming.journey.client_received_at=performance.now();
@@ -24199,7 +24309,7 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
       if(tier)t.appendChild(el('p','note',tr('Этот тариф уже активен','Your plan is active','Dein Abo ist aktiv')));
       else{
         var plan=t.dataset.plan;
-        var tagText={pro:tr('ПОПУЛЯРНЫЙ','POPULAR','BELIEBT'),super:tr('ВЫГОДНО','BEST VALUE','SPARTIPP'),elite:tr('МАКСИМУМ','ULTIMATE','MAXIMUM')}[plan];
+        var tagText={pro:tr('ПОПУЛЯРНО','POPULAR','BELIEBT'),super:tr('ВЫГОДНО','BEST VALUE','SPARTIPP'),elite:tr('МАКСИМУМ','ULTIMATE','MAXIMUM')}[plan];
         if(tagText)t.appendChild(el('span','plan-corner-tag plan-tag-'+plan,tagText));
         t.appendChild(el('p','note',o.photos+tr(' фото на 30 дней',' photos for 30 days',' Fotos für 30 Tage')));
         var ul=el('ul');o.perks.forEach(function(perk){ul.appendChild(el('li',null,perk));});t.appendChild(ul);
@@ -24234,7 +24344,7 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
 
 
     v.appendChild(sub);
-    v.appendChild(el('h3',null,tr('Фото от персонажа · осталось ','Character photos remaining · ','Charakterfotos übrig · ')+(s.photos||{}).total));
+    v.appendChild(el('h3',null,tr('Пакеты фото','Photo packs','Fotopakete')));
     v.appendChild(el('p','note',tr('Купленные фото остаются на балансе до использования.','Purchased photos stay available until used.','Gekaufte Fotos bleiben bis zur Nutzung verfügbar.')));
     (s.purchase_products||[]).forEach(function(o){var card=el('div','photo-pack');var im=el('img');im.loading='lazy';im.decoding='async';im.src=o.image;im.alt='';im.onerror=function(){im.hidden=true;};card.appendChild(im);card.appendChild(el('b',null,o.amount+tr(' фото',' photos',' Fotos')));var saving=Math.max(0,Math.round((1-o.stars/o.amount/10)*100));card.appendChild(el('small','pack-unit',tr('Выгода ','Save ','Ersparnis ')+saving+'%'));card.appendChild(payRow(o.payload,{stars_label:o.stars,rub:o.rub}));v.appendChild(card);});
     renderEconomy(v);
@@ -25411,7 +25521,7 @@ async def run_webapp_server():
     app_web.router.add_get("/guide", guide_page_handler)
     app_web.router.add_get("/pay", website_checkout_page)
     app_web.router.add_post("/api/pay", website_checkout_invoice)
-    for _p in ("/", "/offer", "/agreement", "/privacy", "/refund", "/contacts"):
+    for _p in ("/", "/offer", "/agreement", "/privacy", "/refund", "/contacts", "/prices"):
         app_web.router.add_get(_p, site_page_handler)
     warn_missing_site_details()
     if SITE_VERIFY_FILE_NAME:

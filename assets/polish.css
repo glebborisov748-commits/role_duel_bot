@@ -531,3 +531,52 @@ body[data-catalog="shop"] .store-stat-value { font-size:15px; }
 .premium-savings-note { border-color:#8f74aa88!important;background:#312741!important;animation:none!important; }
 
 .winter-garden .farm-heading::after { content:" ❄";color:#bee6ff; }
+
+/* Draw the descending bolt, then light the edges at the moment of impact. */
+.energy-purchase-fx:has(.energy-bolt-tree) { animation:none; }
+.energy-bolt-tree { position:absolute;inset:0;width:100%;height:100%;overflow:visible; }
+.energy-bolt-tree path { fill:none;stroke-linejoin:round;stroke-linecap:round;vector-effect:non-scaling-stroke;stroke-dasharray:1;stroke-dashoffset:1;animation:draw-energy-bolt .68s linear both; }
+.energy-bolt-violet { stroke:#c27aff;stroke-width:5px;filter:drop-shadow(0 0 7px #a743ff); }
+.energy-bolt-gold { stroke:#fff1a7;stroke-width:2px;filter:drop-shadow(0 0 5px #ffd349); }
+.energy-bolt-tree ~ .energy-edge { opacity:0;animation:energy-impact-edge .8s .18s ease-out both; }
+.energy-impact-ring { position:absolute;bottom:-19px;left:51%;width:110px;height:29px;border:2px solid #f9d265;border-radius:50%;box-shadow:0 0 14px #b66cff;opacity:0;animation:energy-impact-ring .6s .18s ease-out both; }
+@keyframes draw-energy-bolt { 0%{opacity:1;stroke-dashoffset:1} 29%{opacity:1;stroke-dashoffset:0} 52%{opacity:.75;stroke-dashoffset:0} 100%{opacity:0;stroke-dashoffset:0} }
+@keyframes energy-impact-edge { 0%{opacity:0} 18%{opacity:.86} 100%{opacity:0} }
+@keyframes energy-impact-ring { from{opacity:.8;transform:translateX(-50%) scale(.6)} to{opacity:0;transform:translateX(-50%) scale(3)} }
+
+.subscription-celebration { -webkit-backdrop-filter:none;backdrop-filter:none; }
+.subscription-celebration::before { display:none; }
+.subscription-celebration.sub-tier-super_pro { --sub-a:#f4ca7a;--sub-b:#9d6ae6; }
+.subscription-rim { position:absolute;inset:0;pointer-events:none;box-shadow:inset 0 0 34px var(--sub-a),inset 0 0 78px var(--sub-b);opacity:0; }
+.subscription-celebration.on .subscription-rim { animation:subscription-rim-settle 2.4s ease-out both; }
+@keyframes subscription-rim-settle { 0%{opacity:0} 36%{opacity:.64} 100%{opacity:.25} }
+.subscription-celebration-card .subscription-perk.shown { opacity:1;transform:none;transition-delay:var(--perk-delay,0ms); }
+.subscription-celebration-card .subscription-perk { @starting-style { opacity:0;transform:translateY(7px); } }
+.streak-celebration-flame img { filter:drop-shadow(0 0 13px #a654ff); }
+.streak-sparks { position:absolute;inset:0;pointer-events:none; }
+.streak-sparks i { position:absolute;left:50%;top:62%;width:4px;height:4px;border-radius:50%;background:#ecd0ff;box-shadow:0 0 8px #ac58ff;opacity:0;animation:streak-ember 1.25s var(--ember-delay) ease-out both; }
+@keyframes streak-ember { 12%{opacity:.8} 100%{opacity:0;transform:translate(var(--ember-x),-104px) scale(.25)} }
+#toast.on::before { animation-delay:.45s; }
+#toast[data-kind="error"].on::before { animation:none; }
+@media(prefers-reduced-motion:reduce){
+  .energy-bolt-tree,.energy-impact-ring,.streak-sparks { display:none; }
+  .energy-bolt-tree ~ .energy-edge,.subscription-celebration.on .subscription-rim { animation:none;opacity:.3; }
+  .subscription-celebration-card .subscription-perk.shown { transition:none; }
+}
+
+.subscription-perks-button[hidden] { display:none; }
+#sheet:has(.premium-heading) .box { max-height:calc(100dvh - 42px - var(--chrome-top, 0px));overscroll-behavior:contain; }
+#sheet .premium-heading { position:sticky;top:0;z-index:4;background:#21182c; }
+.pd-product .pd-activity-card:is([data-job="workshop"],[data-job="catch"],[data-job="clicker"]) {
+  min-height:174px;
+  background:radial-gradient(ellipse at 55% 25%,var(--station-glow,#435f6e),#212134 68%);
+  border:1px solid #dad4ef40;
+  border-bottom-color:#111224;
+  box-shadow:inset 0 1px #f3ebff44,inset 0 -4px #10101b61,0 6px 16px #120c1a77;
+}
+.pd-product .pd-activity-card[data-job="workshop"] { --station-glow:#6f573e; }
+.pd-product .pd-activity-card[data-job="catch"] { --station-glow:#5d4e70; }
+.pd-product .pd-activity-card[data-job="clicker"] { --station-glow:#336650; }
+.pd-product .pd-activity-card:is([data-job="workshop"],[data-job="catch"],[data-job="clicker"]) .pd-object {
+  filter:drop-shadow(0 7px 4px #15101aab);
+}

@@ -24,8 +24,23 @@ def error_code(exc):
     return 'generation_failed'
 
 
-def model_for(world=None,gender=None):
-    return REAL_MODEL if world=='realism' else MALE_ANIME_MODEL if gender=='male' else MODEL
+PORTRAIT_MODELS = {
+    'pro': {'real': 'ps-v5', 'anime': 'animake-v1.3'},
+    'super_pro': {'real': 'velvet-render-v5', 'anime': 'velvet-render-v5-anime'},
+    'elite': {'real': 'velvet-render-v5', 'anime': 'velvet-render-v5-anime'},
+}
+
+
+def model_for(world=None, gender=None, level=None):
+    style = 'real' if world == 'realism' else 'anime'
+    tier = 'standard' if level in (None, 'standard') else level
+    configured = os.getenv(f'PROBLEMBO_{tier.upper()}_{style.upper()}_MODEL_ID', '').strip()
+    if configured:
+        return configured
+    models = PORTRAIT_MODELS.get(tier)
+    if models:
+        return models[style]
+    return REAL_MODEL if style == 'real' else MALE_ANIME_MODEL if gender == 'male' else MODEL
 
 
 def token():
@@ -33,7 +48,7 @@ def token():
 
 
 def negative_identity(gender=None,appearance=None,race=None):
-    words=['child','minor','low quality','multiple people','two people','couple','split screen','collage','duplicate person','camera device','tripod','camera lens in frame','picture in picture','inset portrait','contact sheet','headshot inset','corner face overlay','extra portrait','character reference sheet','multiple panels','photo border','portrait and body side by side','text','watermark','logo']
+    words=['child','minor','nudity','explicit sexual content','gore','low quality','multiple people','two people','couple','split screen','collage','duplicate person','camera device','tripod','camera lens in frame','picture in picture','inset portrait','contact sheet','headshot inset','corner face overlay','extra portrait','character reference sheet','multiple panels','photo border','portrait and body side by side','text','watermark','logo']
     if gender=='male':words+=['woman','girl','female','feminine breasts']
     elif gender=='female':words+=['man','boy','male','beard']
     kind=profile_options.race_kind(race)
@@ -53,7 +68,7 @@ def material_negative(prompt):
  return ''
 
 
-async def generate(prompt, *, world=None, gender=None, appearance=None, race=None):
+async def generate(prompt, *, world=None, gender=None, appearance=None, race=None, level=None):
     if not token():
         raise RuntimeError('Problembo token missing')
     if profile_options.race_kind(race)!='humanoid':
@@ -62,7 +77,7 @@ async def generate(prompt, *, world=None, gender=None, appearance=None, race=Non
     headers = {'Authorization': 'Bearer ' + token()}
     async with httpx.AsyncClient(timeout=25) as client:
         response = await client.post(BASE_URL + '/image-gen/tasks', headers=headers, json={
-            'modelId': model_for(world,gender), 'prompt': prefix+prompt, 'aspectRatio':'VERTICAL', 'negativePrompt': negative_identity(gender,appearance,race)+material_negative(prompt), 'imageCount': 1})
+            'modelId': model_for(world, gender, level), 'prompt': prefix+prompt, 'aspectRatio':'VERTICAL', 'negativePrompt': negative_identity(gender,appearance,race)+material_negative(prompt), 'imageCount': 1})
         response.raise_for_status()
         task_id = response.json()['taskId']
         for _ in range(80):

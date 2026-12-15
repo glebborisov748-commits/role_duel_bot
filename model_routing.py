@@ -5,6 +5,37 @@ KEY = 'ai_model_routes_v1'
 DEFAULT_MODEL = 'qwen3-30b-a3b-instruct-2507'
 CHAT_PROFILE = '2026-12-11-fast'
 ROUTES = ('ai', 'intim')
+TIER_ROUTES = ('free', 'pro', 'super_pro', 'elite')
+TIER_DEFAULTS = {
+    'free': 'deepseek-v3.2',
+    'pro': 'mistral-large-2512',
+    'super_pro': 'deepseek-v4-pro',
+    'elite': 'gpt-4.1',
+}
+TIER_LABELS = {'free': 'FREE / STANDARD', 'pro': 'PRO', 'super_pro': 'SUPER PRO', 'elite': 'ELITE'}
+MODEL_LABELS = {
+    'deepseek-v3.2': 'DeepSeek V3.2',
+    'mistral-large-2512': 'Mistral Large 3',
+    'deepseek-v4-pro': 'DeepSeek V4 Pro',
+    'gpt-4.1': 'GPT-4.1',
+}
+
+
+def tier_key(level):
+    return level if level in TIER_ROUTES else 'free'
+
+
+def tier_model(settings, level, configured=''):
+    tier = tier_key(level)
+    routes = settings.get(KEY) or {}
+    explicit = routes.get(tier) or configured
+    if explicit:
+        return selected(settings, 'ai') if explicit == 'same' else explicit
+    if tier == 'free':
+        current = selected(settings, 'ai')
+        if current != DEFAULT_MODEL:
+            return current
+    return TIER_DEFAULTS[tier]
 
 
 def initialize(settings, legacy_hot=''):
@@ -30,10 +61,10 @@ def selected(settings, route):
 
 
 def update(settings, route, model):
-    if route not in ROUTES or not isinstance(model, str) or not model.strip():
+    if route not in ROUTES + TIER_ROUTES or not isinstance(model, str) or not model.strip():
         raise ValueError('Invalid model selection')
-    if model == 'same' and route != 'intim':
-        raise ValueError('Only the scene route can follow chat')
+    if model == 'same' and route == 'ai':
+        raise ValueError('Для основного маршрута укажи модель из каталога.')
     initialize(settings)
     settings[KEY] = {**settings[KEY], route: model}
 

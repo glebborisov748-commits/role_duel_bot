@@ -22,7 +22,10 @@
   }
   function energyPurchase(){
     var f=document.createElement('div');f.className='energy-purchase-fx';f.setAttribute('aria-hidden','true');
-    f.innerHTML='<svg class="energy-bolt bolt-left" viewBox="0 0 64 100"><path d="M39 2 8 53h20l-7 45 36-58H36z"/></svg><svg class="energy-bolt bolt-right" viewBox="0 0 64 100"><path d="M39 2 8 53h20l-7 45 36-58H36z"/></svg><i class="energy-edge energy-edge-left"></i><i class="energy-edge energy-edge-right"></i><i class="energy-edge energy-edge-bottom"></i>';
+    f.innerHTML='<svg class="energy-bolt-tree" viewBox="0 0 360 800" preserveAspectRatio="none" aria-hidden="true">'+
+      '<path class="energy-bolt-violet" pathLength="1" d="M198 -20L183 102 223 176 152 290 220 379 168 488 214 590 168 703 185 802 M152 290L91 337 54 424 0 474 M214 590L284 611 318 699 360 731"/>'+
+      '<path class="energy-bolt-gold" pathLength="1" d="M198 -20L183 102 223 176 152 290 220 379 168 488 214 590 168 703 185 802"/>'+
+      '</svg><i class="energy-edge energy-edge-left"></i><i class="energy-edge energy-edge-right"></i><i class="energy-edge energy-edge-bottom"></i><i class="energy-impact-ring"></i>';
     document.body.appendChild(f);
     if(reduced){f.classList.add('reduced');setTimeout(function(){f.remove();},800);}
     else setTimeout(function(){f.remove();},1250);
