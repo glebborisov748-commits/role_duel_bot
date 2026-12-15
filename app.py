@@ -6968,7 +6968,7 @@ async def activity_pool_cmd(message: types.Message):
 async def admin_help_cmd(message: types.Message):
     if message.from_user.id not in ADMIN_IDS and message.from_user.id!=MAIN_ADMIN_ID:return
     common='/admin_help — команды\n/stats — статистика\n/support_queue — очередь обращений\n/support — поддержка'
-    chief='\n/tehwork on причина | off — техработы\n/tehwork preview on | off — проверить экран только у себя\n/photos on | off причина — временно отключить фото\n/test_energizer — бесплатный энергетик себе\n/giveenergizers ID количество — энергетики\n/givebucks ID количество — баксы\n/grant ID тип количество — выдать ресурс или подписку\n/grant_me bucks 5000 energizers 10 — выдать себе сразу два ресурса\n/setlevel ID уровень — сближение\n/revoke_subscription ID — снять подписку\n/test_mode on|off|reset — тестовая работа с отдельным балансом\n/maintenance partial|full|off — частичные или полные техработы\n/staff ID tester|developer|moderator|support|none — роли команды\n/work_pool on|all|off — ротация, все работы или скрыть пул\n/games_pool on|all|off — открыть все игры или скрыть пул\n/work_release on|off — прежние игры для всех / откат\n/courier_release on|off — новый курьер для всех / откат\n/ai_models — переключение моделей без перезапуска\n/ai_model chat|hot ID — точный выбор модели\n/ai_model hot same — для сцен как в переписке\n/photo_model ID — модель распознавания внешности\n/models — список моделей\n/model_test — сравнить кандидатов (расчётный бюджет 15 ₽)\n/broadcast — рассылка\n/cancel_broadcast — отмена рассылки\n/giveaway_all — массовая выдача\n/reset_me — сброс своего профиля\n/reset_all — сброс всех профилей'
+    chief='\n/tehwork on причина | off — техработы\n/tehwork preview on | off — проверить экран только у себя\n/photos on | off причина — временно отключить фото\n/test_energizer — бесплатный энергетик себе\n/photo_prices — себестоимость фото по тарифам\n/giveenergizers ID количество — энергетики\n/givebucks ID количество — баксы\n/grant ID тип количество — выдать ресурс или подписку\n/grant_me bucks 5000 energizers 10 — выдать себе сразу два ресурса\n/setlevel ID уровень — сближение\n/revoke_subscription ID — снять подписку\n/test_mode on|off|reset — тестовая работа с отдельным балансом\n/maintenance partial|full|off — частичные или полные техработы\n/staff ID tester|developer|moderator|support|none — роли команды\n/work_pool on|all|off — ротация, все работы или скрыть пул\n/games_pool on|all|off — открыть все игры или скрыть пул\n/work_release on|off — прежние игры для всех / откат\n/courier_release on|off — новый курьер для всех / откат\n/ai_models — переключение моделей без перезапуска\n/ai_model chat|hot ID — точный выбор модели\n/ai_model hot same — для сцен как в переписке\n/photo_model ID — модель распознавания внешности\n/models — список моделей\n/model_test — сравнить кандидатов (расчётный бюджет 15 ₽)\n/broadcast — рассылка\n/cancel_broadcast — отмена рассылки\n/giveaway_all — массовая выдача\n/reset_me — сброс своего профиля\n/reset_all — сброс всех профилей'
     from aiogram.types import InlineKeyboardMarkup, InlineKeyboardButton, CopyTextButton
     commands = common + (chief if message.from_user.id == MAIN_ADMIN_ID else "")
     examples = [line.split(" — ")[0] for line in commands.strip().splitlines()]
@@ -21665,6 +21665,32 @@ async def photos_service_cmd(message: types.Message):
     await message.answer('Создание фото включено.' if parts[1]=='on' else 'Новые генерации фото отключены. Чат и остальные разделы работают.')
 
 
+@dp.message(Command('photo_prices'))
+async def photo_prices_cmd(message: types.Message):
+    if not message.from_user or message.from_user.id != MAIN_ADMIN_ID or message.chat.type != 'private':
+        return
+    if not photo_generation.token():
+        await message.answer('Для расчёта цен нужен ключ Problembo в настройках хостинга.')
+        return
+    quotes = await photo_generation.portrait_quotes()
+    lines = ['Себестоимость одного вертикального фото в USD по твоему аккаунту Problembo.']
+    for tier, label in (('standard', 'FREE / STANDARD'), ('pro', 'PRO'),
+                        ('super_pro', 'SUPER PRO'), ('elite', 'ELITE')):
+        lines.append(f"\n{label} · чат {subscription_chat_model(tier)}")
+        model_ids = [photo_generation.model_for(world, gender, tier)
+                     for world, gender in (('anime', 'female'), ('anime', 'male'), ('realism', 'female'))]
+        for kind, model in zip(('Аниме, девушка', 'Аниме, парень', 'Реализм'), model_ids):
+            price = quotes.get(model)
+            price_text = f"${price:.4f}" if price is not None else 'цена недоступна'
+            lines.append(f'{kind} · {model} · {price_text}')
+        prices = [quotes.get(model) for model in model_ids]
+        if all(price is not None for price in prices):
+            total = max(prices) * photo_wallet.MONTHLY[tier]
+            lines.append(f'Фото за полный месяц · до ${total:.2f} при выборе самого дорогого образа')
+    lines.append('\nРасчёт не создаёт фото. Расходы на текст, курс валют и комиссии считаются отдельно.')
+    await message.answer('\n'.join(lines), parse_mode=None)
+
+
 @dp.message(Command('photo_model'))
 async def photo_model_cmd(message: types.Message):
     if message.from_user.id!=MAIN_ADMIN_ID or message.chat.type!='private':return
@@ -22054,7 +22080,7 @@ async def generate_scene_photo(user, scene, job_id):
                       {'role':'user','content':json.dumps({'text':scene.get('text','')[:12000]},ensure_ascii=False)}],
             temperature=0,max_tokens=90),timeout=35)
         prompt=scene_photos.portrait_prompt(appearance,gender,response.choices[0].message.content,world=user.get('world'),outfit='opaque everyday sweater or shirt and trousers',race=user.get('race','human'),context=scene.get('text',''),allow_romance=not fandom_catalog.family_friendly(user))
-        raw,ext=await asyncio.wait_for(photo_generation.generate(prompt,world=user.get('world'),gender=gender,appearance=user.get('appearance'),race=user.get('race','human')),timeout=280)
+        raw,ext=await asyncio.wait_for(photo_generation.generate(prompt,world=user.get('world'),gender=gender,appearance=user.get('appearance'),race=user.get('race','human'),level=get_subscription_level(user)),timeout=280)
         if (user.get('scene_photo_job') or {}).get('id')!=job_id:
             return
         if user.get('last_hot_scene') is not scene:

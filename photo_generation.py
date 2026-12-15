@@ -1,13 +1,14 @@
 """Problembo image-gen contract: https://problembo.com/docs/dev ."""
 import asyncio
 import os
+from decimal import Decimal
 import httpx
 import profile_options
 
 BASE_URL = os.getenv('PROBLEMBO_BASE_URL', 'https://problembo.com/apis/v1/client').rstrip('/')
-MODEL = os.getenv('PROBLEMBO_ANIME_MODEL_ID', 'waifu-studio-2.6')
-REAL_MODEL = os.getenv('PROBLEMBO_REAL_MODEL_ID','velvet-render-v5')
-MALE_ANIME_MODEL = os.getenv('PROBLEMBO_MALE_ANIME_MODEL_ID','velvet-render-v5-anime')
+MODEL = 'animake-v1.1'
+REAL_MODEL = 'velvet-render-v5'
+MALE_ANIME_MODEL = 'rev'
 
 class ProviderError(RuntimeError):
     def __init__(self,code,phase='generation'):
@@ -24,23 +25,26 @@ def error_code(exc):
     return 'generation_failed'
 
 
+# Exact IDs from Problembo's image-gen catalog. All accept vertical portraits.
 PORTRAIT_MODELS = {
-    'pro': {'real': 'ps-v5', 'anime': 'animake-v1.3'},
-    'super_pro': {'real': 'velvet-render-v5', 'anime': 'velvet-render-v5-anime'},
-    'elite': {'real': 'velvet-render-v5', 'anime': 'velvet-render-v5-anime'},
+    'standard': {'real': REAL_MODEL, 'anime': MODEL, 'male_anime': MALE_ANIME_MODEL},
+    'pro': {'real': 'studio-vision-3.6', 'anime': 'waifu-studio-2.6', 'male_anime': 'velvet-render-v5-anime'},
+    'super_pro': {'real': 'image-gpt-v3-generate', 'anime': 'animake-v1.2', 'male_anime': 'animake-v1.2'},
+    'elite': {'real': 'openai-gpt-image-2-generate', 'anime': 'velvet-render-v5-anime', 'male_anime': 'animake-v1.2'},
 }
+NO_NEGATIVE_PROMPT = {
+    'animake-v1.1', 'studio-vision-3.6', 'image-gpt-v3-generate',
+    'openai-gpt-image-2-generate', 'nano-banana-2-generate',
+}
+FIXED_RESOLUTION = {'image-gpt-v3-generate': '1K'}
 
 
 def model_for(world=None, gender=None, level=None):
-    style = 'real' if world == 'realism' else 'anime'
-    tier = 'standard' if level in (None, 'standard') else level
-    configured = os.getenv(f'PROBLEMBO_{tier.upper()}_{style.upper()}_MODEL_ID', '').strip()
-    if configured:
-        return configured
-    models = PORTRAIT_MODELS.get(tier)
-    if models:
-        return models[style]
-    return REAL_MODEL if style == 'real' else MALE_ANIME_MODEL if gender == 'male' else MODEL
+    group = 'real' if world == 'realism' else 'male_anime' if gender == 'male' else 'anime'
+    tier = level if level in PORTRAIT_MODELS else 'standard'
+    prefix = f'PROBLEMBO_{tier.upper()}'
+    configured = os.getenv(f'{prefix}_{group.upper()}_MODEL_ID', '').strip()
+    return configured or PORTRAIT_MODELS[tier][group]
 
 
 def token():
@@ -68,16 +72,58 @@ def material_negative(prompt):
  return ''
 
 
+def image_payload(prompt, *, world=None, gender=None, appearance=None, race=None, level=None):
+    model = model_for(world, gender, level)
+    if profile_options.race_kind(race) != 'humanoid':
+        prefix = f'solo, adult {profile_options.photo_subject(race, gender)}, age 25+, {profile_options.RACE_FACTS[race]}. '
+    elif gender == 'male':
+        prefix = 'solo adult man, age 25+, 1boy, male. ' if world != 'realism' else 'solo adult man, age 25+. '
+    elif gender == 'female':
+        prefix = 'solo adult woman, age 25+, 1girl. ' if world != 'realism' else 'solo adult woman, age 25+. '
+    else:
+        prefix = 'solo adult character, age 25+. '
+    payload = {'modelId': model, 'prompt': prefix + prompt, 'aspectRatio': 'VERTICAL', 'imageCount': 1}
+    if model in NO_NEGATIVE_PROMPT:
+        payload['prompt'] = prefix + 'A single fully clothed adult in a non-explicit portrait. ' + prompt
+    else:
+        payload['negativePrompt'] = negative_identity(gender, appearance, race) + material_negative(prompt)
+    if model in FIXED_RESOLUTION:
+        payload['resolution'] = FIXED_RESOLUTION[model]
+    return payload
+
+
+async def portrait_quotes():
+    """Get account-specific image costs in USD without creating tasks."""
+    key = token()
+    if not key:
+        raise RuntimeError('Problembo token missing')
+    unique = {}
+    for tier in PORTRAIT_MODELS:
+        for world, gender in (('anime', 'female'), ('anime', 'male'), ('realism', 'female')):
+            payload = image_payload('Neutral portrait in an everyday shirt.', world=world, gender=gender, level=tier)
+            unique.setdefault(payload['modelId'], payload)
+
+    semaphore = asyncio.Semaphore(3)
+    async with httpx.AsyncClient(timeout=10, headers={'Authorization': 'Bearer ' + key}) as client:
+        async def quote(model, payload):
+            async with semaphore:
+                try:
+                    response = await client.post(BASE_URL + '/image-gen/quote', json=payload)
+                    response.raise_for_status()
+                    price = Decimal(str(response.json()['priceUsd']))
+                    return model, price if price.is_finite() and price >= 0 else None
+                except (httpx.HTTPError, KeyError, ValueError, ArithmeticError):
+                    return model, None
+        return dict(await asyncio.gather(*(quote(model, payload) for model, payload in unique.items())))
+
+
 async def generate(prompt, *, world=None, gender=None, appearance=None, race=None, level=None):
     if not token():
         raise RuntimeError('Problembo token missing')
-    if profile_options.race_kind(race)!='humanoid':
-        prefix='solo, adult '+profile_options.photo_subject(race,gender)+', age 25+, '+profile_options.RACE_FACTS[race]+'. '
-    else:prefix=('solo, 1boy, adult man, ' if gender=='male' else 'solo, 1girl, adult woman, ') if gender else ''
+    payload = image_payload(prompt, world=world, gender=gender, appearance=appearance, race=race, level=level)
     headers = {'Authorization': 'Bearer ' + token()}
     async with httpx.AsyncClient(timeout=25) as client:
-        response = await client.post(BASE_URL + '/image-gen/tasks', headers=headers, json={
-            'modelId': model_for(world, gender, level), 'prompt': prefix+prompt, 'aspectRatio':'VERTICAL', 'negativePrompt': negative_identity(gender,appearance,race)+material_negative(prompt), 'imageCount': 1})
+        response = await client.post(BASE_URL + '/image-gen/tasks', headers=headers, json=payload)
         response.raise_for_status()
         task_id = response.json()['taskId']
         for _ in range(80):
