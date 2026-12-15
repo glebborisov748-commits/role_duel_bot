@@ -726,7 +726,9 @@ body[data-catalog="shop"] .store-stat-value { font-size:15px; }
 .pd-product #toast[data-kind="error"],.pd-product #shop-error {
   border:1px solid #ffd7d9bd!important;background:linear-gradient(145deg,#773a46cf,#3c232ccc)!important;
 }
-.pd-product #toast { top:max(14px,calc(var(--tg-content-safe-area-inset-top,0px) + 8px))!important; }
+.pd-product :is(#toast,#shop-error,.rd-surface-notice) {
+  top:max(76px,calc(var(--tg-safe-area-inset-top,env(safe-area-inset-top,0px)) + var(--tg-content-safe-area-inset-top,0px) + 10px))!important;
+}
 .pd-product :is(.pd-sheet,.subscription-celebration-card) { max-height:min(76dvh,calc(100dvh - var(--tg-content-safe-area-inset-top,0px) - 40px)); }
 .pd-product .subscription-celebration-close { top:12px;right:12px; }
 .subscription-perks-button + .subscription-celebration-perks { margin-top:16px; }
