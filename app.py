@@ -3832,11 +3832,27 @@ AGREEMENT_URLS = {
 }
 
 
+def legal_document_urls(user):
+    lang = user.get("lang") or "ru"
+    if WEBAPP_URL:
+        base = WEBAPP_URL.rstrip("/")
+        return f"{base}/agreement?lang={lang}", f"{base}/privacy?lang={lang}"
+    return AGREEMENT_URLS.get(lang, AGREEMENT_URLS["ru"]), "https://telegra.ph/Politika-konfidencialnosti-Role-Duel-09-08"
+
+
+def legal_document_rows(user):
+    labels = {
+        "ru": ("Пользовательское соглашение", "Политика конфиденциальности"),
+        "en": ("User agreement", "Privacy policy"),
+        "de": ("Nutzungsbedingungen", "Datenschutzerklärung"),
+    }.get(user.get("lang"), ("Пользовательское соглашение", "Политика конфиденциальности"))
+    return [[InlineKeyboardButton(text=label, url=url)] for label, url in zip(labels, legal_document_urls(user))]
+
+
 def get_agreement_kb(user):
     """Ссылка на соглашение + решение — одним экраном (см. proceed_flow)."""
     lang = user.get("lang", "ru")
-    url = WEBAPP_URL+"/agreement?lang="+lang if WEBAPP_URL else AGREEMENT_URLS.get(lang, AGREEMENT_URLS["ru"])
-    privacy = WEBAPP_URL+"/privacy?lang="+lang if WEBAPP_URL else "https://telegra.ph/Politika-konfidencialnosti-Role-Duel-09-08"
+    url, privacy = legal_document_urls(user)
     contacts = WEBAPP_URL+"/contacts?lang="+lang if WEBAPP_URL else ("mailto:"+CONTACT_EMAIL if CONTACT_EMAIL else "https://t.me/role_duel_bot")
     return InlineKeyboardMarkup(inline_keyboard=[
         [InlineKeyboardButton(text=get_text(user, "open_agreement"), url=url, style="primary")],
@@ -4007,7 +4023,7 @@ async def proceed_flow(user_id: int, chat_id: int):
 
     if APP_MODE and not user["personality_ready"]:
         # Регистрация закончена здесь, персонажа (мир, пол, характер) создаём уже в приложении.
-        await bot.send_message(chat_id, get_text(user, "app_create_character"), reply_markup=app_open_kb(user, "app_create_btn"))
+        await bot.send_message(chat_id, get_text(user, "app_create_character"), reply_markup=app_open_kb(user, "app_create_btn", documents=True))
         return
 
     if not user.get("world"):
@@ -4212,7 +4228,7 @@ async def choose_user_gender(call: types.CallbackQuery):
     user["gender"] = "female" if user_gender == "male" else "male"
     save_data(user_data)
     if APP_MODE and not user.get("switching_personality") and not user["personality_ready"]:
-        await call.message.edit_text(get_text(user, "app_create_character"), reply_markup=app_open_kb(user, "app_create_btn"))
+        await call.message.edit_text(get_text(user, "app_create_character"), reply_markup=app_open_kb(user, "app_create_btn", documents=True))
         await call.answer()
         return
     await call.message.edit_text(get_text(user, "choose_style"), reply_markup=get_style_kb(user), parse_mode="Markdown")
@@ -4479,6 +4495,7 @@ async def send_app_home(chat_id, user):
     kb = InlineKeyboardMarkup(inline_keyboard=[
         [InlineKeyboardButton(text=get_text(user, "open_app_btn"), web_app=WebAppInfo(url=f"{WEBAPP_URL}/app"), style="success")],
         [InlineKeyboardButton(text=get_text(user, "our_channel"), url=CHANNEL_URL, style="primary")],
+        *legal_document_rows(user),
     ])
     msg = await bot.send_message(chat_id, get_text(user, "app_home"), reply_markup=kb)
     user["last_menu_message_id"] = msg.message_id
@@ -4651,7 +4668,7 @@ async def create_personality_callback(call: types.CallbackQuery):
     save_data(user_data)
     await safe_delete(call.message)
     if APP_MODE:
-        await call.message.answer(get_text(user, "app_create_character"), reply_markup=app_open_kb(user, "app_create_btn"))
+        await call.message.answer(get_text(user, "app_create_character"), reply_markup=app_open_kb(user, "app_create_btn", documents=True))
     else:
         await call.message.answer(get_text(user, "choose_world"), reply_markup=get_world_kb(user), parse_mode="Markdown")
     await call.answer()
@@ -7952,9 +7969,12 @@ MAX_MESSAGE_LEN = 4000  # запас от лимита Telegram в 4096 симв
 APP_SEEN_ONLINE_SECONDS = 45  # приложение опрашивает сервер каждые ~12 с -- если видели недавно, оно открыто
 
 
-def app_open_kb(user, text_key="open_app_btn"):
-    return InlineKeyboardMarkup(inline_keyboard=[[InlineKeyboardButton(
-        text=get_text(user, text_key), web_app=WebAppInfo(url=f"{WEBAPP_URL}/app"), style="success")]])
+def app_open_kb(user, text_key="open_app_btn", *, documents=False):
+    rows = [[InlineKeyboardButton(
+        text=get_text(user, text_key), web_app=WebAppInfo(url=f"{WEBAPP_URL}/app"), style="success")]]
+    if documents:
+        rows.extend(legal_document_rows(user))
+    return InlineKeyboardMarkup(inline_keyboard=rows)
 
 
 def app_is_open(user):
@@ -9304,15 +9324,9 @@ def _support_threads():
 
 @dp.message(Command("rules", "agreement", "privacy"))
 async def legal_links_command(message: types.Message):
-    if not WEBAPP_URL:
-        await message.answer("Документы доступны в профиле Mini App.")
-        return
-    base = WEBAPP_URL.rstrip("/")
-    keyboard = InlineKeyboardMarkup(inline_keyboard=[
-        [InlineKeyboardButton(text="Пользовательское соглашение", url=base + "/agreement")],
-        [InlineKeyboardButton(text="Политика конфиденциальности", url=base + "/privacy")],
-    ])
-    await message.answer("Документы Role Duel. Поддержка доступна через /support.", reply_markup=keyboard)
+    user = get_user(message.from_user.id)
+    title = {"en": "Role Duel documents", "de": "Dokumente von Role Duel"}.get(user.get("lang"), "Документы Role Duel")
+    await message.answer(title, reply_markup=InlineKeyboardMarkup(inline_keyboard=legal_document_rows(user)))
 
 
 @dp.message(Command("test_energizer"))
@@ -20858,7 +20872,7 @@ def serialize_app_state(user):
         "wake": {"energizers": user.get("energizers", 0), "elite": elite_free_wake_available(user),
                  "price": product_stars("wake_now", user)},
         "illness": f"{ILLNESSES[illness]['emoji']} {ILLNESSES[illness].get(lang, ILLNESSES[illness]['ru'])}" if illness else None,
-        "subscription": {"level": sub_level,
+        "subscription": {"level": sub_level, "xp_multiplier": XP_MULTIPLIER.get(sub_level, 1),
                          "title": {"standard": "STANDARD", "pro": "🔥 PRO", "super_pro": "✨ SUPER PRO", "elite": "💎 ELITE"}.get(sub_level),
                          "until": datetime.fromisoformat(expiry).strftime("%d.%m.%Y") if expiry else None},
         "relationship": relationship_state(user),
@@ -21889,7 +21903,7 @@ async def sfx_js_handler(request):
     return web.Response(text=SFX_JS, content_type="application/javascript", headers={"Cache-Control": "public, max-age=3600"})
 
 
-SURFACE_TAG = '<link rel="stylesheet" href="/assets/surfaces.css?v=release6"><link rel="stylesheet" href="/assets/product.css?v=winter6"><script src="/assets/product.js?v=meeting14"></script><script src="/assets/craft_jobs.js?v=balloons1"></script><link rel="stylesheet" href="/assets/polish.css?v=shop-game-chat2">'
+SURFACE_TAG = '<link rel="stylesheet" href="/assets/surfaces.css?v=release6"><link rel="stylesheet" href="/assets/product.css?v=winter6"><script src="/assets/product.js?v=documents1"></script><script src="/assets/craft_jobs.js?v=balloons1"></script><link rel="stylesheet" href="/assets/polish.css?v=profile-documents1">'
 
 def with_sfx(html):
     if SFX_TAG not in html:
@@ -22663,20 +22677,8 @@ APP_PAGE_HTML = r"""<!doctype html>
   .tg.on { background: var(--grad); } .tg.on::after { transform: translateX(18px); } .tg.locked { opacity: .45; }
 
   /* ---- особые эффекты подписчиков ---- */
-  .tierbadge { display: none; font-size: 10px; font-weight: 900; padding: 1px 6px; border-radius: 99px; margin-right: 6px; vertical-align: 1px; color: #fff; }
-  #root.tier-pro .ava { box-shadow: 0 0 0 2px #0d0e1a, 0 0 0 4px #f97316, 0 0 14px rgba(249,115,22,.6); }
-  #root.tier-pro .tierbadge { display: inline-block; background: linear-gradient(135deg, #f97316, #ef4444); }
-  #root.tier-super_pro .ava, #root.tier-elite .ava { box-shadow: none; }
-  #root.tier-super_pro .ava::before, #root.tier-elite .ava::before { content: ""; position: absolute; inset: -4px; border-radius: 50%;
-    -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 4px), #000 calc(100% - 3px));
-    mask: radial-gradient(farthest-side, transparent calc(100% - 4px), #000 calc(100% - 3px));
-    animation: ring-spin 4s linear infinite; pointer-events: none; }
-  #root.tier-super_pro .ava::before { background: conic-gradient(#fde68a, #b45309, #fcd34d, #92400e, #fde68a); }
-  #root.tier-elite .ava::before { background: conic-gradient(#a5f3fc, #c4b5fd, #f0abfc, #93c5fd, #e0f2fe, #a5f3fc); filter: drop-shadow(0 0 6px rgba(165,243,252,.7)); }
-  @keyframes ring-spin { to { transform: rotate(360deg); } }
-  #root.tier-super_pro .tierbadge { display: inline-block; color: #3b2400; background: linear-gradient(135deg, #fde68a, #f59e0b); }
-  #root.tier-elite .tierbadge { display: inline-block; color: #0b1020; background: linear-gradient(120deg, #a5f3fc, #c4b5fd, #f0abfc, #a5f3fc);
-    background-size: 200% 100%; animation: shine 3s linear infinite; }
+  #root.tier-pro #h-name { background: linear-gradient(90deg, #a7c0ff, #efb7e1, #b8a7ff, #a7c0ff); background-clip: text;
+    color: transparent; background-size: 200% 100%; animation: shine 4s linear infinite; }
   #root.tier-super_pro #h-name { background: linear-gradient(90deg, #fde68a, #f59e0b, #fff7d6, #f59e0b); -webkit-background-clip: text; background-clip: text;
     color: transparent; background-size: 200% 100%; animation: shine 4s linear infinite; }
   #root.tier-elite #h-name { background: linear-gradient(90deg, #e0f2fe, #a5f3fc, #f0abfc, #c4b5fd, #e0f2fe); -webkit-background-clip: text; background-clip: text;
@@ -22996,7 +22998,7 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
 <div id="root">
   <div id="head">
     <div class="ava" id="h-ava"><span id="h-ava-e">💬</span><i class="dot"></i></div>
-    <div class="who"><div class="name"><span id="h-name">…</span></div><div id="h-closeness" class="header-closeness"></div><div class="status"><span class="tierbadge" id="h-tier"></span><span id="h-status"></span></div></div>
+    <div class="who"><div class="name"><span id="h-name">…</span></div><div id="h-closeness" class="header-closeness"><span class="closeness-heart" aria-hidden="true">♥</span><span class="closeness-line" aria-hidden="true"></span><small id="h-level"></small><small id="h-xp-multiplier" hidden></small></div><div class="status"><span id="h-status"></span></div></div>
     <div class="chips"><button type="button" class="chip hot" id="h-hot"></button><button type="button" class="chip" id="h-bucks">💵 0</button><span class="chip" id="h-en">⚡ 0</span></div>
   </div>
 
@@ -23058,6 +23060,7 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
     var basicLink=function(host,label,name,ctx,path){var b=el('button','pd-button',label);b.type='button';b.onclick=function(){ctx.navigate(name,path);};host.appendChild(b);return b;};
     window.RDProduct={
       icon:function(key){var span=el('span',null,{chat:'○',places:'⌖',activities:'▦',wardrobe:'◇'}[key]||'◇');span.setAttribute('aria-hidden','true');return span;},
+      documentLink:function(path,label,cls){var link=el('a',cls,label);link.href=path;link.target='_blank';link.rel='noopener';return link;},
       isBlocked:basicBlocked,
       guard:function(s,key){if(!basicBlocked(s,key))return true;toast('Раздел обновляется. Чат и профиль работают.');return false;},
       shortcut:function(host,tab,ctx){host.innerHTML='';host.hidden=['chat','activities','places'].indexOf(tab)>=0;if(!host.hidden){basicLink(host,'Занятия','activities',ctx);basicLink(host,'Магазин','shop',ctx);basicLink(host,'Профиль','profile',ctx);}},
@@ -23318,11 +23321,16 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
     setAvatar($("h-ava"), c.avatar_url);$("h-ava").classList.toggle("generated-body",!!c.avatar_generated);
     $("h-ava").classList.toggle("sleep", s.asleep);
     $("h-name").textContent = c.title;
-    $("h-closeness").innerHTML = '<span class="closeness-heart" aria-hidden="true">♥</span><span class="closeness-line"></span><small>'+tr('ур. ','lvl. ','Stufe ')+(s.stats&&s.stats.level||1)+'</small>';
+    $("h-level").textContent = tr('ур. ','lvl. ','Stufe ')+s.stats.level;
+    var progress = s.stats.xp_cost > 0 ? Math.max(0, Math.min(s.stats.xp / s.stats.xp_cost, 1)) : 1;
+    $("h-closeness").style.setProperty('--level-progress', (100 * progress) + '%');
+    var xpMultiplier = s.subscription.xp_multiplier || 1;
+    var multiplier = $("h-xp-multiplier");
+    multiplier.hidden = xpMultiplier <= 1;
+    multiplier.textContent = '×' + new Intl.NumberFormat(s.lang || 'ru').format(xpMultiplier);
+    multiplier.title = tr('Множитель опыта','XP multiplier','EP-Multiplikator');
     var lvl = s.subscription.level || "";
     ["standard", "pro", "super_pro", "elite"].forEach(function (t) { $("root").classList.toggle("tier-" + t, lvl === t); document.body.classList.toggle("tier-" + t, lvl === t); });
-    $("h-tier").textContent = { standard: "STANDARD", pro: "PRO", super_pro: "SUPER", elite: "ELITE" }[lvl] || "";
-    var st = $("h-status");
     updatePresence();
     var photoDown=s.photo_service&&s.photo_service.available===false;$('photo-action').disabled=photoDown;$('photo-action').title=photoDown?s.photo_service.message:'';var serviceNote=$('photo-service-note');if(!serviceNote){serviceNote=el('div','photo-service-note');serviceNote.id='photo-service-note';$('composer').insertAdjacentElement('beforebegin',serviceNote);}serviceNote.hidden=!photoDown;serviceNote.textContent=photoDown?s.photo_service.message:'';
     $('inventory-action').title=tr('Рюкзак: подарки и билеты','Backpack: gifts and tickets','Rucksack: Geschenke und Tickets');
@@ -24143,13 +24151,25 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
   function renderProfile() {
     var s = state, ui = s.ui, st = s.stats, v = $("view-profile");
     v.innerHTML = "";
+    var tier = s.subscription.level;
+    var plan = {standard:'STANDARD',pro:'PRO',super_pro:'SUPER PRO',elite:'ELITE'}[tier];
     var account=tg&&tg.initDataUnsafe&&tg.initDataUnsafe.user||{}, identity=el('div','pd-account');
     var avatar=el('div','pd-account-avatar');
     if(/^https:\/\//.test(account.photo_url||'')){var portrait=el('img');portrait.src=account.photo_url;portrait.alt='';portrait.onerror=function(){portrait.remove();avatar.appendChild(RDProduct.icon('profile'));};avatar.appendChild(portrait);}
     else avatar.appendChild(RDProduct.icon('profile'));
     identity.appendChild(avatar);
-    var accountText=el('div');accountText.appendChild(el('strong',null,account.username?'@'+account.username:[account.first_name,account.last_name].filter(Boolean).join(' ')||tr('Твой профиль','Your profile','Dein Profil')));accountText.appendChild(el('small',null,'Telegram'));identity.appendChild(accountText);
+    var accountText=el('div','profile-account-text');
+    var accountName=account.username?'@'+account.username:[account.first_name,account.last_name].filter(Boolean).join(' ')||tr('Твой профиль','Your profile','Dein Profil');
+    accountText.appendChild(el('strong',null,accountName));
+    if(plan)accountText.appendChild(el('span','profile-plan-badge',tr('Владелец ','Member · ','Mitglied · ')+plan));
+    identity.appendChild(accountText);
     v.appendChild(identity);
+    var documents=el('div','profile-documents');
+    documents.append(
+      RDProduct.documentLink('/agreement',tr('Соглашение','User agreement','Nutzungsbedingungen'),'pd-button secondary'),
+      RDProduct.documentLink('/privacy',tr('Политика конфиденциальности','Privacy policy','Datenschutzerklärung'),'pd-button secondary')
+    );
+    v.appendChild(documents);
     var featured=el('div','profile-feature-grid');
     function feature(id, cls, art, title, caption, action){
       var button=el('button','profile-feature '+cls), copy=el('span','profile-feature-copy');
@@ -24175,22 +24195,10 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
     if(s.winter&&window.RDWinter) v.appendChild(RDWinter.entry(s.winter,tr,function(){setTab('winter');}));
     if(s.winter_badge&&window.RDWinter) identity.classList.add('winter-avatar-frame');
     if(s.winter_badge) accountText.appendChild(el('small','winter-owned',tr('Зимнее сияние','Winter Glow','Winterglanz')));
-    var tier = s.subscription.level;
-    var hero = el("div", "card hero" + (tier ? " t-" + tier : ""));
-    if (tier === "super_pro" || tier === "elite") {
-      var fxl = el("div", "hero-fx"), chars = tier === "elite" ? ["💎", "✦", "✧", "💠", "✦"] : ["✦", "✧", "⋆", "✦", "🪙"];
-      for (var q = 0; q < 16; q++) {
-        var sp = el("span", "fxp " + (tier === "elite" ? "ice" : "gold"), chars[q % chars.length]);
-        sp.style.left = (4 + Math.random() * 92) + "%"; sp.style.fontSize = (9 + Math.random() * 10) + "px";
-        sp.style.animationDuration = (4 + Math.random() * 4) + "s"; sp.style.animationDelay = (-Math.random() * 8) + "s";
-        fxl.appendChild(sp);
-      }
-      hero.appendChild(fxl);
-    }
+    var hero = el("div", "card hero");
 
     var ava = el("div", "ava"); ava.appendChild(el("span", null, s.character.avatar)); setAvatar(ava, s.character.avatar_url);ava.classList.toggle("generated-body",!!s.character.avatar_generated);hero.appendChild(ava);
     hero.appendChild(el("div", "ttl", s.character.title)); hero.appendChild(el("div", "sub", s.character.subtitle));
-    if (tier) hero.appendChild(el("div", "tierline", s.subscription.title));
     var hb2 = el("div", "hero-btns");
     var rn = el("button", null, ui.rename_btn);
     rn.onclick = function () {
@@ -24289,7 +24297,7 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
     channel.prepend(channelPicture);
     channel.onclick=function(e){if(tg&&tg.openTelegramLink){e.preventDefault();tg.openTelegramLink(channel.href);}};
     var channelFooter=el("div","profile-channel-footer");channelFooter.appendChild(channel);v.appendChild(channelFooter);
-    var identity=el('div','card player-name-settings');
+    var nameSettings=el('div','card player-name-settings');
     var playerName=el('input','ob-in');playerName.maxLength=24;playerName.value=s.player_name||'';
     playerName.placeholder=tr('Как к тебе обращаться','Your preferred name','Dein gewünschter Name');
     playerName.setAttribute('aria-label',playerName.placeholder);
@@ -24301,13 +24309,7 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
         state=receiveChatState(res.state);toast(tr('Имя сохранено','Name saved','Name gespeichert'));
       }).catch(function(){toastError(tr('Не удалось сохранить имя','Could not save name','Name konnte nicht gespeichert werden'));}).finally(function(){saveName.disabled=false;});
     };
-    identity.append(playerName,saveName);v.appendChild(identity);
-    var documents=el('div','profile-documents');
-    [['/agreement','icon_star',tr('Соглашение','Agreement','Nutzungsbedingungen')],['/privacy','icon_heart',tr('Конфиденциальность','Privacy','Datenschutz')]].forEach(function(entry){
-      var link=el('a','pd-button secondary',entry[2]);link.href=entry[0];link.target='_blank';link.rel='noopener';
-      link.prepend(icon(entry[1],entry[0]==='/agreement'?'▤':'◇'));documents.appendChild(link);
-    });
-    v.appendChild(documents);
+    nameSettings.append(playerName,saveName);v.appendChild(nameSettings);
 
   }
   window.addEventListener('message',function(e){if(e.origin===location.origin&&e.data){if(e.data.type==='rd-work-back'&&frames.work&&e.source===frames.work.contentWindow)setTab('activities');if(e.data.type==='rd-open-purchases')openPurchases();if(e.data.type==='rd-generate-avatar')requestProfileAvatar();}});

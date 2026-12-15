@@ -19,13 +19,14 @@
       activities: "M5 6h14v14H5zM8 3v6m8-6v6M5 11h14",
       wardrobe: "M7 6l5 3 5-3 5 5-4 3v7H6v-7l-4-3z",
       profile: "M16 7a4 4 0 11-8 0 4 4 0 018 0zM4 21c0-9 16-9 16 0",
-      back: "M15 5l-7 7 7 7",
+      back: "M15.5 5l-7 7 7 7",
       settings: "M4 7h16M8 3v8M4 17h16m-5-4v8",
       shop: "M4 8h16l-2 13H6zM9 8V5a3 3 0 016 0v3",
       channel: "M3 11l18-7-4 16-6-5-3 3v-4zm5 3l8-6",
       forward: "M9 5l7 7-7 7",
       refresh: "M19 11a7 7 0 1 0-2 6m2-11v5h-5",
       close: "M6 6l12 12M18 6L6 18",
+      document: "M6 3h8l4 4v14H6zM14 3v5h4M9 12h6m-6 4h6",
     };
     var s = document.createElementNS("http://www.w3.org/2000/svg", "svg");
     s.setAttribute("viewBox", "0 0 24 24");
@@ -61,6 +62,18 @@
     document.body.appendChild(d);
     d.showModal();
     return d;
+  }
+  function documentLink(path, label, className, iconOnly) {
+    var link = node("a", className);
+    link.href = path;
+    link.target = "_blank";
+    link.rel = "noopener";
+    link.appendChild(icon("document"));
+    if (iconOnly) {
+      link.setAttribute("aria-label", label);
+      link.title = label;
+    } else link.appendChild(node("span", "", label));
+    return link;
   }
   function heading(host, title) {
     var h = node("header", "pd-heading");
@@ -358,12 +371,13 @@
     host.hidden = !group;
     host.dataset.group = group || "";
     if (!group) return;
+    var lang = (ctx.state.settings && ctx.state.settings.lang) || document.documentElement.lang;
     host
       .appendChild(
         button(
           "",
           function () {
-            ctx.navigate(group === "activities" ? "activities" : "shop");
+            ctx.navigate(group === "activities" ? "activities" : tab === "shop" ? "chat" : "shop");
           },
           "pd-icon-button",
         ),
@@ -373,7 +387,7 @@
       .querySelector(".pd-icon-button")
       .setAttribute(
         "aria-label",
-        group === "activities" ? "Назад к занятиям" : "Назад в магазин",
+        group === "activities" ? "Назад к занятиям" : tab === "shop" ? "Назад в чат" : "Назад в магазин",
       );
     var labels = {
       work: "Мастерские",
@@ -401,6 +415,8 @@
         control.dataset.destination = pair[0];
         host.appendChild(control);
       });
+      var label = {ru: "Условия возврата", de: "Rückgabebedingungen"}[lang] || "Refund policy";
+      host.appendChild(documentLink("/refund", label, "pd-icon-button shop-refund-link", true));
     }
   }
   function staff(ctx) {
@@ -799,6 +815,7 @@
     guard: guard,
     isBlocked: serviceBlocked,
     icon: icon,
+    documentLink: documentLink,
     activities: activities,
     places: places,
     shortcut: shortcut,
