@@ -1,65 +1,52 @@
 {
   "setting": {
     "values": [
-      "studio",
-      "home",
-      "bedroom",
-      "cafe",
-      "restaurant",
-      "park",
-      "garden",
-      "beach",
-      "street",
-      "balcony",
-      "forest",
-      "car",
-      "hotel",
-      "office",
-      "rooftop"
+      "studio", "home", "bedroom", "cafe", "restaurant", "park", "garden",
+      "beach", "street", "balcony", "forest", "car", "hotel", "office", "rooftop"
     ],
     "default": "studio"
   },
   "lighting": {
-    "values": [
-      "day",
-      "evening",
-      "night",
-      "warm",
-      "soft"
-    ],
+    "values": ["day", "evening", "night", "warm", "soft"],
     "default": "soft"
   },
   "pose": {
     "values": [
-      "standing",
-      "leaning_closer",
-      "head_tilt",
-      "approaching",
-      "sitting",
-      "arms_crossed",
-      "reaching",
-      "turning",
-      "crouching",
-      "pov_kiss"
+      "standing", "leaning_closer", "head_tilt", "approaching", "sitting",
+      "arms_crossed", "reaching", "turning", "crouching", "pov_kiss",
+      "lying_down", "kneeling", "on_back", "bent_over"
     ],
     "default": "standing"
   },
   "framing": {
-    "values": [
-      "three_quarter",
-      "full_body",
-      "pov"
-    ],
+    "values": ["three_quarter", "full_body", "pov", "close_up", "side_view", "low_angle"],
     "default": "three_quarter"
   },
   "expression": {
     "values": [
-      "calm",
-      "smiling",
-      "curious",
-      "thoughtful",
-      "surprised"
+      "calm", "smiling", "curious", "thoughtful", "surprised",
+      "seductive", "blushing", "passionate"
     ],
     "default": "calm"
+  },
+  "outfit": {
+    "values": ["casual", "dress", "lingerie", "swimwear", "nude", "shower"],
+    "default": "casual"
+  },
+  "stage": {
+    "values": ["0", "1", "2", "3"],
+    "default": "0"
+  },
+  "gender": {
+    "values": ["female", "male"],
+    "default": "female"
+  },
+  "style": {
+    "values": ["real", "anime"],
+    "default": "real"
+  },
+  "action": {
+    "values": ["none", "kiss", "undress", "lying", "standing", "dancing", "shower"],
+    "default": "none"
   }
 }
