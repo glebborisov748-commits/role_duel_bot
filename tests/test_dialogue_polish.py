@@ -43,3 +43,23 @@ class DialoguePolishTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             journeys.choose(user, 'catalog', 'catalog', 'park', now=1000)
         self.assertIn('болеешь у себя дома', chat_context.instruction(user))
+
+
+class ChatModes(unittest.TestCase):
+    def test_smile_cooldown_and_spoken_filter(self):
+        clean = dialogue_polish.limit_emoji
+        self.assertEqual(clean('Привет)))', [], False), 'Привет)')
+        history = [{'role':'assistant', 'content':'Привет)'}]
+        self.assertEqual(clean('Ага)', history, False), 'Ага')
+        self.assertEqual(clean('Ок (в пять)) 🙂', [], True), 'Ок (в пять)')
+        self.assertEqual(clean('1) Чай', [], True), '1) Чай')
+
+    def test_return_home(self):
+        user = dict(chat_location='park', meeting_until=300, lang='ru')
+        self.assertTrue(chat_context.live_dialogue(user))
+        self.assertTrue(journeys.leave_meeting(user, 100))
+        self.assertTrue(chat_context.live_dialogue(user))
+        self.assertIn('вслух', chat_context.reply_context(user))
+        journeys.advance(user, 161)
+        self.assertFalse(chat_context.live_dialogue(user))
+        self.assertIn('каждый у себя дома', chat_context.reply_context(user))

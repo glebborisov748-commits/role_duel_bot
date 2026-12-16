@@ -8,6 +8,19 @@ EMOJI = re.compile(
 )
 
 
+def smile_positions(text):
+    """Keep balanced parentheses and numbered lists intact."""
+    depth = 0
+    for i, char in enumerate(text):
+        if char == '(':
+            depth += 1
+        elif char == ')':
+            if depth:
+                depth -= 1
+            elif not re.fullmatch(r'\s*\d+', text[:i].rsplit('\n', 1)[-1]):
+                yield i
+
+
 def limit_emoji(text, history, meeting):
     previous = [
         message.get('content', '') for message in history
@@ -23,4 +36,11 @@ def limit_emoji(text, history, meeting):
         return match[0]
 
     text = EMOJI.sub(choose, text)
+    recent = [m.get('content') or '' for m in history
+              if m.get('role') == 'assistant' and not m.get('photo') and not m.get('card')][-4:]
+    smile_allowed = remaining and not any(list(smile_positions(line)) for line in recent)
+    smiles = list(smile_positions(text))
+    if smiles:
+        remove = set(smiles[1:] if smile_allowed else smiles)
+        text = ''.join(c for i, c in enumerate(text) if i not in remove)
     return re.sub(r'[ \t]+(?=\n|$)', '', text).strip()

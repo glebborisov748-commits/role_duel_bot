@@ -3652,7 +3652,7 @@ def look_image(user):
 
 def casual_chat_rule(user):
     if user.get('lang','ru')=='ru':
-        return 'Пиши как живой собеседник в мессенджере: уместный молодёжный сленг и понятные сокращения «ща», «щас», «сек», «ок», «ага». Используй их естественно, не в каждой фразе и без нечитаемого коверкания слов. '
+        return 'Подстраивайся под речь собеседника и свой характер. Уместны разговорные слова и лёгкий сленг вроде «слушай», «блин», «ща», «сек», «кстати», «жиза», «ага». Используй их естественно, не в каждой фразе и без нечитаемого коверкания слов. '
     return 'Use natural conversational language and familiar short forms occasionally, without forcing slang into every sentence. '
 
 
@@ -3667,14 +3667,14 @@ def conversation_mode_rule(user):
         return ('Вы в пути и разговариваете вслух. Отвечай естественными репликами без ремарок. '
                 'Не объявляй прибытие заранее и не меняй маршрут самостоятельно. ' + character_behavior_rule(user))
     if chat_context.snapshot(user)['mode'] != 'meeting':
-        return ('Это текстовая переписка. Пиши только реплики. Используй максимум одно эмодзи, только если в двух предыдущих ответах эмодзи не было. Никаких описаний действий, '
+        return ('Это текстовая переписка. Пиши только реплики. Изредка можно закончить фразу одной улыбкой-скобочкой («Привет)») или поставить одно уместное эмодзи. Чаще обходись без них. Никаких описаний действий, '
                 'жестов, мимики, обстановки, звёздочек или сценических ремарок. Вы общаетесь на расстоянии в мессенджере: не утверждай, что собеседник уже видит тебя рядом. Просьба показать себя — это просьба прислать фото. ' + casual_chat_rule(user)+character_behavior_rule(user))
     return 'Это встреча лицом к лицу: вы рядом и слышите друг друга. Отвечай вслух. Не говори «я тебе написал», не упоминай экран, отправку или чтение сообщений. Говори прямо и без эмодзи. Одно короткое действие уместно, если оно меняет сцену. Оформи его в звёздочках отдельной строкой перед репликой. Не описывай действия пользователя за него. ' + casual_chat_rule(user)+character_behavior_rule(user)
 
 
 def clean_chat_reply(text, user, history=None):
     meeting = chat_context.snapshot(user)['mode'] == 'meeting'
-    text = dialogue_polish.limit_emoji(text, user.get('history', []) if history is None else history, meeting)
+    text = dialogue_polish.limit_emoji(text, user.get('history', []) if history is None else history, meeting or bool(user.get('journey')))
     if len(re.findall(r"…|\.{3,}", text)) >= 3:
         text = re.sub(r"(?i)(^|\n)[ \t]*(?:(?:а|ах|эм|э+|ну|um|uh|äh)(?:…|\.{3,}|[, ])+[ \t]*)+", r"\1", text)
         text = re.sub(r"(?<=\w)(?:…|\.{3,})\s*(?=[а-яёa-z])", " ", text)
@@ -3756,7 +3756,7 @@ def build_prompt(user):
         "мысли. Реагируй на то, ЧТО именно написал собеседник, а не общими фразами, которые подошли бы к любому "
         "сообщению. Разная длина и ритм реплик — короткая фраза иногда живее длинного абзаца. Можешь сама "
         "сменить тему, что-то спросить в ответ, отреагировать неожиданно — не будь предсказуемой.\n"
-        "**ЭМОДЗИ:** Один уместный эмодзи иногда; можно вовсе без него.\n"
+        "В разговоре вслух не используй эмодзи и текстовые смайлики.\n"
         f"{no_explicit_rule}"
     )
     name_ban = name_ban + look_rule(user)
@@ -8134,11 +8134,9 @@ async def ai_chat_answer(user, *, replace_answer=None):
             else:
                 model = fallback
     messages = ai_budget.chat_messages(system_prompt, history)
-    if user.get("journey") or user.get("meeting_until"):
-        messages.insert(-1, {"role":"system","content":
-            "Факты на момент последней реплики важнее прошлой переписки. " + journeys.instruction(user)
-            + " Вы вместе прямо сейчас. Не спрашивай, где собеседник, с кем он и чем занят, "
-              "не предлагай заново отправиться туда же. Продолжи его тему с учётом обстановки."})
+    spoken = chat_context.live_dialogue(user)
+    messages.insert(-1, {"role":"system","content":
+        "Текущий режим важнее прошлой переписки. " + chat_context.reply_context(user)})
     response = await asyncio.to_thread(
         call_ai, AI_MODEL, "ai",
         messages=messages,
@@ -8154,7 +8152,7 @@ async def ai_chat_answer(user, *, replace_answer=None):
     if not (clean_answer or "").strip():
         raise ValueError("Empty companion response")
     clean_answer = clean_chat_reply(clean_answer.strip(), user, history)
-    if chat_context.snapshot(user)['mode']=='meeting':
+    if spoken or chat_context.live_dialogue(user):
         reaction=None
     if not clean_answer.strip() or clean_answer.strip()=='…':
         raise ValueError("Empty companion response after cleanup")
@@ -21184,7 +21182,7 @@ def serialize_app_state(user):
         "pending": bool(user.get("app_pending")),"photo_pending":bool(user.get("photo_pending")),
         "notices": notices,
         "photo_error":user.get("photo_error"),
-        "can_reroll": can_reroll_answer(history),
+        "can_reroll": not chat_context.live_dialogue(user) and can_reroll_answer(history),
         "can_retry_reply": bool(user.get("app_reply_error") and history and history[-1].get("role") == "user" and not user.get("app_pending")),
         "character": {
             "avatar": "👤",
@@ -21584,6 +21582,10 @@ async def api_app_reroll_handler(request):
         return _app_reply(user, False, None)
     replace_answer = None
     if not retry_failed:
+        if journeys.advance(user):
+            save_data(user_data)
+        if chat_context.live_dialogue(user):
+            return _app_reply(user, False, None)
         ensure_message_ids(user)
         replace_answer = history[-1]["id"]
     user.pop("app_reply_error", None)
@@ -24311,7 +24313,7 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
         }
       } }
 
-      if (!m.card) bindMessageMenu(b, m);
+      if (!m.card && (!meeting || m.role==='user')) bindMessageMenu(b, m);
       w.appendChild(b);renderDialogueActions(w,m);
       if(s.purchase_offer&&String(s.purchase_offer.message_id)===String(m.id)){
         var offer=s.purchase_offer,menu=el('details','context-purchase'),summary=el('summary',null,tr('Посмотреть подходящий товар','View item','Artikel ansehen'));menu.appendChild(summary);var item=el('div','context-purchase-card');if(offer.image){var art=el('img');art.src=offer.image;art.alt='';item.appendChild(art);}var description=el('span',null,offer.name+' · '+offer.price+' 💵');item.appendChild(description);var buy=el('button',null,tr('Купить','Buy','Kaufen'));buy.disabled=!!offer.ready_in;buy.onclick=function(){buy.disabled=true;api('/api/buy',{category:offer.category,key:offer.key}).then(function(res){if(res.ok){window.RDUI.purchase();menu.remove();load();}else{buy.disabled=false;toast(res.error||'Error');}}).catch(function(){buy.disabled=false;});};item.appendChild(buy);menu.appendChild(item);w.appendChild(menu);
@@ -24320,7 +24322,7 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
       var reactionBar=el('div','message-reactions');
       if (m.user_reaction) {
         var ur = el('button', 'rd-user-react', m.user_reaction);
-        ur.type = 'button';
+        ur.type = 'button'; ur.disabled = meeting;
         ur.onclick = function () { messageAction(m, 'react', {emoji: m.user_reaction}); };
         if (m.reaction_animated) {
           var animate = reactionPlayback && reactionPlayback.id === m.id && reactionPlayback.emoji === m.user_reaction;
@@ -24351,7 +24353,7 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
       box.appendChild(typing);
       updateReadIndicators();
     }
-    if(!s.pending && (s.can_retry_reply || s.can_reroll) && !s.asleep) { var rr = el("button", "reroll", s.can_retry_reply ? tr('Повторить ответ','Retry reply','Antwort erneut versuchen') : s.ui.reroll.replace(/^🔄\s*/,'')); rr.prepend(RDProduct.icon('refresh')); rr.onclick = reroll; box.appendChild(rr); }
+    if(!s.pending && (s.can_retry_reply || (!meeting && s.can_reroll)) && !s.asleep) { var rr = el("button", "reroll", s.can_retry_reply ? tr('Повторить ответ','Retry reply','Antwort erneut versuchen') : s.ui.reroll.replace(/^🔄\s*/,'')); rr.prepend(RDProduct.icon('refresh')); rr.onclick = reroll; box.appendChild(rr); }
     if (stick) scrollBottom(true);else box.scrollTop=previousScroll;
     chatInitialized=true;lastCount = s.messages.length;requestAnimationFrame(updateChatControls);
     // сон: вместо поля ввода -- способы разбудить
@@ -24723,7 +24725,7 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
     }).catch(function () { sending = false; cancelChatTurn();inp.value = text; toastError(tr('Нет связи. Черновик сохранён.','Connection lost. Draft restored.','Keine Verbindung. Entwurf wiederhergestellt.')); load(); });
   }
   function reroll() {
-    if (state.pending) return;
+    if (state.pending || (liveDialogue(state) && !state.can_retry_reply)) return;
     haptic("light");
     api("/api/app/reroll", {}).then(function (res) { if (res.state) state = receiveChatState(res.state); render(); scrollBottom(true); schedulePoll(); });
   }
@@ -24822,6 +24824,7 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
     box.appendChild(frame); $('sheet').classList.add('on');
   }
   function messageAction(m, action, extra) {
+    if (liveDialogue(state) && action !== 'delete') {closeMessageMenu();return Promise.resolve();}
     var body = Object.assign({id: m.id, action: action}, extra || {});
     return api('/api/app/message', body).then(function (res) {
       if (!res.ok) { toast(res.error || 'Error'); return; }
@@ -24854,7 +24857,7 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
   $('message-menu').onclick=function(e){if(e.target===$('message-menu'))closeMessageMenu();};
   document.addEventListener('keydown',function(e){if(e.key==='Escape')closeMessageMenu();});
   function messageMenu(m, anchor, point) {
-    if (m.card) return;
+    if (m.card || (liveDialogue(state) && m.role !== 'user')) return;
     if (state.pending) { toast(tr('Дождись ответа персонажа', 'Wait for the reply')); return; }
     var box = $('message-menu-box'); box.innerHTML = '';
     box.appendChild(el('h4', null, tr('Сообщение', 'Message')));
@@ -24867,7 +24870,7 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
         save.onclick = function () { if (input.value.trim()) { save.disabled = true; messageAction(m, 'edit', {text: input.value.trim()}).finally(function () { save.disabled = false; }); } };
         box.appendChild(save); input.focus(); requestAnimationFrame(placeMessageMenu);
       };
-      box.appendChild(edit);
+      if (!liveDialogue(state)) box.appendChild(edit);
       var del = el('button', 'btn ghost', tr('Удалить', 'Delete'));
       del.onclick = function () {
         var done = function (ok) { if (ok) messageAction(m, 'delete'); };
@@ -27277,6 +27280,10 @@ async def api_app_message_handler(request):
         return _app_reply(user, False, "Wait for the current reply")
     message = next((m for m in user.get("history", []) if m.get("id") == body.get("id")), None)
     action = body.get("action")
+    if journeys.advance(user):
+        save_data(user_data)
+    if action in ("edit", "react") and chat_context.live_dialogue(user):
+        return _app_reply(user, False, None)
     if not message:
         return _app_reply(user, False, "Message no longer available")
     if action == "react" and message.get("role") == "assistant" and not message.get("card"):
