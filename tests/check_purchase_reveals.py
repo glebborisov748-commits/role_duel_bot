@@ -57,6 +57,7 @@ with sync_playwright() as pw:
         if n == 35:
             fans = page.locator('.chest-stock .pile-piece')
             assert fans.count() == 6
+            assert page.locator('.chest-inside .pile-piece').count() == 12
             assert fans.evaluate_all('els=>els.every(e=>getComputedStyle(e).position==="absolute" && e.getBoundingClientRect().top < e.parentElement.getBoundingClientRect().top)')
         if n == 15:
             assert page.locator('.pile-piece').count() == 10

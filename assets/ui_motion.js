@@ -94,9 +94,15 @@
     if(high){
       var box=document.createElement('div');
       box.className='compact-chest';
-      box.innerHTML='<div class="chest-stock"></div><img alt="" src="/assets/charge_compact.webp"><div class="chest-lid"><span></span></div><div class="chest-light"></div>';
+      box.innerHTML='<div class="chest-stock"></div><div class="chest-inside"></div><div class="chest-lid"></div><div class="chest-light"></div>';
       stage.append(box);
-      // Six cans fan out behind the twelve on the front artwork.
+      // Two recessed rows stay inside the rim. The rear six rise on opening.
+      var inside=box.querySelector('.chest-inside');
+      for(var row=0;row<2;row++){
+        for(var col=0;col<6;col++){
+          canAt(inside,50+(col-2.5)*(12.9+row*.9),35+row*15,13.2+row,0);
+        }
+      }
       [[13,6,17,-37],[87,6,17,37],[28,-3,19,-23],
        [72,-3,19,23],[41,-9,21,-7],[59,-9,21,7]].forEach(function(pos,i){
         var can=canAt(box.firstChild,pos[0],pos[1],pos[2],pos[3]);
@@ -125,7 +131,7 @@
       });
     }
     if(!reduced){
-      glitter(stage,high?38:26,high?1060:1150,high?'#ffde97':'#a2edff');
+      glitter(stage,high?38:26,high?1060:1150,high?'#84faff':'#a2edff');
       // Thin reflected streak travels across the finished reward.
       var gleam=document.createElement('div');
       gleam.className='charge-sweep';

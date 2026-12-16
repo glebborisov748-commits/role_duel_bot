@@ -986,7 +986,7 @@ details[open]:not(.closing) .offer-arrow { transform:rotate(180deg); }
   background:radial-gradient(ellipse at center,#ac62ff7a,transparent 62%);--halo:#b47aff;--size:114px; }
 .charge-1 { --size:min(54vw,34dvh,218px);--halo:#ce8cff;background:radial-gradient(ellipse,#894ed9,#281641eb 46%,#0b081bf2 85%); }
 .charge-2 { --size:174px;--halo:#90cbff; }
-.charge-3 { --size:206px;--halo:#ffda91;background:radial-gradient(ellipse,#fbb2ff99,#8036d85c 36%,transparent 76%); }
+.charge-3 { --size:206px;--halo:#56edff;background:radial-gradient(ellipse,#fbb2ff99,#8036d85c 36%,transparent 76%); }
 .charge-show > * { grid-area:1/1; }
 .charge-show i { width:150px;height:150px;border-radius:50%;border:2px solid var(--halo);box-shadow:0 0 18px #ab4dff,inset 0 0 20px #bd79ff; }
 .charge-show b { width:3px;height:15px;border-radius:100%;background:white;box-shadow:0 0 7px 2px var(--halo); }
@@ -1178,7 +1178,7 @@ body .energy-guide.pull .energy-guide-trail {width:3px;height:52px;left:31px;top
 .charge-emblem>* {grid-area:1/1;}
 .charge-glint {position:absolute;display:block;width:9px;height:14px;background:#fceaff;clip-path:polygon(50% 0,62% 39%,100% 50%,62% 61%,50% 100%,38% 61%,0 50%,38% 39%);}
 .pack-stage>strong {position:absolute;top:calc(50% + min(31vw,16dvh,142px));z-index:3;font:900 clamp(44px,13vw,66px)/1 system-ui;letter-spacing:-.045em;color:white;text-shadow:0 0 22px #9981ff;animation:amount-in .45s .65s both;}
-.charge-3.pack-stage>strong {color:#fff3cc;text-shadow:0 0 24px #f59957;animation-delay:1s;}
+.charge-3.pack-stage>strong {color:#ebffff;text-shadow:0 0 24px #38dfff;animation-delay:1s;}
 @keyframes amount-in {from{opacity:0;transform:translateY(18px) scale(.72)} 70%{transform:scale(1.1)}}
 @media(prefers-reduced-motion:reduce){.charge-show.pack-stage,.pack-stage>strong,.energy-guide.visible::before{animation:none!important}}
 .energy-ritual .energy-ring:disabled {pointer-events:none;}
@@ -1289,7 +1289,7 @@ body.pd-product #root #view-chat #msgs .bw.has-reactions .message-reactions > :i
 
 /* Purchase reveals */
 .charge-show.pack-stage {background:radial-gradient(ellipse at 50% 45%,#4a44ac,#1b1446 39%,#09081a 78%)}
-.charge-show.pack-stage.charge-3 {background:radial-gradient(ellipse at 50% 43%,#984887,#30204f 38%,#0b081a 78%)}
+.charge-show.pack-stage.charge-3 {background:radial-gradient(ellipse at 50% 43%,#285db6,#251454 38%,#08091c 78%)}
 .pack-trophy,.pack-solo {position:absolute;object-fit:contain;filter:drop-shadow(0 9px 10px #050322aa)}
 .pack-trophy {width:83%;z-index:2}
 .charge-3 .pack-trophy {width:99%;bottom:8%}
@@ -1308,7 +1308,7 @@ body.pd-product #root #view-chat #msgs .bw.has-reactions .message-reactions > :i
 .charge-glint {pointer-events:none;z-index:4}
 .pack-stage>strong {text-align:center;animation-delay:1.04s}
 .pack-stage>strong small {display:block;margin-top:8px;font:700 clamp(11px,3vw,15px)/1.25 system-ui;letter-spacing:.24em;text-transform:uppercase;color:#edeaff}
-.charge-3.pack-stage>strong small {color:#ffe7c0}
+.charge-3.pack-stage>strong small {color:#bcecff}
 .subscription-celebration.sub-tier-super_pro {--sub-a:#ffd989;--sub-b:#ad652a;background:radial-gradient(ellipse at center,#65381e,#120b13 70%)}
 .sub-tier-super_pro .subscription-celebration-card {background:radial-gradient(ellipse at top,#704622,#241718 58%,#160f15)}
 .subscription-celebration.sub-tier-elite {--sub-a:#adf8ff;--sub-b:#958aff;background:radial-gradient(ellipse at center,#263d83,#090b1e 72%)}
@@ -1429,13 +1429,17 @@ body .streak-celebration-flame>img{transition:filter .86s}
 .charge-floor{position:absolute;bottom:10%;width:96%;height:13%;border-radius:50%;background:radial-gradient(ellipse,#060422 27%,transparent 69%);border-bottom:2px solid var(--halo);box-shadow:0 6px 16px -6px var(--halo),inset 0 -7px 12px -9px white}
 .charge-floor::after{content:"";position:absolute;inset:-35% -6%;border-radius:50%;border:1px solid var(--halo);opacity:.28}
 .pile-piece{position:absolute;aspect-ratio:420/901;transform:translate(-50%,-50%) rotate(var(--tilt));z-index:2;filter:drop-shadow(0 5px 5px #050226a8)}
-.compact-chest{position:absolute;width:74%;bottom:13%;aspect-ratio:800/677;z-index:2}
-.compact-chest>img{position:relative;display:block;width:100%;z-index:3}
-.chest-stock{position:absolute;inset:0;clip-path:inset(-65% -15% 22%);z-index:1}
-.chest-lid{position:absolute;inset:0 0 56%;z-index:4;clip-path:polygon(10% 0,90% 0,100% 80%,98% 100%,2% 100%,0 80%);background:linear-gradient(125deg,#d893ff,#1f2054 20%,#b4ceff 49%,#312854 75%,#ea7aff);transform-origin:top;opacity:0}
-.chest-lid::before,.chest-lid span{content:"";position:absolute;inset:4% 1.6%;clip-path:inherit;background:linear-gradient(110deg,#3d156d,transparent 30% 70%,#471d83),linear-gradient(#0b0c28,#333d6b 12%,#101432 16%,#202c52 65%,#0a0a23 67%,#26549c 73%,#8dfdff 76%,#102456 82%,#080827)}
-.chest-lid span{inset:6% 34% 16%;background:linear-gradient(150deg,#96a9dc,#141728 35%,#070820 65%,#8297c7);clip-path:polygon(0 0,100% 0,90% 72%,72% 100%,28% 100%,10% 72%)}
-.chest-lid span::after{content:"";position:absolute;inset:7% 21% 15%;clip-path:polygon(66% 0,14% 56%,46% 56%,31% 100%,88% 40%,56% 40%);background:#c9ffff}
+/* One 1254px atlas. The rim at y=837 occludes all 18 cans. */
+.compact-chest{position:absolute;width:85%;bottom:11%;aspect-ratio:1254/640;z-index:2}
+.compact-chest::before,.compact-chest::after,.chest-lid{
+ content:"";position:absolute;left:0;top:-89.0625%;width:100%;aspect-ratio:1;
+ background:url(/assets/charge_neon.webp) center top/100% auto no-repeat;pointer-events:none;
+}
+.compact-chest::before{clip-path:inset(45% 0 0)}
+.compact-chest::after{z-index:3;clip-path:inset(66.7% 0 0)}
+.chest-stock,.chest-inside{position:absolute;inset:0;clip-path:inset(-95% -15% 23%);z-index:1}
+.chest-inside{z-index:2;clip-path:polygon(13% 8%,87% 8%,93% 42%,7% 42%)}
+.chest-lid{left:-1%;width:102%;top:-22%;aspect-ratio:1254/440;z-index:4;opacity:0}
 .chest-light{position:absolute;inset:-78% -28% 15%;background:radial-gradient(ellipse,#fff 5%,#8afaffcc 20%,#9f63ff66 36%,transparent 66%);opacity:0;z-index:5}
 .charge-sweep{position:absolute;inset:0;overflow:hidden;z-index:3;mask-image:radial-gradient(ellipse,black 24%,transparent 69%);mix-blend-mode:screen}
 .charge-sweep::after{content:"";position:absolute;inset:0;background:linear-gradient(113deg,transparent 39%,#ecffff66 49%,transparent 52%);animation:charge-scan .84s 1.6s both}
@@ -1450,7 +1454,12 @@ body .streak-celebration-flame>img{transition:filter .86s}
 @keyframes charge-floor-in{from{opacity:0;transform:scale(.3)}70%{transform:scale(1.05)}}
 @keyframes charge-scan{from{transform:translateX(-84%)}to{transform:translateX(84%)}}
 @keyframes deliver-box{from{transform:translateY(-65%) scale(.44);opacity:0}65%{transform:translateY(4%) scale(1.03)}82%{transform:translateY(-3%)}to{transform:none}}
-@keyframes lift-lid{0%{opacity:1}52%{opacity:1;transform:scaleY(.07)}72%{opacity:1;transform:scale(.94,-.38)}100%{transform:scale(.88,-.48);opacity:0}}
+@keyframes lift-lid{
+ 0%,12%{opacity:1;transform:none}
+ 27%{opacity:1;transform:translateY(-5%)}
+ 68%{opacity:1;transform:translateY(-83%) scale(.97)}
+ 100%{opacity:0;transform:translateY(-139%) scale(.88)}
+}
 @keyframes fan-out{from{opacity:0;transform:translate(-50%,50%) rotate(0) scale(.5)}18%{opacity:1}68%{transform:translate(-50%,-60%) rotate(var(--tilt)) scale(1.04)}to{transform:translate(-50%,-50%) rotate(var(--tilt))}}
 @keyframes release-glow{36%{opacity:1}to{opacity:0}}
 .fire-legend,.fire-receipt,.fire-upcoming,.fire-prize{display:flex;flex-wrap:wrap;gap:4px 9px;justify-content:flex-start}
