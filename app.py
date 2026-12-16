@@ -13650,7 +13650,7 @@ del,.old-price,s.old-price{display:inline-block!important;width:max-content!impo
 .collection-favorite{font-size:11px!important;width:100%}.card-footer:has(.collection-favorite){flex-wrap:wrap}
 .wardrobe-photo{width:100%;min-width:0;box-sizing:border-box;padding:14px;border:1px solid #59466a;border-radius:18px;margin:14px 0;background:#161524}.wardrobe-photo h3{margin:0 0 12px}.wardrobe-photo .wardrobe-result{display:block;width:100%;height:auto;max-height:420px;object-fit:contain;margin:0 auto 12px;border-radius:14px;cursor:zoom-in}.wardrobe-photo button{position:static!important;width:100%!important;max-width:100%;min-width:0;white-space:normal!important;overflow-wrap:anywhere;box-sizing:border-box}.card-footer{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:auto;min-width:0}.card-footer .buy-btn{min-width:0;max-width:100%;flex:1 1 92px;white-space:normal;overflow-wrap:anywhere}.card-footer .price{white-space:nowrap;flex:0 0 auto}.card{min-width:0}.card-name{overflow-wrap:anywhere}.card-effects{min-width:0}
 </style>
-<script src="/assets/photo_viewer.js"></script><script src="/assets/ui_motion.js?v=nova17"></script></head>
+<script src="/assets/photo_viewer.js"></script><script src="/assets/ui_motion.js?v=nova18b"></script></head>
 <body>
   <div id="stats"></div>
   <div id="illness-badge"></div>
@@ -16770,7 +16770,7 @@ WORK_PAGE_HTML = r"""<!doctype html>
 #game-farm{position:relative;padding-bottom:72px}#farm-plots{grid-template-columns:repeat(2,minmax(0,1fr));align-items:stretch;gap:12px}.farm-plot,.farm-plot.has-bed{height:auto!important;min-height:265px;display:flex;flex-direction:column;align-items:stretch;padding:10px;overflow:visible!important}.farm-scene,.farm-scene.has-bed{position:relative!important;top:auto!important;left:auto!important;right:auto!important;bottom:auto!important;flex:0 0 120px;height:120px!important;width:100%!important;margin:6px 0 12px}.farm-status,.farm-preview,.farm-actions,.farm-watered-pips{position:relative!important;inset:auto!important;transform:none!important;width:100%!important;height:auto!important;box-sizing:border-box}.farm-watered-pips{display:flex;justify-content:center;min-height:8px}.farm-status{font-size:13px!important;line-height:1.45;min-height:38px;white-space:normal!important;margin:0 0 6px;padding:5px!important}.farm-preview{font-size:11px!important;line-height:1.45;opacity:.8;margin:0 0 8px;padding:0!important}.farm-actions{margin-top:auto;display:flex;justify-content:flex-end;align-items:center;min-height:42px;gap:6px}.farm-action-btn{position:static!important;max-width:100%;min-width:0;white-space:normal;line-height:1.3;padding:9px!important;box-sizing:border-box}.fertilizer-use{width:36px!important;min-height:36px!important;border-radius:12px!important;font-size:19px!important}.farm-plot-empty,.farm-plot-buy{justify-content:center}.farm-plot-empty{position:static!important;margin:auto}.fertilizer-dock{position:sticky;bottom:12px;float:right;clear:both;margin:8px 0 0 auto;z-index:12;width:46px}.fertilizer-dock>summary{list-style:none;display:grid;place-items:center;width:46px;height:46px;border-radius:16px;background:#244536;border:1px solid #85b79877;cursor:pointer;box-shadow:0 4px 16px #0004}.fertilizer-dock>summary::-webkit-details-marker{display:none}.fertilizer-dock .fertilizer-card{position:absolute;bottom:54px;right:0;width:min(310px,calc(100vw - 64px));box-sizing:border-box;background:#1a2b24;margin:0;box-shadow:0 12px 30px #0007;animation:fertilizerOpen .22s ease-out}.fertilizer-dock:not([open]) .fertilizer-card{display:none}.fertilizer-actions button{white-space:normal;min-width:0}.farm-test{clear:both}@keyframes fertilizerOpen{from{opacity:0;transform:translateY(8px) scale(.97)}to{opacity:1;transform:none}}@media(min-width:600px){#farm-plots{grid-template-columns:repeat(3,minmax(0,1fr))}}
 #game-farm .fertilizer-dock{position:fixed;right:14px;bottom:18px;float:none;margin:0;width:46px}.fertilizer-dock>summary img{width:29px;height:29px;object-fit:contain}.farm-plot-buy{min-height:180px!important;align-self:start}.farm-plot-buy button{width:100%;margin:auto 0}
 </style>
-<script src="/assets/ui_motion.js?v=nova17"></script></head>
+<script src="/assets/ui_motion.js?v=nova18b"></script></head>
 <body>
   <div id="topbar">
     <button id="work-back" type="button" aria-label="Назад к развлечениям">←</button><div id="title"></div>
@@ -22128,7 +22128,7 @@ async def sfx_js_handler(request):
     return web.Response(text=SFX_JS, content_type="application/javascript", headers={"Cache-Control": "public, max-age=3600"})
 
 
-SURFACE_TAG = '<link rel="stylesheet" href="/assets/surfaces.css?v=release6"><link rel="stylesheet" href="/assets/product.css?v=winter6"><script src="/assets/product.js?v=team16"></script><script src="/assets/craft_jobs.js?v=balloons1"></script><link rel="stylesheet" href="/assets/polish.css?v=dec17-1">'
+SURFACE_TAG = '<link rel="stylesheet" href="/assets/surfaces.css?v=release6"><link rel="stylesheet" href="/assets/product.css?v=winter6"><script src="/assets/product.js?v=team16"></script><script src="/assets/craft_jobs.js?v=balloons1"></script><link rel="stylesheet" href="/assets/polish.css?v=dec18-2">'
 
 def with_sfx(html):
     if SFX_TAG not in html:
@@ -22565,7 +22565,7 @@ def serialize_referral(user):
 
 
 async def app_page_handler(request):
-    return web.Response(text=with_sfx(APP_PAGE_HTML.replace("</head>", SURFACE_TAG + '<script src="/assets/reactions.js?v=1"></script><link rel="stylesheet" href="/assets/winter.css?v=winter16"><script src="/assets/winter.js?v=winter17"></script><link rel="stylesheet" href="/assets/chat.css?v=glass13"><script src="/assets/weather.js?v=fullsurface1"></script></head>', 1)), content_type="text/html",headers={"Cache-Control":"no-store","X-RoleDuel-Release":"20261124a"})
+    return web.Response(text=with_sfx(APP_PAGE_HTML.replace("</head>", SURFACE_TAG + '<script src="/assets/reactions.js?v=1"></script><link rel="stylesheet" href="/assets/winter.css?v=winter16"><script src="/assets/winter.js?v=winter18b"></script><link rel="stylesheet" href="/assets/chat.css?v=glass13"><script src="/assets/weather.js?v=fullsurface1"></script></head>', 1)), content_type="text/html",headers={"Cache-Control":"no-store","X-RoleDuel-Release":"20261124a"})
 
 # Нативная кнопка «Назад» Telegram на внутренних страницах (магазин, колесо, игры, работа, гайд) --
 # возвращает в главное приложение /app, так что всё выглядит как одно мини-приложение.
@@ -23280,7 +23280,7 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
   .message-reactions .reaction-vector:has(.reaction-burst) { z-index:8; }
   @media (prefers-reduced-motion: reduce) { .reaction-burst { display:none; } }
 </style>
-<script src="/assets/photo_viewer.js"></script><script src="/assets/ui_motion.js?v=nova17"></script></head>
+<script src="/assets/photo_viewer.js"></script><script src="/assets/ui_motion.js?v=nova18b"></script></head>
 <body>
 <div id="bgfx"></div>
 <div id="root">
@@ -23817,25 +23817,53 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
     setTimeout(function(){label.remove();chip.classList.remove('energy-flash');},1000);
   }
   function animateCanOpening(wrap){
-    var foam=el('div','energy-foam');
-    foam.setAttribute('aria-hidden','true');
-    for(var i=0;i<12;i++){
-      var lobe=el('i');
-      lobe.style.setProperty('--lobe-x',(((i%6)-2.5)*7)+'px');
-      lobe.style.setProperty('--lobe-size',(13+i%4*4)+'px');
-      lobe.style.setProperty('--foam-delay',(i%4*32)+'ms');
-      foam.appendChild(lobe);
+    if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+    wrap.animate([
+      {transform:'translateY(-3px)'},
+      {transform:'translateY(7px) rotate(-2deg)',offset:.15},
+      {transform:'translateY(-3px) rotate(1deg)',offset:.42},
+      {transform:'none'}
+    ],{duration:500,easing:'ease-out'});
+    var spray=el('canvas','soda-spray');
+    spray.width=560;spray.height=420;spray.setAttribute('aria-hidden','true');
+    wrap.appendChild(spray);
+    var c=spray.getContext('2d'),start=performance.now();
+    c.scale(2,2);
+    // The origin is the drinking aperture on the left of the tab.
+    c.translate(140,136);
+    var drops=Array.from({length:74},function(){
+      return {dx:Math.random()*178-89,dy:48+Math.random()*86,
+        delay:Math.random()*.21,r:.55+Math.random()*1.6};
+    });
+    var bubbles=Array.from({length:125},function(){
+      var x=Math.random()*2-1;
+      return {x:x*31,y:Math.random()*Math.sqrt(1-x*x),r:1.1+Math.random()*3.4};
+    });
+    function draw(time){
+      if(!wrap.isConnected)return;
+      var t=(time-start)/1000;
+      c.clearRect(-140,-136,280,210);
+      drops.forEach(function(p){
+        var u=(t-p.delay)*1.32;
+        if(u<0||u>1)return;
+        c.globalAlpha=Math.sin(Math.PI*u)*.86;
+        c.fillStyle='#fff5ff';
+        c.beginPath();c.arc(p.dx*u,250*u*u-2.2*p.dy*u,p.r,0,7);c.fill();
+      });
+      var rise=1-Math.exp(-t*10),h=rise*(14+26*Math.exp(-((t-.26)**2)/.024));
+      c.globalAlpha=Math.min(1,rise*2);
+      var fill=c.createLinearGradient(0,-h,0,6);
+      fill.addColorStop(0,'#fff');fill.addColorStop(.56,'#ffeafd');fill.addColorStop(1,'#ce98c9');
+      c.fillStyle=fill;
+      c.beginPath();c.ellipse(0,0,30*rise,6*rise,0,0,7);c.fill();
+      bubbles.forEach(function(p){
+        var y=-p.y*h+Math.sin(t*14+p.x)*1.3;
+        c.fillStyle=fill;c.beginPath();c.arc(p.x*rise,y,p.r*rise,0,7);c.fill();
+        c.fillStyle='#ffffffa6';c.beginPath();c.arc(p.x*rise-1,y-1,p.r*.35,0,7);c.fill();
+      });
+      if(t<1.2)requestAnimationFrame(draw);
     }
-    wrap.appendChild(foam);
-    if(!matchMedia('(prefers-reduced-motion: reduce)').matches&&wrap.animate){
-      wrap.animate([
-        {transform:'translateY(0) rotate(0)'},
-        {transform:'translateY(5px) rotate(-5deg) scale(1.025,.98)',offset:.18},
-        {transform:'translateY(-8px) rotate(2deg)',offset:.48},
-        {transform:'translateY(0) rotate(0)'}
-      ],{duration:570,easing:'cubic-bezier(.15,.7,.25,1)'});
-    }
-    setTimeout(function(){foam.remove();},1050);
+    requestAnimationFrame(draw);
   }
   function useComposerEnergy(){
     if(energizerBusy)return;
@@ -23851,54 +23879,54 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
     energizerBusy=true;
     var layer=el('div','energy-ritual'),can=el('img','energy-ritual-can'),ring=el('button','energy-ring'),hint=el('p','energy-hint'),close=el('button','energy-close','×');
     var charge=0,lastShake=0,canX=0,canY=0,ringY=0,pulling=false,pull=0,held=0,tensionLast=0,tensionFrame=null,finished=false,timers=[],enable=null;
-    var canWrap=el('div','energy-can-wrap'),opened=el('img','energy-can-open');opened.src='/assets/energy_can_open.webp';opened.alt='';opened.draggable=false;
-    can.draggable=false;can.ondragstart=function(e){e.preventDefault();};can.src='/assets/energy_can.webp';can.alt=tr('Энергетик','Energy drink','Energydrink');ring.setAttribute('aria-label',tr('Потянуть кольцо вверх','Pull ring upwards','Ring nach oben ziehen'));ring.disabled=true;
+    var canWrap=el('div','energy-can-wrap');
+    can.draggable=false;can.ondragstart=function(e){e.preventDefault();};can.src='/assets/charge_nova.webp';can.alt=tr('Энергетик','Energy drink','Energydrink');ring.setAttribute('aria-label',tr('Потянуть кольцо вверх','Pull ring upwards','Ring nach oben ziehen'));ring.disabled=true;
     ring.textContent='';ring.title=tr('Тяни кольцо и удерживай натяжение','Pull and keep tension','Ziehen und halten');
 
     var marks=el('div','energy-marks');marks.setAttribute('role','progressbar');marks.setAttribute('aria-label',tr('Готовность банки','Can readiness','Dose bereit'));marks.setAttribute('aria-valuemin','0');marks.setAttribute('aria-valuemax','7');marks.setAttribute('aria-valuenow','0');for(var mark=0;mark<7;mark++)marks.appendChild(el('i'));layer.appendChild(marks);
 
-    var shakeCaption=el('div','energy-shake-caption',tr('Встряхни банку','Shake the can','Schüttle die Dose'));hint.setAttribute('aria-live','polite');var guide=el('div','energy-guide'),gesture=el('img','energy-gesture'),trail=el('i','energy-guide-trail');gesture.src='/assets/coach_finger.webp';gesture.alt='';guide.appendChild(trail);guide.appendChild(gesture);layer.appendChild(guide);
+    var shakeCaption=el('div','energy-shake-caption',tr('Встряхни банку','Shake the can','Schüttle die Dose'));hint.setAttribute('aria-live','polite');var guide=el('div','energy-guide'),gesture=el('img','energy-gesture'),trail=el('i','energy-guide-trail');gesture.src='/assets/gesture_touch.webp';gesture.alt='';guide.appendChild(trail);guide.appendChild(gesture);layer.appendChild(guide);
     var guideLast=Date.now(),guideFrame=0,guideBeat=-1,hintAnimation=null,interacting=false,reduceMotion=window.matchMedia('(prefers-reduced-motion: reduce)').matches;hint.textContent=tr('Встряхни банку','Shake the can','Schüttle die Dose');
     function later(fn,ms){timers.push(setTimeout(fn,ms));}
     function cleanup(){cancelAnimationFrame(guideFrame);if(hintAnimation)hintAnimation.cancel();timers.forEach(clearTimeout);if(tensionFrame)cancelAnimationFrame(tensionFrame);window.removeEventListener('devicemotion',motion);layer.remove();energizerBusy=false;}
     function activeGesture(){guideLast=Date.now();guideBeat=-1;guide.classList.remove('visible');shakeCaption.classList.remove('visible');if(hintAnimation){hintAnimation.cancel();hintAnimation=null;}canWrap.dataset.coach='idle';}
     function coach(){
-      if(finished)return;var idle=Date.now()-guideLast,ready=charge>=7,cycle=Math.floor((idle-2600)/8000),phase=(idle-2600)%8000,available=idle>=2600&&!pulling&&!interacting;
-      var show=available&&phase>=3000&&phase<4400;
+      if(finished)return;var idle=Date.now()-guideLast,ready=charge>=7,cycle=Math.floor((idle-850)/8000),phase=(idle-850)%8000,available=idle>=850&&!pulling&&!interacting;
+      var show=available&&phase<2600;
       shakeCaption.classList.toggle('visible',available&&!ready&&phase<2000);guide.classList.toggle('visible',show);guide.classList.toggle('swipe',!ready);guide.classList.toggle('pull',ready);canWrap.dataset.coach=show?(ready?'pull':'swipe'):'idle';
-      if(show){var r=(ready?ring:can).getBoundingClientRect(),x=r.left+r.width/2,y=ready?r.top+r.height/2:r.top+r.height*.55;guide.style.left=(x-32)+'px';guide.style.top=(y-64/12)+'px';}
+      if(show){var r=(ready?ring:can).getBoundingClientRect(),x=r.left+r.width/2,y=ready?r.top+r.height/2:r.top+r.height*.55;guide.style.left=(x-27)+'px';guide.style.top=(y-64/12)+'px';}
       if(available&&phase<900&&guideBeat!==cycle){guideBeat=cycle;canWrap.dataset.coach=ready?'hop':'wobble';if(!reduceMotion)hintAnimation=canWrap.animate(ready?[{transform:'translateY(0)'},{transform:'translateY(-8px)',offset:.4},{transform:'translateY(0)'}]:[{transform:'rotate(0)'},{transform:'rotate(-3deg)',offset:.25},{transform:'rotate(3deg)',offset:.6},{transform:'rotate(0)'}],{duration:ready?600:850,easing:'ease-in-out'});}
       guideFrame=requestAnimationFrame(coach);
     }
     guideFrame=requestAnimationFrame(coach);
     function shake(){if(finished)return;activeGesture();if(charge>=7)return;var t=Date.now();if(t-lastShake<320)return;lastShake=t;charge++;marks.setAttribute('aria-valuenow',String(charge));Array.from(marks.children).forEach(function(dot,index){dot.classList.toggle('filled',index<charge);});shakeCaption.textContent=charge<7?tr('Встряхни','Shake','Schütteln')+' · '+charge+'/7':'';layer.classList.add('charged-once');layer.classList.toggle('fully-charged',charge>=7);
       if(!reduceMotion)canWrap.animate([{transform:'translateX(0) rotate(0deg)'},{transform:'translate(-15px,4px) rotate(-11deg)',offset:.2},{transform:'translate(13px,-5px) rotate(10deg)',offset:.45},{transform:'translate(-7px,2px) rotate(-5deg)',offset:.7},{transform:'translate(3px,-1px) rotate(2deg)',offset:.88},{transform:'translateX(0) rotate(0deg)'}],{duration:560,easing:'cubic-bezier(.25,.6,.35,1)'});
-      haptic('light');if(charge>=7){activeGesture();if(enable){enable.remove();enable=null;}ring.disabled=false;hint.textContent=tr('Потяни кольцо вверх до щелчка','Pull the ring upwards until it clicks','Zieh den Ring bis zum Klicken hoch');hint.classList.add('pull-hint');}
+      haptic('light');if(charge>=7){activeGesture();if(enable){enable.style.visibility='hidden';enable.disabled=true;enable=null;}ring.disabled=false;hint.textContent=tr('Потяни кольцо вверх до щелчка','Pull the ring upwards until it clicks','Zieh den Ring bis zum Klicken hoch');hint.classList.add('pull-hint');}
     }
     function motion(e){var v=e.acceleration||e.accelerationIncludingGravity;if(v&&Math.abs(v.x||0)+Math.abs(v.y||0)+Math.abs(v.z||0)>24)shake();}
     can.onpointerdown=function(e){interacting=true;activeGesture();canX=e.clientX;canY=e.clientY;can.setPointerCapture(e.pointerId);};
     can.onpointermove=function(e){if(e.buttons&&(Math.abs(e.clientX-canX)>24||Math.abs(e.clientY-canY)>24)){shake();canX=e.clientX;canY=e.clientY;}};
     can.onpointerup=can.onpointercancel=function(){interacting=false;activeGesture();};
-    ring.onpointerdown=function(e){if(ring.disabled||finished)return;activeGesture();pulling=true;ringY=e.clientY;pull=0;held=0;ring.classList.add('pulling');ring.setPointerCapture(e.pointerId);};
-    ring.onpointermove=function(e){if(!pulling)return;pull=Math.max(0,ringY-e.clientY);canWrap.style.setProperty('--strain',Math.min(1,pull/90));};
+    ring.onpointerdown=function(e){if(ring.disabled||finished)return;activeGesture();pulling=true;ringY=e.clientY;pull=0;held=0;ring.classList.add('pulling');canWrap.classList.add('lifting');ring.setPointerCapture(e.pointerId);};
+    ring.onpointermove=function(e){if(!pulling)return;pull=Math.max(0,ringY-e.clientY);canWrap.style.setProperty('--strain',Math.min(1,pull/45));};
     function tension(now){var dt=tensionLast?Math.min(.05,(now-tensionLast)/1000):0;tensionLast=now;
-      if(pulling&&!finished){if(pull>=45)held+=dt;else held=Math.max(0,held-dt*2);var progress=Math.min(1,held/.35);ring.style.setProperty('--pull-progress',progress);canWrap.style.setProperty('--pull-progress',progress);hint.textContent=tr('Кольцо держится… тяни и удерживай · ','Keep pulling… hold tension · ','Weiter ziehen… Spannung halten · ')+Math.floor(progress*100)+'%';if(held>=.35&&pull>=50)openCan();}
+      if(pulling&&!finished){if(pull>=45)held+=dt;else held=Math.max(0,held-dt*2);var progress=Math.min(1,held/.35);ring.style.setProperty('--pull-progress',progress);canWrap.style.setProperty('--pull-progress',progress);var label=(pull<45?tr('Тяни выше','Pull higher','Höher ziehen'):tr('Удерживай','Hold','Halten')+' · '+Math.floor(progress*100)+'%');if(hint.textContent!==label)hint.textContent=label;if(held>=.35&&pull>=45)openCan();}
       if(!finished)tensionFrame=requestAnimationFrame(tension);
     }
-    function release(){if(!pulling)return;pulling=false;ring.classList.remove('pulling');if(finished)return;held=0;pull=0;canWrap.style.setProperty('--strain',0);ring.style.setProperty('--pull-progress',0);activeGesture();hint.textContent=tr('Потяни кольцо вверх до щелчка','Pull the ring upwards until it clicks','Zieh den Ring bis zum Klicken hoch');}
+    function release(){if(!pulling)return;pulling=false;ring.classList.remove('pulling');canWrap.classList.remove('lifting');if(finished)return;held=0;pull=0;canWrap.style.setProperty('--strain',0);ring.style.setProperty('--pull-progress',0);activeGesture();hint.textContent=tr('Потяни кольцо вверх до щелчка','Pull the ring upwards until it clicks','Zieh den Ring bis zum Klicken hoch');}
     ring.onpointerup=release;ring.onpointercancel=function(){pull=0;release();};
-    function openCan(){if(ring.disabled||finished)return;finished=true;marks.hidden=true;shakeCaption.hidden=true;ring.disabled=true;ring.style.display='none';close.disabled=true;if(enable)enable.remove();guide.remove();if(hintAnimation)hintAnimation.cancel();ring.classList.add('ring-open');canWrap.classList.add('can-opened');hint.textContent=tr('Пш-ш…','Psshh…','Psssch…');haptic('medium');
+    function openCan(){if(ring.disabled||finished)return;finished=true;marks.style.visibility='hidden';shakeCaption.hidden=true;ring.disabled=true;ring.style.display='none';close.disabled=true;if(enable)enable.remove();guide.remove();if(hintAnimation)hintAnimation.cancel();ring.classList.add('ring-open');canWrap.classList.add('can-opened');hint.textContent=tr('Пш-ш…','Psshh…','Psssch…');haptic('medium');
       if(sndOn()&&window.RDSFX){RDSFX.ctx();RDSFX.tone(2200,.055,'triangle',.055,0,1100);RDSFX.sample('soda');}
       animateCanOpening(canWrap);
       var before=state.stats.energy;
-      later(function(){layer.classList.add('ritual-finish');api('/api/app/wake',{method:'energizer'}).then(function(res){cleanup();if(res.state)state=receiveChatState(res.state);render();if(res.ok){energyGainAnimation(state.stats.energy-before);}else toast(res.error);}).catch(function(){cleanup();toast('Network error');load(true);});},850);
+      later(function(){layer.classList.add('ritual-finish');api('/api/app/wake',{method:'energizer'}).then(function(res){cleanup();if(res.state)state=receiveChatState(res.state);render();if(res.ok){energyGainAnimation(state.stats.energy-before);}else toast(res.error);}).catch(function(){cleanup();toast('Network error');load(true);});},reduceMotion?220:1220);
     }
-    close.type='button';close.setAttribute('aria-label',tr('Закрыть','Close','Schließen'));close.onclick=cleanup;layer.appendChild(close);canWrap.appendChild(can);canWrap.appendChild(opened);canWrap.appendChild(ring);layer.appendChild(canWrap);document.body.appendChild(layer);tensionFrame=requestAnimationFrame(tension);
+    close.type='button';close.setAttribute('aria-label',tr('Закрыть','Close','Schließen'));close.onclick=cleanup;layer.appendChild(close);canWrap.appendChild(can);canWrap.appendChild(el('i','can-mouth'));canWrap.appendChild(el('i','can-tab'));canWrap.appendChild(ring);layer.appendChild(canWrap);layer.appendChild(hint);document.body.appendChild(layer);tensionFrame=requestAnimationFrame(tension);
     function allowMotion(){return DeviceMotionEvent.requestPermission().then(function(answer){if(answer==='granted'){try{localStorage.setItem('rd_motion','granted');}catch(e){}window.addEventListener('devicemotion',motion);if(enable)enable.remove();}else{try{localStorage.removeItem('rd_motion');}catch(e){}}}).catch(function(){});}
     if(navigator.maxTouchPoints>0&&window.DeviceMotionEvent&&typeof DeviceMotionEvent.requestPermission==='function'){
       var remembered=false;try{remembered=localStorage.getItem('rd_motion')==='granted';}catch(e){}
       if(remembered){window.addEventListener('devicemotion',motion);allowMotion();}
-      else{enable=el('button','btn ghost',tr('Включить встряхивание телефона','Enable phone motion','Bewegung aktivieren'));enable.id='energy-motion-enable';enable.onclick=function(){allowMotion().then(function(){if(enable.isConnected){enable.remove();toast(tr('Встряхни банку пальцем','Drag the can to shake','Dose mit dem Finger bewegen'));}});};layer.appendChild(enable);}
+      else{enable=el('button','btn ghost',tr('Включить встряхивание телефона','Enable phone motion','Bewegung aktivieren'));enable.id='energy-motion-enable';enable.onclick=function(){allowMotion().then(function(){if(enable&&enable.isConnected){enable.remove();toast(tr('Встряхни банку пальцем','Drag the can to shake','Dose mit dem Finger bewegen'));}});};layer.appendChild(enable);}
     }else{window.addEventListener('devicemotion',motion);}
   }
 
@@ -24609,7 +24637,7 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
   var tourStarted=false,tourOpen=false;
   function startTour(){
     if(tourOpen||!state||state.onboarding||state.dead)return;if(state.service&&state.service.mode!=='off'&&(state.staff.permissions||[]).indexOf('preview')<0){toast(tr('Обучение доступно после обновления разделов.','The tutorial will return after maintenance.','Die Einführung ist nach der Wartung verfügbar.'));return;}tourOpen=true;tourStarted=true;setTab('chat');
-    var overlay=el('div','rd-tour'),scrim=el('div','tour-scrim'),ring=el('div','rd-ring'),panel=el('div','rd-tour-panel'),finger=el('div','tour-pointer'),hand=el('img');hand.src='/assets/coach_finger.webp';hand.alt='';finger.appendChild(hand);overlay.appendChild(scrim);overlay.appendChild(ring);overlay.appendChild(finger);overlay.appendChild(panel);document.body.appendChild(overlay);
+    var overlay=el('div','rd-tour'),scrim=el('div','tour-scrim'),ring=el('div','rd-ring'),panel=el('div','rd-tour-panel'),finger=el('div','tour-pointer'),hand=el('img');hand.src='/assets/gesture_touch.webp';hand.alt='';finger.appendChild(hand);overlay.appendChild(scrim);overlay.appendChild(ring);overlay.appendChild(finger);overlay.appendChild(panel);document.body.appendChild(overlay);
     function step(target,title,text,action,frame){return {target:target,title:title,text:text,action:action,frame:frame};}
     var steps=[
       step('#h-en',tr('Энергия для общения','Energy for chatting','Energie zum Chatten'),tr('Сообщения расходуют энергию. Чтобы пополнить её, используй энергетик: встряхни банку и потяни кольцо. Текущий запас виден сверху.','Messages use energy. Shake an energy drink and pull its tab to replenish it.','Nachrichten verbrauchen Energie. Energydrink schütteln und Lasche ziehen.')),

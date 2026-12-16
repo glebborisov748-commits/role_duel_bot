@@ -20,41 +20,83 @@
     else{f.animate([{opacity:0},{opacity:1,offset:.24},{opacity:.86,offset:.58},{opacity:0}],{duration:1000,easing:'ease-out'});setTimeout(function(){f.remove();},1020);}
     if(window.RDSFX&&window.RDSFX.purchase)window.RDSFX.purchase();
   }
-  function cans(stage,crate){
-    for(var i=0;i<15;i++){
-      var can=new Image();
-      can.alt='';
-      can.src='/assets/charge_can.svg';
-      var row=Math.floor(i/5),col=i%5;
-      stage.appendChild(can);
-      if(crate){
-        can.style.left=(5+col*18)+'%';
-        can.style.transform='translateZ('+(-2+row*2)+'em)';
-        var rise=119-row*15+4*Math.sin(col*2);
-        can.animate([{translate:'0 0'},{translate:'0 -'+(rise+9)+'%',offset:.68},{translate:'0 -'+rise+'%'}],
-          {delay:1180+col*42+row*66,duration:520,fill:'both'});
-      }else{
-        // Five columns per wave, with each successive wave offset.
-        can.style.left=((i*3%5)*20+row*3-3)+'%';
-        can.animate([{transform:'translateY(-125%) rotate('+(i%2?40:-55)+'deg)'},
-          {transform:'translateY(112vh) rotate('+(i%2?-170:205)+'deg)'}],
-          {delay:i*93,duration:1150,fill:'both',easing:'cubic-bezier(.39,.05,.75,.49)'});
+  function bigPack(f,amount){
+    // Both sequences use flat layers. Keep the score outside the moving artwork.
+    var high=amount===35,stage=document.createElement('div');
+    f.classList.add('pack-stage');
+    stage.className='charge-emblem';
+    f.appendChild(stage);
+    var score=document.createElement('strong');
+    score.textContent='+'+amount;
+    f.appendChild(score);
+    if(!reduced){
+      var rays=document.createElementNS('http://www.w3.org/2000/svg','svg');
+      rays.setAttribute('viewBox','-160 -160 320 320');
+      rays.classList.add('charge-art');
+      stage.appendChild(rays);
+      function line(d,color,width,delay){
+        var stroke=document.createElementNS(rays.namespaceURI,'path');
+        stroke.setAttribute('d',d);stroke.setAttribute('stroke',color);
+        stroke.setAttribute('fill','none');stroke.setAttribute('stroke-width',width);
+        stroke.setAttribute('stroke-linecap','round');
+        rays.appendChild(stroke);
+        var len=stroke.getTotalLength();
+        stroke.style.strokeDasharray=len+' '+len;
+        stroke.animate([{strokeDashoffset:len,opacity:0},{opacity:1,offset:.28},{strokeDashoffset:0,opacity:.95}],
+          {duration:720,delay:delay,fill:'both',easing:'ease-out'});
+      }
+      if(high){
+        line('M-98 -85L0 -129L98 -85M-98 85L0 129L98 85','#ffdd99',2,610);
+      }
+      for(var i=0;i<amount;i++){
+        var glint=document.createElement('span'),angle=i*137.5;
+        glint.className='charge-glint';stage.appendChild(glint);
+        glint.animate([{transform:'rotate('+angle+'deg) translateY(-28px) scale(.1)',opacity:0},
+          {opacity:1,offset:.38},{transform:'rotate('+angle+'deg) translateY(-'+(126+i%7*9)+'px) scale(.4)',opacity:0}],
+          {duration:1060,delay:(high?700:340)+i*34,fill:'both'});
       }
     }
-  }
-  function bigPack(f,crate){
-    f.classList.add('pack-stage');
-    var stage=document.createElement('div');
-    stage.className=crate?'volt-crate':'can-fall';
-    if(crate){
-      stage.innerHTML='<div class="volt-back"></div><div class="volt-side"></div><div class="volt-side right"></div>'+
-        '<div class="volt-hinge"><div class="volt-cover"></div><div class="volt-lip"></div></div>'+
-        '<div class="volt-light"></div><div class="volt-front"><div class="volt-mark"></div></div>';
+    if(high){
+      var chest=new Image();
+      chest.src='/assets/charge_case.webp';chest.className='charge-case';chest.alt='';
+      stage.appendChild(chest);
+      if(!reduced){
+        chest.animate([
+          {transform:'translateY(70vh) scale(.8)',opacity:0},
+          {transform:'translateY(-6%) scale(1.03)',opacity:1,offset:.6},
+          {transform:'translateY(3%) scale(.99)',offset:.82},
+          {transform:'none'}
+        ],{duration:840,easing:'ease-out',fill:'both'});
+        var light=document.createElement('span');
+        light.className='case-glint';stage.appendChild(light);
+        light.animate([{opacity:0},{opacity:1,offset:.28},{opacity:0}],
+          {duration:950,delay:760,fill:'both'});
+      }
+    }else{
+      // Land in five successive tiers, with the two contacts below supporting each can.
+      var index=0;
+      for(var row=0;row<5;row++){
+        var count=5-row;
+        for(var col=0;col<count;col++){
+          var can=new Image();
+          can.src='/assets/charge_nova.webp';can.alt='';can.className='charge-stack-can';
+          can.style.left=(50+(col-(count-1)/2)*17.4)+'%';
+          can.style.bottom=(8+row*12.5)+'%';
+          can.style.zIndex=5-row;
+          var angle=(col-(count-1)/2)*4+(index%3-1)*3;
+          var rest='translateX(-50%) rotate('+angle+'deg)';
+          can.style.transform=rest;
+          stage.appendChild(can);
+          if(!reduced)can.animate([
+            {transform:'translate(-50%,-76vh) rotate('+(index%2?-90:90)+'deg)',easing:'cubic-bezier(.39,0,.75,.44)'},
+            {transform:rest,offset:.72,easing:'ease-out'},
+            {transform:rest+' translateY(-9%)',offset:.85,easing:'ease-in'},
+            {transform:rest}
+          ],{duration:630,delay:index*86,fill:'both'});
+          index++;
+        }
+      }
     }
-    var score=document.createElement('strong');
-    score.textContent=crate?'+35':'+15';
-    f.append(stage,score);
-    cans(stage,crate);
   }
   function energyPurchase(amount){
     var tier=amount>=35?3:amount>=15?2:amount>=6?1:0;
@@ -62,12 +104,11 @@
     f.className='charge-show charge-'+tier;
     f.setAttribute('aria-hidden','true');
     var pack=[2,6,15,35][tier],duration=[1200,1550,1850,2200][tier];
-    f.innerHTML='<div class="charge-burst"><img alt="" src="/assets/energizer_'+pack+'.png"><strong>+'+pack+'</strong></div>';
+    if(tier<2)f.innerHTML='<div class="charge-burst"><img alt="" src="/assets/energizer_'+pack+'.png"><strong>+'+pack+'</strong></div>';
     document.body.appendChild(f);
-    if(!reduced && tier>=2){
-      f.replaceChildren();
-      duration=tier===3?3200:2650;
-      bigPack(f,tier===3);
+    if(tier>=2){
+      duration=tier===3?3200:3100;
+      bigPack(f,pack);
     }else if(!reduced){
       var burst=f.firstChild;
       var entry=[

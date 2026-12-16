@@ -306,6 +306,9 @@
       el("small", null, title(tr) + " · " + tr("День ", "Day ", "Tag ") + day),
       el("h2", null, tr("Получено", "Received", "Erhalten"))
     );
+    var heading = card.querySelector("h2");
+    heading.tabIndex = -1;
+    heading.autofocus = true;
     rewards.forEach(function (item) {
       var kind = item[0], amount = item[1];
       var info = rewardInfo(kind, amount, tr);
@@ -314,7 +317,7 @@
       }
       var reward = el("div", "winter-receipt-item");
       var image = art(kind === "gift" ? "gift_" + amount : info.art);
-      if (kind === "energizers") image.src = "/assets/charge_can.svg";
+      if (kind === "energizers") image.src = "/assets/charge_nova.webp";
       reward.append(image, el("strong", null, info.text));
       card.appendChild(reward);
     });
@@ -325,6 +328,7 @@
     panel.appendChild(card);
     document.body.appendChild(panel);
     panel.showModal();
+    heading.focus({preventScroll:true});
     if (window.RDSFX) window.RDSFX.reward();
   }
   window.RDWinter = {
