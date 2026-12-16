@@ -1514,3 +1514,15 @@ body .energy-ritual #energy-motion-enable{width:48px!important;height:48px!impor
 
 body .energy-ritual .energy-marks i.filled{background:#98e9ff;box-shadow:0 0 9px #7588ff}
 body .energy-ritual .energy-marks i.filled:last-child{background:#f2efff;box-shadow:0 0 12px #9edeff}
+
+.pd-product #sheet .tier:is([data-plan="pro"],[data-plan="super"],[data-plan="elite"]) {
+ border:1px solid var(--accent);
+ box-shadow:0 0 15px color-mix(in srgb,var(--accent) 30%,transparent);
+}
+.pd-product #sheet .tier:is([data-plan="pro"],[data-plan="super"],[data-plan="elite"])::before {
+ z-index:2;
+ background:conic-gradient(from var(--rim-angle,0deg),transparent 4%,var(--accent) 22%,#fff 26%,transparent 38%,transparent 56%,var(--accent) 73%,#fff 77%,transparent 88%);
+}
+.online-search-pulse {color:#9cdfff;letter-spacing:.4em;margin:16px 0;animation:online-search 1.45s ease-in-out infinite alternate}
+@keyframes online-search {from{opacity:.38}to{opacity:1}}
+@media(prefers-reduced-motion:reduce){.online-search-pulse{animation:none}}

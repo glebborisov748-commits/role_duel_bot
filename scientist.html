@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Учёный</title>
+<link rel="stylesheet" href="/assets/scientist.css">
+<script>
+window.__tgSdkSettled=false;
+window.__tgSdkOnSettle=function(){window.__tgSdkSettled=true;if(window.__tgTryBoot) window.__tgTryBoot();};
+</script>
+<script src="/tg-sdk.js" async onload="window.__tgSdkOnSettle()" onerror="window.__tgSdkOnSettle()"></script>
+<script src="/assets/scientist.js" defer></script>
+</head>
+<body class="lab">
+<main id="lab">
+  <header class="lab-header">
+    <div>
+      <p id="lab-kicker" class="lab-kicker"></p>
+      <h1 id="lab-title">Учёный</h1>
+      <p id="lab-help"></p>
+    </div>
+    <img src="/assets/work_scientist.webp" alt="">
+  </header>
+  <div class="lab-levels" id="lab-levels"></div>
+  <div class="lab-bar"><span id="lab-moves"></span><span id="lab-wallet"></span></div>
+  <section class="lab-board" id="lab-board" aria-label="Колбы"></section>
+  <p id="lab-status" role="status" aria-live="polite">Загружаем лабораторию…</p>
+  <footer class="lab-actions">
+    <button type="button" id="lab-undo">Отменить ход</button>
+    <button type="button" id="lab-reset">Сначала</button>
+    <button type="button" id="lab-next" hidden>Следующий уровень</button>
+  </footer>
+</main>
+</body>
+</html>

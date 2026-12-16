@@ -4,6 +4,7 @@ import craft_jobs
 import romantic_scenes
 import winter_event
 import fleet_game
+import scientist
 import starter_scenarios
 import ai_budget
 import journeys
@@ -3020,10 +3021,14 @@ def work_pool_state(user=None):
     uid = (user or {}).get('_telegram_id',0) or 0
     bypass = uid == MAIN_ADMIN_ID or bool((user or {}).get('_work_sandbox') and staff_access.can(staff_settings(),uid,MAIN_ADMIN_ID,'preview'))
     result = work_rotation.state(local_today(), daily_reset_timestamp(), bypass=bypass or selected == 'all')
-    public_jobs = ['clicker', 'catch', 'workshop']
+    public_jobs = ['clicker', 'catch', 'workshop', 'scientist']
     # Preserve the old job engines for developer previews, with a smaller live catalogue.
     if not bypass or not (user or {}).get('_work_sandbox'):
         result.update(active=public_jobs, all=public_jobs, next_active=public_jobs)
+    if 'scientist' not in result['active']:
+        result['active'].append('scientist')
+        result['all'].append('scientist')
+        result['next_active'].append('scientist')
     if selected == 'hidden':
         result['active'] = []
     result.update(mode=selected, names=work_rotation.NAMES)
@@ -5728,9 +5733,6 @@ def get_shop_kb(user):
     for key, offer in GAME_OFFERS.items():
         rows.append([InlineKeyboardButton(text=f"{offer['emoji']} {game_offer_name(user, key)} — {game_price_label(user, key)}",
                                           callback_data=f"game_{key}", style="success")])
-    if WEBAPP_URL:
-        rows.append([InlineKeyboardButton(text=gt(user, "play_strip_btn"), web_app=WebAppInfo(url=f"{WEBAPP_URL}/play?game=strip"),
-                                          style="success")])
     rows.append([InlineKeyboardButton(text=gt(user, "shop_cat_exchange"), callback_data="shop_noop")])
     ex_key = exchange_today()
     ex_offer = BUCKS_EXCHANGE[ex_key]
@@ -8849,7 +8851,6 @@ GAME_OFFERS = {
     "cities": {"emoji": "🏙", "ru": "Города", "en": "Cities", "price": 0},
     "tod": {"emoji": "🤫", "ru": "Правда или действие", "en": "Truth or dare", "price": 0},
     "movie": {"emoji": "🎬", "ru": "Кино вместе", "en": "Movie together", "price": 600},  # кино -- за баксы
-    "rps": {"emoji": "✊", "ru": "Камень, ножницы, бумага", "en": "Rock, paper, scissors", "price": 0},
 }
 
 
@@ -8948,7 +8949,7 @@ def buy_exchange(user, key):
     return True, None
 
 
-def play_link_kb(user, game="rps"):
+def play_link_kb(user, game="cities"):
     return InlineKeyboardMarkup(inline_keyboard=[[InlineKeyboardButton(
         text=gt(user, "play_open_btn"), web_app=WebAppInfo(url=f"{WEBAPP_URL}/app?tab=games&game={game}"), style="success")]])
 
@@ -8963,10 +8964,6 @@ async def start_game(chat_id, user, key):
     if WEBAPP_URL:
         # Все игры теперь в мини-приложении (там анимации, звук и мини-чат партии).
         await bot.send_message(chat_id, gt(user, "play_open_text"), reply_markup=play_link_kb(user, key))
-        return None
-    if key == "rps" and WEBAPP_URL:
-        # КНБ теперь в мини-приложении (/play): там анимация, звук и режим на раздевание; оплата -- внутри.
-        await bot.send_message(chat_id, gt(user, "play_open_text"), reply_markup=play_link_kb(user))
         return None
     if key == "movie":
         await send_movie_genres(chat_id, user)
@@ -8986,11 +8983,6 @@ async def start_game(chat_id, user, key):
         save_data(user_data)
         await bot.send_message(chat_id, gt(user, "tod_start", rounds=TOD_ROUNDS))
         await tod_send_pick(chat_id, user)
-    elif key == "rps":
-        user["game"] = {"type": "rps", "me": 0, "ai": 0, "busy": False}
-        game_touch(user["game"])
-        save_data(user_data)
-        await bot.send_message(chat_id, gt(user, "rps_start", wins=RPS_WINS), reply_markup=rps_kb(user))
     return None
 MOVIE_XP = 40
 MOVIE_BEATS = 4
@@ -9052,9 +9044,6 @@ def games_menu_kb(user):
     """«Сыграем ещё?» после партии -- те же развлечения, что во вкладке магазина: нажал -- заплатил -- играешь."""
     rows = [[InlineKeyboardButton(text=f"{offer['emoji']} {game_offer_name(user, key)} — {game_price_label(user, key)}",
                                   callback_data=f"game_{key}", style="success")] for key, offer in GAME_OFFERS.items()]
-    if WEBAPP_URL:
-        rows.append([InlineKeyboardButton(text=gt(user, "play_strip_btn"), web_app=WebAppInfo(url=f"{WEBAPP_URL}/play?game=strip"),
-                                          style="danger")])
     return InlineKeyboardMarkup(inline_keyboard=rows)
 
 
@@ -9128,7 +9117,7 @@ def cities_kb(user):
     return InlineKeyboardMarkup(inline_keyboard=[[InlineKeyboardButton(text=gt(user, "cities_surrender"), callback_data="cities_surrender")]])
 
 
-@dp.callback_query(lambda c: c.data in ("game_cities", "game_tod", "game_movie", "game_rps"))
+@dp.callback_query(lambda c: c.data in ("game_cities", "game_tod", "game_movie"))
 async def game_start_cb(call: types.CallbackQuery):
     user = get_user(call.from_user.id)
     error = await start_game(call.message.chat.id, user, call.data[len("game_"):])
@@ -9206,14 +9195,7 @@ async def cities_user_move(message: types.Message, user):
     game["last"] = mine
     next_letter = city_last_letter(mine)
     save_data(user_data)
-    line = await game_ai_line(
-        chat_id, user,
-        f"Вы играете в города. Собеседник назвал «{city}». Ты называешь город «{mine}» — обязательно назови именно его, "
-        f"в конце реплики. Следующий город собеседнику нужен на букву «{next_letter.upper()}». Реагируй в своём стиле: "
-        "смейся, подначивай, радуйся.")
-    save_data(user_data)
-    # Название и нужная буква добавляем сами, а не надеемся на ИИ: игроку нужно точно знать мой город.
-    await message.answer((line + "\n\n" if line else "") + f"🏙 {mine} — {gt(user, 'cities_your_letter', letter=next_letter.upper())}",
+    await message.answer(f"🏙 {mine} — {gt(user, 'cities_your_letter', letter=next_letter.upper())}",
                          reply_markup=cities_kb(user))
 
 
@@ -19378,17 +19360,15 @@ async def api_online_handler(request):
             game = body.get('game')
             if activity_pools.mode(staff_settings(),'games')=='hidden' or game in activity_pools.GAMES and not activity_pools.game_open(user_data.get('__settings__',{}),local_today(),game):
                 raise online_games.GameError('Эта игра сегодня закрыта. Выбери игру дня.')
-            if game == 'rps18' and (not online_adult_allowed(user) or body.get('adult') is not True):
-                raise online_games.GameError('adult_required')
-            # A queued player whose entitlement expired cannot be matched in 18+ mode.
-            for waiting in list(store.values()):
-                if waiting['status']=='waiting' and waiting['game']=='rps18' and not online_adult_allowed(user_data[waiting['players'][0]]):
-                    online_games.finish(waiting,None,user_data,'cancelled')
+            if game not in ('chess', 'connect4') or body.get('bet',0) != 0:
+                raise online_games.GameError('invalid_request')
             online_games.start(store,user_data,uid,game,body.get('bet',0),body.get('kind','random'))
         elif action in ('preview','join'):
             code = str(body.get('code','')).strip().upper()
             candidate = store.get(code)
-            if not re.fullmatch('[0-9A-F]{8}',code) or not candidate or candidate['status']!='waiting':
+            if (not re.fullmatch('[0-9A-F]{8}',code) or not candidate or candidate['status'] != 'waiting'
+                    or candidate['kind'] != 'friend' or candidate['game'] not in ('chess','connect4')
+                    or candidate['bet'] != 0):
                 raise online_games.GameError('room_unavailable')
             if action == 'preview':
                 preview = {k:candidate[k] for k in ('game','bet','id')}
@@ -19476,7 +19456,7 @@ def serialize_play_state(user):
     room = next((room for room in online_store().values()
                  if isinstance(room, dict) and uid in room.get("players", ())
                  and room.get("status") in ("waiting", "playing")
-                 and room.get("game") != "rps18"), None)
+                 and room.get("game") in ("chess","connect4")), None)
     owned_fleet = user.get("fleet_match")
     resumable = [room["game"]] if room and room.get("game") else []
     # Older or partially-written fleet sessions must not break the whole Games page.
@@ -19557,37 +19537,13 @@ async def api_play_start_handler(request):
     mode = body.get("mode")
     if activity_pools.mode(staff_settings(),'games')=='hidden' or mode in activity_pools.GAMES and not activity_pools.game_open(user_data.get('__settings__',{}),local_today(),mode):
         return _play_reply(user,False,'Сегодня доступны другие игры. Открой игры дня.')
-    if mode not in ("rps", "strip") + PLAY_TALK_MODES:
+    if mode not in PLAY_TALK_MODES:
         return _play_reply(user, False, "Bad request")
-    if mode in PLAY_TALK_MODES:
-        user["game"] = None
-        error = games_gate_error(user)
-        if error:
-            return _play_reply(user, False, error)
-        user["play"] = play_talk_start(user, mode)
-        save_data(user_data)
-        return _play_reply(user)
-    if user.get("game"):
-        user["game"] = None  # чатовая партия, если висела, не мешает
     error = games_gate_error(user)
     if error:
         return _play_reply(user, False, error)
-    if mode == "strip":
-        if not play_strip_allowed(user):
-            return _play_reply(user, False, gt(user, "play_strip_locked"))
-        if not play_strip_subscribed(user):
-            return _play_reply(user, False, gt(user, "play_need_super"))
-    elif not spend_bucks(user, PLAY_RPS_PRICE):
-        return _play_reply(user, False, get_text(user, "not_enough_bucks", n=PLAY_RPS_PRICE - user.get("bucks", 0)))
-    rnd = random.Random()
-    char_gender = user.get("gender") or "female"
-    self_gender = play_self_gender(user)
-    saved = user.get("strip_outfit") or {}
-    her_outfit = (outfit_from_choice(char_gender, saved.get("her")) or make_outfit(char_gender, rnd)) if mode == "strip" else []
-    my_outfit = (outfit_from_choice(self_gender, saved.get("mine")) or make_outfit(self_gender, rnd)) if mode == "strip" else []
-    user["play"] = {"mode": mode, "phase": "move", "me": 0, "ai": 0, "last": None, "line": None, "result": None,
-                    "her": her_outfit, "mine": my_outfit,
-                    "her_removed": [], "mine_removed": [], "busy": False}
+    user["game"] = None
+    user["play"] = play_talk_start(user, mode)
     save_data(user_data)
     return _play_reply(user)
 
@@ -19887,7 +19843,7 @@ async def play_talk_finish(user_id, user, play, result, xp=0, text_key=None, **k
 
 
 def serialize_talk(user, play):
-    letter = city_last_letter(play["c_last"]).upper() if play.get("mode") == "cities" and play.get("c_last") else None
+    letter = city_last_letter(play["c_last"]).upper() if play.get("mode") == "cities" and not play.get("busy") and play.get("c_last") else None
     return {"mode": play["mode"], "phase": play["phase"], "talk": play.get("talk", []), "busy": bool(play.get("busy")),
             "result": play.get("result"), "letter": letter, "round": play.get("round", 0) + 1, "rounds": TOD_ROUNDS,
             "beat": play.get("beat", 0), "beats": MOVIE_BEATS, "genres": gt(user, "movie_genres"),
@@ -19899,7 +19855,9 @@ async def play_cities_text(user_id, user, play, text):
     city = CITY_BY_NORM.get(norm)
     need = city_last_letter(play["c_last"]) if play.get("c_last") else None
     if not city:
-        return gt(user, "cities_unknown", letter=need.upper() if need else "—")
+        return gt(user, "cities_unknown", letter=need.upper()) if need else (
+            "Не знаю такого города. Назови любой другой." if user.get("lang","ru") == "ru"
+            else "I don’t know that city. Start with any other city.")
     if need and city_first_letter(city) != need:
         return gt(user, "cities_wrong_letter", letter=need.upper())
     if city in play["c_used"]:
@@ -19924,15 +19882,7 @@ async def play_cities_text(user_id, user, play, text):
     play["c_used"].append(mine)
     play["c_last"] = mine
     next_letter = city_last_letter(mine)
-    instr = (f"Вы играете в города. Собеседник назвал «{city}». Ты называешь город «{mine}» — обязательно назови именно его, "
-             f"в конце реплики. Следующий город собеседнику нужен на букву «{next_letter.upper()}». Реагируй в своём стиле: "
-             "смейся, подначивай, радуйся.")
-
-    async def job():
-        line = await game_ai_line(user_id, user, instr, tail=play_tail(play))
-        play_log(play, line)
-        talk_add(play, "ai", (line + "\n\n" if line else "") + f"🏙 {mine} — {gt(user, 'cities_your_letter', letter=next_letter.upper())}")
-    play_run_bg(user_id, user, play, job)
+    talk_add(play, 'ai', f"🏙 {mine} — {gt(user, 'cities_your_letter', letter=next_letter.upper())}")
     return None
 
 
@@ -20066,7 +20016,7 @@ async def api_play_quit_handler(request):
 
 
 async def play_page_handler(request):
-    return page_response(request, PLAY_PAGE_HTML.replace("</head>", '<script src="/assets/fleet.js?v=turn2"></script><script src="/assets/dots_boxes.js?v=1"></script></head>', 1))
+    return page_response(request, PLAY_PAGE_HTML.replace("</head>", '<script src="/assets/fleet.js?v=turn3"></script><script src="/assets/dots_boxes.js?v=1"></script></head>', 1))
 
 
 # Страница игр -- статичная, всё состояние через /api/play/* (как у колеса и магазина).
@@ -20297,11 +20247,19 @@ PLAY_PAGE_HTML = r"""<!doctype html>
     renderMenu();
   }
   function openFleet(){
-    if(!window.RDFleet)return;
+    var host=document.getElementById('menu');
+    host.style.display='block';
+    if(!window.RDFleet){
+      host.replaceChildren(el('p','pd-caption',gameLabel('Не удалось загрузить поле.','Could not load the board.','Spielfeld konnte nicht geladen werden.')));
+      var retry=el('button','pd-button',gameLabel('Повторить','Retry','Erneut laden'));
+      retry.onclick=function(){location.reload();};
+      host.appendChild(retry);
+      return;
+    }
     fleetOpen=true;
     document.getElementById('arena').style.display='none';
     document.getElementById('talkv').style.display='none';
-    RDFleet.mount(document.getElementById('menu'),api,gameLabel,function(){
+    RDFleet.mount(host,api,gameLabel,function(){
       fleetOpen=false;backToGameList();
     },state.companion);
   }
@@ -20316,8 +20274,6 @@ PLAY_PAGE_HTML = r"""<!doctype html>
     var titles={
       chess:gameLabel('Шахматы','Chess','Schach'),
       connect4:gameLabel('Четыре в ряд','Connect Four','Vier gewinnt'),
-      dice:gameLabel('Кости','Liar’s Dice','Würfel'),
-      rps:gameLabel('Камень, ножницы, бумага','Rock, paper, scissors','Schere, Stein, Papier'),
       cities:gameLabel('Города','Cities','Städte'),
       fleet:gameLabel('Морской бой','Fleet Duel','Flottenduell'),
       dots:gameLabel('Точки и квадраты','Dots and Boxes','Käsekästchen')
@@ -20591,14 +20547,21 @@ PLAY_PAGE_HTML = r"""<!doctype html>
       document.getElementById("again-btn").textContent = ui.play_again;
       document.getElementById("chat-btn").textContent = ui.play_to_chat;
       render();
-      if (state.game && state.game.busy) pollBusy();
-      var want = (location.search.match(/game=(\w+)/) || [])[1];
-      if ({ cities: 1, tod: 1, movie: 1 }[want] && (!state.game || state.game.mode !== want)) start(want);
+      var want = directGame;
       if(want==='fleet'&&!fleetOpen&&((state.resumable_games||[]).includes('fleet')||(state.pool.active||[]).includes('fleet'))){
-        history.replaceState(null,'',location.pathname+(new URLSearchParams(location.search).has('embed')?'?embed=1':''));
         openFleet();
+        return;
       }
-      if(want==='dots'&&state.pool.mode!=='hidden')RDDots.mount(document.getElementById('menu'),gameLabel,backToGameList);
+      if(want==='dots'&&state.pool.mode!=='hidden'){
+        var host=document.getElementById('menu');
+        host.style.display='block';
+        document.getElementById('arena').style.display='none';
+        document.getElementById('talkv').style.display='none';
+        RDDots.mount(host,gameLabel,backToGameList);
+        return;
+      }
+      if (state.game && state.game.busy) pollBusy();
+      if (TALK[want] && (!state.game || state.game.mode !== want)) start(want);
       var target = !state.game && { strip: ".strip-card" }[want];
       if (target && document.querySelector(target)) document.querySelector(target).scrollIntoView();
     }).catch(function (e) { showFullScreen("Network error: " + (e && e.message || "unknown")); });
@@ -22484,7 +22447,7 @@ async def sfx_js_handler(request):
     return web.Response(text=SFX_JS, content_type="application/javascript", headers={"Cache-Control": "public, max-age=3600"})
 
 
-SURFACE_TAG = '<link rel="stylesheet" href="/assets/surfaces.css?v=release6"><link rel="stylesheet" href="/assets/product.css?v=winter6"><script src="/assets/product.js?v=team16"></script><script src="/assets/craft_jobs.js?v=balloons1"></script><link rel="stylesheet" href="/assets/polish.css?v=dec28-2">'
+SURFACE_TAG = '<link rel="stylesheet" href="/assets/surfaces.css?v=release6"><link rel="stylesheet" href="/assets/product.css?v=winter6"><script src="/assets/product.js?v=team17"></script><script src="/assets/craft_jobs.js?v=balloons1"></script><link rel="stylesheet" href="/assets/polish.css?v=dec29-1">'
 
 def with_sfx(html):
     if SFX_TAG not in html:
@@ -26436,8 +26399,44 @@ async def api_work_casual_handler(request):
         return web.json_response({'ok':False,'error':str(exc),'state':serialize_work_state(user)})
 
 
+async def api_scientist_handler(request):
+    _, user, error = resolve_workapp_user(request.headers.get('X-Telegram-Init-Data', ''), request)
+    if error:
+        return web.json_response(error, status=401 if error['error'] == 'auth' else 200)
+    body = await request.json()
+    if not isinstance(body, dict):
+        return web.json_response({'ok':False, 'error':'invalid'})
+    command = body.get('action')
+    awarded = 0
+    failure = None
+    if command != 'state':
+        if not work_is_open('scientist',user):
+            return work_closed_reply(user)
+        old = {key: copy.deepcopy(user[key]) for key in ('scientist_run','scientist_completed','bucks')
+               if key in user}
+        try:
+            payout = scientist.action(user,body)
+            if payout:
+                awarded = credit_work_bucks(user,payout)
+            save_data(user_data)
+        except scientist.PuzzleError as exc:
+            failure = str(exc)
+        except Exception:
+            for key in ('scientist_run','scientist_completed','bucks'):
+                if key in old:
+                    user[key] = old[key]
+                else:
+                    user.pop(key,None)
+            failure = 'save_failed'
+            awarded = 0
+            logging.exception('Could not save laboratory progress')
+    return web.json_response({'ok':not failure,'error':failure,'state':scientist.snapshot(user),
+                              'lang':user.get('lang','ru'),'bucks':user.get('bucks',0),'awarded':awarded})
+
+
 async def work_page_handler(request):
-    return page_response(request, WORK_PAGE_HTML)
+    html = scientist.page() if request.query.get('game') == 'scientist' else WORK_PAGE_HTML
+    return page_response(request, html)
 
 
 async def api_work_state_handler(request):
@@ -26990,6 +26989,7 @@ async def run_webapp_server():
     app_web.router.add_get("/work", work_page_handler)
     app_web.router.add_post("/api/work/courier", api_work_courier_handler)
     app_web.router.add_post("/api/work/craft", api_work_craft_handler)
+    app_web.router.add_post("/api/work/scientist", api_scientist_handler)
     app_web.router.add_post("/api/work/casual", api_work_casual_handler)
     app_web.router.add_get("/api/work/state", api_work_state_handler)
     app_web.router.add_post("/api/work/hit", api_work_hit_handler)
@@ -27280,7 +27280,7 @@ def ensure_quests(user):
     events = {'chat', 'share'}
     if pool['mode'] != 'hidden':
         events.update(('plant', 'water', 'harvest'))
-        events.update(work_rotation.EVENTS[job] for job in pool['active'])
+        events.update(work_rotation.EVENTS[job] for job in pool['active'] if job in work_rotation.EVENTS)
     changed = daily_quests.ensure(user, local_today().isoformat(),
                                   allow_farm=local_now().hour < 16, allowed_events=events)
     return changed

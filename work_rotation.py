@@ -3,7 +3,7 @@ import hashlib,random
 from datetime import timedelta
 JOBS=('clicker','catch','courier','workshop','dig','mine')
 EVENTS={'clicker':'hack','catch':'catch','courier':'courier','workshop':'pipes','dig':'dig','mine':'mine'}
-NAMES={'clicker':'Взлом','catch':'Заказ','courier':'Курьер','workshop':'Трубы','dig':'Раскопки','mine':'Шахта','farm':'Ферма'}
+NAMES={'clicker':'Взлом','catch':'Заказ','courier':'Курьер','workshop':'Трубы','dig':'Раскопки','mine':'Шахта','farm':'Ферма','scientist':'Учёный'}
 ALIASES={'hacker_combo':'clicker','hack':'clicker'}
 def active(day):
  ordinal=day.toordinal();seed=hashlib.sha256(('role-duel-jobs-v1:'+str(ordinal//2)).encode()).digest()

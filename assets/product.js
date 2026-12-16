@@ -89,6 +89,7 @@
     dig: ["Почта", "Посылки по адресам", "station_mail"],
     clicker: ["Взлом", "Коды, контакты и трассировка", "station_terminal"],
     workshop: ["Трубы", "Проведи поток", "station_pipes"],
+    scientist: ["Учёный", "Сортируй жидкости по цветам", "work_scientist"],
     catch: ["Заказ", "Лови нужные предметы", "activity_basket"],
   };
   function serviceBlocked(state, key) {
@@ -221,8 +222,6 @@
         var names = {
             chess: "Шахматы",
             connect4: "Четыре в ряд",
-            dice: "Кости",
-            rps: "Камень, ножницы, бумага",
             cities: "Города",
             fleet: "Морской бой",
             dots: "Точки и квадраты",
@@ -246,7 +245,7 @@
         b.appendChild(art);
         var copy = node("span", "pd-card-copy");
         copy.appendChild(node("strong", "", names[key]));
-        copy.appendChild(node("small", "", "С персонажем или другом"));
+        copy.appendChild(node("small", "", ["cities","fleet"].includes(key) ? "С персонажем" : key==="dots" ? "На одном экране" : "С персонажем, другом или онлайн"));
         b.appendChild(copy);
         b.appendChild(node("span", "pd-card-arrow", "↗"));
         grid.appendChild(b);
