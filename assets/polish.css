@@ -1420,19 +1420,35 @@ body .energy-can-wrap.can-opened .can-tab,body .energy-can-wrap.can-opened .can-
 body .streak-celebration-flame>img{transition:filter .86s}
 .streak-flame-badge.not-lit{opacity:.6}
 .fire-prize img,.fire-receipt img,.fire-legend img,.fire-upcoming img{width:21px;height:21px;object-fit:contain;vertical-align:middle}
-.pile-piece{position:absolute;width:22%;z-index:2;filter:drop-shadow(0 6px 6px #080320aa)}
-.compact-chest{position:absolute;width:80%;bottom:10%;z-index:2}
-.compact-chest img{position:relative;display:block;width:100%}
-.chest-row{position:absolute;inset:-12% 5% auto;height:25%;background:url(/assets/charge_compact.webp) center top/100% auto no-repeat}
-.chest-lid{position:absolute;inset:-13% 0 53%;clip-path:polygon(10% 0,90% 0,100% 83%,98% 100%,2% 100%,0 83%);background:repeating-linear-gradient(90deg,transparent 0 15%,#0b132ed1 16% 18%,transparent 19% 34%),linear-gradient(#7293bd,#151e40 12%,#364779 71%,#11193f 77%,#3dcfff 81%,#071027 87%,#263d63);transform-origin:top;opacity:0}
-.chest-light{position:absolute;inset:-40% -10% 35%;background:radial-gradient(ellipse at center,#fff,#7deaff80 24%,transparent 67%);opacity:0}
+.pack-stage .charge-emblem{isolation:isolate}
+.pack-stage .charge-emblem::after{width:63%;opacity:.55}
+.charge-2 .charge-floor{bottom:13%}
+.charge-floor{position:absolute;bottom:10%;width:96%;height:13%;border-radius:50%;background:radial-gradient(ellipse,#060422 27%,transparent 69%);border-bottom:2px solid var(--halo);box-shadow:0 6px 16px -6px var(--halo),inset 0 -7px 12px -9px white}
+.charge-floor::after{content:"";position:absolute;inset:-35% -6%;border-radius:50%;border:1px solid var(--halo);opacity:.28}
+.pile-piece{position:absolute;aspect-ratio:420/901;transform:translate(-50%,-50%) rotate(var(--tilt));z-index:2;filter:drop-shadow(0 5px 5px #050226a8)}
+.compact-chest{position:absolute;width:74%;bottom:13%;aspect-ratio:800/677;z-index:2}
+.compact-chest>img{position:relative;display:block;width:100%;z-index:3}
+.chest-stock{position:absolute;inset:0;clip-path:inset(-65% -15% 22%);z-index:1}
+.chest-lid{position:absolute;inset:0 0 56%;z-index:4;clip-path:polygon(10% 0,90% 0,100% 80%,98% 100%,2% 100%,0 80%);background:linear-gradient(125deg,#d893ff,#1f2054 20%,#b4ceff 49%,#312854 75%,#ea7aff);transform-origin:top;opacity:0}
+.chest-lid::before,.chest-lid span{content:"";position:absolute;inset:4% 1.6%;clip-path:inherit;background:linear-gradient(110deg,#3d156d,transparent 30% 70%,#471d83),linear-gradient(#0b0c28,#333d6b 12%,#101432 16%,#202c52 65%,#0a0a23 67%,#26549c 73%,#8dfdff 76%,#102456 82%,#080827)}
+.chest-lid span{inset:6% 34% 16%;background:linear-gradient(150deg,#96a9dc,#141728 35%,#070820 65%,#8297c7);clip-path:polygon(0 0,100% 0,90% 72%,72% 100%,28% 100%,10% 72%)}
+.chest-lid span::after{content:"";position:absolute;inset:7% 21% 15%;clip-path:polygon(66% 0,14% 56%,46% 56%,31% 100%,88% 40%,56% 40%);background:#c9ffff}
+.chest-light{position:absolute;inset:-78% -28% 15%;background:radial-gradient(ellipse,#fff 5%,#8afaffcc 20%,#9f63ff66 36%,transparent 66%);opacity:0;z-index:5}
+.charge-sweep{position:absolute;inset:0;overflow:hidden;z-index:3;mask-image:radial-gradient(ellipse,black 24%,transparent 69%);mix-blend-mode:screen}
+.charge-sweep::after{content:"";position:absolute;inset:0;background:linear-gradient(113deg,transparent 39%,#ecffff66 49%,transparent 52%);animation:charge-scan .84s 1.6s both}
+.pack-stage>strong,.charge-3.pack-stage>strong{animation-delay:1.2s}
 @media(prefers-reduced-motion:no-preference){
  .compact-chest{animation:deliver-box .68s both}
- .chest-lid{animation:lift-lid .72s .7s both}
- .chest-light{animation:release-glow .8s .8s both}
+ .chest-lid{animation:lift-lid .58s .68s both}
+ .chest-light{animation:release-glow .87s .76s both}
+ .chest-stock .pile-piece{animation:fan-out .66s both}
+ .charge-floor{animation:charge-floor-in .6s .35s both}
 }
-@keyframes deliver-box{from{transform:translateY(60vh)}74%{transform:translateY(-5%)}to{transform:none}}
-@keyframes lift-lid{0%{opacity:1}60%{opacity:1;transform:perspective(380px) rotateX(95deg)}100%{transform:perspective(380px) rotateX(142deg);opacity:0}}
+@keyframes charge-floor-in{from{opacity:0;transform:scale(.3)}70%{transform:scale(1.05)}}
+@keyframes charge-scan{from{transform:translateX(-84%)}to{transform:translateX(84%)}}
+@keyframes deliver-box{from{transform:translateY(-65%) scale(.44);opacity:0}65%{transform:translateY(4%) scale(1.03)}82%{transform:translateY(-3%)}to{transform:none}}
+@keyframes lift-lid{0%{opacity:1}55%{opacity:1;transform:perspective(380px) rotateX(90deg)}100%{transform:perspective(380px) rotateX(154deg);opacity:0}}
+@keyframes fan-out{from{opacity:0;transform:translate(-50%,50%) rotate(0) scale(.5)}18%{opacity:1}68%{transform:translate(-50%,-60%) rotate(var(--tilt)) scale(1.04)}to{transform:translate(-50%,-50%) rotate(var(--tilt))}}
 @keyframes release-glow{36%{opacity:1}to{opacity:0}}
 .fire-legend,.fire-receipt,.fire-upcoming,.fire-prize{display:flex;flex-wrap:wrap;gap:4px 9px;justify-content:flex-start}
 .fire-legend>span,.fire-receipt>span,.fire-upcoming>span,.fire-prize>span{display:inline-flex;align-items:center;gap:3px;white-space:nowrap}

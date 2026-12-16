@@ -52,7 +52,7 @@
     var copy=crest.firstChild.cloneNode();
     hero.append(copy);
     overlay.append(hero);
-    var size=Math.min(innerWidth*.66,innerHeight*.43,280)/width;
+    var size=Math.min(innerWidth*.86,innerHeight*.54,388)*(elite?1:.9)/width;
     var start=innerHeight*.48-rect.top-width/2;
     var apex=Math.max(-innerHeight*.135,54-rect.top);
     var flight=hero.animate([
@@ -79,29 +79,56 @@
     caption.textContent=({en:'Energy drinks',de:'Energydrinks'})[document.documentElement.lang]||'Энергетиков';
     score.append(caption);
     f.append(score);
-    if(!reduced)glitter(stage,high?32:22,940,high?'#ffde97':'#a2edff');
+    function canAt(parent,x,y,w,angle){
+      var can=new Image();
+      can.src='/assets/charge_nova.webp';
+      can.alt='';
+      can.className='pile-piece';
+      can.style.cssText='left:'+x+'%;top:'+y+'%;width:'+w+'%;--tilt:'+angle+'deg';
+      parent.append(can);
+      return can;
+    }
+    var floor=document.createElement('div');
+    floor.className='charge-floor';
+    stage.append(floor);
     if(high){
       var box=document.createElement('div');
       box.className='compact-chest';
-      // Two visible rows on the body and a recessed third row behind it.
-      box.innerHTML='<div class="chest-row"></div><img alt="" src="/assets/charge_compact.webp"><div class="chest-lid"></div><div class="chest-light"></div>';
+      box.innerHTML='<div class="chest-stock"></div><img alt="" src="/assets/charge_compact.webp"><div class="chest-lid"><span></span></div><div class="chest-light"></div>';
       stage.append(box);
-      return;
+      // Six cans fan out behind the twelve on the front artwork.
+      [[13,6,17,-37],[87,6,17,37],[28,-3,19,-23],
+       [72,-3,19,23],[41,-9,21,-7],[59,-9,21,7]].forEach(function(pos,i){
+        var can=canAt(box.firstChild,pos[0],pos[1],pos[2],pos[3]);
+        if(!reduced)can.style.animationDelay=(920+i*55)+'ms';
+      });
+    }else{
+      // Land back to front. Each piece stays where it settles.
+      [[27,60,21,-62],[73,60,21,62],[50,54,23,68],
+       [24,48,20,-28],[76,48,20,28],[41,38,21,-13],[60,37,21,14],
+       [28,73,21,-82],[72,73,21,82],[50,54,26,0]].forEach(function(pos,i){
+        var can=canAt(stage,pos[0],pos[1],pos[2],pos[3]);
+        if(reduced)return;
+        var side=i%2?1:-1;
+        function pose(x,y,a){
+          return 'translate(-50%,-50%) translate('+x+'%, '+y+') rotate('+(pos[3]+a)+'deg)';
+        }
+        can.animate([
+          {transform:pose(side*80,'-78vh',side*118),easing:'cubic-bezier(.36,0,.7,.38)'},
+          {transform:pose(side*10,'0%',-side*6),offset:.61,easing:'ease-out'},
+          {transform:pose(side*4,'-10%',side*4),offset:.75,easing:'ease-in'},
+          {transform:pose(0,'0%',-side*2),offset:.9},
+          {transform:pose(0,'0%',0)}
+        ],{duration:730,delay:i*82,fill:'both'});
+      });
     }
-    // Keep each can on screen after impact. Row heights follow the cans below.
-    [[-21,69,-84],[21,69,82],[-9,55,72],[23,47,-46],[-27,42,-19],[0,38,21],[0,24,-71]].forEach(function(pos,i){
-      var can=new Image();
-      can.src='/assets/charge_nova.webp';can.alt='';can.className='pile-piece';
-      can.style.left=(50+pos[0])+'%';can.style.top=pos[1]+'%';
-      var rest='translate(-50%,-50%) rotate('+pos[2]+'deg)';
-      can.style.transform=rest;stage.append(can);
-      if(!reduced)can.animate([
-        {transform:'translate(-50%,-80vh) rotate('+(pos[2]+(i%2?108:-108))+'deg)',easing:'cubic-bezier(.36,0,.8,.42)'},
-        {transform:rest,offset:.71,easing:'ease-out'},
-        {transform:'translate(-50%,-60%) rotate('+(pos[2]+5)+'deg)',offset:.84,easing:'ease-in'},
-        {transform:rest}
-      ],{duration:690,delay:125*i,fill:'both'});
-    });
+    if(!reduced){
+      glitter(stage,high?38:26,high?1060:1150,high?'#ffde97':'#a2edff');
+      // Thin reflected streak travels across the finished reward.
+      var gleam=document.createElement('div');
+      gleam.className='charge-sweep';
+      stage.append(gleam);
+    }
   }
   function energyPurchase(amount){
     var tier=amount>=35?3:amount>=15?2:amount>=6?1:0;

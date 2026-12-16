@@ -54,6 +54,12 @@ with sync_playwright() as pw:
         page.evaluate('n=>RDUI.energyPurchase(n)',n)
         page.wait_for_timeout(1600 if n>=15 else 540)
         assert page.locator('.charge-show strong').text_content().startswith('+'+str(n))
+        if n == 35:
+            fans = page.locator('.chest-stock .pile-piece')
+            assert fans.count() == 6
+            assert fans.evaluate_all('els=>els.every(e=>getComputedStyle(e).position==="absolute" && e.getBoundingClientRect().top < e.parentElement.getBoundingClientRect().top)')
+        if n == 15:
+            assert page.locator('.pile-piece').count() == 10
         capture('pack'+str(n))
         page.locator('.charge-show').wait_for(state='detached')
     page.emulate_media(reduced_motion='reduce')
