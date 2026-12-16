@@ -29,12 +29,13 @@ def contribution(credits, stars, rub, unit_cost, rate, *, card_fee=None, sbp_fee
     shared = D(ASSUMPTIONS['refund_reserve']) + D(ASSUMPTIONS['tax_reserve'])
     fees = (
         D(ASSUMPTIONS['currency_conversion_reserve']),
-        D(card_fee or ASSUMPTIONS['card_fee']),
-        D(sbp_fee or ASSUMPTIONS['sbp_fee']),
+        D(ASSUMPTIONS['card_fee']) if card_fee is None else D(card_fee),
+        D(ASSUMPTIONS['sbp_fee']) if sbp_fee is None else D(sbp_fee),
+        D(ASSUMPTIONS['crypto_fee']),
     )
     cost = credits * unit_cost
     return [(gross, gross * (1 - shared - fee) - cost)
-            for gross, fee in zip((gross_stars,gross_card,gross_card),fees)]
+            for gross, fee in zip((gross_stars, gross_card, gross_card, gross_card), fees)]
 
 
 def text_estimates(rate):

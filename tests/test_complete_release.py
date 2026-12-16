@@ -1,7 +1,8 @@
 import unittest
 from datetime import datetime,timedelta
+from decimal import Decimal
 from unittest.mock import patch
-import premium_rules,photo_wallet,mine,mine_maze,archaeology,companion_initiative
+import premium_rules,photo_wallet,photo_margin,mine,mine_maze,archaeology,companion_initiative
 from plan_economy import VALUE_PRICING
 
 class PremiumRuleTests(unittest.TestCase):
@@ -18,10 +19,17 @@ class PremiumRuleTests(unittest.TestCase):
  def test_photo_packs_discount_volume_and_keep_old_receipts(self):
   expected=[6,16,40,100,200] if VALUE_PRICING else [8,20,48]
   self.assertEqual([x[0]*photo_wallet.CREDITS_PER_PHOTO for x in photo_wallet.PACKS.values()],expected)
+  self.assertEqual(photo_wallet.frame_counts(8),{'anime':8,'realism':4})
+  self.assertEqual(photo_wallet.frame_counts(7),{'anime':7,'realism':3})
   ratios=[price/n for n,price in photo_wallet.PACKS.values()]
   self.assertGreater(ratios[0],ratios[1]);self.assertGreater(ratios[1],ratios[2])
   self.assertEqual(photo_wallet.ALL_PACKS['photo_1'],(1,10))
   self.assertEqual(photo_wallet.ALL_PACKS['photo_20'][0],20)
+ def test_photo_margin_uses_merchant_rates_and_keeps_crypto_separate(self):
+  _,card,sbp,crypto=photo_margin.contribution(8,55,66,Decimal('2.765'),Decimal('83.7233'))
+  self.assertEqual(card,(Decimal('66'),Decimal('29.36')))
+  self.assertEqual(sbp,card)
+  self.assertEqual(crypto,(Decimal('66'),Decimal('35.96')))
  def test_portrait_credit_cannot_be_used_as_a_chat_photo(self):
   u={};photo_wallet.ensure(u);u['photo_credits']=0;u['portrait_credits']=1
   self.assertFalse(photo_wallet.reserve(u,'chat'))

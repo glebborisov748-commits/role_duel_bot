@@ -5,6 +5,7 @@ from generation_config import read_config
 
 ECONOMY = read_config("photo_economy.json")
 CREDITS_PER_PHOTO = ECONOMY["legacy_photo_credits"]
+TRIAL_PHOTO_UNITS = 1
 from plan_economy import MONTHLY_PHOTOS as MONTHLY, WEEKLY_PHOTOS as WEEKLY, PHOTO_PACKS as PACKS, PREVIOUS_PHOTO_PACKS, VALUE_PACKS
 LEGACY_PACKS={'photo_1':(1,10),'photo_5':(5,45),'photo_15':(15,120)}
 ALL_PACKS={**LEGACY_PACKS,**VALUE_PACKS,**PREVIOUS_PHOTO_PACKS,**PACKS}
@@ -16,7 +17,7 @@ def ensure(user):
   user['photo_wallet_version']=1
   if user.get('avatar_job'):user.setdefault('photo_reservations',{})['avatar']={'started':user['avatar_job'].get('started',now().isoformat())}
   if not user.get('photo_trial_granted'):
-   user['photo_credits']+=1;user['photo_trial_granted']=True
+   user['photo_credits']+=TRIAL_PHOTO_UNITS;user['photo_trial_granted']=True
   sub=user.get('subscription') or {}
   try:remaining=(datetime.fromisoformat(sub.get('expires_at',''))-now()).total_seconds()/86400
   except (ValueError,TypeError):remaining=0
@@ -37,6 +38,10 @@ def balance(user):
 def price(user):
  world = 'realism' if user.get('world') == 'realism' else 'anime'
  return ECONOMY['styles'][world]['credits']
+
+
+def frame_counts(credits):
+    return {style: credits // rules["credits"] for style, rules in ECONOMY["styles"].items()}
 
 
 def available(user):

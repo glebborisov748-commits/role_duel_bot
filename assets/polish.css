@@ -1556,3 +1556,25 @@ body .energy-ritual .energy-marks i.filled:last-child{background:#f2efff;box-sha
 #toast button.notice-close::after {transform:translate(-50%,-50%) rotate(-45deg)!important}
 
 .sub-term-credits {display:block;margin-top:3px;color:inherit;opacity:.86;font-size:.82em}
+/* Photo credit products */
+body .credit-bundle {
+  display: grid;
+  grid-template-columns: minmax(72px, 30%) minmax(0, 1fr);
+  gap: 12px;
+  align-items: center;
+  overflow: hidden;
+}
+.credit-bundle-art {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  aspect-ratio: 1;
+  background: radial-gradient(ellipse at center, #5276f661, transparent 70%);
+  pointer-events: none;
+}
+.credit-bundle-image { display: block; width: 100%; aspect-ratio: 1; object-fit: contain; }
+.credit-bundle-info { min-width: 0; }
+.credit-bundle-info > b { display: block; font-size: 1rem; }
+.credit-bundle-frames { display: block; margin: 4px 0 6px; color: #ddd4eb; line-height: 1.35; }
+.premium-photo-link { margin: 4px 0 12px; }
+.premium-photo-section > h3 { scroll-margin-top: 104px; }

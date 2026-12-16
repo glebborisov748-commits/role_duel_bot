@@ -6322,9 +6322,14 @@ def product_invoice_texts(user, payload):
     """Заголовок, описание и подпись строки счёта для товара."""
     if payload=='farm_fertilizer':
         return ('Удобрение для одной грядки','Сокращает оставшееся время роста вдвое. В запасе может быть только одно удобрение.','Удобрение')
-    if payload in photo_wallet.ALL_PACKS or payload=='scene_photo':
-        title=('Фотокредиты ×'+str(photo_wallet.ALL_PACKS[payload][0]*photo_wallet.CREDITS_PER_PHOTO)) if payload in photo_wallet.ALL_PACKS else 'Сцена + фото'
-        return title,title,title
+    if payload in photo_wallet.ALL_PACKS:
+        credits=photo_wallet.ALL_PACKS[payload][0]*photo_wallet.CREDITS_PER_PHOTO
+        frames=photo_wallet.frame_counts(credits)
+        title=f'Фотокредиты ×{credits}'
+        description=f'{title} ({frames["anime"]} аниме-фото или {frames["realism"]} фото в реализме) · 1K'
+        return title,description,title
+    if payload=='scene_photo':
+        return ('Сцена + фото',)*3
     if payload=='avatar_generate':
         title={'ru':'Образ персонажа','de':'Charakterbild'}.get(user.get('lang'),'Character portrait')
         return title,{'ru':'Одно фото персонажа в полный рост. При ошибке фото останется на балансе.','de':'Ein Ganzkörperbild. Bei einem Fehler bleibt das Foto im Guthaben.'}.get(user.get('lang'),'One full-length portrait. If generation fails, the photo stays in your balance.'),title
@@ -14981,7 +14986,9 @@ async def website_checkout_page(request):
         nonce = secrets.token_urlsafe(24)
         cards = []
         for key in website_payment_catalog():
-            title, _, _ = product_invoice_texts({"lang": "ru"}, key)
+            title, description, _ = product_invoice_texts({"lang": "ru"}, key)
+            if key in photo_wallet.PACKS:
+                title = description
             if key in ("subscribe_standard", "subscribe_pro", "subscribe_super", "subscribe_elite"):
                 title = key.removeprefix("subscribe_").upper() + " · 30 дней"
             price = product_rub(key)
@@ -15155,7 +15162,9 @@ def site_prices_html():
     for heading, payloads in products:
         items = []
         for payload in payloads:
-            title, _, _ = product_invoice_texts({"lang": "ru"}, payload)
+            title, description, _ = product_invoice_texts({"lang": "ru"}, payload)
+            if payload in photo_wallet.PACKS:
+                title = description
             prices = f"{regular_stars(payload)} Stars"
             if payload in rub_catalog:
                 prices += f" · {product_rub(payload)} ₽"
@@ -20988,6 +20997,9 @@ def streak_bucks(day):
     return {5: 150, 10: 400}.get(day, min(day * 40, 1500))
 
 
+CHANNEL_PHOTO_UNITS = 1
+
+
 def streak_reward(day):
     """Fixed, once-per-account rewards. Extra photo credits never expire."""
     reward = {"bucks": streak_bucks(day)}
@@ -21340,8 +21352,10 @@ def serialize_app_state(user):
         "photo_exclusions":user.get("photo_exclusions",[]),
         "avatar_price_stars": product_stars("avatar_generate", user),
         "purchase_products":[{"payload":k,"amount":v[0],"stars":product_stars(k,user),"rub":product_rub(k,user),
+                              "frames":photo_wallet.frame_counts(v[0]*photo_wallet.CREDITS_PER_PHOTO),
                               "saving":max(0,round(100*(1-(v[1]/v[0])/(max(stars/units for units,stars in photo_wallet.PACKS.values()))))),
-                              "image":"/assets/photo_credit.webp"} for k,v in photo_wallet.PACKS.items()],
+                              "image":"/assets/photo_credit_pack_"+("pair","fan","heap")[min(index,2)]+".webp"}
+                             for index,(k,v) in enumerate(photo_wallet.PACKS.items())],
         "release":"20261124a",
         "reply_choices": serialize_reply_choices(user),
         "pending": bool(user.get("app_pending")),"photo_pending":bool(user.get("photo_pending")),
@@ -22310,10 +22324,13 @@ async def photo_margin_cmd(message: types.Message):
         rate = Decimal(os.getenv('PHOTO_USD_RUB',assumptions['usd_rub']))
         card = Decimal(os.getenv('PLATEGA_CARD_FEE',assumptions['card_fee']))
         sbp = Decimal(os.getenv('PLATEGA_SBP_FEE',assumptions['sbp_fee']))
-        if not (rate.is_finite() and rate > 0 and 0 <= card < 1 and 0 <= sbp < 1):
+        args = (message.text or '').split(maxsplit=1)
+        free = Decimal(args[1] if len(args) > 1 else assumptions['free_credits_per_sale'])
+        if not (rate.is_finite() and rate > 0 and 0 <= card < 1 and 0 <= sbp < 1
+                and free.is_finite() and 0 <= free <= 100000):
             raise ValueError()
     except (InvalidOperation,ValueError):
-        return await message.answer('Проверь PHOTO_USD_RUB, PLATEGA_CARD_FEE и PLATEGA_SBP_FEE.')
+        return await message.answer('Формат /photo_margin [бесплатных кредитов на продажу]. Проверь сумму и ставки оплаты.')
     image_override = generation_style.read(user_data.get('__settings__',{})).get('image_model')
     routes = {
         world:{image_override or photo_generation.model_for(world,gender,tier)
@@ -22330,12 +22347,25 @@ async def photo_margin_cmd(message: types.Message):
     refund,tax,conversion,retry = (Decimal(assumptions[key]) for key in
                                   ('refund_reserve','tax_reserve','currency_conversion_reserve','photo_retry_reserve'))
     lines = ['Фотокредиты · расчёт на продажу пакета',
-             f'USD {rate} ₽ · карта {card:.1%} · СБП {sbp:.1%}',
+             f'USD {rate} ₽ · НСПК {card:.1%} · СБП {sbp:.1%} · крипто {Decimal(assumptions["crypto_fee"]):.1%}',
              f'Запасы на возвраты {refund:.0%}, налоги {tax:.0%}, конвертацию Stars {conversion:.0%}, повторы генерации {retry:.0%}.',
              f'Расчётная себестоимость с планированием · до {unit_cost:.2f} ₽ за кредит.']
     if missing:
         lines.append('Для этих моделей котировку аккаунта заменяет ориентир из photo_economy.json: '+', '.join(missing))
-    lines.append('Порядок каналов · Stars / карта / СБП. Остаток в ₽ до постоянных расходов.')
+    credit_rate = photo_wallet.CREDITS_PER_PHOTO
+    starter = photo_wallet.TRIAL_PHOTO_UNITS * credit_rate
+    channel = CHANNEL_PHOTO_UNITS * credit_rate
+    streak = sum(streak_reward(day).get('photos', 0) for day in range(1,31)) * credit_rate
+    winter = sum(amount for day in winter_event.REWARDS for kind,amount in day if kind=='photos') * credit_rate
+    photo_weight = sum(prize['value'] * prize['weight'] for prize in SPIN_PRIZES if prize['type']=='photos')
+    spin = credit_rate * photo_weight / sum(prize['weight'] for prize in SPIN_PRIZES)
+    lines.extend([
+        f'\nБесплатно за первые 30 дней · старт {starter}, канал {channel}, серия {streak}, колесо в среднем {spin*30:.1f} фотокредита при 30 вращениях без удачи.',
+        f'Зимний календарь · ещё {winter} фотокредитов в фиксированных наградах за весь сезон, плюс подарочные подписки и сюрпризы.',
+        f'Сценарий расходов · {free:f} бесплатных кредитов на продажу ({free*unit_cost:.2f} ₽). Среднее по всем игрокам зависит от доли покупающих и расхода наград.',
+        'Каналы · Stars / НСПК / СБП / крипто. Крипто — расчёт с той же рублёвой ценой, без подключения. Stars рассчитаны по ставке вознаграждения Telegram.',
+        'Суммы до постоянных расходов; первая покупка выдаёт купон на следующую.',
+    ])
     coupon_user = {'coupon': {'discount': FIRST_BUY_COUPON, 'until': (datetime.now()+timedelta(hours=1)).isoformat()}}
     for payload,(units,_) in photo_wallet.PACKS.items():
         count = units * photo_wallet.CREDITS_PER_PHOTO
@@ -22347,6 +22377,9 @@ async def photo_margin_cmd(message: types.Message):
         lines.append(f'\n{count} фотокр. · {stars} ⭐ / {rub} ₽')
         for title,results in (('Без скидки',full),('Первый купон',promo)):
             lines.append(title+' · '+' / '.join(f'{profit:.1f} ₽ ({profit/gross:.1%})' for gross,profit in results))
+            if free:
+                reserve = free * unit_cost
+                lines.append('С бесплатными · '+' / '.join(f'{profit-reserve:.1f} ₽ ({(profit-reserve)/gross:.1%})' for gross,profit in results))
     tokens = assumptions['text_tokens']
     lines.append(f"\nТекст · {tokens['input']:,} токенов входа и {tokens['output']:,} выхода без кэша".replace(',',' '))
     lines.extend(f'{model} · {value:.3f} ₽ за вызов' for model,value in photo_margin.text_estimates(rate).items())
@@ -22540,7 +22573,7 @@ async def sfx_js_handler(request):
     return web.Response(text=SFX_JS, content_type="application/javascript", headers={"Cache-Control": "public, max-age=3600"})
 
 
-SURFACE_TAG = '<link rel="stylesheet" href="/assets/surfaces.css?v=release6"><link rel="stylesheet" href="/assets/product.css?v=winter6"><script src="/assets/product.js?v=team17"></script><script src="/assets/craft_jobs.js?v=balloons1"></script><link rel="stylesheet" href="/assets/polish.css?v=dec30-1">'
+SURFACE_TAG = '<link rel="stylesheet" href="/assets/surfaces.css?v=release6"><link rel="stylesheet" href="/assets/product.css?v=winter6"><script src="/assets/product.js?v=team17"></script><script src="/assets/craft_jobs.js?v=balloons1"></script><link rel="stylesheet" href="/assets/polish.css?v=credit2">'
 
 def with_sfx(html):
     if SFX_TAG not in html:
@@ -24596,7 +24629,7 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
       try {
         if(!await saveExclusions())return;
         if(!create){toast(tr('Исключения сохранены','Exclusions saved','Ausschlüsse gespeichert'));return;}
-        if(((state.photos||{}).available_credits||0)<cost){openPurchases();return;}
+        if(((state.photos||{}).available_credits||0)<cost){openPurchases();$('premium-photo-title').scrollIntoView({block:'start'});return;}
         if(!state.messages.some(function(m){return !m.card&&!m.photo&&m.text&&m.text!=='📷';})){
           toast(tr('Пока нет контекста. Сначала пообщайтесь с персонажем.','No context yet. Chat with your companion first.','Noch kein Kontext. Unterhalte dich zuerst.'));
           return;
@@ -25717,6 +25750,9 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
     close.appendChild(RDProduct.icon('close'));
     close.onclick=function(){$('sheet').classList.remove('on');};
     heading.appendChild(close);v.appendChild(heading);
+    var creditShortcut=el('button','btn ghost premium-photo-link',tr('Купить фотокредиты','Buy photo credits','Fotoguthaben kaufen'));
+    creditShortcut.type='button';
+    v.appendChild(creditShortcut);
     if(!s.ever_subscribed&&!tier)v.appendChild(el('div','banner',tr('За первую покупку любой подписки — 1000 баксов в подарок','First subscription: 1000 bucks','Erstes Abo: 1000 Bucks')));
     var sub = el("div", "card"); sub.appendChild(el("h4", null, tr('Подписки','Subscriptions','Abonnements')));
     if (s.sale) sub.appendChild(el("div", "banner", s.sale));
@@ -25781,11 +25817,40 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
 
 
     v.appendChild(sub);
-    v.appendChild(el('h3',null,tr('Фотокредиты','Photo credits','Fotoguthaben')));
+    var photoSection=el('section','premium-photo-section');
+    var photoTitle=el('h3',null,tr('Фотокредиты','Photo credits','Fotoguthaben'));
+    photoTitle.id='premium-photo-title';
+    photoTitle.tabIndex=-1;
+    photoSection.appendChild(photoTitle);
+    creditShortcut.onclick=function(){photoTitle.focus();photoTitle.scrollIntoView({block:'start'});};
     var wallet=s.photos||{},rate=wallet.credits_per_photo||2;
-    v.appendChild(el('p','note',tr('Баланс','Balance','Guthaben')+' · '+(wallet.credits||0)+tr(' фотокр.',' photo credits',' Fotocredits')));
-    v.appendChild(el('p','note',tr('Аниме стоит 1 фотокредит, реализм — 2. Оба формата в 1K.','Anime costs 1 credit, realism costs 2. Both at 1K.','Anime kostet 1 Credit, Realismus 2. Beides in 1K.')));
-    (s.purchase_products||[]).forEach(function(o){var card=el('div','photo-pack');var im=el('img');im.loading='lazy';im.decoding='async';im.src="/assets/photo_credit.webp";im.alt='';im.onerror=function(){im.hidden=true;};card.appendChild(im);card.appendChild(el('b',null,o.amount*rate+tr(' фотокр.',' photo credits',' Fotocredits')));if(o.saving>0)card.appendChild(el('small','pack-unit',tr('Выгода ','Save ','Ersparnis ')+o.saving+'%'));card.appendChild(payRow(o.payload,{stars_label:o.stars,rub:o.rub}));v.appendChild(card);});
+    photoSection.appendChild(el('p','note',tr('Баланс','Balance','Guthaben')+' · '+(wallet.credits||0)+tr(' фотокр.',' photo credits',' Fotocredits')));
+    var animeCost=wallet.rates.anime.credits,realismCost=wallet.rates.realism.credits;
+    photoSection.appendChild(el('p','note',tr(
+      'За кадр в 1K · аниме '+animeCost+' фотокр., реализм '+realismCost+' фотокр.',
+      'Per 1K photo · anime '+animeCost+' credit, realism '+realismCost+' credits.',
+      'Pro 1K-Foto · Anime '+animeCost+' Credit, Realismus '+realismCost+' Credits.'
+    )));
+    (s.purchase_products||[]).forEach(function(o){
+      var card=el('div','photo-pack credit-bundle');
+      var art=el('div','credit-bundle-art');
+      var image=el('img','credit-bundle-image');
+      image.src=o.image;image.alt='';image.decoding='async';
+      art.appendChild(image);
+      var info=el('div','credit-bundle-info');
+      info.appendChild(el('b',null,o.amount*rate+tr(' фотокредитов',' photo credits',' Fotocredits')));
+      var frames=o.frames;
+      info.appendChild(el('small','credit-bundle-frames',tr(
+        '('+frames.anime+' аниме-фото или '+frames.realism+' фото в реализме)',
+        '('+frames.anime+' anime or '+frames.realism+' realistic photos)',
+        '('+frames.anime+' Anime- oder '+frames.realism+' realistische Fotos)'
+      )));
+      if(o.saving>0)info.appendChild(el('small','pack-unit',tr('Выгода ','Save ','Ersparnis ')+o.saving+'%'));
+      info.appendChild(payRow(o.payload,{stars_label:o.stars,rub:o.rub}));
+      card.append(art,info);
+      photoSection.appendChild(card);
+    });
+    v.appendChild(photoSection);
     renderEconomy(v);
     var promo=el('div','card welcome-promo');promo.appendChild(el('h4',null,tr('Промокод','Promo code','Aktionscode')));
     var offer=s.welcome_pro;
@@ -27589,7 +27654,7 @@ async def api_app_task_handler(request):
         if not joined:return _app_reply(user,False,'Подписка пока не найдена. Открой канал и подпишись.')
         if not user.get('channel_reward_claimed'):
             user['bucks']=user.get('bucks',0)+500;user['intim_scenes']=user.get('intim_scenes',0)+1
-            photo_wallet.ensure(user);photo_wallet.grant(user,1);user['channel_reward_claimed']=True
+            photo_wallet.ensure(user);photo_wallet.grant(user,CHANNEL_PHOTO_UNITS);user['channel_reward_claimed']=True
         user['channel_quest_completed']=True;save_data(user_data);return _app_reply(user)
     if not (user.get('channel_quest_completed') or user.get('channel_reward_claimed')):return _app_reply(user,False,'Открой задания: подпишись на канал и нажми «Проверить подписку», чтобы открыть задания дня.')
     ensure_quests(user)
