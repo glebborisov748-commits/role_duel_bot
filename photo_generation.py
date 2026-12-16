@@ -34,6 +34,7 @@ NO_NEGATIVE_PROMPT = {
     'animake-v1.1', 'studio-vision-3.6', 'image-gpt-v3-generate',
     'openai-gpt-image-2-generate', 'nano-banana-2-generate',
 }
+PORTRAIT_CHOICES = frozenset(NO_NEGATIVE_PROMPT)
 FIXED_RESOLUTION = {'image-gpt-v3-generate': '1K', 'animake-v1.1': '1K'}
 
 
@@ -70,8 +71,10 @@ def material_negative(prompt):
  return ''
 
 
-def image_payload(prompt, *, world=None, gender=None, appearance=None, race=None, level=None):
-    model = model_for(world, gender, level)
+def image_payload(prompt, *, world=None, gender=None, appearance=None, race=None, level=None, model_id=None):
+    if model_id is not None and model_id not in PORTRAIT_CHOICES:
+        raise ValueError('Unsupported portrait model')
+    model = model_id or model_for(world, gender, level)
     if profile_options.race_kind(race) != 'humanoid':
         prefix = f'solo, adult {profile_options.photo_subject(race, gender)}, age 25+, {profile_options.RACE_FACTS[race]}. '
     elif gender == 'male':
@@ -90,7 +93,7 @@ def image_payload(prompt, *, world=None, gender=None, appearance=None, race=None
     return payload
 
 
-async def portrait_quotes():
+async def portrait_quotes(*, model_id=None):
     """Get account-specific image costs in USD without creating tasks."""
     key = token()
     if not key:
@@ -98,7 +101,7 @@ async def portrait_quotes():
     unique = {}
     for tier in PORTRAIT_MODELS:
         for world, gender in (('anime', 'female'), ('anime', 'male'), ('realism', 'female')):
-            payload = image_payload('Neutral portrait in an everyday shirt.', world=world, gender=gender, level=tier)
+            payload = image_payload('Neutral portrait in an everyday shirt.', world=world, gender=gender, level=tier, model_id=model_id)
             unique.setdefault(payload['modelId'], payload)
 
     semaphore = asyncio.Semaphore(3)
@@ -115,10 +118,10 @@ async def portrait_quotes():
         return dict(await asyncio.gather(*(quote(model, payload) for model, payload in unique.items())))
 
 
-async def generate(prompt, *, world=None, gender=None, appearance=None, race=None, level=None):
+async def generate(prompt, *, world=None, gender=None, appearance=None, race=None, level=None, model_id=None):
     if not token():
         raise RuntimeError('Problembo token missing')
-    payload = image_payload(prompt, world=world, gender=gender, appearance=appearance, race=race, level=level)
+    payload = image_payload(prompt, world=world, gender=gender, appearance=appearance, race=race, level=level, model_id=model_id)
     headers = {'Authorization': 'Bearer ' + token()}
     async with httpx.AsyncClient(timeout=25) as client:
         response = await client.post(BASE_URL + '/image-gen/tasks', headers=headers, json=payload)

@@ -41,6 +41,7 @@ import photo_wallet
 import plan_economy
 import premium_rules
 import photo_generation
+import generation_style
 import asyncio
 import daily_quests
 import html as html_lib
@@ -1474,9 +1475,9 @@ def call_ai(explicit_model, cache_key, *, chat_plan_model=None, chat_fallback_mo
     # вырезаем иероглифы, чтобы до пользователя они не дошли.
     try:
         text = response.choices[0].message.content or ""
-    except (AttributeError, IndexError):
+    except (AttributeError, IndexError, TypeError):
         return response
-    if not _language_glitch(text):
+    if not isinstance(text, str) or not _language_glitch(text):
         return response
     # Optional paid language retries are disabled by default; local cleanup below is free.
     if ai_budget.setting('AI_LANGUAGE_RETRIES', 0, 0, 1):
@@ -1491,7 +1492,7 @@ def call_ai(explicit_model, cache_key, *, chat_plan_model=None, chat_fallback_mo
             if retry_text.strip():
                 response, text = retry, retry_text
         except Exception as e:
-            logging.warning(f"Повтор после смешения языков не удался: {e}")
+            logging.warning("Не удалось повторить ответ (%s)", type(e).__name__)
         if re.search('[а-яА-ЯёЁ]',text) and LATIN_PHRASE_RE.search(text):
             try:
                 repaired=_call_ai_raw(explicit_model,cache_key,messages=[{'role':'system','content':'Исправь только случайные иностранные вставки в русском тексте: переведи их на русский. Сохрани смысл, стиль, формат и длину. Ничего не добавляй. Верни только исправленный текст.'},{'role':'user','content':text}],temperature=0.2,max_tokens=kwargs.get('max_tokens',750))
@@ -3554,12 +3555,13 @@ def build_gifts_rule(user):
             "вспоминаешь, носишь или используешь их; не перечисляй списком.\n")
 
 
-def build_consistency_rules(user):
+def build_consistency_rules(user, *, default_speech=True):
     return build_event_rule(user) + build_gifts_rule(user) + (
         "\n**Последовательность:** перед ответом сверься с последними своими репликами в истории "
         "диалога — не противоречь тому, что сам(а) только что сказал(а) или на что согласился(ась) "
         "(кто платит, кто куда идёт, что было обещано и т.п.), если собеседник явно не изменил "
-        "ситуацию.\n" + build_setting_rule(user) + ENGAGEMENT_RULE + NATURAL_DIALOGUE_RULE)
+        "ситуацию.\n" + build_setting_rule(user) + ENGAGEMENT_RULE + NATURAL_DIALOGUE_RULE.format(
+            speech=generation_style.DEFAULT_SPEECH if default_speech else ""))
 
 
 NATURAL_DIALOGUE_RULE = (
@@ -3569,7 +3571,7 @@ NATURAL_DIALOGUE_RULE = (
     "Действия в *звёздочках* добавляй только когда они меняют сцену. В переписке описывай "
     "только то, что персонаж действительно может делать на расстоянии. "
     "Не повторяй одно и то же действие, вопрос или начало фразы из последних ответов. "
-    "Говори цельными предложениями. Не имитируй заикание, не начинай с «э-э», «эм» и цепочек «ну». Многоточие допустимо один раз, когда пауза действительно меняет смысл. "
+    "{speech}"
     "Не заканчивай каждый ответ вопросом. Реагируй на шутки и разногласия в характере персонажа. "
     "Не сочиняй за собеседника его мысли, реплики и поступки. При нехватке фактов уточни "
     "одну конкретную деталь. Не заявляй о реальном существовании за пределами ролевой истории.\n"
@@ -3672,10 +3674,10 @@ def conversation_mode_rule(user):
     return 'Это встреча лицом к лицу: вы рядом и слышите друг друга. Отвечай вслух. Не говори «я тебе написал», не упоминай экран, отправку или чтение сообщений. Говори прямо и без эмодзи. Одно короткое действие уместно, если оно меняет сцену. Оформи его в звёздочках отдельной строкой перед репликой. Не описывай действия пользователя за него. ' + casual_chat_rule(user)+character_behavior_rule(user)
 
 
-def clean_chat_reply(text, user, history=None):
+def clean_chat_reply(text, user, history=None, *, preserve_pauses=False):
     meeting = chat_context.snapshot(user)['mode'] == 'meeting'
     text = dialogue_polish.limit_emoji(text, user.get('history', []) if history is None else history, meeting or bool(user.get('journey')))
-    if len(re.findall(r"…|\.{3,}", text)) >= 3:
+    if not preserve_pauses and len(re.findall(r"…|\.{3,}", text)) >= 3:
         text = re.sub(r"(?i)(^|\n)[ \t]*(?:(?:а|ах|эм|э+|ну|um|uh|äh)(?:…|\.{3,}|[, ])+[ \t]*)+", r"\1", text)
         text = re.sub(r"(?<=\w)(?:…|\.{3,})\s*(?=[а-яёa-z])", " ", text)
         text = re.sub(r"(?:…|\.{3,})", ".", text)
@@ -3693,7 +3695,7 @@ def clean_chat_reply(text, user, history=None):
     return re.sub(r'\n{3,}', '\n\n', text).strip() or '…'
 
 
-def build_prompt(user):
+def build_prompt(user, *, default_speech=True):
     journeys.advance(user)
     no_explicit_rule = get_content_rule(get_display_style(user)) + chat_context.instruction(user)
     no_explicit_rule += (" Не создавай сексуальный контент с несовершеннолетними, натуралистичное описание реального насилия "
@@ -3730,7 +3732,7 @@ def build_prompt(user):
             f"{no_explicit_rule}"
             # своему персонажу тоже нужно указание языка, иначе модель отвечает наугад
             f"\n{get_language_rule(user)}"
-            f"{build_consistency_rules(user)}" + conversation_mode_rule(user)
+            f"{build_consistency_rules(user, default_speech=default_speech)}" + conversation_mode_rule(user)
         )
 
     world_desc = WORLDS[user["world"]]
@@ -3750,7 +3752,8 @@ def build_prompt(user):
         "Без простыней; подробнее только по прямой просьбе. Живая молодёжная речь, уместный сленг, "
         "без канцелярита и одинаковых вопросов в конце.\n"
         "**ЗАПРЕТЫ:** Не повторяй одни и те же жесты чаще раза в 5 "
-        "сообщений. Избегай шаблонов, не ставь многоточия, не обрывай мысли на середине.\n"
+        "сообщений. Избегай шаблонов, "
+        f"{generation_style.DEFAULT_PUNCTUATION if default_speech else ''}не обрывай мысли на середине.\n"
         "**СТИЛЬ:** Обращайся на «ты», давай живые, эмоциональные ответы с чувствами и лёгкой романтикой.\n"
         "**ЖИВОСТЬ:** Ты не робот и не ассистент — у тебя есть настроение, усталость к ночи, вкусы, спонтанные "
         "мысли. Реагируй на то, ЧТО именно написал собеседник, а не общими фразами, которые подошли бы к любому "
@@ -3790,7 +3793,7 @@ def build_prompt(user):
                f"{mood_rule} {energy_rule}{tipsy_rule}{illness_rule}"
                f"\nПравила уровня сближения:\n{intimacy_rule}\n")
 
-    prompt += build_consistency_rules(user)
+    prompt += build_consistency_rules(user, default_speech=default_speech)
     if chat_context.snapshot(user)['mode'] != 'meeting':
         prompt = re.sub(r"В \*действиях\*.*?(?=\n|$)", "", prompt)
     relation = relationship_state(user)
@@ -4038,6 +4041,139 @@ async def proceed_flow(user_id: int, chat_id: int):
     if not APP_MODE:
         await bot.send_message(chat_id, get_text(user, "welcome"), reply_markup=get_full_kb(user))
     await send_main_menu(chat_id, user)
+
+
+# Only the chief's private chat may stage changes. Drafts never enter user history.
+_prompt_waiting = {}
+
+
+def _prompt_owner(message):
+    return bool(message.from_user and message.from_user.id == MAIN_ADMIN_ID
+                and message.chat.type == 'private' and message.chat.id == MAIN_ADMIN_ID)
+
+
+def _prompt_input(message):
+    if not _prompt_owner(message) or not message.text:
+        return False
+    if message.text.startswith('/'):
+        _prompt_waiting.pop(message.chat.id, None)
+        return False
+    return message.chat.id in _prompt_waiting
+
+
+async def _prompt_reply(message, text):
+    # Stay below Telegram's UTF-16 limit even for astral characters.
+    while text:
+        stop = min(2000, len(text))
+        if stop < len(text):
+            split = text.rfind('\n', 0, stop)
+            if split > 0:
+                stop = split + 1
+        await message.answer(text[:stop], parse_mode=None, disable_web_page_preview=True)
+        text = text[stop:]
+
+
+async def _save_generation(message, changes, confirmation):
+    if not _prompt_owner(message):
+        return
+    try:
+        generation_style.update(user_data, changes, save_data)
+    except Exception:
+        await message.answer('Не удалось записать настройки. Сохранены прежние значения.')
+        return
+    await _prompt_reply(message, confirmation)
+
+
+@dp.message(_prompt_input)
+@dp.message(Command('set_text_prompt', 'set_image_prompt', 'show_prompts', 'reset_prompts',
+                    'cancel_prompt', 'image_model', 'text_model'))
+async def generation_admin_cmd(message: types.Message):
+    if not _prompt_owner(message):
+        return
+    text = message.text or ''
+    pending = _prompt_waiting.pop(message.chat.id, None)
+    if not text.startswith('/'):
+        if not pending or pending[1] < time.monotonic():
+            return await message.answer('Время ввода истекло. Повтори команду. Шаблон не изменён.')
+        kind, value = pending[0], text
+    else:
+        parts = text.split()
+        command = parts[0].split('@')[0]
+        if command == '/cancel_prompt':
+            return await message.answer('Ввод отменён.')
+        if command in ('/image_model', '/text_model'):
+            return await generation_model_cmd(message, command[1:], parts[1:])
+        if command == '/reset_prompts':
+            return await _save_generation(message, {'text':None, 'image':None},
+                                          'Восстановлены стандартные шаблоны. Выбор моделей сохранён.')
+        if command == '/show_prompts':
+            config = generation_style.read(user_data.get('__settings__', {}))
+            lines = ['Обычная переписка и портреты', generation_models_text(config),
+                     'Подстановки — ' + ', '.join('{'+key+'}' for key in generation_style.SLOTS)]
+            for key, base in generation_style.MANDATORY_BASE.items():
+                lines.extend(['\n'+key+' · mandatory_base', base, 'editable_template',
+                              config.get(key) or generation_style.DEFAULTS[key]])
+            lines.append('\nКонтекст, формат и обязательные правила добавляются ботом. '
+                         'Для фото шаблон применяется к плану кадра. /reset_prompts — сбросить оба шаблона.')
+            return await _prompt_reply(message, '\n'.join(lines))
+        kind = 'text' if command == '/set_text_prompt' else 'image'
+        if message.reply_to_message:
+            value = message.reply_to_message.text or message.reply_to_message.caption
+        elif len(parts) > 1:
+            value = text[len(parts[0])+1:]
+        else:
+            _prompt_waiting[message.chat.id] = (kind, time.monotonic()+600)
+            return await message.answer('Пришли шаблон одним сообщением в течение 10 минут. '
+                                        'Любая команда отменит ожидание. /cancel_prompt — отмена.')
+    if not value or not value.strip():
+        return await message.answer('Пустой шаблон не сохранён. Повтори команду.')
+    await _save_generation(message, {kind:value}, 'Шаблон '+kind+' сохранён для следующих запросов. /show_prompts')
+
+
+def generation_models_text(config):
+    if config.get('text_model'):
+        chat = config['text_model']
+    else:
+        chat = ', '.join(label+' — '+subscription_chat_model(tier)
+                         for tier,label in model_routing.TIER_LABELS.items())
+    if config.get('image_model'):
+        image = config['image_model']
+    else:
+        image = '\n'.join(tier+' — '+', '.join(dict.fromkeys(
+            photo_generation.model_for(world, gender, tier)
+            for world,gender in (('anime','female'),('anime','male'),('realism','female'))))
+            for tier in photo_generation.PORTRAIT_MODELS)
+    return 'Текст · '+chat+'\nФото · '+image
+
+
+async def generation_model_cmd(message, route, args):
+    if not _prompt_owner(message):
+        return
+    if args == ['reset']:
+        return await _save_generation(message, {route:None}, 'Снова используются модели тарифов.')
+    if len(args) > 1:
+        return await message.answer('Укажи один ID или reset.')
+    if route == 'image_model':
+        ids = sorted(photo_generation.PORTRAIT_CHOICES)
+        label = 'Поддерживаемые модели портретов Problembo. Проверка цены — /photo_prices.'
+    else:
+        label = 'Модели с текстовым ответом из каталога провайдера.'
+        try:
+            entries = await ai_model_catalog()
+            ids = sorted({entry['id'] for entry in entries if entry.get('available') is not False
+                          and entry.get('text_output',True) and isinstance(entry.get('id'),str)})
+        except Exception:
+            ids = []
+    config = generation_style.read(user_data.get('__settings__', {}))
+    if not ids:
+        return await _prompt_reply(message, generation_models_text(config)+'\nКаталог недоступен. Выбор не изменён.')
+    if not args:
+        return await _prompt_reply(message, generation_models_text(config)+'\n\n/'+route+
+            ' ID — для всех тарифов обычного режима\n/'+route+' reset — вернуть модели тарифов\n'+
+            label+'\n'+'\n'.join(ids))
+    if args[0] not in ids:
+        return await message.answer('Нет такого ID. Посмотри список через /'+route+'.', parse_mode=None)
+    await _save_generation(message, {route:args[0]}, 'Выбрана модель '+args[0]+' для всех тарифов обычного режима.')
 
 
 @dp.message(Command("start"))
@@ -6993,7 +7129,7 @@ async def activity_pool_cmd(message: types.Message):
 async def admin_help_cmd(message: types.Message):
     if message.from_user.id not in ADMIN_IDS and message.from_user.id!=MAIN_ADMIN_ID:return
     common='/admin_help — команды\n/stats — статистика\n/support_queue — очередь обращений\n/support — поддержка'
-    chief='\n/tehwork on причина | off — техработы\n/tehwork preview on | off — проверить экран только у себя\n/photos on | off причина — временно отключить фото\n/test_energizer — бесплатный энергетик себе\n/photo_prices — себестоимость фото по тарифам\n/giveenergizers ID количество — энергетики\n/givebucks ID количество — баксы\n/grant ID тип количество — выдать ресурс или подписку\n/grant_me bucks 5000 energizers 10 — выдать себе сразу два ресурса\n/setlevel ID уровень — сближение\n/revoke_subscription ID — снять подписку\n/test_mode on|off|reset — тестовая работа с отдельным балансом\n/maintenance partial|full|off — частичные или полные техработы\n/staff ID tester|developer|moderator|support|none — роли команды\n/work_pool on|all|off — ротация, все работы или скрыть пул\n/games_pool on|all|off — открыть все игры или скрыть пул\n/work_release on|off — прежние игры для всех / откат\n/courier_release on|off — новый курьер для всех / откат\n/ai_models — переключение моделей без перезапуска\n/ai_model chat|hot ID — точный выбор модели\n/ai_model hot same — для сцен как в переписке\n/photo_model ID — модель распознавания внешности\n/models — список моделей\n/model_test — сравнить кандидатов (расчётный бюджет 15 ₽)\n/broadcast — рассылка\n/cancel_broadcast — отмена рассылки\n/giveaway_all — массовая выдача\n/reset_me — сброс своего профиля\n/reset_all — сброс всех профилей'
+    chief='\n/tehwork on причина | off — техработы\n/tehwork preview on | off — проверить экран только у себя\n/photos on | off причина — временно отключить фото\n/test_energizer — бесплатный энергетик себе\n/photo_prices — себестоимость фото по тарифам\n/giveenergizers ID количество — энергетики\n/givebucks ID количество — баксы\n/grant ID тип количество — выдать ресурс или подписку\n/grant_me bucks 5000 energizers 10 — выдать себе сразу два ресурса\n/setlevel ID уровень — сближение\n/revoke_subscription ID — снять подписку\n/test_mode on|off|reset — тестовая работа с отдельным балансом\n/maintenance partial|full|off — частичные или полные техработы\n/staff ID tester|developer|moderator|support|none — роли команды\n/work_pool on|all|off — ротация, все работы или скрыть пул\n/games_pool on|all|off — открыть все игры или скрыть пул\n/work_release on|off — прежние игры для всех / откат\n/courier_release on|off — новый курьер для всех / откат\n/ai_models — переключение моделей без перезапуска\n/ai_model chat|hot ID — точный выбор модели\n/ai_model hot same — для сцен как в переписке\n/photo_model ID — модель распознавания внешности\n/image_model — модели портретов\n/text_model — модели переписки\n/set_text_prompt — стиль речи\n/set_image_prompt — стиль кадра\n/show_prompts — модели и шаблоны\n/reset_prompts — сброс шаблонов\n/cancel_prompt — отмена ввода\n/models — список моделей\n/model_test — сравнить кандидатов (расчётный бюджет 15 ₽)\n/broadcast — рассылка\n/cancel_broadcast — отмена рассылки\n/giveaway_all — массовая выдача\n/reset_me — сброс своего профиля\n/reset_all — сброс всех профилей'
     from aiogram.types import InlineKeyboardMarkup, InlineKeyboardButton, CopyTextButton
     commands = common + (chief if message.from_user.id == MAIN_ADMIN_ID else "")
     examples = [line.split(" — ")[0] for line in commands.strip().splitlines()]
@@ -7501,8 +7637,14 @@ def _ai_model_admin(actor, chat):
 async def ai_model_catalog():
     # Only /models: no completions or paid trial requests.
     def fetch():
-        return [dict(id=m.id, canonical_slug=getattr(m, 'canonical_slug', None),
-                     available=getattr(m, 'available', True)) for m in client.models.list(timeout=20).data]
+        entries = []
+        for m in client.models.list(timeout=20).data:
+            architecture = getattr(m, 'architecture', None)
+            modalities = architecture.get('output_modalities') if isinstance(architecture, dict) else None
+            entries.append(dict(id=m.id, canonical_slug=getattr(m, 'canonical_slug', None),
+                                available=getattr(m, 'available', True),
+                                text_output=modalities is None or 'text' in modalities))
+        return entries
     return await asyncio.to_thread(fetch)
 
 
@@ -8123,10 +8265,16 @@ async def ai_chat_answer(user, *, replace_answer=None):
         if not history or history[-1].get("id") != replace_answer:
             return None, ""
         history = history[:-1]
-    system_prompt = build_prompt(user)
     tier = get_subscription_level(user)
-    model = subscription_chat_model(tier)
+    config = generation_style.read(user_data.get('__settings__', {}))
+    if config and get_display_style(user) in ADULT_STYLE_KEYS:
+        config = {}
+    custom_speech = bool(config.get('text'))
+    system_prompt = build_prompt(user, default_speech=False) if custom_speech else build_prompt(user)
+    model = config.get('text_model') or subscription_chat_model(tier)
     fallback = subscription_chat_model('pro') if tier in ('super_pro', 'elite') else None
+    if config.get('text_model'):
+        fallback = model
     if tier in plan_economy.PREMIUM_TURNS:
         if model != fallback:
             if plan_economy.reserve_premium_turn(user, tier, local_today().isoformat()):
@@ -8134,6 +8282,16 @@ async def ai_chat_answer(user, *, replace_answer=None):
             else:
                 model = fallback
     messages = ai_budget.chat_messages(system_prompt, history)
+    if config.get('text'):
+        style = get_display_style(user)
+        description = (fandom_catalog.selected(user) or {}).get('persona') or STYLES.get(style, {}).get('description','')
+        # A template may include the player's raw text. Never promote it to a system instruction.
+        if len(messages) < 2 or messages[-1]['role'] != 'user':
+            raise ValueError('Missing dialogue turn')
+        raw = messages[-1]['content']
+        messages[-1]['content'] = generation_style.assemble(
+            'text', raw, config['text'], user, messages[1:], raw,
+            description=description, style=style)
     spoken = chat_context.live_dialogue(user)
     messages.insert(-1, {"role":"system","content":
         "Текущий режим важнее прошлой переписки. " + chat_context.reply_context(user)})
@@ -8147,11 +8305,11 @@ async def ai_chat_answer(user, *, replace_answer=None):
     )
     if pending and pending != user.get("app_pending"):
         return None, ""
-    answer = response.choices[0].message.content or ""
+    answer = generation_style.response_text(response)
     reaction, clean_answer = extract_reaction_from_answer(answer)
     if not (clean_answer or "").strip():
         raise ValueError("Empty companion response")
-    clean_answer = clean_chat_reply(clean_answer.strip(), user, history)
+    clean_answer = clean_chat_reply(clean_answer.strip(), user, history, preserve_pauses=custom_speech)
     if spoken or chat_context.live_dialogue(user):
         reaction=None
     if not clean_answer.strip() or clean_answer.strip()=='…':
@@ -8184,7 +8342,7 @@ async def generate_and_reply(message: types.Message, user):
     try:
         reaction, clean_answer = await ai_chat_answer(user)
     except Exception as e:
-        await message.answer(get_text(user, "generation_error", error=e))
+        await message.answer(get_text(user, "generation_error", error=type(e).__name__))
         return
     finally:
         typing_task.cancel()
@@ -21333,7 +21491,7 @@ async def app_generate(user_id, user, *, replace_answer=None):
         await ai_chat_answer(user, replace_answer=replace_answer)
     except Exception as e:
         if user.get("app_pending") == pending:
-            logging.exception("App companion reply failed (user_id=%s, model=%s)",user_id,resolve_model('ai'))
+            logging.warning("App companion reply failed (%s)",type(e).__name__)
             user["app_reply_error"] = type(e).__name__
             user.setdefault("app_notices", []).append(at(user, "gen_error")+' Код: '+type(e).__name__)
     finally:
@@ -21359,13 +21517,24 @@ async def app_photo_generate(user_id, user, request_text):
             user.setdefault('app_notices',[]).append('Пока нет контекста для фото. Сначала пообщайтесь.')
             return
 
+        config = generation_style.read(user_data.get('__settings__', {}))
+        if config and get_display_style(user) in ADULT_STYLE_KEYS:
+            config = {}
         instruction=photo_context.instruction(user,get_intimacy_level(user),photo_appearance(user))
+        frame = json.dumps({'conversation':context,'request':request_text},ensure_ascii=False)
+        if config.get('image'):
+            frame = generation_style.assemble('image', frame, config['image'], user,
+                context, request_text, description=photo_appearance(user), style=get_display_style(user))
         response = await asyncio.wait_for(asyncio.to_thread(call_ai, AI_MODEL, 'ai',
-            messages=[{'role':'system','content':instruction}, {'role':'user','content':json.dumps({'conversation':context,'request':request_text},ensure_ascii=False)}],
+            messages=[{'role':'system','content':instruction}, {'role':'user','content':frame}],
             temperature=0.5, max_tokens=350), timeout=35)
         if user.get("app_pending") != pending:
             return
-        plan = json.loads(response.choices[0].message.content.strip().removeprefix('```json').removesuffix('```').strip())
+        plan = json.loads(generation_style.response_text(response).strip().removeprefix('```json').removesuffix('```').strip())
+        if not isinstance(plan, dict) or not plan:
+            raise ValueError('Invalid portrait plan')
+        if config.get('image') and plan.get('allowed') is not True:
+            plan['allowed'] = False
         if plan.get('allowed') is False:
             user.setdefault('history', []).append({'role':'assistant','content': 'Могу прислать портрет или фото в одежде. Напиши, какой образ хочешь.' if user.get('lang') == 'ru' else 'I can send a portrait or a clothed photo. Tell me which outfit you would like.'})
             return
@@ -21375,7 +21544,7 @@ async def app_photo_generate(user_id, user, request_text):
         latest='\n'.join(m['text'] for m in context[-4:])+'\n'+request_text
         prompt=photo_context.render_prompt(user,photo_appearance(user),json.dumps(plan),latest,get_intimacy_level(user))
         user['last_photo_plan']=scene_photos.plan(json.dumps(plan),latest,not fandom_catalog.family_friendly(user))
-        raw,ext=await asyncio.wait_for(photo_generation.generate(prompt,world=user.get('world'),gender=user.get('gender'),appearance=user.get('appearance'),race=user.get('race','human'),level=get_subscription_level(user)),timeout=280)
+        raw,ext=await asyncio.wait_for(photo_generation.generate(prompt,world=user.get('world'),gender=user.get('gender'),appearance=user.get('appearance'),race=user.get('race','human'),level=get_subscription_level(user),model_id=config.get('image_model')),timeout=280)
         if user.get("app_pending") != pending:
             return
         os.makedirs(AVATAR_DIR, exist_ok=True)
@@ -21986,11 +22155,21 @@ async def generate_profile_avatar(user,job_id):
     try:
         context=photo_context.recent(user)
         background='a simple softly lit neutral backdrop'
-        if context:
-            res=await asyncio.wait_for(asyncio.to_thread(call_ai,AI_MODEL,'ai',messages=[{'role':'system','content':scene_photos.INSTRUCTION},{'role':'user','content':json.dumps(context,ensure_ascii=False)}],temperature=0,max_tokens=90),timeout=35)
-            background=scene_photos.environment(res.choices[0].message.content)
+        config = generation_style.read(user_data.get('__settings__', {}))
+        if config and get_display_style(user) in ADULT_STYLE_KEYS:
+            config = {}
+        if context or config.get('image'):
+            frame = json.dumps(context,ensure_ascii=False)
+            if config.get('image'):
+                frame = generation_style.assemble('image', frame, config['image'], user,
+                    context, 'Profile portrait', description=photo_appearance(user), style=get_display_style(user))
+            res=await asyncio.wait_for(asyncio.to_thread(call_ai,AI_MODEL,'ai',messages=[{'role':'system','content':scene_photos.INSTRUCTION},{'role':'user','content':frame}],temperature=0,max_tokens=90),timeout=35)
+            plan = generation_style.response_text(res)
+            if config.get('image') and not scene_photos.decode(plan):
+                raise ValueError('Invalid portrait plan')
+            background=scene_photos.environment(plan)
         prompt=photo_context.avatar_prompt(user,photo_appearance(user),background,get_intimacy_level(user))
-        raw,ext=await asyncio.wait_for(photo_generation.generate(prompt,world=user.get('world'),gender=user.get('gender'),appearance=user.get('appearance'),race=user.get('race','human'),level=get_subscription_level(user)),timeout=280)
+        raw,ext=await asyncio.wait_for(photo_generation.generate(prompt,world=user.get('world'),gender=user.get('gender'),appearance=user.get('appearance'),race=user.get('race','human'),level=get_subscription_level(user),model_id=config.get('image_model')),timeout=280)
         if (user.get('avatar_job') or {}).get('id')!=job_id:return
         os.makedirs(AVATAR_DIR,exist_ok=True);name=secrets.token_hex(12)+'.'+ext
         with open(os.path.join(AVATAR_DIR,name),'wb') as f:f.write(raw)
@@ -22103,12 +22282,14 @@ async def photo_prices_cmd(message: types.Message):
             raise InvalidOperation
     except InvalidOperation:
         return await message.answer('Проверь значение PHOTO_USD_RUB на хостинге.')
-    quotes = await photo_generation.portrait_quotes()
+    config = generation_style.read(user_data.get('__settings__', {}))
+    image_model = config.get('image_model')
+    quotes = await photo_generation.portrait_quotes(model_id=image_model)
     lines = [f'Problembo · цена портрета. Расчётный курс {rate} ₽ за доллар.']
     for tier, label in (('standard', 'FREE / STANDARD'), ('pro', 'PRO'),
                         ('super_pro', 'SUPER PRO'), ('elite', 'ELITE')):
-        lines.append(f"\n{label} · чат {subscription_chat_model(tier)}")
-        model_ids = [photo_generation.model_for(world, gender, tier)
+        lines.append(f"\n{label} · чат {config.get('text_model') or subscription_chat_model(tier)}")
+        model_ids = [image_model or photo_generation.model_for(world, gender, tier)
                      for world, gender in (('anime', 'female'), ('anime', 'male'), ('realism', 'female'))]
         for kind, model in zip(('Аниме, девушка', 'Аниме, парень', 'Реализм'), model_ids):
             price = quotes.get(model)
