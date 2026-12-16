@@ -42,6 +42,7 @@ import plan_economy
 import premium_rules
 import photo_generation
 import generation_style
+from generation_config import MODELS
 import asyncio
 import daily_quests
 import html as html_lib
@@ -1522,7 +1523,7 @@ def _language_glitch(text):
 def _call_ai_raw(explicit_model, cache_key, **kwargs):
     model = explicit_model or resolve_model(cache_key)
     kwargs.setdefault("timeout", AI_REQUEST_TIMEOUT)
-    if model in {"deepseek-v4-pro", "deepseek-v4-pro-0813", "deepseek-v4.1-flash"}:
+    if model in MODELS['text']['reasoning_none']:
         # This exact Provod model advertises "none". Keep the reply budget for visible text.
         kwargs["extra_body"] = {**(kwargs.get("extra_body") or {}), "reasoning_effort": "none"}
     def request():
@@ -4086,7 +4087,7 @@ async def _save_generation(message, changes, confirmation):
 
 @dp.message(_prompt_input)
 @dp.message(Command('set_text_prompt', 'set_image_prompt', 'show_prompts', 'reset_prompts',
-                    'cancel_prompt', 'image_model', 'text_model'))
+                    'cancel_prompt', 'image_model', 'text_model', 'show_fixed_rules', 'set_fixed_rules'))
 async def generation_admin_cmd(message: types.Message):
     if not _prompt_owner(message):
         return
@@ -4104,26 +4105,38 @@ async def generation_admin_cmd(message: types.Message):
         if command in ('/image_model', '/text_model'):
             return await generation_model_cmd(message, command[1:], parts[1:])
         if command == '/reset_prompts':
-            return await _save_generation(message, {'text':None, 'image':None},
+            return await _save_generation(message, {'text':None, 'image':None, 'fixed_text':None, 'fixed_image':None},
                                           'Восстановлены стандартные шаблоны. Выбор моделей сохранён.')
+        if command == '/show_fixed_rules':
+            settings = user_data.get('__settings__', {})
+            return await _prompt_reply(message, '\n\n'.join(
+                kind + '\n' + generation_style.fixed_rules(settings, kind) for kind in ('text','image')))
         if command == '/show_prompts':
             config = generation_style.read(user_data.get('__settings__', {}))
             lines = ['Обычная переписка и портреты', generation_models_text(config),
                      'Подстановки — ' + ', '.join('{'+key+'}' for key in generation_style.SLOTS)]
             for key, base in generation_style.MANDATORY_BASE.items():
                 lines.extend(['\n'+key+' · mandatory_base', base, 'fixed_rules',
-                              generation_style.FIXED_RULES[key], 'editable_template',
+                              generation_style.fixed_rules(user_data.get('__settings__', {}), key), 'editable_template',
                               config.get(key) or generation_style.DEFAULTS[key]])
             lines.append('\nПри заданном шаблоне применяются mandatory_base и fixed_rules. '
                          'Бот также добавляет контекст и правила режима. '
                          'Для фото в генератор передаются проверенные поля плана, для аватара — фон и свет. '
                          '/reset_prompts — сбросить шаблоны.')
             return await _prompt_reply(message, '\n'.join(lines))
-        kind = 'text' if command == '/set_text_prompt' else 'image'
+        arguments = 1
+        if command == '/set_fixed_rules':
+            if len(parts) < 2 or parts[1] not in ('text', 'image'):
+                return await message.answer('Укажи /set_fixed_rules text или /set_fixed_rules image.')
+            kind = 'fixed_' + parts[1]
+            arguments = 2
+        else:
+            kind = 'text' if command == '/set_text_prompt' else 'image'
         if message.reply_to_message:
             value = message.reply_to_message.text or message.reply_to_message.caption
-        elif len(parts) > 1:
-            value = text[len(parts[0])+1:]
+        elif len(parts) > arguments:
+            prefix = list(re.finditer(r'\S+', text))[arguments-1]
+            value = text[prefix.end()+1:]
         else:
             _prompt_waiting[message.chat.id] = (kind, time.monotonic()+600)
             return await message.answer('Пришли шаблон одним сообщением в течение 10 минут. '
@@ -4167,8 +4180,13 @@ async def generation_model_cmd(message, route, args):
         label = 'Модели с текстовым ответом из каталога провайдера.'
         try:
             entries = await ai_model_catalog()
-            ids = sorted({entry['id'] for entry in entries if entry.get('available') is not False
-                          and entry.get('text_output',True) and isinstance(entry.get('id'),str)})
+            configured_ids = MODELS['text']['ids']
+            ids = sorted({
+                entry['id'] for entry in entries
+                if isinstance(entry.get('id'), str) and entry.get('available') is not False
+                and entry.get('text_output', True)
+                and (not configured_ids or entry['id'] in configured_ids)
+            })
         except Exception:
             ids = []
     config = generation_style.read(user_data.get('__settings__', {}))
@@ -7136,7 +7154,7 @@ async def activity_pool_cmd(message: types.Message):
 async def admin_help_cmd(message: types.Message):
     if message.from_user.id not in ADMIN_IDS and message.from_user.id!=MAIN_ADMIN_ID:return
     common='/admin_help — команды\n/stats — статистика\n/support_queue — очередь обращений\n/support — поддержка'
-    chief='\n/tehwork on причина | off — техработы\n/tehwork preview on | off — проверить экран только у себя\n/photos on | off причина — временно отключить фото\n/test_energizer — бесплатный энергетик себе\n/photo_prices — себестоимость фото по тарифам\n/giveenergizers ID количество — энергетики\n/givebucks ID количество — баксы\n/grant ID тип количество — выдать ресурс или подписку\n/grant_me bucks 5000 energizers 10 — выдать себе сразу два ресурса\n/setlevel ID уровень — сближение\n/revoke_subscription ID — снять подписку\n/test_mode on|off|reset — тестовая работа с отдельным балансом\n/maintenance partial|full|off — частичные или полные техработы\n/staff ID tester|developer|moderator|support|none — роли команды\n/work_pool on|all|off — ротация, все работы или скрыть пул\n/games_pool on|all|off — открыть все игры или скрыть пул\n/work_release on|off — прежние игры для всех / откат\n/courier_release on|off — новый курьер для всех / откат\n/ai_models — переключение моделей без перезапуска\n/ai_model chat|hot ID — точный выбор модели\n/ai_model hot same — для сцен как в переписке\n/photo_model ID — модель распознавания внешности\n/image_model — модели портретов\n/text_model — модели переписки\n/set_text_prompt — стиль речи\n/set_image_prompt — стиль кадра\n/show_prompts — модели и шаблоны\n/reset_prompts — сброс шаблонов\n/cancel_prompt — отмена ввода\n/models — список моделей\n/model_test — сравнить кандидатов (расчётный бюджет 15 ₽)\n/broadcast — рассылка\n/cancel_broadcast — отмена рассылки\n/giveaway_all — массовая выдача\n/reset_me — сброс своего профиля\n/reset_all — сброс всех профилей'
+    chief='\n/tehwork on причина | off — техработы\n/tehwork preview on | off — проверить экран только у себя\n/photos on | off причина — временно отключить фото\n/test_energizer — бесплатный энергетик себе\n/photo_prices — себестоимость фото по тарифам\n/giveenergizers ID количество — энергетики\n/givebucks ID количество — баксы\n/grant ID тип количество — выдать ресурс или подписку\n/grant_me bucks 5000 energizers 10 — выдать себе сразу два ресурса\n/setlevel ID уровень — сближение\n/revoke_subscription ID — снять подписку\n/test_mode on|off|reset — тестовая работа с отдельным балансом\n/maintenance partial|full|off — частичные или полные техработы\n/staff ID tester|developer|moderator|support|none — роли команды\n/work_pool on|all|off — ротация, все работы или скрыть пул\n/games_pool on|all|off — открыть все игры или скрыть пул\n/work_release on|off — прежние игры для всех / откат\n/courier_release on|off — новый курьер для всех / откат\n/ai_models — переключение моделей без перезапуска\n/ai_model chat|hot ID — точный выбор модели\n/ai_model hot same — для сцен как в переписке\n/photo_model ID — модель распознавания внешности\n/image_model — модели портретов\n/text_model — модели переписки\n/set_text_prompt — стиль речи\n/set_image_prompt — стиль кадра\n/show_prompts — модели и шаблоны\n/show_fixed_rules — правила\n/set_fixed_rules text|image — изменить правила\n/reset_prompts — сброс шаблонов\n/cancel_prompt — отмена ввода\n/models — список моделей\n/model_test — сравнить кандидатов (расчётный бюджет 15 ₽)\n/broadcast — рассылка\n/cancel_broadcast — отмена рассылки\n/giveaway_all — массовая выдача\n/reset_me — сброс своего профиля\n/reset_all — сброс всех профилей'
     from aiogram.types import InlineKeyboardMarkup, InlineKeyboardButton, CopyTextButton
     commands = common + (chief if message.from_user.id == MAIN_ADMIN_ID else "")
     examples = [line.split(" — ")[0] for line in commands.strip().splitlines()]
@@ -8289,7 +8307,7 @@ async def ai_chat_answer(user, *, replace_answer=None):
             else:
                 model = fallback
     messages = ai_budget.chat_messages(system_prompt, history)
-    if config.get('text'):
+    if config.get('text') or config.get('fixed_text'):
         style = get_display_style(user)
         description = (fandom_catalog.selected(user) or {}).get('persona') or STYLES.get(style, {}).get('description','')
         # A template may include the player's raw text. Never promote it to a system instruction.
@@ -8297,8 +8315,8 @@ async def ai_chat_answer(user, *, replace_answer=None):
             raise ValueError('Missing dialogue turn')
         raw = messages[-1]['content']
         messages[-1]['content'] = generation_style.assemble(
-            'text', raw, config['text'], user, messages[1:], raw,
-            description=description, style=style)
+            'text', raw, config.get('text'), user, messages[1:], raw,
+            description=description, style=style, settings={generation_style.KEY:config})
     spoken = chat_context.live_dialogue(user)
     messages.insert(-1, {"role":"system","content":
         "Текущий режим важнее прошлой переписки. " + chat_context.reply_context(user)})
@@ -13830,7 +13848,7 @@ del,.old-price,s.old-price{display:inline-block!important;width:max-content!impo
 .collection-favorite{font-size:11px!important;width:100%}.card-footer:has(.collection-favorite){flex-wrap:wrap}
 .wardrobe-photo{width:100%;min-width:0;box-sizing:border-box;padding:14px;border:1px solid #59466a;border-radius:18px;margin:14px 0;background:#161524}.wardrobe-photo h3{margin:0 0 12px}.wardrobe-photo .wardrobe-result{display:block;width:100%;height:auto;max-height:420px;object-fit:contain;margin:0 auto 12px;border-radius:14px;cursor:zoom-in}.wardrobe-photo button{position:static!important;width:100%!important;max-width:100%;min-width:0;white-space:normal!important;overflow-wrap:anywhere;box-sizing:border-box}.card-footer{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:auto;min-width:0}.card-footer .buy-btn{min-width:0;max-width:100%;flex:1 1 92px;white-space:normal;overflow-wrap:anywhere}.card-footer .price{white-space:nowrap;flex:0 0 auto}.card{min-width:0}.card-name{overflow-wrap:anywhere}.card-effects{min-width:0}
 </style>
-<script src="/assets/photo_viewer.js"></script><script src="/assets/ui_motion.js?v=nova27a"></script></head>
+<script src="/assets/photo_viewer.js"></script><script src="/assets/ui_motion.js?v=nova28a"></script></head>
 <body>
   <div id="stats"></div>
   <div id="illness-badge"></div>
@@ -16956,7 +16974,7 @@ WORK_PAGE_HTML = r"""<!doctype html>
 #game-farm{position:relative;padding-bottom:72px}#farm-plots{grid-template-columns:repeat(2,minmax(0,1fr));align-items:stretch;gap:12px}.farm-plot,.farm-plot.has-bed{height:auto!important;min-height:265px;display:flex;flex-direction:column;align-items:stretch;padding:10px;overflow:visible!important}.farm-scene,.farm-scene.has-bed{position:relative!important;top:auto!important;left:auto!important;right:auto!important;bottom:auto!important;flex:0 0 120px;height:120px!important;width:100%!important;margin:6px 0 12px}.farm-status,.farm-preview,.farm-actions,.farm-watered-pips{position:relative!important;inset:auto!important;transform:none!important;width:100%!important;height:auto!important;box-sizing:border-box}.farm-watered-pips{display:flex;justify-content:center;min-height:8px}.farm-status{font-size:13px!important;line-height:1.45;min-height:38px;white-space:normal!important;margin:0 0 6px;padding:5px!important}.farm-preview{font-size:11px!important;line-height:1.45;opacity:.8;margin:0 0 8px;padding:0!important}.farm-actions{margin-top:auto;display:flex;justify-content:flex-end;align-items:center;min-height:42px;gap:6px}.farm-action-btn{position:static!important;max-width:100%;min-width:0;white-space:normal;line-height:1.3;padding:9px!important;box-sizing:border-box}.fertilizer-use{width:36px!important;min-height:36px!important;border-radius:12px!important;font-size:19px!important}.farm-plot-empty,.farm-plot-buy{justify-content:center}.farm-plot-empty{position:static!important;margin:auto}.fertilizer-dock{position:sticky;bottom:12px;float:right;clear:both;margin:8px 0 0 auto;z-index:12;width:46px}.fertilizer-dock>summary{list-style:none;display:grid;place-items:center;width:46px;height:46px;border-radius:16px;background:#244536;border:1px solid #85b79877;cursor:pointer;box-shadow:0 4px 16px #0004}.fertilizer-dock>summary::-webkit-details-marker{display:none}.fertilizer-dock .fertilizer-card{position:absolute;bottom:54px;right:0;width:min(310px,calc(100vw - 64px));box-sizing:border-box;background:#1a2b24;margin:0;box-shadow:0 12px 30px #0007;animation:fertilizerOpen .22s ease-out}.fertilizer-dock:not([open]) .fertilizer-card{display:none}.fertilizer-actions button{white-space:normal;min-width:0}.farm-test{clear:both}@keyframes fertilizerOpen{from{opacity:0;transform:translateY(8px) scale(.97)}to{opacity:1;transform:none}}@media(min-width:600px){#farm-plots{grid-template-columns:repeat(3,minmax(0,1fr))}}
 #game-farm .fertilizer-dock{position:fixed;right:14px;bottom:18px;float:none;margin:0;width:46px}.fertilizer-dock>summary img{width:29px;height:29px;object-fit:contain}.farm-plot-buy{min-height:180px!important;align-self:start}.farm-plot-buy button{width:100%;margin:auto 0}
 </style>
-<script src="/assets/ui_motion.js?v=nova27a"></script></head>
+<script src="/assets/ui_motion.js?v=nova28a"></script></head>
 <body>
   <div id="topbar">
     <button id="work-back" type="button" aria-label="Назад к развлечениям">←</button><div id="title"></div>
@@ -21531,9 +21549,10 @@ async def app_photo_generate(user_id, user, request_text):
             config = {}
         instruction=photo_context.instruction(user,get_intimacy_level(user),photo_appearance(user))
         frame = json.dumps({'conversation':context,'request':request_text},ensure_ascii=False)
-        if config.get('image'):
-            frame = generation_style.assemble('image', frame, config['image'], user,
-                context, request_text, description=photo_appearance(user), style=get_display_style(user))
+        if config.get('image') or config.get('fixed_image'):
+            frame = generation_style.assemble('image', frame, config.get('image'), user,
+                context, request_text, description=photo_appearance(user), style=get_display_style(user),
+                settings={generation_style.KEY:config})
         response = await asyncio.wait_for(asyncio.to_thread(call_ai, AI_MODEL, 'ai',
             messages=[{'role':'system','content':instruction}, {'role':'user','content':frame}],
             temperature=0.5, max_tokens=350), timeout=35)
@@ -21542,7 +21561,7 @@ async def app_photo_generate(user_id, user, request_text):
         plan = json.loads(generation_style.response_text(response).strip().removeprefix('```json').removesuffix('```').strip())
         if not isinstance(plan, dict) or not plan:
             raise ValueError('Invalid portrait plan')
-        if config.get('image') and plan.get('allowed') is not True:
+        if (config.get('image') or config.get('fixed_image')) and plan.get('allowed') is not True:
             plan['allowed'] = False
         if plan.get('allowed') is False:
             user.setdefault('history', []).append({'role':'assistant','content': 'Могу прислать портрет или фото в одежде. Напиши, какой образ хочешь.' if user.get('lang') == 'ru' else 'I can send a portrait or a clothed photo. Tell me which outfit you would like.'})
@@ -22167,14 +22186,15 @@ async def generate_profile_avatar(user,job_id):
         config = generation_style.read(user_data.get('__settings__', {}))
         if config and get_display_style(user) in ADULT_STYLE_KEYS:
             config = {}
-        if context or config.get('image'):
+        if context or config.get('image') or config.get('fixed_image'):
             frame = json.dumps(context,ensure_ascii=False)
-            if config.get('image'):
-                frame = generation_style.assemble('image', frame, config['image'], user,
-                    context, 'Profile portrait', description=photo_appearance(user), style=get_display_style(user))
+            if config.get('image') or config.get('fixed_image'):
+                frame = generation_style.assemble('image', frame, config.get('image'), user,
+                    context, 'Profile portrait', description=photo_appearance(user), style=get_display_style(user),
+                    settings={generation_style.KEY:config})
             res=await asyncio.wait_for(asyncio.to_thread(call_ai,AI_MODEL,'ai',messages=[{'role':'system','content':scene_photos.INSTRUCTION},{'role':'user','content':frame}],temperature=0,max_tokens=90),timeout=35)
             plan = generation_style.response_text(res)
-            if config.get('image') and not scene_photos.decode(plan):
+            if (config.get('image') or config.get('fixed_image')) and not scene_photos.decode(plan):
                 raise ValueError('Invalid portrait plan')
             background=scene_photos.environment(plan)
         prompt=photo_context.avatar_prompt(user,photo_appearance(user),background,get_intimacy_level(user))
@@ -22464,7 +22484,7 @@ async def sfx_js_handler(request):
     return web.Response(text=SFX_JS, content_type="application/javascript", headers={"Cache-Control": "public, max-age=3600"})
 
 
-SURFACE_TAG = '<link rel="stylesheet" href="/assets/surfaces.css?v=release6"><link rel="stylesheet" href="/assets/product.css?v=winter6"><script src="/assets/product.js?v=team16"></script><script src="/assets/craft_jobs.js?v=balloons1"></script><link rel="stylesheet" href="/assets/polish.css?v=dec27-1">'
+SURFACE_TAG = '<link rel="stylesheet" href="/assets/surfaces.css?v=release6"><link rel="stylesheet" href="/assets/product.css?v=winter6"><script src="/assets/product.js?v=team16"></script><script src="/assets/craft_jobs.js?v=balloons1"></script><link rel="stylesheet" href="/assets/polish.css?v=dec28-1">'
 
 def with_sfx(html):
     if SFX_TAG not in html:
@@ -23664,7 +23684,7 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
   .message-reactions .reaction-vector:has(.reaction-burst) { z-index:8; }
   @media (prefers-reduced-motion: reduce) { .reaction-burst { display:none; } }
 </style>
-<script src="/assets/photo_viewer.js"></script><script src="/assets/ui_motion.js?v=nova27a"></script></head>
+<script src="/assets/photo_viewer.js"></script><script src="/assets/ui_motion.js?v=nova28a"></script></head>
 <body>
 <div id="bgfx"></div>
 <div id="root">
@@ -24341,7 +24361,7 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
     var layer=el('div','energy-ritual'),can=el('img','energy-ritual-can'),ring=el('button','energy-ring'),hint=el('p','energy-hint'),close=el('button','energy-close','×');
     var charge=0,lastShake=0,canX=0,canY=0,ringY=0,pulling=false,pull=0,held=0,tensionLast=0,tensionFrame=null,finished=false,timers=[],enable=null;
     var canWrap=el('div','energy-can-wrap');
-    can.draggable=false;can.ondragstart=function(e){e.preventDefault();};can.src='/assets/energy_can.webp';can.alt=tr('Энергетик','Energy drink','Energydrink');ring.setAttribute('aria-label',tr('Потянуть кольцо вверх','Pull ring upwards','Ring nach oben ziehen'));ring.disabled=true;
+    can.draggable=false;can.ondragstart=function(e){e.preventDefault();};can.src='/assets/energy_can_neon.webp';can.alt=tr('Энергетик','Energy drink','Energydrink');ring.setAttribute('aria-label',tr('Потянуть кольцо вверх','Pull ring upwards','Ring nach oben ziehen'));ring.disabled=true;
     ring.textContent='';ring.title=tr('Тяни кольцо и удерживай натяжение','Pull and keep tension','Ziehen und halten');
 
     var marks=el('div','energy-marks');marks.setAttribute('role','progressbar');marks.setAttribute('aria-label',tr('Готовность банки','Can readiness','Dose bereit'));marks.setAttribute('aria-valuemin','0');marks.setAttribute('aria-valuemax','7');marks.setAttribute('aria-valuenow','0');for(var mark=0;mark<7;mark++)marks.appendChild(el('i'));layer.appendChild(marks);
@@ -24392,12 +24412,12 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
     function droplets(direction){
       if(reduceMotion)return;
       var width=canWrap.clientWidth;
-      for(var n=0;n<9+charge;n++){
+      for(var n=0;n<7;n++){
         var side=n%3? -direction:direction;
-        var y=n<3?14+Math.random()*4:20+Math.random()*55;
+        var y=n<3?24+Math.random()*5:30+Math.random()*48;
         var size=1.6+Math.random()*4;
         var drop=el('span','can-bead');
-        drop.style.cssText='left:'+(50+side*(15+charge*.18))+'%;top:'+y+'%;width:'+size+'px;height:'+size*(1+Math.random()*.85)+'px';
+        drop.style.cssText='left:'+(50+side*(21+charge*.18))+'%;top:'+y+'%;width:'+size+'px;height:'+size*(1+Math.random()*.85)+'px';
         canWrap.append(drop);
         var dx=side*(.04+.24*Math.random())*width,vy=width*(.06+.32*Math.random());
         var path=[];
@@ -24407,8 +24427,8 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
         }
         drop.animate(path,{duration:380+Math.random()*340,delay:Math.random()*90,fill:'both'}).onfinish=function(){this.effect.target.remove();};
       }
-      for(var i=0;i<3;i++){
-        var stream=el('span','can-run'),start=20+Math.random()*32;
+      for(var i=0;i<2;i++){
+        var stream=el('span','can-run'),start=28+Math.random()*29;
         var length=width*Math.min(.86-start/100,.1+Math.random()*.29);
         stream.style.cssText='top:'+start+'%;left:'+(36+Math.random()*27)+'%;width:'+(2+Math.random()*2.5)+'px';
         canWrap.append(stream);
@@ -24424,11 +24444,11 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
     function shake(dx,dy){
       if(finished||charge>=7)return;
       activeGesture();
-      var t=Date.now();if(t-lastShake<300)return;lastShake=t;charge++;
+      var t=Date.now();if(t-lastShake<145)return;lastShake=t;charge++;
       var direction=Math.abs(dx)>Math.abs(dy)?Math.sign(dx):Math.sign(dy)||1;
-      canWrap.style.setProperty('--pressure',String(1+charge*.012));
+      canWrap.style.setProperty('--charge-light',String(charge/7));
       rock(direction,Math.min(32,14+Math.hypot(dx,dy)*.16),405);
-      droplets(direction);
+      if(charge%2===1)droplets(direction);
       marks.setAttribute('aria-valuenow',String(charge));Array.from(marks.children).forEach(function(dot,index){dot.classList.toggle('filled',index<charge);});shakeCaption.textContent=charge<7?tr('Встряхни','Shake','Schütteln')+' · '+charge+'/7':'';layer.classList.add('charged-once');layer.classList.toggle('fully-charged',charge>=7);
       haptic('light');if(charge>=7){activeGesture();if(enable){enable.style.visibility='hidden';enable.disabled=true;enable=null;}ring.disabled=false;hint.textContent=tr('Потяни кольцо вверх до щелчка','Pull the ring upwards until it clicks','Zieh den Ring bis zum Klicken hoch');hint.classList.add('pull-hint');}
     }
@@ -24446,14 +24466,14 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
     ring.onpointerup=release;ring.onpointercancel=function(){pull=0;release();};
     function openCan(){if(ring.disabled||finished)return;finished=true;marks.style.visibility='hidden';shakeCaption.hidden=true;ring.disabled=true;ring.style.display='none';close.disabled=true;if(enable)enable.remove();guide.remove();if(hintAnimation)hintAnimation.cancel();ring.classList.add('ring-open');canWrap.classList.add('can-opened');hint.textContent=tr('Пш-ш…','Psshh…','Psssch…');haptic('medium');
       if(sndOn()&&window.RDSFX){RDSFX.ctx();RDSFX.tone(2200,.055,'triangle',.055,0,1100);RDSFX.sample('soda');}
-      canWrap.style.setProperty('--pressure','1');
+      canWrap.style.setProperty('--charge-light','0');
       canWrap.style.setProperty('--strain','1');
       animateCanOpening(canWrap);
       var before=state.stats.energy;
       later(function(){layer.classList.add('ritual-finish');api('/api/app/wake',{method:'energizer'}).then(function(res){cleanup();if(res.state)state=receiveChatState(res.state);render();if(res.ok){energyGainAnimation(state.stats.energy-before);}else toast(res.error);}).catch(function(){cleanup();toast('Network error');load(true);});},reduceMotion?220:1220);
     }
     close.type='button';close.setAttribute('aria-label',tr('Закрыть','Close','Schließen'));close.onclick=cleanup;layer.appendChild(close);canWrap.appendChild(can);var lid=el('div','soda-lid');
-    lid.innerHTML='<i class="soda-hole"></i><svg class="soda-tab" viewBox="0 0 44 72" aria-hidden="true"><defs><linearGradient id="tabMetal" x2="100%" y2="75%"><stop stop-color="#945f84"/><stop offset=".24" stop-color="#fff6f2"/><stop offset=".47" stop-color="#ac849a"/><stop offset=".7" stop-color="#ffeddd"/><stop offset="1" stop-color="#87506b"/></linearGradient></defs><path fill-rule="evenodd" fill="url(#tabMetal)" stroke="#69405d" stroke-width="1.3" d="M3 17 Q3 2 22 2 T41 17 L38 51 Q37 69 22 69 T6 51Z M10 19 Q9 9 22 9 T34 19 L33 28 Q33 34 22 34 T11 28Z M12 46 Q22 37 32 46 L31 54 Q22 60 13 54Z"/><circle cx="22" cy="61" r="4" fill="#ede0d8" stroke="#997490"/></svg>';
+    lid.innerHTML='<i class="soda-hole"></i><svg class="soda-tab" viewBox="0 0 44 72" aria-hidden="true"><defs><linearGradient id="tabMetal" x2="100%" y2="75%"><stop stop-color="#58708d"/><stop offset=".24" stop-color="#f4f9ff"/><stop offset=".47" stop-color="#879fbb"/><stop offset=".7" stop-color="#e9faff"/><stop offset="1" stop-color="#41556c"/></linearGradient></defs><path fill-rule="evenodd" fill="url(#tabMetal)" stroke="#344962" stroke-width="1.3" d="M3 17 Q3 2 22 2 T41 17 L38 51 Q37 69 22 69 T6 51Z M10 19 Q9 9 22 9 T34 19 L33 28 Q33 34 22 34 T11 28Z M12 46 Q22 37 32 46 L31 54 Q22 60 13 54Z"/><circle cx="22" cy="61" r="4" fill="#dbeaff" stroke="#647a99"/></svg>';
     canWrap.appendChild(lid);canWrap.appendChild(ring);layer.appendChild(canWrap);layer.appendChild(hint);document.body.appendChild(layer);tensionFrame=requestAnimationFrame(tension);
     function allowMotion(){return DeviceMotionEvent.requestPermission().then(function(answer){if(answer==='granted'){try{localStorage.setItem('rd_motion','granted');}catch(e){}window.addEventListener('devicemotion',motion);if(enable)enable.remove();}else{try{localStorage.removeItem('rd_motion');}catch(e){}}}).catch(function(){});}
     if(navigator.maxTouchPoints>0&&window.DeviceMotionEvent&&typeof DeviceMotionEvent.requestPermission==='function'){

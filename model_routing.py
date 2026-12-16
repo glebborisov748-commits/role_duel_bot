@@ -1,17 +1,13 @@
 """Persisted, independent model routes. Selecting a model never sends a completion."""
 import re
+from generation_config import MODELS
 
 KEY = 'ai_model_routes_v1'
 DEFAULT_MODEL = 'qwen3-30b-a3b-instruct-2507'
 CHAT_PROFILE = '2026-12-11-fast'
 ROUTES = ('ai', 'intim')
 TIER_ROUTES = ('free', 'pro', 'super_pro', 'elite')
-TIER_DEFAULTS = {
-    'free': 'deepseek-v4.1-flash',
-    'pro': 'deepseek-v4-pro',
-    'super_pro': 'deepseek-v4-pro-0813',
-    'elite': 'grok-4.3',
-}
+TIER_DEFAULTS = MODELS['text']['tiers']
 TIER_LABELS = {'free': 'FREE / STANDARD', 'pro': 'PRO', 'super_pro': 'SUPER PRO', 'elite': 'ELITE'}
 MODEL_LABELS = {
     'grok-4.3': 'Grok 4.3', 'qwen3.7-plus': 'Qwen 3.7 Plus',

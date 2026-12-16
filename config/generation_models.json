@@ -1,0 +1,60 @@
+{
+  "text": {
+    "provider": "provod",
+    "tiers": {
+      "free": "deepseek-v4.1-flash",
+      "pro": "deepseek-v4-pro",
+      "super_pro": "deepseek-v4-pro-0813",
+      "elite": "grok-4.3"
+    },
+    "reasoning_none": [
+      "deepseek-v4-pro",
+      "deepseek-v4-pro-0813",
+      "deepseek-v4.1-flash"
+    ],
+    "ids": []
+  },
+  "image": {
+    "provider": "problembo",
+    "tiers": {
+      "standard": {
+        "real": "image-gpt-v3-generate",
+        "anime": "animake-v1.1",
+        "male_anime": "animake-v1.1"
+      },
+      "pro": {
+        "real": "nano-banana-2-generate",
+        "anime": "nano-banana-2-generate",
+        "male_anime": "nano-banana-2-generate"
+      },
+      "super_pro": {
+        "real": "openai-gpt-image-2-generate",
+        "anime": "nano-banana-2-generate",
+        "male_anime": "nano-banana-2-generate"
+      },
+      "elite": {
+        "real": "openai-gpt-image-2-generate",
+        "anime": "openai-gpt-image-2-generate",
+        "male_anime": "openai-gpt-image-2-generate"
+      }
+    },
+    "models": {
+      "animake-v1.1": {
+        "resolution": "1K",
+        "negative_prompt": false
+      },
+      "image-gpt-v3-generate": {
+        "resolution": "1K",
+        "negative_prompt": false
+      },
+      "nano-banana-2-generate": {
+        "resolution": "1K",
+        "negative_prompt": false
+      },
+      "openai-gpt-image-2-generate": {
+        "resolution": "1K",
+        "negative_prompt": false
+      }
+    }
+  }
+}

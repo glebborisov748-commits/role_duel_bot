@@ -1158,7 +1158,7 @@ body button.streak-flame-badge { animation:none; }
 body .energy-ritual .energy-can-wrap img { filter:none!important;mask-image:linear-gradient(transparent,#000 5%,#000 93%,transparent 99%); }
 body .energy-ritual .energy-can-wrap::before { content:"";position:absolute;inset:81% 26% 0;background:radial-gradient(ellipse,#09041488,transparent 70%);pointer-events:none; }
 body .energy-ritual .energy-hint {grid-row:3;display:block!important;position:static!important;clip-path:none;width:auto;height:auto;color:#efdefa;opacity:1!important;min-height:38px;margin:0;padding:0 12px;text-align:center;font:550 15px/1.35 system-ui;max-width:280px;}
-.energy-can-wrap .soda-spray {position:absolute;pointer-events:none;width:70%;height:auto;left:12.5%;top:-18.6%;z-index:3;}
+.energy-can-wrap .soda-spray {position:absolute;pointer-events:none;width:70%;height:auto;left:11.5%;top:-12.25%;z-index:3;}
 .energy-guide.visible::before {content:"";position:absolute;left:17px;top:-4px;border:1px solid #fff;width:18px;height:18px;border-radius:50%;box-shadow:0 0 14px #bd97ff;background:#c197ff55;animation:touch-pulse 1.2s ease-out infinite;}
 @keyframes touch-pulse { from{scale:.6} to{scale:2.1;opacity:0} }
 body .energy-guide .energy-guide-trail {height:3px;top:5px;filter:none;background:linear-gradient(90deg,transparent,#eacfff);}
@@ -1406,21 +1406,21 @@ body #catch-field #catch-basket.magnet-active::before{width:160px;height:116px;i
 body .energy-ritual .energy-hint,body .energy-ritual .energy-shake-caption{display:none!important}
 body .energy-ritual .energy-marks i{height:8px;width:8px;transform:rotate(45deg);border-radius:2px;border:1px solid #dcbcf460}
 body .energy-ritual .energy-marks i.filled{background:#ffdfcc;box-shadow:0 0 8px #f4a8fa}
-body .energy-ritual .energy-ritual-can{scale:var(--pressure,1) 1;transition:scale .21s}
-/* Position the lid and spray in the same square as the can artwork. */
+/* The glow builds with each shake, without distorting the can. */
+body .energy-ritual .energy-can-wrap .energy-ritual-can{
+ filter:drop-shadow(0 0 calc(var(--charge-light,0)*18px) #715bff)!important;
+ transition:filter .22s;
+}
 .energy-can-wrap .soda-lid{
- position:absolute;pointer-events:none;left:39%;top:10.2%;width:22%;height:7%;
- background:conic-gradient(from 25deg,#a17f94,#f8dede,#926f84,#e8cbd7,#a17f94);
- border-radius:50%;box-shadow:0 1px 2px #58374d88,inset 0 1px 2px #563b4f;
- scale:var(--pressure,1) 1;transition:scale .21s;
+ position:absolute;pointer-events:none;left:34%;top:17.3%;width:32%;height:6%;
 }
 .soda-hole{position:absolute;left:20%;top:54%;width:38%;height:41%;border-radius:50%;background:#1d1023;box-shadow:inset 0 2px 2px black,0 1px #ffe7e6;opacity:0;transition:opacity 90ms}
 .can-opened .soda-hole{opacity:1}
-.soda-tab{position:absolute;left:28%;width:47%;height:auto;bottom:17%;transform-origin:50% 85%;filter:drop-shadow(0 2px 1px #34142ec7);
- transform:rotate(calc(-10deg + var(--strain,0)*31deg)) skewX(-16deg) scaleY(calc(.27 + var(--strain,0)*.46));transition:transform .18s ease-out}
+.soda-tab{position:absolute;left:30%;width:42%;height:auto;bottom:-15%;transform-origin:50% 85%;filter:drop-shadow(0 2px 1px #34142ec7);
+ transform:rotate(calc(-4deg + var(--strain,0)*25deg)) skewX(-12deg) scaleY(calc(.21 + var(--strain,0)*.52));transition:transform .18s ease-out}
 .lifting .soda-tab{transition:transform 60ms linear}
 .can-opened .soda-tab{transform:rotate(21deg) skewX(-8deg) scaleY(.72)}
-body .energy-ritual .energy-can-wrap .energy-ring{top:9.25%!important;left:44.5%!important;box-shadow:none!important;background:transparent!important;border:none!important}
+body .energy-ritual .energy-can-wrap .energy-ring{top:16.5%!important;left:43%!important;box-shadow:none!important;background:transparent!important;border:none!important}
 .can-bead,.can-run,.can-run::after{position:absolute;border-radius:50%;background:radial-gradient(ellipse at 28% 22%,white 6%,#eefaff66 26%,#957fc83d 58%,#e0eaffbb 85%);pointer-events:none;box-shadow:0 1px 2px #33183c69}
 .can-run{border-radius:60% 60% 30% 30%;background:linear-gradient(transparent,#dddaff40 65%,#fff9);box-shadow:none}
 .can-run::after{content:"";bottom:0;left:-32%;width:164%;height:9px}
@@ -1448,7 +1448,7 @@ body .streak-celebration-flame>img{transition:filter .86s}
 }
 .compact-chest::before{clip-path:inset(45% 0 0)}
 .compact-chest::after{z-index:3;clip-path:inset(66.7% 0 0)}
-.chest-stock,.chest-inside{position:absolute;inset:0;clip-path:inset(-95% -15% 23%);z-index:1}
+.chest-inside{position:absolute;inset:0}
 .chest-inside{z-index:2;clip-path:polygon(13% 8%,87% 8%,93% 42%,7% 42%)}
 .chest-lid{left:-1%;width:102%;top:-22%;aspect-ratio:1254/440;z-index:4;opacity:0}
 .chest-light{position:absolute;inset:-78% -28% 15%;background:radial-gradient(ellipse,#fff 5%,#8afaffcc 20%,#9f63ff66 36%,transparent 66%);opacity:0;z-index:5}
@@ -1459,7 +1459,7 @@ body .streak-celebration-flame>img{transition:filter .86s}
  .compact-chest{animation:deliver-box .68s both}
  .chest-lid{animation:lift-lid .58s .68s both}
  .chest-light{animation:release-glow .87s .76s both}
- .chest-stock .pile-piece{animation:fan-out .66s both}
+ .chest-rise{animation:chest-rise .52s cubic-bezier(.15,.72,.28,1) both}
  .charge-floor{animation:charge-floor-in .6s .35s both}
 }
 @keyframes charge-floor-in{from{opacity:0;transform:scale(.3)}70%{transform:scale(1.05)}}
@@ -1471,7 +1471,12 @@ body .streak-celebration-flame>img{transition:filter .86s}
  68%{opacity:1;transform:translateY(-83%) scale(.97)}
  100%{opacity:0;transform:translateY(-139%) scale(.88)}
 }
-@keyframes fan-out{from{opacity:0;transform:translate(-50%,50%) rotate(0) scale(.5)}18%{opacity:1}68%{transform:translate(-50%,-60%) rotate(var(--tilt)) scale(1.04)}to{transform:translate(-50%,-50%) rotate(var(--tilt))}}
+@keyframes chest-rise{
+ from{opacity:0;transform:translate(-50%,7%)}
+ 25%{opacity:1}
+ 75%{transform:translate(-50%,-55%)}
+ to{transform:translate(-50%,-50%)}
+}
 @keyframes release-glow{36%{opacity:1}to{opacity:0}}
 .fire-legend,.fire-receipt,.fire-upcoming,.fire-prize{display:flex;flex-wrap:wrap;gap:4px 9px;justify-content:flex-start}
 .fire-legend>span,.fire-receipt>span,.fire-upcoming>span,.fire-prize>span{display:inline-flex;align-items:center;gap:3px;white-space:nowrap}
@@ -1481,3 +1486,31 @@ body .streak-celebration-flame>img{transition:filter .86s}
 body .energy-ritual #energy-motion-enable{width:48px!important;height:48px!important;display:grid;place-items:center;min-height:0!important;padding:0!important;border-radius:50%!important}
 .tour-bonus{display:flex;align-items:center;gap:8px;color:#b1fada;background:#4bddad18;border:1px solid #6affc629;border-radius:12px;padding:8px 11px;font-size:13px;font-weight:650;margin:10px 0}
 .tour-bonus img{width:26px;height:26px;object-fit:contain}
+
+
+.subscription-celebration.sub-tier-elite {
+ background:#090d22 radial-gradient(ellipse at 50% 46%,#263d78,#0d132e 66%,#090d22);
+}
+.subscription-celebration.sub-tier-elite .subscription-rim {display:none}
+.sub-tier-elite .subscription-celebration-card {
+ border:1px solid #aacbef;
+ box-shadow:0 12px 40px #02061b70,0 0 18px #75bdff22;
+}
+.sub-tier-elite .subscription-celebration-card.perks-scrolling {
+ -webkit-mask-image:none;
+ mask-image:none;
+}
+.subscription-celebration.sub-tier-elite .subscription-perks-button.ready {
+ border:1px solid #e8fbff;
+ background:linear-gradient(108deg,#93dcff,#c9fbff 26%,#ede2ff 46%,#9f9af7 66%,#a7edff);
+ background-size:250% 100%;
+}
+@media (prefers-reduced-motion:no-preference) {
+ .subscription-celebration.sub-tier-elite .subscription-perks-button.ready {
+  animation:elite-button-shimmer 3.2s ease-in-out infinite alternate;
+ }
+}
+@keyframes elite-button-shimmer {from{background-position:0 50%}to{background-position:100% 50%}}
+
+body .energy-ritual .energy-marks i.filled{background:#98e9ff;box-shadow:0 0 9px #7588ff}
+body .energy-ritual .energy-marks i.filled:last-child{background:#f2efff;box-shadow:0 0 12px #9edeff}

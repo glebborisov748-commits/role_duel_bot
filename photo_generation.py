@@ -4,6 +4,7 @@ import os
 from decimal import Decimal
 import httpx
 import profile_options
+from generation_config import MODELS
 
 BASE_URL = os.getenv('PROBLEMBO_BASE_URL', 'https://problembo.com/apis/v1/client').rstrip('/')
 MODEL = 'animake-v1.1'
@@ -28,17 +29,14 @@ def error_code(exc):
 # Exact IDs from Problembo's image-gen catalog. All accept vertical portraits.
 NANO = 'nano-banana-2-generate'
 IMAGE_2 = 'openai-gpt-image-2-generate'
-PORTRAIT_MODELS = {
-    'standard': {'real': 'image-gpt-v3-generate', 'anime': MODEL, 'male_anime': MODEL},
-    'pro': {'real': NANO, 'anime': NANO, 'male_anime': NANO},
-    'super_pro': {'real': IMAGE_2, 'anime': NANO, 'male_anime': NANO},
-    'elite': {'real': IMAGE_2, 'anime': IMAGE_2, 'male_anime': IMAGE_2},
-}
+PORTRAIT_MODELS = MODELS['image']['tiers']
 NO_NEGATIVE_PROMPT = {
     'animake-v1.1', 'studio-vision-3.6', 'image-gpt-v3-generate',
     'openai-gpt-image-2-generate', 'nano-banana-2-generate',
 }
-PORTRAIT_CHOICES = frozenset(NO_NEGATIVE_PROMPT)
+PORTRAIT_CHOICES = frozenset(MODELS['image']['models']) & (NO_NEGATIVE_PROMPT - {'studio-vision-3.6'})
+if any(model not in PORTRAIT_CHOICES for group in PORTRAIT_MODELS.values() for model in group.values()):
+    raise ValueError('Unsupported portrait model in a subscription tier')
 FIXED_RESOLUTION = {'image-gpt-v3-generate': '1K', 'animake-v1.1': '1K', NANO: '1K', IMAGE_2: '1K'}
 
 
@@ -88,12 +86,14 @@ def image_payload(prompt, *, world=None, gender=None, appearance=None, race=None
     else:
         prefix = 'solo adult character, age 25+. '
     payload = {'modelId': model, 'prompt': prefix + prompt, 'aspectRatio': 'VERTICAL', 'imageCount': 1}
-    if model in NO_NEGATIVE_PROMPT:
+    options = MODELS['image']['models'].get(model, {})
+    if model in NO_NEGATIVE_PROMPT or options.get('negative_prompt') is False:
         payload['prompt'] = prefix + 'A single fully clothed adult in a non-explicit portrait. ' + prompt
     else:
         payload['negativePrompt'] = negative_identity(gender, appearance, race) + material_negative(prompt)
-    if model in FIXED_RESOLUTION:
-        payload['resolution'] = FIXED_RESOLUTION[model]
+    resolution = options.get('resolution', FIXED_RESOLUTION.get(model))
+    if resolution:
+        payload['resolution'] = resolution
     return payload
 
 

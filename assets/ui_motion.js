@@ -94,20 +94,19 @@
     if(high){
       var box=document.createElement('div');
       box.className='compact-chest';
-      box.innerHTML='<div class="chest-stock"></div><div class="chest-inside"></div><div class="chest-lid"></div><div class="chest-light"></div>';
+      box.innerHTML='<div class="chest-inside"></div><div class="chest-lid"></div><div class="chest-light"></div>';
       stage.append(box);
-      // Two recessed rows stay inside the rim. The rear six rise on opening.
+      // Both rows are clipped to the opening, including during the reveal.
       var inside=box.querySelector('.chest-inside');
       for(var row=0;row<2;row++){
         for(var col=0;col<6;col++){
-          canAt(inside,50+(col-2.5)*(12.9+row*.9),35+row*15,13.2+row,0);
+          var can=canAt(inside,50+(col-2.5)*(12.9+row*.9),35+row*15,13.2+row,0);
+          if(!reduced){
+            can.classList.add('chest-rise');
+            can.style.animationDelay=(1050+row*170+Math.abs(col-2.5)*55)+'ms';
+          }
         }
       }
-      [[13,6,17,-37],[87,6,17,37],[28,-3,19,-23],
-       [72,-3,19,23],[41,-9,21,-7],[59,-9,21,7]].forEach(function(pos,i){
-        var can=canAt(box.firstChild,pos[0],pos[1],pos[2],pos[3]);
-        if(!reduced)can.style.animationDelay=(920+i*55)+'ms';
-      });
     }else{
       // Land back to front. Each piece stays where it settles.
       [[28,73,21,-82],[72,73,21,82],[27,60,21,-62],[73,60,21,62],[50,54,23,68],

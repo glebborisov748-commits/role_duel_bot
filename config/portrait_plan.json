@@ -1,0 +1,65 @@
+{
+  "setting": {
+    "values": [
+      "studio",
+      "home",
+      "bedroom",
+      "cafe",
+      "restaurant",
+      "park",
+      "garden",
+      "beach",
+      "street",
+      "balcony",
+      "forest",
+      "car",
+      "hotel",
+      "office",
+      "rooftop"
+    ],
+    "default": "studio"
+  },
+  "lighting": {
+    "values": [
+      "day",
+      "evening",
+      "night",
+      "warm",
+      "soft"
+    ],
+    "default": "soft"
+  },
+  "pose": {
+    "values": [
+      "standing",
+      "leaning_closer",
+      "head_tilt",
+      "approaching",
+      "sitting",
+      "arms_crossed",
+      "reaching",
+      "turning",
+      "crouching",
+      "pov_kiss"
+    ],
+    "default": "standing"
+  },
+  "framing": {
+    "values": [
+      "three_quarter",
+      "full_body",
+      "pov"
+    ],
+    "default": "three_quarter"
+  },
+  "expression": {
+    "values": [
+      "calm",
+      "smiling",
+      "curious",
+      "thoughtful",
+      "surprised"
+    ],
+    "default": "calm"
+  }
+}

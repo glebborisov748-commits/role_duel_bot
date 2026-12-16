@@ -113,6 +113,13 @@ async def run():
     await send('/image_model reset')
     await send('/text_model reset')
     assert saved()=={}
+    fixed = '  Допускается мягкий свет.\nБез резкого бокового света.  '
+    await send('/set_fixed_rules image',reply=fixed)
+    assert saved()['fixed_image']==fixed
+    assert fixed in await send('/show_fixed_rules')
+    assert fixed in await send('/show_prompts')
+    await send('/reset_prompts')
+    assert 'fixed_image' not in saved()
     report=await send('/show_prompts')
     for key in ('text','image'):
         assert gs.MANDATORY_BASE[key] in report and gs.FIXED_RULES[key] in report

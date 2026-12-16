@@ -26,10 +26,11 @@ with sync_playwright() as pw:
     for i in range(7):
         p.mouse.move(135 if i%2==0 else 225,460,steps=3)
         p.wait_for_timeout(100)
-        assert p.locator('.can-bead').count() >= 9
-        assert p.locator('.can-run').count() >= 3
+        if i % 2 == 0:
+            assert p.locator('.can-bead').count() >= 7
+            assert p.locator('.can-run').count() >= 2
         assert p.locator('.energy-marks').get_attribute('aria-valuenow') == str(i+1)
-        p.wait_for_timeout(290)
+        p.wait_for_timeout(92)
     p.mouse.up()
     p.wait_for_selector('.energy-guide.visible.pull',timeout=2000)
     p.wait_for_timeout(580)

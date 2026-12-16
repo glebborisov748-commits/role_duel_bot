@@ -32,6 +32,7 @@ def load_functions(names, namespace):
     namespace.setdefault('local_today',lambda:datetime.now().date())
     for module in ("fandom_catalog","roleplay_voice","scene_photos","dialogue_polish","scene_weather"):
         namespace.setdefault(module,__import__(module))
+    namespace.setdefault("MODELS", __import__("generation_config").MODELS)
     namespace.setdefault("journeys",__import__("journeys"))
     namespace.setdefault("chat_context",__import__("chat_context"))
     namespace.setdefault("photo_service",lambda:{"available":True,"message":""})
