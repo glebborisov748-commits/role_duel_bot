@@ -31,10 +31,18 @@ with sync_playwright() as pw:
             page.emulate_media(reduced_motion='reduce')
             page.set_viewport_size({'width':320,'height':568})
         page.evaluate("""tier=>reveal(tier,'demo_week',{offers:[{payload:'demo_week',
-          perks:['Первая привилегия','Вторая привилегия']}]},false)""",tier)
+          perks:tier==='elite'?[
+            'Память диалога','Дополнительные стили общения','Бонус к опыту и наградам',
+            'Ежедневный запас энергетиков','Фотографии персонажа','Перелив при отправке сообщений',
+            'Анимированные реакции','Свой персонаж по описанию','Настройка уведомлений',
+            'Особое оформление профиля','Дополнительные варианты внешности',
+            'Бесплатное пробуждение раз в неделю']:['Первая привилегия','Вторая привилегия']}]},false)""",tier)
         if not reduced:
             page.locator('.medal-flight').wait_for()
             page.wait_for_timeout(610)
+            assert page.locator('.medal-flight').evaluate('''e=>
+                e.getBoundingClientRect().width<=innerWidth*.74 &&
+                getComputedStyle(e,'::after').maskImage.includes(e.firstChild.src)''')
             capture(tier+'-launch')
         page.locator('.subscription-perks-button.ready').wait_for()
         page.locator('.medal-flight').wait_for(state='detached')
@@ -45,6 +53,11 @@ with sync_playwright() as pw:
         page.locator('.subscription-perks-button').tap()
         done = page.locator('.subscription-celebration-done')
         done.wait_for()
+        if tier == 'elite':
+            page.wait_for_timeout(550)
+            assert card.evaluate('''e=>e.scrollTop>0 && e.classList.contains('perks-scrolling')
+                && getComputedStyle(e,'::after').content==='none' ''')
+            capture('elite-perks')
         assert done.inner_text()=='Окей'
         done.tap()
         page.locator('.subscription-celebration').wait_for(state='detached')

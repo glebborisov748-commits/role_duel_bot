@@ -617,9 +617,9 @@ body[data-catalog="shop"] .store-stat-value { font-size:15px; }
 
 .subscription-celebration.sub-tier-super_pro { --sub-a:#ffe694;--sub-b:#b87829; }
 .subscription-celebration.sub-tier-elite { --sub-a:#f9c8ef;--sub-b:#9dceff; }
-.subscription-celebration .subscription-rim { z-index:3;box-shadow:inset 0 0 0 2px var(--sub-a),inset 0 0 23px var(--sub-a),inset 0 0 58px var(--sub-b); }
+.subscription-celebration .subscription-rim { z-index:0;inset:-12px;box-shadow:inset 0 0 40px var(--sub-a),inset 0 0 85px var(--sub-b); }
 .subscription-celebration.on .subscription-rim { animation:rd-rim-pulse 3s ease-in-out infinite alternate; }
-@keyframes rd-rim-pulse { from{opacity:.44} to{opacity:.85} }
+@keyframes rd-rim-pulse { from{opacity:.22} to{opacity:.42} }
 .subscription-celebration .subscription-perks-button.ready {
   border:2px solid #140e1d;
   background:linear-gradient(180deg,#ffffff65,transparent 48%),linear-gradient(115deg,var(--sub-a),var(--sub-b));
@@ -1008,11 +1008,7 @@ details[open]:not(.closing) .offer-arrow { transform:rotate(180deg); }
  }
  .sub-tier-pro.on .subscription-celebration-crest::before { animation:prism-ring 3.5s linear infinite; }
  .sub-tier-super_pro.on .subscription-celebration-crest::before { inset:-45px;animation:sunrise 1.5s ease-out both; }
- .sub-tier-elite.on .subscription-celebration-crest::before { inset:-60px;animation:prism-ring 12s linear infinite reverse; }
- .sub-tier-elite.on .subscription-celebration-card::after {
-   content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(115deg,transparent 39%,#ccfbff47 49%,transparent 57%) 130% 0/400% 100%;
-   animation:diamond-light 1.8s .3s both;
- }
+ .sub-tier-elite.on .subscription-celebration-crest::before { inset:-27px;background:repeating-conic-gradient(transparent 0deg,#a4edff77 10deg,transparent 22.5deg);mask-image:radial-gradient(circle,black 15%,transparent 69%);animation:prism-ring 12s linear infinite reverse; }
  .sub-tier-pro.on .subscription-celebration-plan { animation:pro-focus .85s both; }
  .sub-tier-super_pro.on .subscription-celebration-plan { animation:perk-in .86s both; }
  .sub-tier-elite.on .subscription-celebration-plan { animation:ice-focus 1.2s both; }
@@ -1313,9 +1309,22 @@ body.pd-product #root #view-chat #msgs .bw.has-reactions .message-reactions > :i
 .sub-tier-super_pro .subscription-celebration-card {background:radial-gradient(ellipse at top,#704622,#241718 58%,#160f15)}
 .subscription-celebration.sub-tier-elite {--sub-a:#adf8ff;--sub-b:#958aff;background:radial-gradient(ellipse at center,#263d83,#090b1e 72%)}
 .sub-tier-elite .subscription-celebration-card {
- border:1.5px solid transparent;
- background:radial-gradient(ellipse at top,#33477b,#131933 63%,#17132c) padding-box,
- linear-gradient(125deg,#d9ffff,#9185ff,#fff,#88ecff,#e6aaff) border-box;
+ border:0;
+ background:radial-gradient(ellipse at 18% 0%,#63dcff25,transparent 58%),
+   radial-gradient(ellipse at 92% 98%,#915aff21,transparent 58%),linear-gradient(#202e55,#13172f);
+ box-shadow:0 18px 52px #04091b99,0 0 36px #75bdff24,inset 0 0 28px #7bc6ff14;
+}
+.subscription-celebration-card.perks-scrolling {
+ -webkit-mask-image:linear-gradient(transparent,black 24px,black calc(100% - 16px),transparent);
+ mask-image:linear-gradient(transparent,black 24px,black calc(100% - 16px),transparent);
+ scrollbar-width:none;
+}
+.subscription-celebration-card.perks-scrolling::-webkit-scrollbar{display:none}
+.sub-tier-elite {--medal-mask:url('/assets/subscription_gem_elite.webp')}
+.sub-tier-super_pro {--medal-mask:url('/assets/subscription_gem_super_pro.webp')}
+.medal-flight::after,.sub-tier-elite .subscription-celebration-crest::after{
+ -webkit-mask:var(--medal-mask) center/contain no-repeat;
+ mask:var(--medal-mask) center/contain no-repeat;
 }
 :is(.sub-tier-super_pro,.sub-tier-elite) .subscription-celebration-activated {font-size:clamp(15px,4.4vw,20px);letter-spacing:.015em}
 :is(.sub-tier-super_pro,.sub-tier-elite) .subscription-celebration-crest {width:90px;height:90px}
@@ -1329,23 +1338,25 @@ body.pd-product #root #view-chat #msgs .bw.has-reactions .message-reactions > :i
 .medal-intro.on .subscription-celebration-crest {animation:none}
 .medal-flight {position:absolute;aspect-ratio:1;z-index:3;pointer-events:none}
 .medal-flight img {width:100%;height:100%}
-.medal-flight::after {content:"";position:absolute;inset:0;background:linear-gradient(110deg,transparent 41%,#ffffffcf 50%,transparent 59%) 115% 0 / 300% 100%;clip-path:polygon(50% 1%,99% 50%,50% 99%,1% 50%)}
+.medal-flight::after {content:"";position:absolute;inset:0;background:linear-gradient(110deg,transparent 41%,#ffffff95 50%,transparent 59%) 115% 0 / 300% 100%;}
 @media(prefers-reduced-motion:no-preference){
  .medal-intro .subscription-celebration-card {animation:medal-field .61s 1s backwards}
  .sub-tier-elite .medal-flight::before {
-   background:conic-gradient(from 25deg,#fbd7ff66,transparent 11%,#6beaff88 14%,transparent 23%,#929aff77 24%,transparent 32%,#94ffff66 42%,transparent 43%,#ffd1ff66 59%,transparent 68%,#64dbff77 69%,transparent 83%,#fff5);
+   background:radial-gradient(circle,#bafcff80,transparent 55%),
+     repeating-conic-gradient(from 25deg,transparent 0deg,#8cedff66 16deg,transparent 33deg,#d2adff44 47deg,transparent 60deg);
+   -webkit-mask-image:radial-gradient(circle,black 16%,transparent 68%);
+   mask-image:radial-gradient(circle,black 16%,transparent 68%);
  }
  .sub-tier-elite .subscription-celebration-crest::after {
    content:"";position:absolute;inset:0;pointer-events:none;
    background:linear-gradient(112deg,transparent 44%,#fff9 49%,transparent 54%) 130% 0 / 300% 100%;
-   clip-path:polygon(50% 1%,99% 50%,50% 99%,1% 50%);animation:diamond-light 3s 1.65s infinite;
+   animation:diamond-light 3s 1.65s infinite;
  }
  .medal-flight::after {animation:medal-shine .68s .34s both}
  .medal-flight::before,.charge-emblem::before {animation:prism-ring 16s linear infinite}
  .sub-tier-elite .medal-flight::before {animation-duration:5s}
  .charge-emblem::after {animation:trophy-frame .79s .49s both}
  .sub-tier-elite.on :is(.subscription-celebration-plan,.subscription-celebration-activated) {animation:gem-spectrum 2.9s ease-in-out infinite alternate}
- .sub-tier-elite.on .subscription-celebration-card::after {animation:diamond-light 4.8s 1.5s infinite}
  .sub-tier-super_pro.on .subscription-celebration-crest::before {animation-delay:1.42s}
  .sub-tier-super_pro.on .subscription-celebration-plan {animation-delay:1.14s}
 }

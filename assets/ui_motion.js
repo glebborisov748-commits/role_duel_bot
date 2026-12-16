@@ -52,7 +52,7 @@
     var copy=crest.firstChild.cloneNode();
     hero.append(copy);
     overlay.append(hero);
-    var size=Math.min(innerWidth*.86,innerHeight*.54,388)*(elite?1:.9)/width;
+    var size=Math.min(innerWidth*.70,innerHeight*.42,300)/width;
     var start=innerHeight*.48-rect.top-width/2;
     var apex=Math.max(-innerHeight*.135,54-rect.top);
     var flight=hero.animate([
