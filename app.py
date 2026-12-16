@@ -487,7 +487,7 @@ TEXTS = {
         "payment_pro_success": "✅ PRO подписка активирована на месяц!",
         "payment_super_success": "✅ SUPER PRO подписка активирована на месяц!",
         "payment_elite_success": "✅ ELITE подписка активирована на месяц!",
-        "first_subscription_bonus_alert": "🎁 За первую покупку подписки: +{bucks} баксов и +{scenes} сцены!",
+        "first_subscription_bonus_alert": "🎁 За первую подписку — +{bucks} баксов!",
         "payment_upgrade_success": "✅ Апгрейд до SUPER PRO выполнен до {date}!",
     },
     "en": {
@@ -904,7 +904,7 @@ TEXTS = {
         "payment_pro_success": "✅ PRO subscription activated for a month!",
         "payment_super_success": "✅ SUPER PRO subscription activated for a month!",
         "payment_elite_success": "✅ ELITE subscription activated for a month!",
-        "first_subscription_bonus_alert": "🎁 За первую покупку подписки: +{bucks} баксов и +{scenes} сцены!",
+        "first_subscription_bonus_alert": "🎁 First subscription bonus — +{bucks} bucks!",
         "payment_upgrade_success": "✅ Upgrade to SUPER PRO done until {date}!",
     },
     "de": {
@@ -1321,7 +1321,7 @@ TEXTS = {
         "payment_pro_success": "✅ PRO-Abo für einen Monat aktiviert!",
         "payment_super_success": "✅ SUPER PRO-Abo für einen Monat aktiviert!",
         "payment_elite_success": "✅ ELITE-Abo für einen Monat aktiviert!",
-        "first_subscription_bonus_alert": "🎁 За первую покупку подписки: +{bucks} баксов и +{scenes} сцены!",
+        "first_subscription_bonus_alert": "🎁 Erstes Abo — +{bucks} Bucks!",
         "payment_upgrade_success": "✅ Upgrade auf SUPER PRO bis {date} erledigt!",
     }
 }
@@ -6091,6 +6091,9 @@ for _payload, (_tier, _stars, _rub) in WEEKLY_SUBSCRIPTIONS.items():
 for _key, (_stars,_rub) in SUBSCRIPTION_PRICES.items():
     PRODUCTS[_key].update(stars=_stars,rub=_rub,usd=round(_stars/70,2))
 PRODUCTS['intim_scene'].update(stars=15,rub=18,usd=round(15/70,2))
+if plan_economy.VALUE_PRICING:
+    for _key, _stars in {'wake_now': 9, 'defibrillator': 15, 'avatar_generate': plan_economy.AVATAR_STARS}.items():
+        PRODUCTS[_key].update(stars=_stars, rub=round(_stars*RUB_PER_STAR), usd=round(_stars/70,2))
 PRODUCTS['farm_fertilizer']={'stars':5,'rub':6,'usd':round(5/70,2)}
 PRODUCTS['scene_photo']={'stars':25,'rub':30,'usd':round(25/70,2)}
 PRODUCTS['upgrade_to_elite']={'stars':1000,'rub':1200,'usd':round(1000/70,2)}
@@ -20775,6 +20778,23 @@ def streak_bucks(day):
     return {5: 150, 10: 400}.get(day, min(day * 40, 1500))
 
 
+def streak_reward(day):
+    """Fixed, once-per-account rewards. Extra photo credits never expire."""
+    reward = {"bucks": streak_bucks(day)}
+    if not reward["bucks"] or day == 1:
+        return reward
+    bonuses = {
+        5: {"energizers": 2},
+        10: {"photos": 1},
+        15: {"defib_stock": 1},
+        20: {"energizers": 3, "photos": 1},
+        25: {"photos": 5, "energizers": 5, "defib_stock": 1},
+        30: {"photos": 2, "energizers": 3},
+    }
+    reward.update(bonuses.get(day, {"photos": 1} if day % 10 == 0 else {"energizers": 2}))
+    return reward
+
+
 def streak_snapshot(user):
     today = local_today()
     last = user.get("chat_streak_last_day")
@@ -20787,9 +20807,16 @@ def streak_snapshot(user):
     # Always include the next unclaimed reward after a streak restarts.
     days = sorted({1, 5, 10, 15, 20, 25, 30, upcoming, upcoming + 5,
                    *range(max(5, (count // 5 - 1) * 5), count + 1, 5)})
+    receipts = user.get("chat_streak_receipts") or {}
+    milestones = []
+    for day in days:
+        key = str(day)
+        received = bool(claimed.get(key))
+        # Old awards didn't include the new items.
+        reward = receipts.get(key, {"bucks": streak_bucks(day)}) if received else streak_reward(day)
+        milestones.append(dict(day=day, claimed=received, **reward))
     return dict(current=count, best=int(user.get("chat_streak_best", 0)), last_day=last,
-                milestones=[dict(day=d, bucks=streak_bucks(d), claimed=bool(claimed.get(str(d))))
-                            for d in days])
+                milestones=milestones)
 
 
 def update_chat_streak(user):
@@ -20805,14 +20832,21 @@ def update_chat_streak(user):
     user["chat_streak_current"] = current
     user["chat_streak_last_day"] = today
     user["chat_streak_best"] = max(current, int(user.get("chat_streak_best", 0)))
-    bucks = streak_bucks(current)
+    reward = streak_reward(current)
     claimed = user.setdefault("chat_streak_milestones", {})
-    if bucks and not claimed.get(str(current)):
-        scenes = {5: 1, 10: 2, 25: 5}.get(current, 0)
-        user["bucks"] = user.get("bucks", 0) + bucks
-        user["intim_scenes"] = user.get("intim_scenes", 0) + scenes
-        claimed[str(current)] = today
-        user.setdefault("app_notices", []).append({"id": f"streak:{today}", "text": f"Серия общения · День {current} · +{bucks} баксов", "kind": "streak"})
+    key = str(current)
+    if reward["bucks"] and not claimed.get(key):
+        if reward.get("photos"):
+            photo_wallet.grant(user, reward["photos"])
+        for field in ("bucks", "energizers", "defib_stock"):
+            if field in reward:
+                user[field] = user.get(field, 0) + reward[field]
+        claimed[key] = today
+        user.setdefault("chat_streak_receipts", {})[key] = reward
+        symbols = {"bucks": "💵", "energizers": "⚡", "photos": "📷", "defib_stock": "🔌"}
+        label = {"en": "Day", "de": "Tag"}.get(user.get("lang"), "День")
+        summary = " · ".join(f"{symbols[k]} +{n}" for k,n in reward.items())
+        user.setdefault("app_notices", []).append({"id": f"streak:{today}", "text": f"{label} {current} · {summary}", "kind": "streak"})
     return True
 
 
@@ -20912,9 +20946,9 @@ def app_sub_offers(user):
         drinks = ENERGIZERS_DAILY_STIPEND[tier]
         daily_replies = drinks * messages
         benefits[2] = text(
-            f'Энергетики в день: {drinks} (≈ {daily_replies} ответов, включая повторы) · сцены: {FREE_INTIM_SCENES[tier]}',
-            f'Daily energizers: {drinks} (about {daily_replies} replies, including retries) · scenes: {FREE_INTIM_SCENES[tier]}',
-            f'Energydrinks pro Tag: {drinks} (ca. {daily_replies} Antworten inkl. Wiederholungen) · Szenen: {FREE_INTIM_SCENES[tier]}',
+            f'Энергетики в день: {drinks} (≈ {daily_replies} ответов, включая повторы)',
+            f'Daily energizers: {drinks} (about {daily_replies} replies, including retries)',
+            f'Energydrinks pro Tag: {drinks} (ca. {daily_replies} Antworten inkl. Wiederholungen)',
         )
         model = subscription_chat_model(tier)
         label = model_routing.MODEL_LABELS.get(model, model)
@@ -21084,7 +21118,7 @@ def serialize_app_state(user):
         "avatar_price_stars": product_stars("avatar_generate", user),
         "purchase_products":[{"payload":k,"amount":v[0],"stars":product_stars(k,user),"rub":product_rub(k,user),
                               "saving":max(0,round(100*(1-(v[1]/v[0])/(photo_wallet.PACKS['photo_3'][1]/3)))),
-                              "image":"/assets/photo_pack_"+str(v[0])+".webp"} for k,v in photo_wallet.PACKS.items()],
+                              "image":"/assets/photo_pack_"+str(min(20,v[0]))+".webp"} for k,v in photo_wallet.PACKS.items()],
         "release":"20261124a",
         "reply_choices": serialize_reply_choices(user),
         "pending": bool(user.get("app_pending")),"photo_pending":bool(user.get("photo_pending")),
@@ -22013,7 +22047,29 @@ async def photo_prices_cmd(message: types.Message):
         if all(price is not None for price in prices):
             total = max(prices) * photo_wallet.MONTHLY[tier]
             lines.append(f'Фото за полный месяц · до ${total:.2f} при выборе самого дорогого образа')
-    lines.append('\nРасчёт не создаёт фото. Расходы на текст, курс валют и комиссии считаются отдельно.')
+            payload = plan_economy.PRODUCT_BY_TIER[tier]
+            for label, monthly, weekly, catalog in plan_economy.photo_catalogs():
+                month_stars = product_stars(payload)
+                week_stars = catalog[payload + '_week'][0]
+                ceilings = [plan_economy.photo_budget(month_stars, monthly[tier]),
+                            plan_economy.photo_budget(week_stars, weekly[tier])]
+                if tier == "pro":
+                    ceilings.append(plan_economy.photo_budget(WELCOME_PRO_STARS, monthly[tier]))
+                ceiling = min(ceilings)
+                status = "в пределах бюджета" if max(prices) <= ceiling else "выше бюджета"
+                lines.append(f'{label} · лимит ${ceiling:.4f} за фото · {status}')
+    # Permanent credits can be redeemed after changing the subscription tier.
+    if quotes and all(price is not None for price in quotes.values()):
+        worst = max(quotes.values())
+        for title, packs in [('Текущие пакеты', photo_wallet.PACKS), ('Проект', plan_economy.VALUE_PACKS)]:
+            if title == 'Проект' and plan_economy.VALUE_PRICING:
+                continue
+            ceiling = min(plan_economy.photo_budget(stars,n) for n,stars in packs.values())
+            status = 'в пределах бюджета' if worst <= ceiling else 'есть превышение'
+            lines.append(f'{title} · лимит ${ceiling:.4f} за фото · {status}')
+    else:
+        lines.append('Не все модели вернули цену. Оценка пакетов недоступна.')
+    lines.append('\nБез генерации. Ориентир — 30% от $0.013 за ⭐, запас на повторы 15%. Без купонов, чата, налогов и вывода.')
     await message.answer('\n'.join(lines), parse_mode=None)
 
 
@@ -22147,7 +22203,7 @@ async def sfx_js_handler(request):
     return web.Response(text=SFX_JS, content_type="application/javascript", headers={"Cache-Control": "public, max-age=3600"})
 
 
-SURFACE_TAG = '<link rel="stylesheet" href="/assets/surfaces.css?v=release6"><link rel="stylesheet" href="/assets/product.css?v=winter6"><script src="/assets/product.js?v=team16"></script><script src="/assets/craft_jobs.js?v=balloons1"></script><link rel="stylesheet" href="/assets/polish.css?v=dec21-1">'
+SURFACE_TAG = '<link rel="stylesheet" href="/assets/surfaces.css?v=release6"><link rel="stylesheet" href="/assets/product.css?v=winter6"><script src="/assets/product.js?v=team16"></script><script src="/assets/craft_jobs.js?v=balloons1"></script><link rel="stylesheet" href="/assets/polish.css?v=dec22-1">'
 
 def with_sfx(html):
     if SFX_TAG not in html:
@@ -24457,6 +24513,13 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
     }
     flame.appendChild(sparks);
   }
+  function streakPrize(m){
+    var items=['💵 +'+m.bucks];
+    if(m.energizers)items.push('⚡ +'+m.energizers);
+    if(m.photos)items.push('📷 +'+m.photos);
+    if(m.defib_stock)items.push('🔌 +'+m.defib_stock);
+    return items.join('  ·  ');
+  }
   function openFireCalendar(streak){
     var box=$('sheet-box'),count=streak.current||0;
     var list=streak.milestones||[];
@@ -24466,14 +24529,16 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
     box.appendChild(el('p','note',tr('Дней подряд','Days in a row','Tage in Folge')+' · '+count+'   /   '+tr('Рекорд','Best','Rekord')+' · '+streak.best));
     if(next){
       var bar=el('progress','fire-progress');bar.max=next.day;bar.value=count;
-      box.append(el('strong',null,tr('До следующего подарка','Until next reward','Bis zur Belohnung')+' · '+(next.day-count)+tr(' дн.',' days',' Tage')+'  ·  +'+next.bucks+tr(' баксов',' bucks',' Bucks')),bar);
+      box.append(el('strong',null,tr('До следующего подарка','Until next reward','Bis zur Belohnung')+' · '+(next.day-count)+tr(' дн.',' days',' Tage')+'  ·  '+streakPrize(next)),bar);
     }
-    box.appendChild(el('p','note',tr('Напиши персонажу хотя бы раз в день. За каждый рубеж баксы начисляются автоматически один раз.','Send a message each day. Each milestone pays once automatically.','Schreibe jeden Tag. Jede Belohnung wird einmal automatisch gutgeschrieben.')));
+    box.appendChild(el('p','note',tr('Пиши персонажу каждый день. За каждый рубеж подарок начисляется один раз.','Send a message each day. Each milestone pays once automatically.','Schreibe jeden Tag. Jede Belohnung wird einmal automatisch gutgeschrieben.')));
+    box.appendChild(el('p','note',tr('💵 Баксы · ⚡ Энергетики · 📷 Фото · 🔌 Дефибриллятор','💵 Bucks · ⚡ Energy drinks · 📷 Photos · 🔌 Defibrillator','💵 Bucks · ⚡ Energydrinks · 📷 Fotos · 🔌 Defibrillator')));
     list.forEach(function(m){
       var line=el('div','fire-day');
+      if(m.day===25)line.classList.add('fire-grand');
       var badge=el('span','fire-mini');badge.dataset.heat=flameStage(m.day);
       var mark=el('img');mark.alt='';mark.src='/assets/streak_live.svg';badge.appendChild(mark);
-      line.append(badge,el('b',null,tr('День ','Day ','Tag ')+m.day),el('span',null,'+'+m.bucks+' '+tr('баксов','bucks','Bucks')));
+      line.append(badge,el('b',null,tr('День ','Day ','Tag ')+m.day),el('span','fire-prize',streakPrize(m)));
       if(m.claimed)line.appendChild(el('small',null,tr('Получено','Claimed','Erhalten')));
       if(m===next)line.classList.add('upcoming');
       box.appendChild(line);
@@ -24482,13 +24547,14 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
     close.onclick=function(){$('sheet').classList.remove('on');};
     box.appendChild(close);$('sheet').classList.add('on');
   }
-  function showStreakCelebration(count){
+  function showStreakCelebration(count,award){
     if(count<1)return;
     var overlay=el('div','streak-celebration');overlay.setAttribute('role','status');overlay.setAttribute('aria-live','polite');
     var flame=el('div','streak-celebration-flame');
     decorateFire(flame,count);
     var number=el('b','streak-celebration-count',String(Math.max(1,count-1)));flame.appendChild(number);overlay.appendChild(flame);overlay.appendChild(el('div','streak-celebration-label',state.character.title+' · '+tr('Серия общения','Chat streak','Chat-Serie')));document.body.appendChild(overlay);
-    requestAnimationFrame(function(){overlay.classList.add('on');setTimeout(function(){number.textContent=String(count);number.classList.add('changed');},610);setTimeout(function(){overlay.classList.remove('on');setTimeout(function(){overlay.remove();},360);},2650);});
+    if(award)overlay.appendChild(el('div','fire-receipt',streakPrize(award)));
+    requestAnimationFrame(function(){overlay.classList.add('on');setTimeout(function(){number.textContent=String(count);number.classList.add('changed');},610);setTimeout(function(){overlay.classList.remove('on');setTimeout(function(){overlay.remove();},360);},award?3650:2650);});
   }
   function receiveChatState(incoming){
     if(!incoming)return incoming;
@@ -24554,7 +24620,11 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
       if (res.state) state = receiveChatState(res.state);
       if (!res.ok && res.error) { cancelChatFlight();toastError(res.error); if (!res.state || !res.state.pending) inp.value = text; }
       var streak=state.chat_streak;
-      if(res.ok&&streak&&streak.current&&streak.last_day!==previousStreak.last_day)showStreakCelebration(streak.current);
+      if(res.ok&&streak&&streak.current&&streak.last_day!==previousStreak.last_day){
+        var won=(streak.milestones||[]).find(function(m){return m.day===streak.current&&m.claimed;});
+        var already=(previousStreak.milestones||[]).some(function(m){return m.day===streak.current&&m.claimed;});
+        showStreakCelebration(streak.current,already?null:won);
+      }
       render(); schedulePoll();
     }).catch(function () { sending = false; cancelChatTurn();inp.value = text; toastError(tr('Нет связи. Черновик сохранён.','Connection lost. Draft restored.','Keine Verbindung. Entwurf wiederhergestellt.')); load(); });
   }
@@ -25094,7 +25164,7 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
     close.appendChild(RDProduct.icon('close'));
     close.onclick=function(){$('sheet').classList.remove('on');};
     heading.appendChild(close);v.appendChild(heading);
-    if(!s.ever_subscribed&&!tier)v.appendChild(el('div','banner',tr('За первую покупку любой подписки — 1000 баксов и 2 сцены в подарок','First subscription: 1000 bucks + 2 scenes','Erstes Abo: 1000 Bucks + 2 Szenen')));
+    if(!s.ever_subscribed&&!tier)v.appendChild(el('div','banner',tr('За первую покупку любой подписки — 1000 баксов в подарок','First subscription: 1000 bucks','Erstes Abo: 1000 Bucks')));
     var sub = el("div", "card"); sub.appendChild(el("h4", null, tr('Подписки','Subscriptions','Abonnements')));
     if (s.sale) sub.appendChild(el("div", "banner", s.sale));
     if(s.coupon)sub.appendChild(el('div','banner premium-savings-note',s.coupon));

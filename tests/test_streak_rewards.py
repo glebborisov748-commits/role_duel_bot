@@ -11,7 +11,7 @@ class TestStreakRewards(unittest.TestCase):
         self.day = date(2026, 12, 16)
         self.user = {}
         self.scope = load_functions(
-            ['update_chat_streak', 'streak_snapshot', 'streak_bucks'],
+            ['update_chat_streak', 'streak_snapshot', 'streak_bucks', 'streak_reward'],
             dict(local_today=lambda: self.day, timedelta=timedelta)
         )
 
@@ -39,6 +39,31 @@ class TestStreakRewards(unittest.TestCase):
         send(self.user)
         self.assertEqual(self.user['chat_streak_current'], 1)
         self.assertEqual(self.user['bucks'], 50)
+
+    def test_day_25_matches_receipt_and_cannot_be_farmed(self):
+        send = self.scope['update_chat_streak']
+        for _ in range(24):
+            send(self.user)
+            self.day += timedelta(days=1)
+        before = self.user.copy()
+        send(self.user)
+        reward = self.user['chat_streak_receipts']['25']
+        self.assertEqual(reward, dict(bucks=1000, photos=5, energizers=5, defib_stock=1))
+        for field in ('photo_credits', 'energizers', 'defib_stock', 'bucks'):
+            key = 'photos' if field == 'photo_credits' else field
+            self.assertEqual(self.user[field]-before[field], reward[key])
+        self.assertNotIn('intim_scenes', self.user)
+        self.day += timedelta(days=3)
+        balances = [self.user[k] for k in ('photo_credits','energizers','defib_stock','bucks')]
+        for _ in range(25):
+            send(self.user)
+            self.day += timedelta(days=1)
+        self.assertEqual([self.user[k] for k in ('photo_credits','energizers','defib_stock','bucks')], balances)
+
+    def test_historical_claim_does_not_show_new_bonus(self):
+        self.user['chat_streak_milestones'] = {'25':'2026-10-25'}
+        items = self.scope['streak_snapshot'](self.user)['milestones']
+        self.assertEqual(next(m for m in items if m['day']==25), dict(day=25, claimed=True, bucks=1000))
 
     def test_receipt_shows_ticket_replacement(self):
         self.user['travel_tickets'] = {'cinema': 1}
