@@ -47,7 +47,7 @@ class OutfitTests(unittest.TestCase):
   for level in (1,5,10):
    instruction=photo_context.instruction({},level,'red hair')
    self.assertIn('red hair',instruction);self.assertIn('most recent',instruction)
-   self.assertIn('Never copy sexual acts or explicit body descriptions',instruction)
+   self.assertIn('non-explicit portrait of a fully clothed adult',instruction)
  def test_scene_realism_and_invalid_environment_fallback(self):
   prompt=scene_photos.portrait_prompt('red hair','female','not JSON',world='realism')
   self.assertIn('realistic character image',prompt);self.assertNotIn('anime',prompt)

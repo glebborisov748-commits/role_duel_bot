@@ -43,6 +43,7 @@ import plan_economy
 import premium_rules
 import photo_generation
 import generation_style
+import compliance_guard
 from generation_config import MODELS
 import asyncio
 import daily_quests
@@ -4126,7 +4127,7 @@ async def generation_admin_cmd(message: types.Message):
                               config.get(key) or generation_style.DEFAULTS[key]])
             lines.append('\nПри заданном шаблоне применяются mandatory_base и fixed_rules. '
                          'Бот также добавляет контекст и правила режима. '
-                         'Для фото в генератор передаются проверенные поля плана, для аватара — фон и свет. '
+                         'Для фото в генератор передаются проверенные поля плана, для аватара — фон и свет. Базовая политика портретов — config/portrait_safety.json. '
                          '/reset_prompts — сбросить шаблоны.')
             return await _prompt_reply(message, '\n'.join(lines))
         arguments = 1
@@ -21085,7 +21086,7 @@ def serialize_onboarding(user):
     for key in STYLES:
         tier = None if is_style_unlocked(key, user) else (style_required_tier(key))
         styles.append({"key": key, "label": style_display_label(key, user), "desc": (STYLES[key].get("summary") or (STYLES[key]["description"],STYLES[key]["label_en"],STYLES[key]["label_de"]))[{"ru":0,"en":1,"de":2}.get(lang,1)], "locked": tier})
-    return {"player_name":user.get("player_name",""),"starter":starter_scenarios.choices(lang),"name_options":character_name_options(user),"acquaintances":[{"key":k,"label":v[{"ru":0,"en":1,"de":2}.get(lang,0)]} for k,v in chat_context.ACQUAINTANCES.items()],"can_photo_reference":bool(get_subscription_level(user)),"photos":photo_wallet.balance(user),"avatar_attempts":photo_wallet.balance(user)+user.get("portrait_credits",0),"templates":[],"avatar_presets":[],"creation_presets":{g:character_options.creation_presets(lang,g) for g in ("male","female")},"appearance_fields_by_gender":{g:[f for f in character_options.choices(lang,g) if f["key"]!="accessory"] for g in ("male","female")},"races":profile_options.choices(profile_options.RACES,lang),"portrait_enabled":False,"appearance_fields":[f for f in character_options.choices(lang,user.get("gender")) if f["key"]!="accessory"],"appearance_defaults":{k:v for k,v in character_options.DEFAULT.items() if k in character_options.VISUAL_KEYS},"worlds": [{"key": "realism", "label": get_text(user, "realism"), "desc": at(user, "ob_realism")},
+    return {"player_name":user.get("player_name",""),"starter":starter_scenarios.choices(lang),"name_options":character_name_options(user),"acquaintances":[{"key":k,"label":v[{"ru":0,"en":1,"de":2}.get(lang,0)]} for k,v in chat_context.ACQUAINTANCES.items()],"can_photo_reference":bool(get_subscription_level(user)),"photos":photo_wallet.balance(user),"avatar_attempts":photo_wallet.balance(user)+user.get("portrait_credits",0),"avatar_photo_credits":photo_wallet.available(user),"avatar_photo_rates":photo_wallet.ECONOMY["styles"],"paid_avatar_attempts":user.get("portrait_credits",0),"templates":[],"avatar_presets":[],"creation_presets":{g:character_options.creation_presets(lang,g) for g in ("male","female")},"appearance_fields_by_gender":{g:[f for f in character_options.choices(lang,g) if f["key"]!="accessory"] for g in ("male","female")},"races":profile_options.choices(profile_options.RACES,lang),"portrait_enabled":False,"appearance_fields":[f for f in character_options.choices(lang,user.get("gender")) if f["key"]!="accessory"],"appearance_defaults":{k:v for k,v in character_options.DEFAULT.items() if k in character_options.VISUAL_KEYS},"worlds": [{"key": "realism", "label": get_text(user, "realism"), "desc": at(user, "ob_realism")},
                        {"key": "anime", "label": get_text(user, "anime"), "desc": at(user, "ob_anime")}],
             "genders": [{"key": "female", "label": at(user, "ob_female")}, {"key": "male", "label": at(user, "ob_male")}],
             "default_gender": "female" if user.get("user_gender") != "female" else "male",
@@ -21321,6 +21322,7 @@ def serialize_app_state(user):
         "initiative_enabled":user.get("initiative_enabled",True),"ever_subscribed":bool(user.get("ever_subscribed")),
         "content_settings":profile_options.state(user),"avatar_presets":[],
         "photos":photo_wallet.snapshot(user),
+        "photo_exclusions":user.get("photo_exclusions",[]),
         "avatar_price_stars": product_stars("avatar_generate", user),
         "purchase_products":[{"payload":k,"amount":v[0],"stars":product_stars(k,user),"rub":product_rub(k,user),
                               "saving":max(0,round(100*(1-(v[1]/v[0])/(photo_wallet.PACKS['photo_3'][1]/3)))),
@@ -21466,8 +21468,8 @@ async def app_generate(user_id, user, *, replace_answer=None):
             user.setdefault('app_notices',[]).append('Для этого образа доступно обычное общение без фото.')
         elif not photo_generation.token():
             user.setdefault('app_notices',[]).append({'ru':'Генерация фото ещё не настроена.','de':'Die Fotogenerierung ist noch nicht eingerichtet.'}.get(user.get('lang'),'Photo generation is not configured yet.'))
-        elif photo_wallet.balance(user)<1:
-            user.setdefault('app_notices',[]).append({'ru':'Фото закончились. Открой «Премиум-магазин».','de':'Keine Fotos mehr verfügbar. Öffne den Premium-Shop.'}.get(user.get('lang'),'No photos left. Open the Premium Store.'))
+        elif photo_wallet.available(user)<photo_wallet.price(user):
+            user.setdefault('app_notices',[]).append({'ru':'Не хватает фотокредитов.','de':'Nicht genug Fotocredits.'}.get(user.get('lang'),'No photos left. Open the Premium Store.'))
         else:
             user['photo_pending']=True
             save_data(user_data)
@@ -21499,6 +21501,7 @@ async def app_photo_generate(user_id, user, request_text):
         user.setdefault('app_notices',[]).append(photo_service()['message']);user['app_pending']=None;user.pop('photo_pending',None);save_data(user_data);return
     pending = user.get("app_pending")
     charged = False
+    hold_entry = None
     if get_display_style(user)=='temptation':
         user.setdefault('app_notices',[]).append('«Искушение» — стиль только для переписки. Для фото выбери другой характер.');user['app_pending']=None;user.pop('photo_pending',None);save_data(user_data);return
     try:
@@ -21510,8 +21513,13 @@ async def app_photo_generate(user_id, user, request_text):
         config = generation_style.read(user_data.get('__settings__', {}))
         if config and get_display_style(user) in ADULT_STYLE_KEYS:
             config = {}
-        instruction=photo_context.instruction(user,get_intimacy_level(user),photo_appearance(user))
-        frame = json.dumps({'conversation':context,'request':request_text},ensure_ascii=False)
+        if not all(compliance_guard.permits_request(value)
+                   for value in (request_text, config.get('image'), config.get('fixed_image'))):
+            user.setdefault('app_notices',[]).append('Могу создать обычный портрет в одежде.')
+            return
+        level = get_intimacy_level(user)
+        instruction=photo_context.instruction(user,level,photo_appearance(user),character_level=level)
+        frame = json.dumps({'conversation':context,'request':request_text,'character_level':level},ensure_ascii=False)
         if config.get('image') or config.get('fixed_image'):
             frame = generation_style.assemble('image', frame, config.get('image'), user,
                 context, request_text, description=photo_appearance(user), style=get_display_style(user),
@@ -21524,27 +21532,32 @@ async def app_photo_generate(user_id, user, request_text):
         plan = json.loads(generation_style.response_text(response).strip().removeprefix('```json').removesuffix('```').strip())
         if not isinstance(plan, dict) or not plan:
             raise ValueError('Invalid portrait plan')
-        if (config.get('image') or config.get('fixed_image')) and plan.get('allowed') is not True:
-            plan['allowed'] = False
-        if plan.get('allowed') is False:
+        if plan.get('allowed') is not True or not compliance_guard.valid_choices(plan, scene_photos.PLAN_FIELDS):
             user.setdefault('history', []).append({'role':'assistant','content': 'Могу прислать портрет или фото в одежде. Напиши, какой образ хочешь.' if user.get('lang') == 'ru' else 'I can send a portrait or a clothed photo. Tell me which outfit you would like.'})
             return
-        if not photo_wallet.reserve(user,'chat'):raise RuntimeError('No photo attempts')
+        if not photo_wallet.hold(user,'chat'):raise RuntimeError('No photo attempts')
         charged = True
+        hold_entry = user['photo_reservations']['chat']
         save_data(user_data)
         latest='\n'.join(m['text'] for m in context[-4:])+'\n'+request_text
-        prompt=photo_context.render_prompt(user,photo_appearance(user),json.dumps(plan),latest,get_intimacy_level(user))
-        user['last_photo_plan']=scene_photos.plan(json.dumps(plan),latest,not fandom_catalog.family_friendly(user))
-        raw,ext=await asyncio.wait_for(photo_generation.generate(prompt,world=user.get('world'),gender=user.get('gender'),appearance=user.get('appearance'),race=user.get('race','human'),level=get_subscription_level(user),model_id=config.get('image_model')),timeout=280)
+        prompt=photo_context.render_prompt(user,photo_appearance(user),json.dumps(plan),latest,level,character_level=level)
+        user['last_photo_plan']=scene_photos.plan(json.dumps(plan),latest,not fandom_catalog.family_friendly(user),
+            level=level,gender=user.get('gender'),world=user.get('world'))
+        raw,ext=await asyncio.wait_for(photo_generation.generate(prompt,world=user.get('world'),gender=user.get('gender'),appearance=user.get('appearance'),race=user.get('race','human'),level=get_subscription_level(user),model_id=config.get('image_model'),exclusions=user.get('photo_exclusions',())),timeout=280)
         if user.get("app_pending") != pending:
             return
         os.makedirs(AVATAR_DIR, exist_ok=True)
         name = os.urandom(12).hex() + '.' + ext
         with open(os.path.join(AVATAR_DIR,name),'wb') as output:
             output.write(raw)
-        user.setdefault('history', []).append({'role':'assistant','content':'📷','photo':'/avatars/'+name})
-        photo_wallet.finish(user,'chat')
+        try:
+            if not photo_wallet.finish(user,'chat'):
+                raise ValueError('Photo hold unavailable')
+        except Exception:
+            os.remove(os.path.join(AVATAR_DIR,name))
+            raise
         charged = False
+        user.setdefault('history', []).append({'role':'assistant','content':'📷','photo':'/avatars/'+name})
         if user['energy'] <= 0:
             user['sleep_until'] = datetime.now().isoformat()
     except (Exception,asyncio.CancelledError) as exc:
@@ -21556,8 +21569,12 @@ async def app_photo_generate(user_id, user, request_text):
         if isinstance(exc,asyncio.CancelledError):raise
         user['photo_error']=photo_generation.error_code(exc)
         logging.warning('Photo generation unavailable: %s',user['photo_error'])
-        user.setdefault('app_notices', []).append(('Не получилось создать фото. Фото возвращено на баланс. Код: ' if user.get('lang') == 'ru' else 'Could not create the photo. Photo restored to your balance. Code: ')+user['photo_error'])
+        user.setdefault('app_notices', []).append(('Не получилось создать фото. Фотокредиты не списаны. Код: ' if user.get('lang') == 'ru' else 'Could not create the photo. No photo credits were charged. Code: ')+user['photo_error'])
     finally:
+        if charged and user.get('photo_reservations', {}).get('chat') is hold_entry:
+            photo_wallet.finish(user,'chat',refund=True)
+            if user.get('app_pending') != pending:
+                save_data(user_data)
         if user.get('app_pending') == pending:
             user['app_pending'] = None
             user.pop('photo_pending', None)
@@ -21574,7 +21591,7 @@ async def api_app_photo_handler(request):
     if fandom_catalog.photo_disabled(user):return _app_reply(user,False,'Для этого образа доступно обычное общение без фото.')
     if not photo_generation.token():
         return _app_reply(user, False, 'Генерация фото ещё не настроена.' if user.get('lang') == 'ru' else 'Photo generation is not configured yet.')
-    if photo_wallet.balance(user)<1:return _app_reply(user,False,'Фото закончились. Открой «Премиум-магазин».')
+    if photo_wallet.available(user)<photo_wallet.price(user):return _app_reply(user,False,'Не хватает фотокредитов.')
     if body.get('pair_action') is not None:return _app_reply(user,False,'Теперь фото создаётся по последнему диалогу. Обнови приложение.')
     if not photo_context.recent(user):return _app_reply(user,False,{'ru':'Пока нет контекста. Сначала пообщайтесь с персонажем.','de':'Noch kein Kontext. Unterhalte dich zuerst mit deinem Charakter.'}.get(user.get('lang'),'No context yet. Chat with your companion first.'))
     text = str(body.get('text') or 'A photo reflecting our most recent conversation, with one character.')[:2000]
@@ -22150,6 +22167,8 @@ async def generate_profile_avatar(user,job_id):
         if config and get_display_style(user) in ADULT_STYLE_KEYS:
             config = {}
         if context or config.get('image') or config.get('fixed_image'):
+            if not all(compliance_guard.permits_request(value) for value in (config.get('image'), config.get('fixed_image'))):
+                raise ValueError('Unsupported avatar request')
             frame = json.dumps(context,ensure_ascii=False)
             if config.get('image') or config.get('fixed_image'):
                 frame = generation_style.assemble('image', frame, config.get('image'), user,
@@ -22157,16 +22176,22 @@ async def generate_profile_avatar(user,job_id):
                     settings={generation_style.KEY:config})
             res=await asyncio.wait_for(asyncio.to_thread(call_ai,AI_MODEL,'ai',messages=[{'role':'system','content':scene_photos.INSTRUCTION},{'role':'user','content':frame}],temperature=0,max_tokens=90),timeout=35)
             plan = generation_style.response_text(res)
-            if (config.get('image') or config.get('fixed_image')) and not scene_photos.decode(plan):
+            decoded = scene_photos.decode(plan)
+            if not decoded or decoded.get('allowed') is False or not compliance_guard.valid_choices(decoded, scene_photos.PLAN_FIELDS):
                 raise ValueError('Invalid portrait plan')
             background=scene_photos.environment(plan)
         prompt=photo_context.avatar_prompt(user,photo_appearance(user),background,get_intimacy_level(user))
-        raw,ext=await asyncio.wait_for(photo_generation.generate(prompt,world=user.get('world'),gender=user.get('gender'),appearance=user.get('appearance'),race=user.get('race','human'),level=get_subscription_level(user),model_id=config.get('image_model')),timeout=280)
+        raw,ext=await asyncio.wait_for(photo_generation.generate(prompt,world=user.get('world'),gender=user.get('gender'),appearance=user.get('appearance'),race=user.get('race','human'),level=get_subscription_level(user),model_id=config.get('image_model'),exclusions=user.get('photo_exclusions',())),timeout=280)
         if (user.get('avatar_job') or {}).get('id')!=job_id:return
         os.makedirs(AVATAR_DIR,exist_ok=True);name=secrets.token_hex(12)+'.'+ext
         with open(os.path.join(AVATAR_DIR,name),'wb') as f:f.write(raw)
+        try:
+            photo_wallet.finish(user,'avatar')
+        except Exception:
+            os.remove(os.path.join(AVATAR_DIR,name))
+            raise
         user.update(avatar=name,avatar_fullbody=name,avatar_generated=True)
-        user.pop('avatar_error',None);user.pop('avatar_job',None);photo_wallet.finish(user,'avatar')
+        user.pop('avatar_error',None);user.pop('avatar_job',None)
     except (Exception,asyncio.CancelledError) as exc:
         if (user.get('avatar_job') or {}).get('id')==job_id:
             photo_wallet.finish(user,'avatar',refund=True);user.pop('avatar_job',None)
@@ -22186,7 +22211,7 @@ async def api_profile_avatar_generate_handler(request):
     if get_display_style(user)=='temptation':return _app_reply(user,False,'«Искушение» — только переписка, без фото.')
     if user.get('avatar_job') or user.get('photo_pending'):return _app_reply(user,False,at(user,'wait_reply'))
     if not photo_generation.token():return _app_reply(user,False,'Генерация временно недоступна. Баланс фото сохранён.')
-    if not photo_wallet.reserve_portrait(user):return _app_reply(user,False,'Фото закончились. Цену отдельной генерации можно посмотреть в меню аватарки.')
+    if not photo_wallet.reserve_portrait(user):return _app_reply(user,False,'Не хватает фотокредитов для аватарки.')
     job_id=secrets.token_hex(12);user['avatar_job']={'id':job_id,'started':datetime.now().isoformat()};save_data(user_data)
     asyncio.create_task(generate_profile_avatar(user,job_id))
     return _app_reply(user)
@@ -22447,7 +22472,7 @@ async def sfx_js_handler(request):
     return web.Response(text=SFX_JS, content_type="application/javascript", headers={"Cache-Control": "public, max-age=3600"})
 
 
-SURFACE_TAG = '<link rel="stylesheet" href="/assets/surfaces.css?v=release6"><link rel="stylesheet" href="/assets/product.css?v=winter6"><script src="/assets/product.js?v=team17"></script><script src="/assets/craft_jobs.js?v=balloons1"></script><link rel="stylesheet" href="/assets/polish.css?v=dec29-1">'
+SURFACE_TAG = '<link rel="stylesheet" href="/assets/surfaces.css?v=release6"><link rel="stylesheet" href="/assets/product.css?v=winter6"><script src="/assets/product.js?v=team17"></script><script src="/assets/craft_jobs.js?v=balloons1"></script><link rel="stylesheet" href="/assets/polish.css?v=dec29-2">'
 
 def with_sfx(html):
     if SFX_TAG not in html:
@@ -23738,7 +23763,7 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
   }
   var toastT=null,noticeQueue=[],noticeActive=null,noticeClosing=false,noticeSeen=new Map();
   function nextNotice(){
-    if(noticeActive||!noticeQueue.length)return;noticeActive=noticeQueue.shift();var t=$('toast');t.innerHTML='';t.setAttribute('role','status');t.setAttribute('aria-live','polite');var text=el(noticeActive.kind==='companion'&&tab!=='chat'?'button':'span','notice-message',noticeActive.text),close=el('button',null,'×');close.type='button';close.setAttribute('aria-label',tr('Закрыть уведомление','Dismiss notification','Hinweis schließen'));close.onclick=function(){dismissNotice('pieces');};if(text.tagName==='BUTTON'){text.type='button';text.onclick=function(){dismissNotice();setTab('chat');};}t.appendChild(text);t.appendChild(close);t.dataset.kind=noticeActive.kind||'info';t.classList.add('on');if(noticeActive.kind==='error')playErrorNotice();toastT=setTimeout(dismissNotice,Math.min(6500,Math.max(3000,noticeActive.text.length*35)));
+    if(noticeActive||!noticeQueue.length)return;noticeActive=noticeQueue.shift();var t=$('toast');t.innerHTML='';t.setAttribute('role','status');t.setAttribute('aria-live','polite');var text=el(noticeActive.kind==='companion'&&tab!=='chat'?'button':'span','notice-message',noticeActive.text),close=el('button','notice-close');close.type='button';close.setAttribute('aria-label',tr('Закрыть уведомление','Dismiss notification','Hinweis schließen'));close.onclick=function(){dismissNotice('pieces');};if(text.tagName==='BUTTON'){text.type='button';text.onclick=function(){dismissNotice();setTab('chat');};}t.appendChild(text);t.appendChild(close);t.dataset.kind=noticeActive.kind||'info';t.classList.add('on');if(noticeActive.kind==='error')playErrorNotice();toastT=setTimeout(dismissNotice,Math.min(6500,Math.max(3000,noticeActive.text.length*35)));
   }
   var swipeStart=null;
   var banner=$('toast');
@@ -24449,8 +24474,47 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
   }
 
   function requestComposerPhoto(){
-    if(state.pending)return;if((state.photos||{}).total<1){openPurchases();return;}if(!state.messages.some(function(m){return !m.card&&!m.photo&&m.text&&m.text!=='📷';})){toast(tr('Пока нет контекста. Сначала пообщайтесь с персонажем.','No context yet. Chat with your companion first.','Noch kein Kontext. Unterhalte dich zuerst.'));return;}
-    var go=function(ok){if(!ok)return;api('/api/app/photo',{text:tr('Фото по нашей последней беседе, один персонаж.','One character in our latest dialogue context.','Eine Person nach unserem letzten Gespräch.')}).then(function(res){if(res.state)state=receiveChatState(res.state);if(!res.ok)toast(res.error);render();schedulePoll();});};var question=tr('Фото по последнему диалогу · 1 фото?','Photo from latest dialogue · 1 photo?','Foto · 1 Foto?');if(tg&&tg.showConfirm)tg.showConfirm(question,go);else go(confirm(question));
+    if(state.pending)return;
+    var wallet=state.photos||{},cost=wallet.price||1;
+    var box=$('sheet-box');box.replaceChildren(el('h3',null,tr('Фото по диалогу','Photo from the chat','Foto zum Gespräch')));
+    box.appendChild(el('p','note',tr('Стоимость · ','Cost · ','Kosten · ')+cost+tr(' фотокр.',' photo credits',' Fotocredits')));
+    var caption=el('label','note',tr('Что исключить','What to leave out','Was soll fehlen'));
+    var negative=el('input','ob-in');negative.id='photo-negative';negative.maxLength=250;
+    caption.htmlFor=negative.id;
+    negative.placeholder=tr('размытость, текст, водяной знак','blurry, text, watermark','blurry, text, watermark');
+    var names={'blurry image':'blurry','overlaid text':'text','logos':'logo','watermarks':'watermark','blown highlights':'overexposure','heavy image noise':'noise'};
+    negative.value=(state.photo_exclusions||[]).map(function(value){return names[value];}).filter(Boolean).join(', ');
+    var hint=el('p','note',tr('Через запятую: размытость, текст, логотип, водяной знак, пересвет, шум.',
+      'Comma-separated: blurry, text, logo, watermark, overexposure, noise.',
+      'Mit Kommas: blurry, text, logo, watermark, overexposure, noise.'));
+    var button=el('button','btn',tr('Создать фото','Create photo','Foto erstellen'));
+    var save=el('button','btn ghost',tr('Сохранить исключения','Save exclusions','Ausschlüsse speichern'));
+    async function saveExclusions(){
+      var saved=await api('/api/app/settings',{photo_negative:negative.value});
+      if(!saved.ok){toastError(saved.error);return false;}
+      if(saved.state)state=receiveChatState(saved.state);
+      return true;
+    }
+    async function perform(create){
+      button.disabled=save.disabled=true;
+      try {
+        if(!await saveExclusions())return;
+        if(!create){toast(tr('Исключения сохранены','Exclusions saved','Ausschlüsse gespeichert'));return;}
+        if(((state.photos||{}).available_credits||0)<cost){openPurchases();return;}
+        if(!state.messages.some(function(m){return !m.card&&!m.photo&&m.text&&m.text!=='📷';})){
+          toast(tr('Пока нет контекста. Сначала пообщайтесь с персонажем.','No context yet. Chat with your companion first.','Noch kein Kontext. Unterhalte dich zuerst.'));
+          return;
+        }
+        var res=await api('/api/app/photo',{text:tr('Фото по нашей последней беседе, один персонаж.','One character in our latest dialogue context.','Eine Person nach unserem letzten Gespräch.')});
+        if(!res.ok){toastError(res.error);return;}
+        if(res.state)state=receiveChatState(res.state);
+        $('sheet').classList.remove('on');render();schedulePoll();
+      }catch(e){toastError(tr('Нет связи','Connection lost','Keine Verbindung'));}
+      finally{button.disabled=save.disabled=false;}
+    }
+    save.onclick=function(){perform(false);};
+    button.onclick=function(){perform(true);};
+    box.append(caption,negative,hint,save,button);$('sheet').classList.add('on');
   }
   if(window.visualViewport)visualViewport.addEventListener('resize',function(){if(document.activeElement===$('input')){autosize();ghostComplete();}});
   document.addEventListener('contextmenu',function(e){if(!e.target.closest('input,textarea,[contenteditable=true]'))e.preventDefault();});
@@ -24610,7 +24674,7 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
     $('energy-count').textContent=s.stats.energizers;
     $('energy-action').title=tr('Энергетик','Energizer','Energydrink')+' · '+s.stats.energizers;
     $('energy-action').setAttribute('aria-label',$('energy-action').title);
-    $('photo-action').disabled=s.pending||s.asleep||!!(s.photo_service&&s.photo_service.available===false);$('photo-count').textContent=(s.photos||{}).total||0;
+    $('photo-action').disabled=s.pending||s.asleep||!!(s.photo_service&&s.photo_service.available===false);$('photo-count').textContent=(s.photos||{}).credits||0;
     $('photo-action').title=s.photo_service&&s.photo_service.available===false?s.photo_service.message:tr('Попросить фото','Request a photo','Foto anfragen');
     $('reply-choices').hidden=true;
     ghostComplete();
@@ -24755,7 +24819,7 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
     var source=offers.find(function(o){return o.payload===payload;});
     if(!source){var base={standard:'subscribe_standard',pro:'subscribe_pro',super_pro:'subscribe_super',elite:'subscribe_elite'}[level];source=offers.find(function(o){return o.payload===base;});}
     var items=(source&&source.perks||[]).slice();
-    if(source&&source.photos)items.unshift(tr(source.photos+' фото на срок подписки',source.photos+' character photos included',source.photos+' Charakterfotos inklusive'));
+    if(source&&source.photos){var count=source.photos*((state.photos||{}).credits_per_photo||2);items.unshift(count+tr(' фотокр. на срок подписки',' photo credits included',' Fotocredits inklusive'));}
     items.forEach(function(text){perks.appendChild(el('div','subscription-perk',text));});
     perksButton.onclick=function(){
       if(!perks.hidden)return;
@@ -25180,7 +25244,26 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
     });
     v.appendChild(card);
   }
-  function channelMission(v){var task=state.quests&&state.quests.channel;if(!task)return;var card=el('div','rd-quest channel-mission');card.appendChild(el('b',null,task.title));var open=el('button','btn ghost',tr('Открыть канал','Open channel','Kanal öffnen'));open.onclick=function(){if(tg&&tg.openTelegramLink)tg.openTelegramLink(task.url);else window.open(task.url,'_blank','noopener');};card.appendChild(open);var check=el('button','btn ghost',tr('Проверить подписку','Check subscription','Abonnement prüfen'));check.onclick=function(){check.disabled=true;api('/api/app/task',{action:'channel_check'}).then(function(res){if(res.state)state=receiveChatState(res.state);if(!res.ok)toast(res.error);render();}).catch(function(){check.disabled=false;});};card.appendChild(check);v.appendChild(card);}
+  function channelMission(v){
+    var task=state.quests&&state.quests.channel;if(!task)return;
+    var card=el('div','rd-quest channel-mission');
+    card.appendChild(el('b',null,task.title));
+    if(!task.owner){
+      var open=el('button','btn ghost',tr('Открыть канал','Open channel','Kanal öffnen'));
+      open.onclick=function(){if(tg&&tg.openTelegramLink)tg.openTelegramLink(task.url);else window.open(task.url,'_blank','noopener');};
+      card.appendChild(open);
+    }
+    var check=el('button','btn ghost',task.owner?tr('Открыть задания','Unlock quests','Aufgaben öffnen'):tr('Проверить подписку','Check subscription','Abonnement prüfen'));
+    check.onclick=function(){
+      check.disabled=true;
+      api('/api/app/task',{action:'channel_check'}).then(function(res){
+        if(res.state)state=receiveChatState(res.state);
+        if(!res.ok)toastError(res.error);
+        render();
+      }).catch(function(){check.disabled=false;});
+    };
+    card.appendChild(check);v.appendChild(card);
+  }
   function renderQuests(v) {
     var stateQuests=state.quests;if(!stateQuests)return;
     var card=el('div','card rd-quests');card.id='daily-quests';
@@ -25290,7 +25373,7 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
     var save=el('button','btn',tr('Сохранить','Save','Speichern'));save.id='content-save';save.onclick=function(){save.disabled=true;api('/api/app/settings',{preferences:values,race:race.value}).then(function(res){if(res.state)state=receiveChatState(res.state);if(res.ok){$('sheet').classList.remove('on');render();}else{toast(res.error);save.disabled=false;}}).catch(function(){save.disabled=false;toast('Network error');});};box.appendChild(save);$('sheet').classList.add('on');
   }
   var avatarAfterPayment=false;
-  function requestProfileAvatar(){if(state.character.avatar_pending)return;if(!(state.character.avatar_credits>0)&&!((state.photos||{}).total>0)){pay('avatar_generate','stars');return;}api('/api/app/avatar-generate',{}).then(function(res){if(res.state)state=receiveChatState(res.state);if(!res.ok)toast(res.error);render();schedulePoll();if(frames.wardrobe)frames.wardrobe.contentWindow.postMessage({type:"rd-wardrobe-refresh"},location.origin);});}
+  function requestProfileAvatar(){if(state.character.avatar_pending)return;if(!(state.character.avatar_credits>0)&&!((state.photos||{}).available_credits>=(state.photos||{}).price)){pay('avatar_generate','stars');return;}api('/api/app/avatar-generate',{}).then(function(res){if(res.state)state=receiveChatState(res.state);if(!res.ok)toast(res.error);render();schedulePoll();if(frames.wardrobe)frames.wardrobe.contentWindow.postMessage({type:"rd-wardrobe-refresh"},location.origin);});}
   function photoReferenceButton(container,enabled){
     var button=el('button','btn ghost photo-reference-button',tr('Внешность по фото · 3 разбора в день','Appearance from photo · 3 analyses/day','Aussehen aus Foto · 3 Analysen/Tag'));button.type='button';button.disabled=!enabled;if(!enabled)button.replaceChildren(el('span',null,tr('Внешность по фото','Appearance from photo','Aussehen aus Foto')),planLock('STANDARD'));
     button.onclick=function(){var input=document.createElement('input');input.type='file';input.accept='image/jpeg,image/png,image/webp';input.id='reference-upload-input';input.hidden=true;document.body.appendChild(input);input.onchange=function(){var file=input.files&&input.files[0];input.remove();if(!file)return;if(file.size>12*1024*1024){toast(tr('Выбери фото до 12 МБ','Choose a photo under 12 MB','Foto unter 12 MB wählen'));return;}var reader=new FileReader();reader.onload=function(){var image=new Image();image.onload=function(){var scale=Math.min(1,768/Math.max(image.width,image.height)),canvas=document.createElement('canvas');canvas.width=Math.max(1,Math.round(image.width*scale));canvas.height=Math.max(1,Math.round(image.height*scale));canvas.getContext('2d').drawImage(image,0,0,canvas.width,canvas.height);var data=canvas.toDataURL('image/jpeg',.82);if(data.length>600000)data=canvas.toDataURL('image/jpeg',.55);button.disabled=true;button.textContent=tr('Распознаю внешность…','Reading appearance…','Aussehen wird erkannt…');api('/api/app/photo-reference',{action:'analyze',image:data,gender:state.onboarding?ob.gender:state.character.gender}).then(function(res){button.disabled=false;button.textContent=tr('Внешность по фото','Appearance from photo','Aussehen aus Foto');if(!res.ok){toast(res.error);return;}reviewPhotoReference(res.draft,data);}).catch(function(){button.disabled=false;toast('Network error');});};image.onerror=function(){toast(tr('Не удалось открыть фото','Cannot open photo','Foto kann nicht geöffnet werden'));};image.src=reader.result;};reader.readAsDataURL(file);};input.click();};container.appendChild(button);
@@ -25439,7 +25522,7 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
     };
     av.textContent=tr('Поставить своё фото · бесплатно','Upload photo · free','Foto hochladen · kostenlos');
     var pencil=el('button','avatar-pencil','✎');pencil.setAttribute('aria-label',tr('Изменить аватарку','Edit avatar','Avatar ändern'));ava.style.position='relative';ava.appendChild(pencil);
-    pencil.onclick=function(){var box=$('sheet-box');box.innerHTML='';box.appendChild(el('h3',null,tr('Аватар персонажа','Character avatar','Avatar')));av.className='btn ghost';box.appendChild(av);var generate=el('button','btn',s.character.avatar_pending?tr('Создаю…','Creating…','Erstellen…'):s.character.avatar_credits>0?tr('Использовать оплаченную генерацию','Use paid generation','Bezahlte Erstellung nutzen'):((s.photos||{}).total>0)?tr('Использовать 1 фото','Use 1 photo','1 Foto nutzen'):tr('Сгенерировать · ','Generate · ','Erstellen · ')+s.avatar_price_stars+' ⭐');generate.id='generate-avatar';generate.disabled=s.character.avatar_pending;generate.onclick=function(){$('sheet').classList.remove('on');requestProfileAvatar();};box.appendChild(generate);if(s.character.custom_photo){var rm=el('button','btn ghost',ui.avatar_remove);rm.onclick=function(){api('/api/app/avatar',{remove:true}).then(function(res){if(res.state)state=receiveChatState(res.state);$('sheet').classList.remove('on');render();});};box.appendChild(rm);}if(s.character.avatar_error)box.appendChild(el('p','note',tr('Не получилось. Оплаченная попытка сохранена.','Failed. Your paid attempt is preserved.','Bezahlter Versuch bleibt erhalten.')));$('sheet').classList.add('on');};
+    pencil.onclick=function(){var box=$('sheet-box');box.innerHTML='';box.appendChild(el('h3',null,tr('Аватар персонажа','Character avatar','Avatar')));av.className='btn ghost';box.appendChild(av);var generate=el('button','btn',s.character.avatar_pending?tr('Создаю…','Creating…','Erstellen…'):s.character.avatar_credits>0?tr('Использовать оплаченную генерацию','Use paid generation','Bezahlte Erstellung nutzen'):((s.photos||{}).available_credits>=(s.photos||{}).price)?((s.photos||{}).price+tr(' фотокр. за аватарку',' photo credits for the avatar',' Fotocredits für den Avatar')):tr('Сгенерировать · ','Generate · ','Erstellen · ')+s.avatar_price_stars+' ⭐');generate.id='generate-avatar';generate.disabled=s.character.avatar_pending;generate.onclick=function(){$('sheet').classList.remove('on');requestProfileAvatar();};box.appendChild(generate);if(s.character.custom_photo){var rm=el('button','btn ghost',ui.avatar_remove);rm.onclick=function(){api('/api/app/avatar',{remove:true}).then(function(res){if(res.state)state=receiveChatState(res.state);$('sheet').classList.remove('on');render();});};box.appendChild(rm);}if(s.character.avatar_error)box.appendChild(el('p','note',tr('Не получилось. Оплаченная попытка сохранена.','Failed. Your paid attempt is preserved.','Bezahlter Versuch bleibt erhalten.')));$('sheet').classList.add('on');};
     hero.appendChild(hb2);if(s.character.portrait_pending)hero.appendChild(el('p','note',tr('Создаю персональный портрет…','Creating your portrait…','Dein Porträt entsteht…')));
     if(s.character.portrait_error){var retry=el('button','btn ghost',tr('Портрет не получился · повторить','Portrait failed · retry','Porträt fehlgeschlagen · erneut'));retry.onclick=function(){api('/api/app/appearance',{appearance:s.character.appearance}).then(function(res){if(res.state)state=receiveChatState(res.state);render();schedulePoll();});};hero.appendChild(retry);}
     hero.appendChild(el("div", "lvl", "❤️ " + ui.level.replace("{n}", st.level)));
@@ -25566,7 +25649,6 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
       }
       if(tier)t.appendChild(el('p','note',tr('Этот тариф уже активен','Your plan is active','Dein Abo ist aktiv')));
       else{
-        t.appendChild(el('p','note',o.photos+tr(' фото на 30 дней',' photos for 30 days',' Fotos für 30 Tage')+' · '+o.photos*((s.photos||{}).credits_per_photo||2)+tr(' кредитов',' credits',' Credits')));
         var ul=el('ul');o.perks.forEach(function(perk){ul.appendChild(el('li',null,perk));});t.appendChild(ul);
       }
       var week=s.offers.find(function(w){return w.payload===o.payload+'_week';});
@@ -25603,9 +25685,9 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
     v.appendChild(sub);
     v.appendChild(el('h3',null,tr('Фотокредиты','Photo credits','Fotoguthaben')));
     var wallet=s.photos||{},rate=wallet.credits_per_photo||2;
-    v.appendChild(el('p','note',tr('Баланс','Balance','Guthaben')+' · '+(wallet.credits||0)+' = '+(wallet.total||0)+tr(' фото',' photos',' Fotos')+' · '+rate+tr(' кредита за фото',' credits per photo',' Credits pro Foto')));
-    v.appendChild(el('p','note',tr('Купленные фото остаются на балансе до использования.','Purchased photos stay available until used.','Gekaufte Fotos bleiben bis zur Nutzung verfügbar.')));
-    (s.purchase_products||[]).forEach(function(o){var card=el('div','photo-pack');var im=el('img');im.loading='lazy';im.decoding='async';im.src=o.image;im.alt='';im.onerror=function(){im.hidden=true;};card.appendChild(im);card.appendChild(el('b',null,o.amount*rate+tr(' кредитов',' credits',' Credits')+' · '+o.amount+tr(' фото',' photos',' Fotos')));if(o.saving>0)card.appendChild(el('small','pack-unit',tr('Выгода ','Save ','Ersparnis ')+o.saving+'%'));card.appendChild(payRow(o.payload,{stars_label:o.stars,rub:o.rub}));v.appendChild(card);});
+    v.appendChild(el('p','note',tr('Баланс','Balance','Guthaben')+' · '+(wallet.credits||0)+tr(' фотокр.',' photo credits',' Fotocredits')));
+    v.appendChild(el('p','note',tr('Аниме стоит 1 фотокредит, реализм — 2. Оба формата в 1K.','Anime costs 1 credit, realism costs 2. Both at 1K.','Anime kostet 1 Credit, Realismus 2. Beides in 1K.')));
+    (s.purchase_products||[]).forEach(function(o){var card=el('div','photo-pack');var im=el('img');im.loading='lazy';im.decoding='async';im.src="/assets/photo_credit.webp";im.alt='';im.onerror=function(){im.hidden=true;};card.appendChild(im);card.appendChild(el('b',null,o.amount*rate+tr(' фотокр.',' photo credits',' Fotocredits')));if(o.saving>0)card.appendChild(el('small','pack-unit',tr('Выгода ','Save ','Ersparnis ')+o.saving+'%'));card.appendChild(payRow(o.payload,{stars_label:o.stars,rub:o.rub}));v.appendChild(card);});
     renderEconomy(v);
     var promo=el('div','card welcome-promo');promo.appendChild(el('h4',null,tr('Промокод','Promo code','Aktionscode')));
     var offer=s.welcome_pro;
@@ -25639,6 +25721,8 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
     var row=el('div','rd-sub-terms');
     [[week,tr('7 дней','7 days','7 Tage')],[month,tr('30 дней','30 days','30 Tage')]].forEach(function(pair){
       var offer=pair[0],button=el('button','btn',pair[1]+'\n'+offer.stars+' ⭐'+(offer.rub?' / '+offer.rub+' ₽':''));if(offer.old_stars>offer.stars){var old=el('del',null,offer.old_stars+' ⭐'+(offer.rub&&offer.old_rub?' / '+offer.old_rub+' ₽':''));button.prepend(old,document.createTextNode(' → '));}button.dataset.payload=offer.payload;if(!offer.payload.endsWith('_week'))button.classList.add('monthly-best');
+      if(offer.photos)button.appendChild(el('small','sub-term-credits',
+        (offer.photos*((state.photos||{}).credits_per_photo||2))+tr(' фотокр.',' photo credits',' Fotocredits')));
       button.disabled=!!readOnly;
       button.onclick=function(){pay(offer.payload,'stars',button);};row.appendChild(button);
     });return row;
@@ -25976,7 +26060,13 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
       };
       field.append(ni,dice,nameStatus);v.appendChild(field);
       v.appendChild(el('div','ob-q',tr('Аватарка','Avatar','Profilbild')));
-      var gen=el('button','btn ghost'+(ob.generate_avatar?' selected':''),ob.generate_avatar?tr('✓ Создам аватарку после создания героя · 1 фото','✓ Generate avatar after creation · 1 photo','✓ Avatar nach der Erstellung · 1 Foto'):tr('Создать аватарку · 1 фото · осталось ','Create avatar · 1 photo · remaining ','Avatar erstellen · 1 Foto · übrig ')+(o.avatar_attempts||o.photos||0));gen.id='onb-generate-avatar';gen.disabled=!((o.avatar_attempts||o.photos)>0);gen.onclick=function(){ob.generate_avatar=!ob.generate_avatar;ob.avatar=null;renderOnb();};v.appendChild(gen);
+      var avatarCost=(o.avatar_photo_rates||{})[ob.world==='realism'?'realism':'anime'];
+      var needed=avatarCost?avatarCost.credits:2;
+      var gen=el('button','btn ghost'+(ob.generate_avatar?' selected':''),
+        (ob.generate_avatar?'✓ ':'')+tr('Создать аватарку','Create avatar','Avatar erstellen')+' · '+
+        (o.paid_avatar_attempts?tr('предоплачено','prepaid','bezahlt'):needed+tr(' фотокр.',' photo credits',' Fotocredits')));
+      gen.id='onb-generate-avatar';gen.disabled=!o.paid_avatar_attempts&&o.avatar_photo_credits<needed;
+      gen.onclick=function(){ob.generate_avatar=!ob.generate_avatar;ob.avatar=null;renderOnb();};v.appendChild(gen);
       var upload=el('button','btn ghost',ob.avatar?tr('Фото выбрано · изменить','Photo selected · change','Foto gewählt · ändern'):tr('Загрузить свою аватарку','Upload avatar','Profilbild hochladen'));upload.onclick=function(){pickImage(function(data){ob.avatar=data;ob.generate_avatar=false;renderOnb();});};v.appendChild(upload);if(ob.avatar){var ownPreview=el('img','onb-own-avatar');ownPreview.src=ob.avatar;ownPreview.alt=tr('Выбранная аватарка','Selected avatar','Gewählter Avatar');v.appendChild(ownPreview);}
     }
     if (obStep === 2 && o.can_custom) {
@@ -27310,10 +27400,16 @@ def daily_quest_state(user):
         for item in items:
             if item['id']=='mine6':item['title']={'ru':'Собери 6 мозаик','de':'Löse 6 Mosaike'}.get(user.get('lang'),'Solve 6 mosaics')
             if item['id']=='dig4':item['title']={'ru':'Забери находки со склада 4 раза','de':'Hole 4-mal Lagerfunde ab'}.get(user.get('lang'),'Collect depot finds 4 times')
+    owner = user.get('_telegram_id') == MAIN_ADMIN_ID
+    channel = {'url':CHANNEL_URL,
+               'title':{'ru':'Подпишись на канал · 500 баксов + 2 фотокредита','de':'Abonniere unseren Kanal'}.get(user.get('lang'),'Subscribe to our channel'),
+               'owner':owner}
+    if owner:
+        channel['title'] = {'ru':'Задания дня · доступ владельца','de':'Tagesaufgaben · Inhaberzugang'}.get(user.get('lang'),'Daily quests · owner access')
     return {'day':local_today().isoformat(), 'reset_at':daily_reset_timestamp(),
             'bucks_multiplier':2 if has_active_subscription(user) else 1,
             'locked':not (user.get('channel_quest_completed') or user.get('channel_reward_claimed')),
-            'channel':None if user.get('channel_reward_claimed') else {'url':CHANNEL_URL,'title':{'ru':'Подпишись на канал · 500 баксов + 1 фото','de':'Abonniere unseren Kanal'}.get(user.get('lang'),'Subscribe to our channel')},
+            'channel':None if user.get('channel_reward_claimed') or (owner and user.get('channel_quest_completed')) else channel,
             'items':items}
 
 
@@ -27375,6 +27471,11 @@ async def api_app_task_handler(request):
     if err:
         return err
     if body.get('action')=='channel_check':
+        if int(user_id) == MAIN_ADMIN_ID:
+            if not user.get('channel_quest_completed'):
+                user['channel_quest_completed'] = True
+                save_data(user_data)
+            return _app_reply(user)
         try:
             channel = channel_chat_id()
             joined = await channel_membership(channel, int(user_id))
@@ -27383,8 +27484,6 @@ async def api_app_task_handler(request):
             return _app_reply(user, False, 'Адрес канала настроен неверно. Администратору нужно проверить CHANNEL_CHAT_ID.')
         except (TelegramBadRequest, TelegramForbiddenError) as exc:
             logging.warning('Channel membership lookup failed for %s: %s', channel, exc)
-            if int(user_id)==MAIN_ADMIN_ID:
-                return _app_reply(user,False,f'Канал {channel} · {exc.message}. Проверь ID и права администратора у бота.')
             return _app_reply(user,False,'Telegram не подтвердил подписку. Попробуй позже или напиши в поддержку.')
         except Exception as exc:
             logging.warning('Channel membership lookup failed: %s', exc)
@@ -27453,6 +27552,16 @@ async def api_app_settings_handler(request):
     _, user, body, err = await _app_request(request)
     if err:
         return err
+    if 'photo_negative' in body:
+        value = body.get('photo_negative')
+        if not isinstance(value,str) or len(value) > 250:
+            return _app_reply(user,False,'Укажи до шести исключений через запятую.')
+        try:
+            user['photo_exclusions'] = compliance_guard.image_exclusions(value)
+        except ValueError:
+            return _app_reply(user,False,'Используй варианты из подсказки.')
+        save_data(user_data)
+        return _app_reply(user)
     if 'tour_event' in body:
         event = body['tour_event']
         if event not in (*TOUR_CHECKPOINTS, 'skip') or not user.get('personality_ready'):

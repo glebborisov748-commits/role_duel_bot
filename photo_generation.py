@@ -5,6 +5,8 @@ from decimal import Decimal
 import httpx
 import profile_options
 from generation_config import MODELS
+from compliance_guard import POLICY
+from photo_wallet import ECONOMY
 
 BASE_URL = os.getenv('PROBLEMBO_BASE_URL', 'https://problembo.com/apis/v1/client').rstrip('/')
 MODEL = 'animake-v1.1'
@@ -73,7 +75,7 @@ def material_negative(prompt):
  return ''
 
 
-def image_payload(prompt, *, world=None, gender=None, appearance=None, race=None, level=None, model_id=None):
+def image_payload(prompt, *, world=None, gender=None, appearance=None, race=None, level=None, model_id=None, exclusions=()):
     if model_id is not None and model_id not in PORTRAIT_CHOICES:
         raise ValueError('Unsupported portrait model')
     model = model_id or model_for(world, gender, level)
@@ -91,9 +93,14 @@ def image_payload(prompt, *, world=None, gender=None, appearance=None, race=None
         payload['prompt'] = prefix + 'A single fully clothed adult in a non-explicit portrait. ' + prompt
     else:
         payload['negativePrompt'] = negative_identity(gender, appearance, race) + material_negative(prompt)
-    resolution = options.get('resolution', FIXED_RESOLUTION.get(model))
-    if resolution:
-        payload['resolution'] = resolution
+    supported = set(POLICY['negative_options'].values())
+    filtered = [item for item in exclusions if isinstance(item,str) and item in supported]
+    if filtered:
+        if 'negativePrompt' in payload:
+            payload['negativePrompt'] += ', ' + ', '.join(filtered)
+        else:
+            payload['prompt'] += ' Keep the image clean and omit: ' + ', '.join(filtered) + '.'
+    payload['resolution'] = ECONOMY['resolution']
     return payload
 
 
@@ -122,10 +129,10 @@ async def portrait_quotes(*, model_id=None):
         return dict(await asyncio.gather(*(quote(model, payload) for model, payload in unique.items())))
 
 
-async def generate(prompt, *, world=None, gender=None, appearance=None, race=None, level=None, model_id=None):
+async def generate(prompt, *, world=None, gender=None, appearance=None, race=None, level=None, model_id=None, exclusions=()):
     if not token():
         raise RuntimeError('Problembo token missing')
-    payload = image_payload(prompt, world=world, gender=gender, appearance=appearance, race=race, level=level, model_id=model_id)
+    payload = image_payload(prompt, world=world, gender=gender, appearance=appearance, race=race, level=level, model_id=model_id, exclusions=exclusions)
     headers = {'Authorization': 'Bearer ' + token()}
     async with httpx.AsyncClient(timeout=25) as client:
         response = await client.post(BASE_URL + '/image-gen/tasks', headers=headers, json=payload)

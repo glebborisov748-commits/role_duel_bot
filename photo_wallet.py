@@ -1,6 +1,10 @@
 """Durable photo entitlements. No provider calls or energy side effects."""
 from datetime import datetime, timedelta
 import secrets
+from generation_config import read_config
+
+ECONOMY = read_config("photo_economy.json")
+CREDITS_PER_PHOTO = ECONOMY["legacy_photo_credits"]
 from plan_economy import MONTHLY_PHOTOS as MONTHLY, WEEKLY_PHOTOS as WEEKLY, PHOTO_PACKS as PACKS
 LEGACY_PACKS={'photo_1':(1,10),'photo_5':(5,45),'photo_15':(15,120)}
 ALL_PACKS={**LEGACY_PACKS,**PACKS}
@@ -8,7 +12,7 @@ ALL_PACKS={**LEGACY_PACKS,**PACKS}
 def now():return datetime.now()
 def ensure(user):
  if user.get('photo_wallet_version')!=1:
-  user['photo_credits']=max(0,int(user.get('photo_credits',0)))+max(0,int(user.pop('avatar_credits',0)))
+  user['photo_credits']=max(0,user.get('photo_credits',0))+max(0,int(user.pop('avatar_credits',0)))
   user['photo_wallet_version']=1
   if user.get('avatar_job'):user.setdefault('photo_reservations',{})['avatar']={'started':user['avatar_job'].get('started',now().isoformat())}
   if not user.get('photo_trial_granted'):
@@ -24,16 +28,39 @@ def ensure(user):
 
 def grant(user,count,expires_at=None):
  if expires_at:user.setdefault('photo_grants',[]).append({'id':secrets.token_hex(8),'remaining':count,'expires_at':expires_at})
- else:user['photo_credits']=max(0,int(user.get('photo_credits',0)))+count
+ else:user['photo_credits']=max(0,user.get('photo_credits',0))+count
 
 def balance(user):
  ensure(user)
- return max(0,int(user.get('photo_credits',0)))+sum(g['remaining'] for g in user['photo_grants'])
+ return max(0,user.get('photo_credits',0))+sum(g['remaining'] for g in user['photo_grants'])
+
+def price(user):
+ world = 'realism' if user.get('world') == 'realism' else 'anime'
+ return ECONOMY['styles'][world]['credits']
+
+
+def available(user):
+ total = balance(user)
+ held = sum(r.get('held_credits',0) for r in user['photo_reservations'].values())
+ return int(total * CREDITS_PER_PHOTO) - held
+
+
+def hold(user,key):
+ cost = price(user)
+ if available(user) < cost or key in user['photo_reservations']:
+  return False
+ user['photo_reservations'][key] = {'held_credits':cost,'started':now().isoformat()}
+ return True
+
 
 def reserve(user,key):
- ensure(user)
- if key in user['photo_reservations']:return False
+ if available(user) < CREDITS_PER_PHOTO or key in user['photo_reservations']:
+  return False
  grants=sorted(user['photo_grants'],key=lambda g:g['expires_at'])
+ if grants and grants[0]['remaining'] < 1:
+  sources = charge(user, CREDITS_PER_PHOTO)
+  user['photo_reservations'][key] = {'sources':sources,'started':now().isoformat()}
+  return True
  if grants:
   source=grants[0];source['remaining']-=1
   entry={'grant_id':source['id'],'expires_at':source['expires_at']}
@@ -42,24 +69,50 @@ def reserve(user,key):
  else:return False
  user['photo_reservations'][key]=dict(entry,started=now().isoformat());return True
 
+def charge(user, credits):
+ if available(user) < credits:
+  raise ValueError('Insufficient photo credits')
+ units = credits / CREDITS_PER_PHOTO
+ spent = []
+ for grant in sorted(user['photo_grants'],key=lambda g:g['expires_at']):
+  take = min(units,grant['remaining'])
+  if take:
+   grant['remaining'] -= take
+   units -= take
+   spent.append({'grant_id':grant['id'],'expires_at':grant['expires_at'],'units':take})
+  if not units:
+   break
+ if units:
+  user['photo_credits'] -= units
+  spent.append({'units':units})
+ return spent
+
+
 def finish(user,key,refund=False):
  entry=user.get('photo_reservations',{}).pop(key,None)
  if entry is None:return False
- if refund:
-  # Failed jobs remain retryable even if the subscription expired in flight.
-  target=next((g for g in user.get('photo_grants',[]) if g['id']==entry.get('grant_id') and g['expires_at']>now().isoformat()),None)
-  if entry.get('portrait_credit'):user['portrait_credits']=user.get('portrait_credits',0)+1
-  elif target:target['remaining']+=1
-  elif entry.get('grant_id') and entry.get('expires_at','')>now().isoformat():
-   user.setdefault('photo_grants',[]).append({'id':entry['grant_id'],'remaining':1,'expires_at':entry['expires_at']})
-  else:grant(user,1)
+ if entry.get('held_credits'):
+  if not refund:
+   charge(user,entry['held_credits'])
+ elif refund:
+  if entry.get('portrait_credit'):
+   user['portrait_credits']=user.get('portrait_credits',0)+1
+  else:
+   for source in entry.get('sources',[entry]):
+    target=next((g for g in user.get('photo_grants',[]) if g['id']==source.get('grant_id') and g['expires_at']>now().isoformat()),None)
+    amount=source.get('units',1)
+    if target:
+     target['remaining']+=amount
+    elif source.get('grant_id') and source.get('expires_at','')>now().isoformat():
+     user.setdefault('photo_grants',[]).append({'id':source['grant_id'],'remaining':amount,'expires_at':source['expires_at']})
+    else:
+     grant(user,amount)
  return True
 
-CREDITS_PER_PHOTO = 2
 
 def snapshot(user):
  total=balance(user)
- return {'total':total,'credits':total*CREDITS_PER_PHOTO,'credits_per_photo':CREDITS_PER_PHOTO,'purchased':user.get('photo_credits',0),'subscription':sum(g['remaining'] for g in user['photo_grants']),
+ return {'total':total,'credits':int(total*CREDITS_PER_PHOTO),'available_credits':available(user),'price':price(user),'rates':ECONOMY['styles'],'credits_per_photo':CREDITS_PER_PHOTO,'purchased':user.get('photo_credits',0),'subscription':sum(g['remaining'] for g in user['photo_grants']),
          'expires_at':min((g['expires_at'] for g in user['photo_grants']),default=None)}
 
 
@@ -98,7 +151,7 @@ def repair_admin_subscription(user):
 def reserve_portrait(user):
  ensure(user)
  if 'avatar' in user['photo_reservations']:return False
- if user.get('portrait_credits',0)<=0:return reserve(user,'avatar')
+ if user.get('portrait_credits',0)<=0:return hold(user,'avatar')
  user['portrait_credits']-=1
  user['photo_reservations']['avatar']={'portrait_credit':True,'started':now().isoformat()}
  return True

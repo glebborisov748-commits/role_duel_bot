@@ -54,23 +54,44 @@
     }
   }
 
-  function animatePour(source, target, color) {
+  async function animatePour(source, target, color) {
     if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     const a = source.getBoundingClientRect();
     const b = target.getBoundingClientRect();
+    const flask = source.cloneNode(true);
+    const poursRight = b.left >= a.left;
+    const originX = a.left + a.width/2;
+    const mouthX = b.left + b.width/2;
+    const safeTop = Math.max(18, b.top-46);
+    const tilt = poursRight ? 103 : -103;
+    flask.classList.add('lab-in-flight');
+    flask.setAttribute('aria-hidden','true');
+    flask.setAttribute('aria-pressed','false');
+    flask.tabIndex = -1;
+    flask.style.cssText = 'left:' + a.left + 'px;top:' + a.top + 'px;width:' + a.width + 'px;height:' + a.height + 'px';
+    source.classList.add('lab-source-pouring');
     const stream = document.createElement('span');
-    const dx = b.left + b.width / 2 - (a.left + a.width / 2);
-    const dy = b.top - a.top;
     stream.className = 'lab-stream';
-    stream.style.cssText = 'left:' + (a.left + a.width / 2) + 'px;top:' + a.top +
-      'px;--liquid:' + colors[color];
-    stream.setAttribute('aria-hidden', 'true');
-    document.body.append(stream);
-    stream.animate([
-      {transform:'translate(0,-5px) scale(.68)',opacity:0},
-      {transform:'translate(' + dx*.42 + 'px,' + (dy*.42-23) + 'px) scale(1)',opacity:1,offset:.44},
-      {transform:'translate(' + dx + 'px,' + (dy+9) + 'px) scale(.55)',opacity:.1}
-    ], {duration:265,easing:'ease-in-out'}).onfinish = () => stream.remove();
+    stream.style.cssText = 'left:' + mouthX + 'px;top:' + safeTop + 'px;height:' +
+      (b.top-safeTop+15) + 'px;--liquid:' + colors[color];
+    stream.setAttribute('aria-hidden','true');
+    document.body.append(flask,stream);
+    const x = mouthX-originX;
+    const y = safeTop-a.top;
+    const flight = flask.animate([
+      {transform:'none'},
+      {transform:'translate(' + x + 'px,' + y + 'px) rotate(' + tilt + 'deg)',offset:.36},
+      {transform:'translate(' + x + 'px,' + y + 'px) rotate(' + (tilt*1.04) + 'deg)',offset:.68},
+      {transform:'none'}
+    ],{duration:555,easing:'ease-in-out'});
+    stream.animate([{opacity:0,transform:'scaleY(.1)'},{opacity:1,transform:'scaleY(1)',offset:.32},
+                    {opacity:1,offset:.73},{opacity:0}],{delay:170,duration:255,fill:'both'});
+    try { await flight.finished; }
+    finally {
+      flask.remove();
+      stream.remove();
+      source.classList.remove('lab-source-pouring');
+    }
   }
 
   function render(bucks) {
@@ -100,7 +121,7 @@
     board.setAttribute('aria-label', word(12));
     board.replaceChildren();
     state.board.forEach((tube, index) => {
-      const node = button('', () => {
+      const node = button('', async () => {
         if (busy || state.done) return;
         if (selected === null || selected === index) {
           selected = selected === index || !tube.length ? null : index;
@@ -114,8 +135,11 @@
           show(word(10));
           return;
         }
-        animatePour(board.children[selected], node, color);
-        send('pour', {source:selected,target:index});
+        const source = selected;
+        busy = true;
+        try { await animatePour(board.children[source], node, color); }
+        finally { busy = false; }
+        send('pour', {source,target:index});
       });
       node.className = 'lab-tube' + (index === state.last?.[1] ? ' lab-received' : '');
       node.setAttribute('aria-pressed', 'false');

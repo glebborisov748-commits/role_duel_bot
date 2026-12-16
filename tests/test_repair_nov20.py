@@ -5,7 +5,7 @@ import archaeology as a,mine,mine_maze,photo_wallet as wallet,profile_options as
 class PhotoAttemptTests(unittest.TestCase):
  def user(self):return {'photo_wallet_version':1,'photo_trial_granted':True,'photo_credits':1}
  def test_general_attempt_can_make_avatar_and_refunds_original_source_once(self):
-  u=self.user();self.assertTrue(wallet.reserve_portrait(u));self.assertEqual(wallet.balance(u),0)
+  u=self.user();self.assertTrue(wallet.reserve_portrait(u));self.assertEqual(wallet.available(u),1);self.assertEqual(wallet.balance(u),1)
   self.assertFalse(wallet.reserve_portrait(u));self.assertTrue(wallet.finish(u,'avatar',True));self.assertEqual(wallet.balance(u),1)
   self.assertFalse(wallet.finish(u,'avatar',True));self.assertEqual(wallet.balance(u),1)
  def test_paid_portrait_is_used_first_and_cannot_fund_chat(self):
@@ -14,7 +14,7 @@ class PhotoAttemptTests(unittest.TestCase):
   self.assertEqual(u['portrait_credits'],1);self.assertEqual(wallet.balance(u),0)
  def test_subscription_attempt_refunds_same_expiry(self):
   u=self.user();u['photo_credits']=0;expiry=(datetime.now()+timedelta(days=1)).isoformat();wallet.grant(u,1,expiry)
-  self.assertTrue(wallet.reserve_portrait(u));self.assertEqual(wallet.balance(u),0);wallet.finish(u,'avatar',True);self.assertEqual(wallet.snapshot(u)['total'],1)
+  self.assertTrue(wallet.reserve_portrait(u));self.assertEqual(wallet.available(u),1);self.assertEqual(wallet.balance(u),1);wallet.finish(u,'avatar',True);self.assertEqual(wallet.snapshot(u)['total'],1)
   self.assertEqual(u['photo_grants'][0]['expires_at'],expiry)
  def test_identity_does_not_compete_with_full_body_framing(self):
   identity=character_options.identity({'gender':'female','race':'robot','appearance':{}})

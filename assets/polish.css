@@ -1526,3 +1526,17 @@ body .energy-ritual .energy-marks i.filled:last-child{background:#f2efff;box-sha
 .online-search-pulse {color:#9cdfff;letter-spacing:.4em;margin:16px 0;animation:online-search 1.45s ease-in-out infinite alternate}
 @keyframes online-search {from{opacity:.38}to{opacity:1}}
 @media(prefers-reduced-motion:reduce){.online-search-pulse{animation:none}}
+#toast button.notice-close {
+ display:grid!important;place-items:center!important;align-self:center;
+ width:44px!important;height:44px!important;min-width:44px!important;min-height:44px!important;
+ flex:0 0 44px;padding:0!important;line-height:1!important;
+}
+#toast button.notice-close::before,#toast button.notice-close::after {
+ content:""!important;position:absolute!important;left:50%!important;top:50%!important;
+ width:14px!important;height:2px!important;inset:auto;border-radius:2px;background:currentColor!important;
+ opacity:1!important;animation:none!important;pointer-events:none;
+}
+#toast button.notice-close::before {transform:translate(-50%,-50%) rotate(45deg)!important}
+#toast button.notice-close::after {transform:translate(-50%,-50%) rotate(-45deg)!important}
+
+.sub-term-credits {display:block;margin-top:3px;color:inherit;opacity:.86;font-size:.82em}
