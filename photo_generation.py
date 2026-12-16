@@ -26,16 +26,20 @@ def error_code(exc):
 
 
 # Exact IDs from Problembo's image-gen catalog. All accept vertical portraits.
+NANO = 'nano-banana-2-generate'
+IMAGE_2 = 'openai-gpt-image-2-generate'
 PORTRAIT_MODELS = {
-    tier: {'real': 'image-gpt-v3-generate', 'anime': MODEL, 'male_anime': MODEL}
-    for tier in ('standard', 'pro', 'super_pro', 'elite')
+    'standard': {'real': 'image-gpt-v3-generate', 'anime': MODEL, 'male_anime': MODEL},
+    'pro': {'real': NANO, 'anime': NANO, 'male_anime': NANO},
+    'super_pro': {'real': IMAGE_2, 'anime': NANO, 'male_anime': NANO},
+    'elite': {'real': IMAGE_2, 'anime': IMAGE_2, 'male_anime': IMAGE_2},
 }
 NO_NEGATIVE_PROMPT = {
     'animake-v1.1', 'studio-vision-3.6', 'image-gpt-v3-generate',
     'openai-gpt-image-2-generate', 'nano-banana-2-generate',
 }
 PORTRAIT_CHOICES = frozenset(NO_NEGATIVE_PROMPT)
-FIXED_RESOLUTION = {'image-gpt-v3-generate': '1K', 'animake-v1.1': '1K'}
+FIXED_RESOLUTION = {'image-gpt-v3-generate': '1K', 'animake-v1.1': '1K', NANO: '1K', IMAGE_2: '1K'}
 
 
 def model_for(world=None, gender=None, level=None):

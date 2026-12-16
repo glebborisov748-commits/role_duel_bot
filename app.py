@@ -3753,7 +3753,7 @@ def build_prompt(user, *, default_speech=True):
         "без канцелярита и одинаковых вопросов в конце.\n"
         "**ЗАПРЕТЫ:** Не повторяй одни и те же жесты чаще раза в 5 "
         "сообщений. Избегай шаблонов, "
-        f"{generation_style.DEFAULT_PUNCTUATION if default_speech else ''}не обрывай мысли на середине.\n"
+        "не обрывай мысли на середине.\n"
         "**СТИЛЬ:** Обращайся на «ты», давай живые, эмоциональные ответы с чувствами и лёгкой романтикой.\n"
         "**ЖИВОСТЬ:** Ты не робот и не ассистент — у тебя есть настроение, усталость к ночи, вкусы, спонтанные "
         "мысли. Реагируй на то, ЧТО именно написал собеседник, а не общими фразами, которые подошли бы к любому "
@@ -4111,10 +4111,13 @@ async def generation_admin_cmd(message: types.Message):
             lines = ['Обычная переписка и портреты', generation_models_text(config),
                      'Подстановки — ' + ', '.join('{'+key+'}' for key in generation_style.SLOTS)]
             for key, base in generation_style.MANDATORY_BASE.items():
-                lines.extend(['\n'+key+' · mandatory_base', base, 'editable_template',
+                lines.extend(['\n'+key+' · mandatory_base', base, 'fixed_rules',
+                              generation_style.FIXED_RULES[key], 'editable_template',
                               config.get(key) or generation_style.DEFAULTS[key]])
-            lines.append('\nКонтекст, формат и обязательные правила добавляются ботом. '
-                         'Для фото шаблон применяется к плану кадра. /reset_prompts — сбросить оба шаблона.')
+            lines.append('\nПри заданном шаблоне применяются mandatory_base и fixed_rules. '
+                         'Бот также добавляет контекст и правила режима. '
+                         'Для фото в генератор передаются проверенные поля плана, для аватара — фон и свет. '
+                         '/reset_prompts — сбросить шаблоны.')
             return await _prompt_reply(message, '\n'.join(lines))
         kind = 'text' if command == '/set_text_prompt' else 'image'
         if message.reply_to_message:
@@ -4131,19 +4134,23 @@ async def generation_admin_cmd(message: types.Message):
 
 
 def generation_models_text(config):
-    if config.get('text_model'):
-        chat = config['text_model']
-    else:
-        chat = ', '.join(label+' — '+subscription_chat_model(tier)
-                         for tier,label in model_routing.TIER_LABELS.items())
-    if config.get('image_model'):
-        image = config['image_model']
-    else:
-        image = '\n'.join(tier+' — '+', '.join(dict.fromkeys(
-            photo_generation.model_for(world, gender, tier)
-            for world,gender in (('anime','female'),('anime','male'),('realism','female'))))
-            for tier in photo_generation.PORTRAIT_MODELS)
-    return 'Текст · '+chat+'\nФото · '+image
+    lines = []
+    for key in ('text_model', 'image_model'):
+        if config.get(key):
+            lines.append(f'Ручной выбор для всех тарифов · /{key} {config[key]}')
+    for tier, label in model_routing.TIER_LABELS.items():
+        level = 'standard' if tier == 'free' else tier
+        chat = config.get('text_model') or subscription_chat_model(tier)
+        if not config.get('text_model') and tier in plan_economy.PREMIUM_TURNS:
+            fallback = subscription_chat_model('pro')
+            if chat != fallback:
+                chat += f' · {plan_economy.PREMIUM_TURNS[tier]} в день, затем {fallback}'
+        anime, male, real = [config.get('image_model') or photo_generation.model_for(world,gender,level)
+                             for world,gender in (('anime','female'),('anime','male'),('realism','female'))]
+        if male != anime:
+            anime += ' · мужской персонаж — ' + male
+        lines.append(f'{label}\nЧат · {chat}\nАниме · {anime}\nРеализм · {real}')
+    return '\n'.join(lines)
 
 
 async def generation_model_cmd(message, route, args):
@@ -21157,20 +21164,22 @@ def app_sub_offers(user):
             f'Daily energizers: {drinks} (about {daily_replies} replies, including retries)',
             f'Energydrinks pro Tag: {drinks} (ca. {daily_replies} Antworten inkl. Wiederholungen)',
         )
-        model = subscription_chat_model(tier)
+        overrides = generation_style.read(user_data.get('__settings__', {}))
+        model = overrides.get('text_model') or subscription_chat_model(tier)
         label = model_routing.MODEL_LABELS.get(model, model)
-        if tier in plan_economy.PREMIUM_TURNS:
+        if (tier in plan_economy.PREMIUM_TURNS and not overrides.get('text_model')
+                and model != subscription_chat_model('pro')):
             turns = plan_economy.PREMIUM_TURNS[tier]
             fallback_label = model_routing.MODEL_LABELS.get(subscription_chat_model('pro'), subscription_chat_model('pro'))
             benefits.append(text(f"{label}: до {turns} запросов в день, затем {fallback_label}",
                                  f"{label}: up to {turns} requests a day, then {fallback_label}",
                                  f"{label}: bis zu {turns} Anfragen täglich, danach {fallback_label}"))
-        elif tier == "pro":
+        elif tier in ("standard","pro","super_pro","elite"):
             benefits.append(text(f"Модель чата: {label}", f"Chat model: {label}", f"Chat-Modell: {label}"))
         if tier in photo_generation.PORTRAIT_MODELS:
-            benefits.append(text("Отдельные модели для реалистичных и аниме-фото",
-                                 "Separate models for realistic and anime portraits",
-                                 "Eigene Modelle für realistische Porträts und Anime"))
+            benefits.append(text("Портреты в реалистичном стиле и аниме",
+                                 "Realistic and anime portraits",
+                                 "Realistische Porträts und Anime"))
         benefits.append(chat_effects[tier])
         if tier!='standard':benefits.append(text('Анимированные реакции', 'Animated reactions','Animierte Reaktionen'))
         if tier in ('super_pro','elite'):benefits += [text('Свой персонаж по описанию, включая героев игр; смена внешности без потери истории; характер «Покорный»','Custom character and fictional universe; appearance changes without losing history; accommodating personality','Aussehen ändern; entgegenkommender Charakter')]

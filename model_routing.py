@@ -7,8 +7,8 @@ CHAT_PROFILE = '2026-12-11-fast'
 ROUTES = ('ai', 'intim')
 TIER_ROUTES = ('free', 'pro', 'super_pro', 'elite')
 TIER_DEFAULTS = {
-    'free': 'qwen3.7-plus',
-    'pro': 'deepseek-v4.1-flash',
+    'free': 'deepseek-v4.1-flash',
+    'pro': 'deepseek-v4-pro',
     'super_pro': 'deepseek-v4-pro-0813',
     'elite': 'grok-4.3',
 }
@@ -35,10 +35,6 @@ def tier_model(settings, level, configured=''):
     explicit = routes.get(tier) or configured
     if explicit:
         return selected(settings, 'ai') if explicit == 'same' else explicit
-    if tier == 'free':
-        current = selected(settings, 'ai')
-        if current != DEFAULT_MODEL:
-            return current
     return TIER_DEFAULTS[tier]
 
 

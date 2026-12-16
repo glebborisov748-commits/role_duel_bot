@@ -113,6 +113,10 @@ async def run():
     await send('/image_model reset')
     await send('/text_model reset')
     assert saved()=={}
+    report=await send('/show_prompts')
+    for key in ('text','image'):
+        assert gs.MANDATORY_BASE[key] in report and gs.FIXED_RULES[key] in report
+    assert '8 в день' in report and 'openai-gpt-image-2-generate' in report
     assert gs.assemble('text','unchanged',None,{},[],'')=='unchanged'
     print('Private owner commands, JSON persistence, chat and portrait routing passed')
 
