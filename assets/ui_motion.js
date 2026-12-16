@@ -20,82 +20,104 @@
     else{f.animate([{opacity:0},{opacity:1,offset:.24},{opacity:.86,offset:.58},{opacity:0}],{duration:1000,easing:'ease-out'});setTimeout(function(){f.remove();},1020);}
     if(window.RDSFX&&window.RDSFX.purchase)window.RDSFX.purchase();
   }
+  function glitter(parent,count,delay,color,origin){
+    for(var i=0;i<count;i++){
+      var star=document.createElement('span'),angle=i*137.508;
+      star.className='charge-glint';
+      star.style.background=i%3?color:'#fff';
+      if(origin){
+        star.style.left=(origin.left+origin.width/2-4.5)+'px';
+        star.style.top=(origin.top+origin.height/2-7)+'px';
+      }
+      parent.append(star);
+      var radial='rotate('+angle+'deg) translateY(';
+      star.animate([
+        {transform:radial+'-24px) scale(.1)',opacity:0},
+        {opacity:1,offset:.24},
+        {transform:radial+(-114-i%7*17)+'px) scale(.38)',opacity:0}
+      ],{delay:delay+i%8*54,duration:950+i%5*116,fill:'both',easing:'ease-out'}).onfinish=function(){this.effect.target.remove();};
+    }
+  }
+
+  // Fly a copy outside the scrolling card so it can't be cropped by the rim.
+  function medal(overlay,crest,elite){
+    if(reduced)return;
+    var rect=crest.getBoundingClientRect(),width=rect.width;
+    var hero=document.createElement('div');
+    hero.className='medal-flight';
+    hero.setAttribute('aria-hidden','true');
+    hero.style.width=width+'px';
+    hero.style.left=rect.left+'px';
+    hero.style.top=rect.top+'px';
+    var copy=crest.firstChild.cloneNode();
+    hero.append(copy);
+    overlay.append(hero);
+    var size=Math.min(innerWidth*.86,innerHeight*.54,388)/width;
+    var start=innerHeight*.48-rect.top-width/2;
+    var apex=Math.max(-innerHeight*.135,54-rect.top);
+    var flight=hero.animate([
+      {opacity:0,transform:'translateY('+start+'px) rotate('+(elite?45:-26)+'deg) scale(.3)'},
+      {opacity:1,transform:'translateY('+start+'px) rotate(3deg) scale('+size+')',offset:.27},
+      {transform:'translateY('+(start-12)+'px) rotate(0) scale('+(size*.94)+')',offset:.53,easing:'cubic-bezier(.44,0,.32,1)'},
+      {transform:'translateY('+apex+'px) scale(.83)',offset:.79,easing:'ease-in'},
+      {transform:'translateY(4px) scale(1.09)',offset:.94},
+      {transform:'none',opacity:1}
+    ],{duration:1650,fill:'both'});
+    crest.style.visibility='hidden';
+    flight.onfinish=function(){hero.remove();crest.style.visibility='';};
+    glitter(overlay,elite?32:22,260,elite?'#9aefff':'#ffe19b');
+    glitter(overlay,14,1640,elite?'#cbfaff':'#ffe19b',rect);
+  }
+
   function bigPack(f,amount){
-    // Both sequences use flat layers. Keep the score outside the moving artwork.
     var high=amount===35,stage=document.createElement('div');
     f.classList.add('pack-stage');
     stage.className='charge-emblem';
-    f.appendChild(stage);
-    var score=document.createElement('strong');
+    f.append(stage);
+    var score=document.createElement('strong'),caption=document.createElement('small');
     score.textContent='+'+amount;
-    f.appendChild(score);
+    caption.textContent=({en:'Energy drinks',de:'Energydrinks'})[document.documentElement.lang]||'Энергетиков';
+    score.append(caption);
+    f.append(score);
+    var art=new Image();
+    art.src=high?'/assets/charge_case.webp':'/assets/energizer_15.png';
+    art.alt='';art.className='pack-trophy';
+    stage.append(art);
+    var landing=high?920:1050;
     if(!reduced){
-      var rays=document.createElementNS('http://www.w3.org/2000/svg','svg');
-      rays.setAttribute('viewBox','-160 -160 320 320');
-      rays.classList.add('charge-art');
-      stage.appendChild(rays);
-      function line(d,color,width,delay){
-        var stroke=document.createElementNS(rays.namespaceURI,'path');
-        stroke.setAttribute('d',d);stroke.setAttribute('stroke',color);
-        stroke.setAttribute('fill','none');stroke.setAttribute('stroke-width',width);
-        stroke.setAttribute('stroke-linecap','round');
-        rays.appendChild(stroke);
-        var len=stroke.getTotalLength();
-        stroke.style.strokeDasharray=len+' '+len;
-        stroke.animate([{strokeDashoffset:len,opacity:0},{opacity:1,offset:.28},{strokeDashoffset:0,opacity:.95}],
-          {duration:720,delay:delay,fill:'both',easing:'ease-out'});
-      }
-      if(high){
-        line('M-98 -85L0 -129L98 -85M-98 85L0 129L98 85','#ffdd99',2,610);
-      }
-      for(var i=0;i<amount;i++){
-        var glint=document.createElement('span'),angle=i*137.5;
-        glint.className='charge-glint';stage.appendChild(glint);
-        glint.animate([{transform:'rotate('+angle+'deg) translateY(-28px) scale(.1)',opacity:0},
-          {opacity:1,offset:.38},{transform:'rotate('+angle+'deg) translateY(-'+(126+i%7*9)+'px) scale(.4)',opacity:0}],
-          {duration:1060,delay:(high?700:340)+i*34,fill:'both'});
-      }
+      glitter(stage,high?32:22,landing-100,high?'#ffde97':'#a2edff');
+      art.animate([
+        {transform:high?'translateY(55vh) scale(.6)':'translateY(14%) scale(.6)',opacity:0},
+        {transform:'translateY(-5%) scale(1.04)',opacity:1,offset:.73},
+        {transform:'translateY(2%) scale(.98)',offset:.9},
+        {transform:'none',opacity:1}
+      ],{duration:high?800:610,delay:high?0:580,fill:'both',easing:'ease-out'});
     }
-    if(high){
-      var chest=new Image();
-      chest.src='/assets/charge_case.webp';chest.className='charge-case';chest.alt='';
-      stage.appendChild(chest);
-      if(!reduced){
-        chest.animate([
-          {transform:'translateY(70vh) scale(.8)',opacity:0},
-          {transform:'translateY(-6%) scale(1.03)',opacity:1,offset:.6},
-          {transform:'translateY(3%) scale(.99)',offset:.82},
-          {transform:'none'}
-        ],{duration:840,easing:'ease-out',fill:'both'});
-        var light=document.createElement('span');
-        light.className='case-glint';stage.appendChild(light);
-        light.animate([{opacity:0},{opacity:1,offset:.28},{opacity:0}],
-          {duration:950,delay:760,fill:'both'});
-      }
-    }else{
-      // Land in five successive tiers, with the two contacts below supporting each can.
-      var index=0;
-      for(var row=0;row<5;row++){
-        var count=5-row;
-        for(var col=0;col<count;col++){
-          var can=new Image();
-          can.src='/assets/charge_nova.webp';can.alt='';can.className='charge-stack-can';
-          can.style.left=(50+(col-(count-1)/2)*17.4)+'%';
-          can.style.bottom=(8+row*12.5)+'%';
-          can.style.zIndex=5-row;
-          var angle=(col-(count-1)/2)*4+(index%3-1)*3;
-          var rest='translateX(-50%) rotate('+angle+'deg)';
-          can.style.transform=rest;
-          stage.appendChild(can);
-          if(!reduced)can.animate([
-            {transform:'translate(-50%,-76vh) rotate('+(index%2?-90:90)+'deg)',easing:'cubic-bezier(.39,0,.75,.44)'},
-            {transform:rest,offset:.72,easing:'ease-out'},
-            {transform:rest+' translateY(-9%)',offset:.85,easing:'ease-in'},
+    // Three rays rise from the case. The smaller pack lands in a single pile.
+    if(high||!reduced){
+      (high?[-1,1,0]:[-1,1,-.5,.5,0]).forEach(function(x,i){
+        var can=new Image();
+        can.src='/assets/charge_nova.webp';can.alt='';can.className='pack-solo';
+        var rest='translate('+(x*118)+'%,'+(Math.abs(x)*20)+'%) rotate('+(x*22)+'deg)';
+        if(high)can.style.transform=rest;
+        stage.append(can);
+        if(reduced)return;
+        if(high){
+          can.animate([
+            {transform:'translateY(82%) scale(.27)',opacity:0},
+            {opacity:1,offset:.3},
+            {transform:rest+' translateY(-9%)',offset:.78},
             {transform:rest}
-          ],{duration:630,delay:index*86,fill:'both'});
-          index++;
+          ],{duration:660,delay:710+i*65,fill:'both',easing:'ease-out'});
+        }else{
+          can.animate([
+            {transform:'translate('+(x*144)+'%,-75vh) rotate('+(x*102)+'deg)',easing:'ease-in'},
+            {transform:rest,opacity:1,offset:.68},
+            {transform:rest+' translateY(-12%)',opacity:1,offset:.79},
+            {transform:'translate('+(x*74)+'%,51%) scale(.6)',opacity:0}
+          ],{duration:780,delay:i*104,fill:'both'});
         }
-      }
+      });
     }
   }
   function energyPurchase(amount){
@@ -103,14 +125,22 @@
     var f=document.createElement('div');
     f.className='charge-show charge-'+tier;
     f.setAttribute('aria-hidden','true');
-    var pack=[2,6,15,35][tier],duration=[1200,1550,1850,2200][tier];
+    var pack=[2,6,15,35][tier],duration=[1200,2000,3200,3650][tier];
     if(tier<2)f.innerHTML='<div class="charge-burst"><img alt="" src="/assets/energizer_'+pack+'.png"><strong>+'+pack+'</strong></div>';
     document.body.appendChild(f);
     if(tier>=2){
-      duration=tier===3?3200:3100;
+      f.style.animationDuration=duration+'ms';
       bigPack(f,pack);
     }else if(!reduced){
       var burst=f.firstChild;
+      if(tier===1){
+        burst.firstChild.animate([
+          {transform:'rotate(-14deg)'},
+          {transform:'rotate(5deg)',offset:.28},
+          {transform:'rotate(0)',offset:.52}
+        ],{duration:duration,fill:'both'});
+        glitter(f,12,410,'#edc3ff');
+      }
       var entry=[
         'translateY(30px) scale(.64)',
         'translateY(24px) scale(.68)'
@@ -141,5 +171,5 @@
     if(window.RDSFX&&window.RDSFX.energyPurchase)window.RDSFX.energyPurchase(amount);
     else if(window.RDSFX&&window.RDSFX.feedback)window.RDSFX.feedback('reward');
   }
-  window.RDUI={number:number,purchase:purchase,energyPurchase:energyPurchase};
+  window.RDUI={medal:medal,number:number,purchase:purchase,energyPurchase:energyPurchase};
 })();

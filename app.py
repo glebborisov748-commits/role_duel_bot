@@ -13650,7 +13650,7 @@ del,.old-price,s.old-price{display:inline-block!important;width:max-content!impo
 .collection-favorite{font-size:11px!important;width:100%}.card-footer:has(.collection-favorite){flex-wrap:wrap}
 .wardrobe-photo{width:100%;min-width:0;box-sizing:border-box;padding:14px;border:1px solid #59466a;border-radius:18px;margin:14px 0;background:#161524}.wardrobe-photo h3{margin:0 0 12px}.wardrobe-photo .wardrobe-result{display:block;width:100%;height:auto;max-height:420px;object-fit:contain;margin:0 auto 12px;border-radius:14px;cursor:zoom-in}.wardrobe-photo button{position:static!important;width:100%!important;max-width:100%;min-width:0;white-space:normal!important;overflow-wrap:anywhere;box-sizing:border-box}.card-footer{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:auto;min-width:0}.card-footer .buy-btn{min-width:0;max-width:100%;flex:1 1 92px;white-space:normal;overflow-wrap:anywhere}.card-footer .price{white-space:nowrap;flex:0 0 auto}.card{min-width:0}.card-name{overflow-wrap:anywhere}.card-effects{min-width:0}
 </style>
-<script src="/assets/photo_viewer.js"></script><script src="/assets/ui_motion.js?v=nova18b"></script></head>
+<script src="/assets/photo_viewer.js"></script><script src="/assets/ui_motion.js?v=nova21a"></script></head>
 <body>
   <div id="stats"></div>
   <div id="illness-badge"></div>
@@ -16776,7 +16776,7 @@ WORK_PAGE_HTML = r"""<!doctype html>
 #game-farm{position:relative;padding-bottom:72px}#farm-plots{grid-template-columns:repeat(2,minmax(0,1fr));align-items:stretch;gap:12px}.farm-plot,.farm-plot.has-bed{height:auto!important;min-height:265px;display:flex;flex-direction:column;align-items:stretch;padding:10px;overflow:visible!important}.farm-scene,.farm-scene.has-bed{position:relative!important;top:auto!important;left:auto!important;right:auto!important;bottom:auto!important;flex:0 0 120px;height:120px!important;width:100%!important;margin:6px 0 12px}.farm-status,.farm-preview,.farm-actions,.farm-watered-pips{position:relative!important;inset:auto!important;transform:none!important;width:100%!important;height:auto!important;box-sizing:border-box}.farm-watered-pips{display:flex;justify-content:center;min-height:8px}.farm-status{font-size:13px!important;line-height:1.45;min-height:38px;white-space:normal!important;margin:0 0 6px;padding:5px!important}.farm-preview{font-size:11px!important;line-height:1.45;opacity:.8;margin:0 0 8px;padding:0!important}.farm-actions{margin-top:auto;display:flex;justify-content:flex-end;align-items:center;min-height:42px;gap:6px}.farm-action-btn{position:static!important;max-width:100%;min-width:0;white-space:normal;line-height:1.3;padding:9px!important;box-sizing:border-box}.fertilizer-use{width:36px!important;min-height:36px!important;border-radius:12px!important;font-size:19px!important}.farm-plot-empty,.farm-plot-buy{justify-content:center}.farm-plot-empty{position:static!important;margin:auto}.fertilizer-dock{position:sticky;bottom:12px;float:right;clear:both;margin:8px 0 0 auto;z-index:12;width:46px}.fertilizer-dock>summary{list-style:none;display:grid;place-items:center;width:46px;height:46px;border-radius:16px;background:#244536;border:1px solid #85b79877;cursor:pointer;box-shadow:0 4px 16px #0004}.fertilizer-dock>summary::-webkit-details-marker{display:none}.fertilizer-dock .fertilizer-card{position:absolute;bottom:54px;right:0;width:min(310px,calc(100vw - 64px));box-sizing:border-box;background:#1a2b24;margin:0;box-shadow:0 12px 30px #0007;animation:fertilizerOpen .22s ease-out}.fertilizer-dock:not([open]) .fertilizer-card{display:none}.fertilizer-actions button{white-space:normal;min-width:0}.farm-test{clear:both}@keyframes fertilizerOpen{from{opacity:0;transform:translateY(8px) scale(.97)}to{opacity:1;transform:none}}@media(min-width:600px){#farm-plots{grid-template-columns:repeat(3,minmax(0,1fr))}}
 #game-farm .fertilizer-dock{position:fixed;right:14px;bottom:18px;float:none;margin:0;width:46px}.fertilizer-dock>summary img{width:29px;height:29px;object-fit:contain}.farm-plot-buy{min-height:180px!important;align-self:start}.farm-plot-buy button{width:100%;margin:auto 0}
 </style>
-<script src="/assets/ui_motion.js?v=nova18b"></script></head>
+<script src="/assets/ui_motion.js?v=nova21a"></script></head>
 <body>
   <div id="topbar">
     <button id="work-back" type="button" aria-label="Назад к развлечениям">←</button><div id="title"></div>
@@ -22140,14 +22140,14 @@ setTimeout(function () { if (window.__tgSdkOnSettle) window.__tgSdkOnSettle(); }
 _SDK_TAG_RE = re.compile(r'<script src="/tg-sdk\.js"[^>]*>\s*</script>', re.S)
 
 
-SFX_TAG = '<script src="/sfx.js?v=sound18"></script>'
+SFX_TAG = '<script src="/sfx.js?v=sound19"></script>'
 
 
 async def sfx_js_handler(request):
     return web.Response(text=SFX_JS, content_type="application/javascript", headers={"Cache-Control": "public, max-age=3600"})
 
 
-SURFACE_TAG = '<link rel="stylesheet" href="/assets/surfaces.css?v=release6"><link rel="stylesheet" href="/assets/product.css?v=winter6"><script src="/assets/product.js?v=team16"></script><script src="/assets/craft_jobs.js?v=balloons1"></script><link rel="stylesheet" href="/assets/polish.css?v=dec20-1">'
+SURFACE_TAG = '<link rel="stylesheet" href="/assets/surfaces.css?v=release6"><link rel="stylesheet" href="/assets/product.css?v=winter6"><script src="/assets/product.js?v=team16"></script><script src="/assets/craft_jobs.js?v=balloons1"></script><link rel="stylesheet" href="/assets/polish.css?v=dec21-1">'
 
 def with_sfx(html):
     if SFX_TAG not in html:
@@ -22864,6 +22864,13 @@ SFX_JS = r"""// Общий звуковой движок мини-приложе
     }[level]||[440,550,660,880];
     notes.forEach(function(f,index){bell(f,level==='elite'?.62:.42,level==='elite'&&index>3?.018:.032,index*.095);});
     if(level==='elite')noise(.29,.015,8700,.30,4200,'bandpass');
+    if((level==='elite'||level==='super_pro')&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
+      var elite=level==='elite';
+      tone(elite?220:196,.46,'sine',.055,1.52,elite?110:98);
+      (elite?[880,1318.51,1760,2637.02]:[523.25,659.25,783.99]).forEach(function(f,i){
+        bell(f,.64,elite?.021:.03,1.54+i*(elite?.073:.022));
+      });
+    }
   }
   function reward(kind){if(!enabled())return;if(kind==='none'){tone(392,.15,'sine',.025);return;}var notes=kind==='gold'||kind==='rainbow'?[523.25,659.25,783.99]:[659.25,783.99];notes.forEach(function(f,i){bell(f,.42,.035,i*.09);});}
   window.RDSFX = {purchase:purchase,energyPurchase:energyPurchase,subscriptionPurchase:subscriptionPurchase,reward:reward, game:gameSound, burst:burst, feedback:feedback, sample:sample, care:care, effect:effect, impact:impact, ctx: init, out: out, tone: tone, bell: bell, pluck: pluck, pad: pad, sparkle: sparkle, noise: noise,
@@ -23340,7 +23347,7 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
   .message-reactions .reaction-vector:has(.reaction-burst) { z-index:8; }
   @media (prefers-reduced-motion: reduce) { .reaction-burst { display:none; } }
 </style>
-<script src="/assets/photo_viewer.js"></script><script src="/assets/ui_motion.js?v=nova18b"></script></head>
+<script src="/assets/photo_viewer.js"></script><script src="/assets/ui_motion.js?v=nova21a"></script></head>
 <body>
 <div id="bgfx"></div>
 <div id="root">
@@ -24355,14 +24362,20 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
     var badge=planGem(level);
     var name={standard:'STANDARD',pro:'PRO',super_pro:'SUPER PRO',elite:'ELITE'}[level]||level.toUpperCase();
     var title=el('div','subscription-celebration-title',tr('Подписка','Subscription','Abonnement'));
+    var jeweled=level==='elite'||level==='super_pro';
     var plan=el('h2','subscription-celebration-plan',name);plan.id='subscription-activated-plan';
     var activated=el('p','subscription-celebration-activated',previewOnly?tr('ПРЕДПРОСМОТР','PREVIEW','VORSCHAU'):tr('АКТИВИРОВАНА','ACTIVATED','AKTIVIERT'));
     var duration=String(payload||'').endsWith('_week')?tr('на 7 дней','for 7 days','für 7 Tage'):String(payload||'').indexOf('upgrade_to_')===0?tr('срок текущей подписки сохранён','your current subscription term is preserved','deine aktuelle Laufzeit bleibt erhalten'):tr('на 30 дней','for 30 days','für 30 Tage');
+    if(jeweled){
+      title.hidden=true;
+      activated.textContent=tr('Подписка активирована','Subscription activated','Abonnement aktiviert');
+      if(previewOnly){title.hidden=false;title.textContent=tr('Предпросмотр','Preview','Vorschau');}
+    }
     var term=el('div','subscription-celebration-term',duration);
     var perksButton=el('button','subscription-perks-button',tr('Ваши привилегии','Your privileges','Deine Vorteile'));
     perksButton.type='button';perksButton.disabled=true;
     var perks=el('div','subscription-celebration-perks');perks.hidden=true;
-    var closeText=el('button','subscription-celebration-done',tr('Продолжить','Continue','Weiter'));closeText.type='button';closeText.hidden=true;closeText.onclick=close.onclick;
+    var closeText=el('button','subscription-celebration-done',tr('Окей','OK','Okay'));closeText.type='button';closeText.hidden=true;closeText.onclick=close.onclick;
     var offers=(incoming&&incoming.offers)||state.offers||[];
     var source=offers.find(function(o){return o.payload===payload;});
     if(!source){var base={standard:'subscribe_standard',pro:'subscribe_pro',super_pro:'subscribe_super',elite:'subscribe_elite'}[level];source=offers.find(function(o){return o.payload===base;});}
@@ -24411,12 +24424,15 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
       if(event.key!=='Tab')return;
       var controls=Array.from(card.querySelectorAll('button:not([hidden]):not(:disabled)'));
       var first=controls[0],last=controls[controls.length-1];
-      if(event.shiftKey&&document.activeElement===first){event.preventDefault();last.focus();}
+      if(event.shiftKey&&(document.activeElement===first||document.activeElement===overlay)){event.preventDefault();last.focus();}
       else if(!event.shiftKey&&document.activeElement===last){event.preventDefault();first.focus();}
     };
-    var wait=matchMedia('(prefers-reduced-motion: reduce)').matches?0:720;
+    var fly=jeweled&&crest&&window.RDUI&&RDUI.medal&&!matchMedia('(prefers-reduced-motion: reduce)').matches;
+    var wait=matchMedia('(prefers-reduced-motion: reduce)').matches?0:(fly?1650:720);
+    if(fly)overlay.classList.add('medal-intro');
     requestAnimationFrame(function(){
-      overlay.classList.add('on');close.focus({preventScroll:true});
+      overlay.classList.add('on');overlay.tabIndex=-1;overlay.focus({preventScroll:true});
+      if(fly)RDUI.medal(overlay,crest,level==='elite');
       setTimeout(function(){perksButton.disabled=false;perksButton.classList.add('ready');},wait);
     });
   }
