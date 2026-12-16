@@ -1162,7 +1162,7 @@ body button.streak-flame-badge { animation:none; }
 body .energy-ritual .energy-can-wrap img { filter:none!important;mask-image:linear-gradient(transparent,#000 5%,#000 93%,transparent 99%); }
 body .energy-ritual .energy-can-wrap::before { content:"";position:absolute;inset:81% 26% 0;background:radial-gradient(ellipse,#09041488,transparent 70%);pointer-events:none; }
 body .energy-ritual .energy-hint {grid-row:3;display:block!important;position:static!important;clip-path:none;width:auto;height:auto;color:#efdefa;opacity:1!important;min-height:38px;margin:0;padding:0 12px;text-align:center;font:550 15px/1.35 system-ui;max-width:280px;}
-.energy-can-wrap .soda-spray {position:absolute;pointer-events:none;width:70%;height:auto;left:12.5%;top:-23%;z-index:3;}
+.energy-can-wrap .soda-spray {position:absolute;pointer-events:none;width:70%;height:auto;left:12.5%;top:-18.6%;z-index:3;}
 .energy-guide.visible::before {content:"";position:absolute;left:17px;top:-4px;border:1px solid #fff;width:18px;height:18px;border-radius:50%;box-shadow:0 0 14px #bd97ff;background:#c197ff55;animation:touch-pulse 1.2s ease-out infinite;}
 @keyframes touch-pulse { from{scale:.6} to{scale:2.1;opacity:0} }
 body .energy-guide .energy-guide-trail {height:3px;top:5px;filter:none;background:linear-gradient(90deg,transparent,#eacfff);}
@@ -1182,21 +1182,9 @@ body .energy-guide.pull .energy-guide-trail {width:3px;height:52px;left:31px;top
 @keyframes amount-in {from{opacity:0;transform:translateY(18px) scale(.72)} 70%{transform:scale(1.1)}}
 @media(prefers-reduced-motion:reduce){.charge-show.pack-stage,.pack-stage>strong,.energy-guide.visible::before{animation:none!important}}
 .energy-ritual .energy-ring:disabled {pointer-events:none;}
-.energy-can-wrap .can-tab {
- position:absolute;left:48%;top:6.4%;width:8%;height:4.4%;box-sizing:border-box;pointer-events:none;
- border:2px solid #ffedf1;border-radius:55% 55% 44% 44%;opacity:0;transform-origin:bottom center;
- box-shadow:inset 0 1px 1px #683b60,0 1px 2px #2b0d2a;
- transform:translateY(calc(var(--strain,0) * -37%)) rotate(-17deg) scaleY(calc(.64 + var(--strain,0) * .64));
- transition:opacity .12s;
-}
-.energy-can-wrap.lifting:not(.can-opened) .can-tab {opacity:var(--strain,0);}
 body .energy-can-wrap .energy-ring.pulling {outline:0!important;box-shadow:none!important;}
 body .energy-ritual .energy-hint.pull-hint {color:#abf5ef;}
 body .energy-ritual .energy-can-wrap .energy-ritual-can {opacity:1!important;mask-image:none;}
-body .energy-ritual .energy-can-wrap .energy-ring {top:4.8%!important;left:45%!important;}
-.energy-can-wrap .can-mouth {position:absolute;top:9.3%;left:44.3%;width:7%;height:3%;border-radius:50%;background:#110e24;box-shadow:inset 0 2px 2px #000,0 1px 1px #fff;transform:rotate(-15deg) scale(0);transition:transform .14s;}
-.energy-can-wrap.can-opened .can-mouth {transform:rotate(-15deg) scale(1);}
-.energy-can-wrap.can-opened .can-tab {opacity:1;transform:translateY(-48%) rotate(-18deg) scaleY(1.45);border-color:#e2ecff;}
 .energy-guide,.tour-pointer {overflow:visible!important;}
 .tour-pointer img {object-fit:contain;translate:7% 0;}
 
@@ -1408,8 +1396,23 @@ body .energy-ritual .energy-hint,body .energy-ritual .energy-shake-caption{displ
 body .energy-ritual .energy-marks i{height:8px;width:8px;transform:rotate(45deg);border-radius:2px;border:1px solid #dcbcf460}
 body .energy-ritual .energy-marks i.filled{background:#ffdfcc;box-shadow:0 0 8px #f4a8fa}
 body .energy-ritual .energy-ritual-can{scale:var(--pressure,1) 1;transition:scale .21s}
-body .energy-can-wrap.can-opened .can-tab,body .energy-can-wrap.can-opened .can-mouth{display:none}
-.can-bead{position:absolute;left:50%;top:9%;height:8px;width:5px;border-radius:50%;background:radial-gradient(ellipse at 30% 15%,white,#ebb9ff77);pointer-events:none}
+/* Position the lid and spray in the same square as the can artwork. */
+.energy-can-wrap .soda-lid{
+ position:absolute;pointer-events:none;left:39%;top:10.2%;width:22%;height:7%;
+ background:conic-gradient(from 25deg,#a17f94,#f8dede,#926f84,#e8cbd7,#a17f94);
+ border-radius:50%;box-shadow:0 1px 2px #58374d88,inset 0 1px 2px #563b4f;
+ scale:var(--pressure,1) 1;transition:scale .21s;
+}
+.soda-hole{position:absolute;left:20%;top:54%;width:38%;height:41%;border-radius:50%;background:#1d1023;box-shadow:inset 0 2px 2px black,0 1px #ffe7e6;opacity:0;transition:opacity 90ms}
+.can-opened .soda-hole{opacity:1}
+.soda-tab{position:absolute;left:28%;width:47%;height:auto;bottom:17%;transform-origin:50% 85%;filter:drop-shadow(0 2px 1px #34142ec7);
+ transform:rotate(calc(-10deg + var(--strain,0)*31deg)) skewX(-16deg) scaleY(calc(.27 + var(--strain,0)*.46));transition:transform .18s ease-out}
+.lifting .soda-tab{transition:transform 60ms linear}
+.can-opened .soda-tab{transform:rotate(21deg) skewX(-8deg) scaleY(.72)}
+body .energy-ritual .energy-can-wrap .energy-ring{top:9.25%!important;left:44.5%!important;box-shadow:none!important;background:transparent!important;border:none!important}
+.can-bead,.can-run,.can-run::after{position:absolute;border-radius:50%;background:radial-gradient(ellipse at 28% 22%,white 6%,#eefaff66 26%,#957fc83d 58%,#e0eaffbb 85%);pointer-events:none;box-shadow:0 1px 2px #33183c69}
+.can-run{border-radius:60% 60% 30% 30%;background:linear-gradient(transparent,#dddaff40 65%,#fff9);box-shadow:none}
+.can-run::after{content:"";bottom:0;left:-32%;width:164%;height:9px}
 [data-heat="2"]{--shift:34deg;--glow:#ff74e2}
 [data-heat="3"]{--shift:75deg;--glow:#ff4055}
 [data-heat="4"]{--shift:110deg;--glow:#ff9a40}
@@ -1447,7 +1450,7 @@ body .streak-celebration-flame>img{transition:filter .86s}
 @keyframes charge-floor-in{from{opacity:0;transform:scale(.3)}70%{transform:scale(1.05)}}
 @keyframes charge-scan{from{transform:translateX(-84%)}to{transform:translateX(84%)}}
 @keyframes deliver-box{from{transform:translateY(-65%) scale(.44);opacity:0}65%{transform:translateY(4%) scale(1.03)}82%{transform:translateY(-3%)}to{transform:none}}
-@keyframes lift-lid{0%{opacity:1}55%{opacity:1;transform:perspective(380px) rotateX(90deg)}100%{transform:perspective(380px) rotateX(154deg);opacity:0}}
+@keyframes lift-lid{0%{opacity:1}52%{opacity:1;transform:scaleY(.07)}72%{opacity:1;transform:scale(.94,-.38)}100%{transform:scale(.88,-.48);opacity:0}}
 @keyframes fan-out{from{opacity:0;transform:translate(-50%,50%) rotate(0) scale(.5)}18%{opacity:1}68%{transform:translate(-50%,-60%) rotate(var(--tilt)) scale(1.04)}to{transform:translate(-50%,-50%) rotate(var(--tilt))}}
 @keyframes release-glow{36%{opacity:1}to{opacity:0}}
 .fire-legend,.fire-receipt,.fire-upcoming,.fire-prize{display:flex;flex-wrap:wrap;gap:4px 9px;justify-content:flex-start}

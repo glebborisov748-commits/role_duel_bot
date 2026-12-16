@@ -104,22 +104,24 @@
       });
     }else{
       // Land back to front. Each piece stays where it settles.
-      [[27,60,21,-62],[73,60,21,62],[50,54,23,68],
+      [[28,73,21,-82],[72,73,21,82],[27,60,21,-62],[73,60,21,62],[50,54,23,68],
        [24,48,20,-28],[76,48,20,28],[41,38,21,-13],[60,37,21,14],
-       [28,73,21,-82],[72,73,21,82],[50,54,26,0]].forEach(function(pos,i){
+       [50,54,26,0]].forEach(function(pos,i){
         var can=canAt(stage,pos[0],pos[1],pos[2],pos[3]);
+        // The base lands first and remains in the foreground.
+        can.style.zIndex=i===9?4:i<2?3:2;
         if(reduced)return;
-        var side=i%2?1:-1;
+        var side=pos[0]<50?-1:1;
         function pose(x,y,a){
           return 'translate(-50%,-50%) translate('+x+'%, '+y+') rotate('+(pos[3]+a)+'deg)';
         }
         can.animate([
-          {transform:pose(side*80,'-78vh',side*118),easing:'cubic-bezier(.36,0,.7,.38)'},
+          {transform:pose(side*58,'-62vh',side*(66+i*5)),easing:'cubic-bezier(.36,0,.7,.38)'},
           {transform:pose(side*10,'0%',-side*6),offset:.61,easing:'ease-out'},
           {transform:pose(side*4,'-10%',side*4),offset:.75,easing:'ease-in'},
           {transform:pose(0,'0%',-side*2),offset:.9},
           {transform:pose(0,'0%',0)}
-        ],{duration:730,delay:i*82,fill:'both'});
+        ],{duration:695,delay:i*92,fill:'both'});
       });
     }
     if(!reduced){
