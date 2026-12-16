@@ -7,13 +7,14 @@ CHAT_PROFILE = '2026-12-11-fast'
 ROUTES = ('ai', 'intim')
 TIER_ROUTES = ('free', 'pro', 'super_pro', 'elite')
 TIER_DEFAULTS = {
-    'free': 'deepseek-v3.2',
+    'free': 'qwen3.7-plus',
     'pro': 'deepseek-v4.1-flash',
     'super_pro': 'deepseek-v4-pro-0813',
-    'elite': 'gpt-4.1',
+    'elite': 'grok-4.3',
 }
 TIER_LABELS = {'free': 'FREE / STANDARD', 'pro': 'PRO', 'super_pro': 'SUPER PRO', 'elite': 'ELITE'}
 MODEL_LABELS = {
+    'grok-4.3': 'Grok 4.3', 'qwen3.7-plus': 'Qwen 3.7 Plus',
     'deepseek-v3.2': 'DeepSeek V3.2',
     'mistral-large-2512': 'Mistral Large 3',
     'deepseek-v4.1-flash': 'DeepSeek V4.1 Flash',

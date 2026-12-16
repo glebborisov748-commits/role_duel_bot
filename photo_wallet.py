@@ -55,9 +55,11 @@ def finish(user,key,refund=False):
   else:grant(user,1)
  return True
 
+CREDITS_PER_PHOTO = 2
+
 def snapshot(user):
  total=balance(user)
- return {'total':total,'purchased':user.get('photo_credits',0),'subscription':sum(g['remaining'] for g in user['photo_grants']),
+ return {'total':total,'credits':total*CREDITS_PER_PHOTO,'credits_per_photo':CREDITS_PER_PHOTO,'purchased':user.get('photo_credits',0),'subscription':sum(g['remaining'] for g in user['photo_grants']),
          'expires_at':min((g['expires_at'] for g in user['photo_grants']),default=None)}
 
 

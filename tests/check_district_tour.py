@@ -13,7 +13,7 @@ with sync_playwright() as pw:
     page.wait_for_selector('.rd-tour[data-step="0"]')
     actions={2:('#nav [data-tab="places"]',None),4:('#nav [data-tab="activities"]',None),
              6:('#nav [data-tab="shop"]',None),7:('#section-shortcuts [data-destination="wardrobe"]',None),8:('#section-shortcuts [data-destination="shop"]',None),
-             9:('[data-category="drinks"]','#view-shop iframe'),11:('#nav [data-tab="profile"]',None),
+             9:('[data-category="gift"]','#view-shop iframe'),11:('#nav [data-tab="profile"]',None),
              14:('#nav [data-tab="chat"]',None)}
     for step in range(15):
         page.wait_for_selector('.rd-tour[data-step="'+str(step)+'"]')
@@ -24,20 +24,22 @@ with sync_playwright() as pw:
         else:
             page.locator('.tour-next').click()
     page.wait_for_selector('.rd-tour',state='detached')
+    page.wait_for_function("async()=> (await (await fetch('/audit/report')).json()).app.settings.tour_reward_claimed")
     after=page.request.get(BASE+'/audit/report').json()
-    assert before['app']['stats']['bucks']==after['app']['stats']['bucks']
+    assert before['app']['stats']['bucks']+500==after['app']['stats']['bucks']
+    page.wait_for_function("bucks=>document.querySelector('#h-bucks').getAttribute('aria-label').endsWith(' · '+bucks)",arg=after['app']['stats']['bucks'])
     assert before['app']['stats']['energizers']==after['app']['stats']['energizers']
     assert before['photos']==after['photos']
     assert after['app']['settings']['tour_seen']
     page.evaluate("localStorage.setItem('rd_sound','off')")
     page.goto(BASE+'/work?game=farm')
     page.wait_for_selector('#sound-toggle')
-    assert page.locator('#sound-toggle').inner_text()=='🔇'
+    assert page.locator('#sound-toggle').get_attribute('aria-pressed')=='false'
     assert page.evaluate('RDSFX.out().gain.value')==0
     page.locator('#sound-toggle').click()
     page.reload()
     page.wait_for_selector('#sound-toggle')
-    assert page.locator('#sound-toggle').inner_text()=='🔊'
+    assert page.locator('#sound-toggle').get_attribute('aria-pressed')=='true'
     page.set_viewport_size({'width':320,'height':568})
     page.goto(BASE+'/app?tab=profile')
     page.wait_for_selector('#staff-panel-open')

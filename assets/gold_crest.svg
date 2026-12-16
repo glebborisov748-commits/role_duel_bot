@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400">
+ <defs>
+  <linearGradient id="rim" x2=".8" y2="1"><stop stop-color="#fffcd9"/><stop offset=".24" stop-color="#ffbf3b"/><stop offset=".41" stop-color="#fffad0"/><stop offset=".63" stop-color="#ad4702"/><stop offset=".85" stop-color="#ffda50"/><stop offset="1" stop-color="#ffe599"/></linearGradient>
+  <linearGradient id="cut" x2=".35" y2="1"><stop stop-color="#fffbc5"/><stop offset=".45" stop-color="#ffcb32"/><stop offset=".78" stop-color="#c85800"/><stop offset="1" stop-color="#ffad00"/></linearGradient>
+  <radialGradient id="sun"><stop stop-color="white"/><stop offset=".25" stop-color="#fffea3"/><stop offset=".75" stop-color="#ffad00"/><stop offset="1" stop-color="#b94b00"/></radialGradient>
+  <g id="facet" stroke="#fff195" stroke-opacity=".39" stroke-width=".8">
+   <path fill="url(#cut)" d="M200 12L301 99 263 137 200 200 137 137 99 99Z"/>
+   <path fill="#fff2a3" d="M200 12L99 99 137 137Z"/>
+   <path fill="#ff9a06" d="M200 12L263 137 301 99Z"/>
+   <path fill="url(#cut)" d="M200 12L164 108 137 137Z"/>
+   <path fill="#ffe998" d="M200 12L236 108 263 137Z"/>
+   <path fill="#aa4004" d="M200 43L263 137 200 200 137 137Z"/>
+   <path fill="#fff7bf" d="M200 43L200 200 137 137Z"/>
+   <path fill="url(#cut)" d="M200 66L244 156 200 200 156 156Z"/>
+  </g>
+ </defs>
+ <path d="M184 10Q200 -2 216 10L301 87 390 184Q402 200 390 216L305 307 216 390Q200 402 184 390L92 307 10 216Q-2 200 10 184L92 95Z" fill="url(#rim)" stroke="#ffed88" stroke-width="2"/>
+ <use href="#facet"/><use href="#facet" transform="rotate(90 200 200)"/><use href="#facet" transform="rotate(180 200 200)"/><use href="#facet" transform="rotate(270 200 200)"/>
+ <path fill="url(#sun)" stroke="#ffec89" stroke-width="2" d="M200 72L241 159 328 200 241 241 200 328 159 241 72 200 159 159Z"/>
+ <path fill="#fffef3" d="M200 93Q206 194 307 200Q206 206 200 307Q194 206 93 200Q194 194 200 93"/>
+</svg>

@@ -60,7 +60,7 @@ def photo_budget(stars, count):
     return Decimal(stars) * Decimal('0.013') * Decimal('0.30') / (Decimal(count) * Decimal('1.15'))
 
 
-PREMIUM_TURNS = {'super_pro': 12, 'elite': 5}
+PREMIUM_TURNS = {'super_pro': 8}
 
 
 def reserve_premium_turn(user, tier, day):

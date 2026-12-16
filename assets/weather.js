@@ -26,9 +26,9 @@
   function sound(mode) {
     var key = mode === 'storm' ? 'stormsoft' : mode === 'rain' ? 'rainsoft' : mode === 'snow' ? 'snowambient' : mode === 'wind' ? 'windambient' : '';
     if (!visible() || !soundEnabled() || !unlocked || !key) { stop(); return; }
-    if (activeSound === key) return;
+    if (activeSound === key && !tracks[key].paused) return;
     stop(); activeSound = key;
-    track(key,true,{rainsoft:.012,stormsoft:.014,windambient:.010,snowambient:.008}[key]).play().catch(function () { activeSound = ''; });
+    track(key,true,{rainsoft:.63,stormsoft:.56,windambient:.62,snowambient:.55}[key]).play().catch(function () { activeSound = ''; });
   }
   function haltStorm() {
     clearTimeout(stormTimer);clearTimeout(thunderTimer);clearTimeout(flashTimer);
@@ -51,7 +51,7 @@
       thunderTimer=setTimeout(function(){
         thunderTimer=null;
         if(current==='storm' && visible() && unlocked && soundEnabled()){
-          var audio=track('thunder',false,.014);audio.currentTime=.85;audio.play().catch(function(){});
+          var audio=track('thunder',false,.24);audio.currentTime=.85;audio.play().catch(function(){});
         }
       },200+Math.random()*250);
       scheduleStorm();
@@ -95,9 +95,9 @@
     if (!layer) {
       layer = document.createElement('div'); layer.id = 'weather-layer';
       layer.className = 'weather-layer'; layer.setAttribute('aria-hidden','true'); root.appendChild(layer);
-      for (var i=0;i<48;i++) {
+      for (var i=0;i<96;i++) {
         var drop=document.createElement('i');
-        drop.style.cssText='left:'+(Math.random()*110-5)+'%;top:'+(Math.random()*110-10)+'%;--drop-time:'+(0.55+Math.random()*.5)+'s;animation-delay:-'+(Math.random()*2)+'s;opacity:'+(0.2+Math.random()*.45);
+        drop.style.cssText='left:'+(Math.random()*110-5)+'%;top:-36px;--drop-time:'+(0.78+Math.random()*.55)+'s;animation-delay:-'+(Math.random()*2)+'s;opacity:'+(0.2+Math.random()*.45);
         layer.appendChild(drop);
       }
       var bolt=document.createElement('span');bolt.className='weather-lightning';layer.appendChild(bolt);
@@ -130,7 +130,13 @@
     messageEffects(0);tickAt=performance.now();
     sound(current);scheduleStorm();
   }
-  document.addEventListener('pointerdown', function () { unlocked = true; if (last) update(last.state,last.active); }, {once:true});
+  function resumeWeather(){
+    unlocked=true;
+    if(last)sound(current);
+  }
+  ['pointerdown','touchend','click'].forEach(function(event){
+    document.addEventListener(event,resumeWeather,{capture:true,passive:true});
+  });
   document.addEventListener('visibilitychange', function () {
     tickAt=null;
     if(document.hidden){stop();haltStorm();}else if(last)update(last.state,last.active);

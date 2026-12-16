@@ -52,7 +52,7 @@
     var copy=crest.firstChild.cloneNode();
     hero.append(copy);
     overlay.append(hero);
-    var size=Math.min(innerWidth*.86,innerHeight*.54,388)/width;
+    var size=Math.min(innerWidth*.66,innerHeight*.43,280)/width;
     var start=innerHeight*.48-rect.top-width/2;
     var apex=Math.max(-innerHeight*.135,54-rect.top);
     var flight=hero.animate([
@@ -79,46 +79,29 @@
     caption.textContent=({en:'Energy drinks',de:'Energydrinks'})[document.documentElement.lang]||'Энергетиков';
     score.append(caption);
     f.append(score);
-    var art=new Image();
-    art.src=high?'/assets/charge_case.webp':'/assets/energizer_15.png';
-    art.alt='';art.className='pack-trophy';
-    stage.append(art);
-    var landing=high?920:1050;
-    if(!reduced){
-      glitter(stage,high?32:22,landing-100,high?'#ffde97':'#a2edff');
-      art.animate([
-        {transform:high?'translateY(55vh) scale(.6)':'translateY(14%) scale(.6)',opacity:0},
-        {transform:'translateY(-5%) scale(1.04)',opacity:1,offset:.73},
-        {transform:'translateY(2%) scale(.98)',offset:.9},
-        {transform:'none',opacity:1}
-      ],{duration:high?800:610,delay:high?0:580,fill:'both',easing:'ease-out'});
+    if(!reduced)glitter(stage,high?32:22,940,high?'#ffde97':'#a2edff');
+    if(high){
+      var box=document.createElement('div');
+      box.className='compact-chest';
+      // Two visible rows on the body and a recessed third row behind it.
+      box.innerHTML='<div class="chest-row"></div><img alt="" src="/assets/charge_compact.webp"><div class="chest-lid"></div><div class="chest-light"></div>';
+      stage.append(box);
+      return;
     }
-    // Three rays rise from the case. The smaller pack lands in a single pile.
-    if(high||!reduced){
-      (high?[-1,1,0]:[-1,1,-.5,.5,0]).forEach(function(x,i){
-        var can=new Image();
-        can.src='/assets/charge_nova.webp';can.alt='';can.className='pack-solo';
-        var rest='translate('+(x*118)+'%,'+(Math.abs(x)*20)+'%) rotate('+(x*22)+'deg)';
-        if(high)can.style.transform=rest;
-        stage.append(can);
-        if(reduced)return;
-        if(high){
-          can.animate([
-            {transform:'translateY(82%) scale(.27)',opacity:0},
-            {opacity:1,offset:.3},
-            {transform:rest+' translateY(-9%)',offset:.78},
-            {transform:rest}
-          ],{duration:660,delay:710+i*65,fill:'both',easing:'ease-out'});
-        }else{
-          can.animate([
-            {transform:'translate('+(x*144)+'%,-75vh) rotate('+(x*102)+'deg)',easing:'ease-in'},
-            {transform:rest,opacity:1,offset:.68},
-            {transform:rest+' translateY(-12%)',opacity:1,offset:.79},
-            {transform:'translate('+(x*74)+'%,51%) scale(.6)',opacity:0}
-          ],{duration:780,delay:i*104,fill:'both'});
-        }
-      });
-    }
+    // Keep each can on screen after impact. Row heights follow the cans below.
+    [[-21,69,-84],[21,69,82],[-9,55,72],[23,47,-46],[-27,42,-19],[0,38,21],[0,24,-71]].forEach(function(pos,i){
+      var can=new Image();
+      can.src='/assets/charge_nova.webp';can.alt='';can.className='pile-piece';
+      can.style.left=(50+pos[0])+'%';can.style.top=pos[1]+'%';
+      var rest='translate(-50%,-50%) rotate('+pos[2]+'deg)';
+      can.style.transform=rest;stage.append(can);
+      if(!reduced)can.animate([
+        {transform:'translate(-50%,-80vh) rotate('+(pos[2]+(i%2?108:-108))+'deg)',easing:'cubic-bezier(.36,0,.8,.42)'},
+        {transform:rest,offset:.71,easing:'ease-out'},
+        {transform:'translate(-50%,-60%) rotate('+(pos[2]+5)+'deg)',offset:.84,easing:'ease-in'},
+        {transform:rest}
+      ],{duration:690,delay:125*i,fill:'both'});
+    });
   }
   function energyPurchase(amount){
     var tier=amount>=35?3:amount>=15?2:amount>=6?1:0;

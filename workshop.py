@@ -7,23 +7,24 @@ N,E,S,W=1,2,4,8
 DIRECTIONS=((0,-1,N,S),(1,0,E,W),(0,1,S,N),(-1,0,W,E))
 
 def mask(kind,rotation):
- base=5 if kind=='straight' else 3
+ base={'straight':5, 'elbow':3, 'tee':7}[kind]
  return ((base<<rotation)|(base>>(4-rotation)))&15
 
 def connected(job,rotations):
  cells=job['cells'];size=job['size']
  if not isinstance(rotations,list) or len(rotations)!=len(cells) or any(type(r) is not int or not 0<=r<4 for r in rotations):return False
- pos=job['source'];end=job['sink'];entry=W;seen=set()
- while pos not in seen:
-  seen.add(pos);ports=mask(cells[pos]['kind'],rotations[pos])
-  if not ports&entry:return False
-  exit_port=ports^entry
-  if pos==end and exit_port==E:return True
-  direction=next((d for d in DIRECTIONS if d[2]==exit_port),None)
-  if not direction:return False
-  x,y=pos%size,pos//size;nx,ny=x+direction[0],y+direction[1]
-  if not(0<=nx<size and 0<=ny<size):return False
-  pos=ny*size+nx;entry=direction[3]
+ ports=[mask(c['kind'],r) for c,r in zip(cells,rotations)]
+ source=job['source']
+ if not ports[source]&W:return False
+ queue=[source];seen={source}
+ for pos in queue:
+  if pos==job['sink'] and ports[pos]&E:return True
+  for dx,dy,out,entry in DIRECTIONS:
+   x,y=pos%size+dx,pos//size+dy
+   if not (0<=x<size and 0<=y<size):continue
+   nxt=y*size+x
+   if nxt not in seen and ports[pos]&out and ports[nxt]&entry:
+    queue.append(nxt);seen.add(nxt)
  return False
 
 def make_path(size,source,sink,minimum,maximum):
@@ -60,15 +61,16 @@ def start(user,now=None):
  path=make_path(size,source,sink,size+2,min(size*size,size+6+min(14,completed//2)))
  cells=[{'kind':random.choice(('straight','elbow')),'rotation':random.randrange(4)} for _ in range(size*size)]
  solution=[c['rotation'] for c in cells]
+ forks=set(random.sample(path[1:-1],min(completed//2,3,len(path)-2)))
  for i,pos in enumerate(path):
   neighbors=[path[i-1] if i else pos-1,path[i+1] if i+1<len(path) else pos+1];required=0
   for neighbor in neighbors:
    delta=neighbor-pos
    required|=E if delta==1 else W if delta==-1 else S if delta==size else N
-  kind='straight' if required in (5,10) else 'elbow';cells[pos]['kind']=kind
-  solution[pos]=next(r for r in range(4) if mask(kind,r)==required)
+  kind='tee' if pos in forks else 'straight' if required in (5,10) else 'elbow';cells[pos]['kind']=kind
+  solution[pos]=next(r for r in range(4) if mask(kind,r)&required==required)
  job={'id':secrets.token_hex(12),'size':size,'source':source,'sink':sink,'cells':cells,'solution':solution,'started':now,'level':completed+1}
- if connected(job,[c['rotation'] for c in cells]):cells[source]['rotation']=(solution[source]+1)%4
+ if connected(job,[c['rotation'] for c in cells]):cells[source]['rotation']=next(r for r in range(4) if not mask(cells[source]['kind'],r)&W)
  user['pipe_job']=job
  return job
 

@@ -61,7 +61,7 @@ class PipeGenerationTests(unittest.TestCase):
    random.seed(234+level);job=workshop.start({'pipe_completed':level},100)
    self.assertTrue(workshop.connected(job,job['solution']))
    self.assertFalse(workshop.connected(job,[c['rotation'] for c in job['cells']]))
-   self.assertEqual({c['kind'] for c in job['cells']},{'straight','elbow'})
+   self.assertEqual({c['kind'] for c in job['cells']},{'straight','elbow','tee'} if level>=2 else {'straight','elbow'})
    self.assertNotIn('solution',workshop.public(job))
    states.append(str(job['cells']))
   self.assertEqual(len(set(states)),30)

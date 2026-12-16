@@ -27,16 +27,14 @@ def error_code(exc):
 
 # Exact IDs from Problembo's image-gen catalog. All accept vertical portraits.
 PORTRAIT_MODELS = {
-    'standard': {'real': REAL_MODEL, 'anime': MODEL, 'male_anime': MALE_ANIME_MODEL},
-    'pro': {'real': 'studio-vision-3.6', 'anime': 'waifu-studio-2.6', 'male_anime': 'velvet-render-v5-anime'},
-    'super_pro': {'real': 'image-gpt-v3-generate', 'anime': 'animake-v1.2', 'male_anime': 'animake-v1.2'},
-    'elite': {'real': 'openai-gpt-image-2-generate', 'anime': 'velvet-render-v5-anime', 'male_anime': 'animake-v1.2'},
+    tier: {'real': 'image-gpt-v3-generate', 'anime': MODEL, 'male_anime': MODEL}
+    for tier in ('standard', 'pro', 'super_pro', 'elite')
 }
 NO_NEGATIVE_PROMPT = {
     'animake-v1.1', 'studio-vision-3.6', 'image-gpt-v3-generate',
     'openai-gpt-image-2-generate', 'nano-banana-2-generate',
 }
-FIXED_RESOLUTION = {'image-gpt-v3-generate': '1K'}
+FIXED_RESOLUTION = {'image-gpt-v3-generate': '1K', 'animake-v1.1': '1K'}
 
 
 def model_for(world=None, gender=None, level=None):

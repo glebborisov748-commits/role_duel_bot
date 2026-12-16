@@ -40,6 +40,8 @@ with sync_playwright() as pw:
  assert level('--snow-level')==0
  assert page.locator('#msgs .row.ai .bw').first.evaluate("n=>Number(getComputedStyle(n,'::before').opacity)")==0
  mode('rain');page.clock.run_for(11000)
+ assert page.locator('#weather-layer>i').first.evaluate("n=>getComputedStyle(n).animationName==='rain-drop' && getComputedStyle(n).animationPlayState==='running'")
+ assert page.evaluate("weatherAudio.some(x=>x.kind==='play'&&x.src.endsWith('/rainsoft.wav'))")
  wet=level('--wet-level');assert wet>.35,wet
  assert level('--snow-level')==0
  page.screenshot(path=str(OUT/'wet-messages.png'))
@@ -68,6 +70,9 @@ with sync_playwright() as pw:
  for width,height in [(320,640),(390,844),(430,932),(390,510)]:
   page.set_viewport_size({'width':width,'height':height})
   page.locator('#input').focus();page.clock.run_for(400)
+  assert page.locator('#nav').is_hidden()
+  assert page.locator('#composer').is_visible()
+  page.locator('#input').blur();page.clock.run_for(450)
   seam=page.evaluate("""()=>{const c=document.querySelector('#composer'),n=document.querySelector('#nav');
    return {gap:n.getBoundingClientRect().top-c.getBoundingClientRect().bottom,
    radius:getComputedStyle(n).borderTopLeftRadius,nav:getComputedStyle(n).backgroundColor,composer:getComputedStyle(c).backgroundColor};}""")
