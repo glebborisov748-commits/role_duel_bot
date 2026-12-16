@@ -1158,7 +1158,7 @@ body button.streak-flame-badge { animation:none; }
 body .energy-ritual .energy-can-wrap img { filter:none!important;mask-image:linear-gradient(transparent,#000 5%,#000 93%,transparent 99%); }
 body .energy-ritual .energy-can-wrap::before { content:"";position:absolute;inset:81% 26% 0;background:radial-gradient(ellipse,#09041488,transparent 70%);pointer-events:none; }
 body .energy-ritual .energy-hint {grid-row:3;display:block!important;position:static!important;clip-path:none;width:auto;height:auto;color:#efdefa;opacity:1!important;min-height:38px;margin:0;padding:0 12px;text-align:center;font:550 15px/1.35 system-ui;max-width:280px;}
-.energy-can-wrap .soda-spray {position:absolute;pointer-events:none;width:70%;height:auto;left:11.5%;top:-12.25%;z-index:3;}
+.energy-can-wrap .soda-spray {position:absolute;pointer-events:none;width:70%;height:auto;left:12.6%;top:-19.3%;z-index:3;}
 .energy-guide.visible::before {content:"";position:absolute;left:17px;top:-4px;border:1px solid #fff;width:18px;height:18px;border-radius:50%;box-shadow:0 0 14px #bd97ff;background:#c197ff55;animation:touch-pulse 1.2s ease-out infinite;}
 @keyframes touch-pulse { from{scale:.6} to{scale:2.1;opacity:0} }
 body .energy-guide .energy-guide-trail {height:3px;top:5px;filter:none;background:linear-gradient(90deg,transparent,#eacfff);}
@@ -1412,7 +1412,7 @@ body .energy-ritual .energy-can-wrap .energy-ritual-can{
  transition:filter .22s;
 }
 .energy-can-wrap .soda-lid{
- position:absolute;pointer-events:none;left:34%;top:17.3%;width:32%;height:6%;
+ position:absolute;pointer-events:none;left:39%;top:10.2%;width:22%;height:6%;
 }
 .soda-hole{position:absolute;left:20%;top:54%;width:38%;height:41%;border-radius:50%;background:#1d1023;box-shadow:inset 0 2px 2px black,0 1px #ffe7e6;opacity:0;transition:opacity 90ms}
 .can-opened .soda-hole{opacity:1}
@@ -1420,7 +1420,7 @@ body .energy-ritual .energy-can-wrap .energy-ritual-can{
  transform:rotate(calc(-4deg + var(--strain,0)*25deg)) skewX(-12deg) scaleY(calc(.21 + var(--strain,0)*.52));transition:transform .18s ease-out}
 .lifting .soda-tab{transition:transform 60ms linear}
 .can-opened .soda-tab{transform:rotate(21deg) skewX(-8deg) scaleY(.72)}
-body .energy-ritual .energy-can-wrap .energy-ring{top:16.5%!important;left:43%!important;box-shadow:none!important;background:transparent!important;border:none!important}
+body .energy-ritual .energy-can-wrap .energy-ring{top:9.25%!important;left:44.5%!important;box-shadow:none!important;background:transparent!important;border:none!important}
 .can-bead,.can-run,.can-run::after{position:absolute;border-radius:50%;background:radial-gradient(ellipse at 28% 22%,white 6%,#eefaff66 26%,#957fc83d 58%,#e0eaffbb 85%);pointer-events:none;box-shadow:0 1px 2px #33183c69}
 .can-run{border-radius:60% 60% 30% 30%;background:linear-gradient(transparent,#dddaff40 65%,#fff9);box-shadow:none}
 .can-run::after{content:"";bottom:0;left:-32%;width:164%;height:9px}

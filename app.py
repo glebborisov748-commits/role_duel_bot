@@ -22484,7 +22484,7 @@ async def sfx_js_handler(request):
     return web.Response(text=SFX_JS, content_type="application/javascript", headers={"Cache-Control": "public, max-age=3600"})
 
 
-SURFACE_TAG = '<link rel="stylesheet" href="/assets/surfaces.css?v=release6"><link rel="stylesheet" href="/assets/product.css?v=winter6"><script src="/assets/product.js?v=team16"></script><script src="/assets/craft_jobs.js?v=balloons1"></script><link rel="stylesheet" href="/assets/polish.css?v=dec28-1">'
+SURFACE_TAG = '<link rel="stylesheet" href="/assets/surfaces.css?v=release6"><link rel="stylesheet" href="/assets/product.css?v=winter6"><script src="/assets/product.js?v=team16"></script><script src="/assets/craft_jobs.js?v=balloons1"></script><link rel="stylesheet" href="/assets/polish.css?v=dec28-2">'
 
 def with_sfx(html):
     if SFX_TAG not in html:
@@ -24361,7 +24361,7 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
     var layer=el('div','energy-ritual'),can=el('img','energy-ritual-can'),ring=el('button','energy-ring'),hint=el('p','energy-hint'),close=el('button','energy-close','×');
     var charge=0,lastShake=0,canX=0,canY=0,ringY=0,pulling=false,pull=0,held=0,tensionLast=0,tensionFrame=null,finished=false,timers=[],enable=null;
     var canWrap=el('div','energy-can-wrap');
-    can.draggable=false;can.ondragstart=function(e){e.preventDefault();};can.src='/assets/energy_can_neon.webp?v=2';can.alt=tr('Энергетик','Energy drink','Energydrink');ring.setAttribute('aria-label',tr('Потянуть кольцо вверх','Pull ring upwards','Ring nach oben ziehen'));ring.disabled=true;
+    can.draggable=false;can.ondragstart=function(e){e.preventDefault();};can.src='/assets/energy_can_neon.webp?v=3';can.alt=tr('Энергетик','Energy drink','Energydrink');ring.setAttribute('aria-label',tr('Потянуть кольцо вверх','Pull ring upwards','Ring nach oben ziehen'));ring.disabled=true;
     ring.textContent='';ring.title=tr('Тяни кольцо и удерживай натяжение','Pull and keep tension','Ziehen und halten');
 
     var marks=el('div','energy-marks');marks.setAttribute('role','progressbar');marks.setAttribute('aria-label',tr('Готовность банки','Can readiness','Dose bereit'));marks.setAttribute('aria-valuemin','0');marks.setAttribute('aria-valuemax','7');marks.setAttribute('aria-valuenow','0');for(var mark=0;mark<7;mark++)marks.appendChild(el('i'));layer.appendChild(marks);
@@ -24417,7 +24417,7 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
         var y=n<3?24+Math.random()*5:30+Math.random()*48;
         var size=1.6+Math.random()*4;
         var drop=el('span','can-bead');
-        drop.style.cssText='left:'+(50+side*(21+charge*.18))+'%;top:'+y+'%;width:'+size+'px;height:'+size*(1+Math.random()*.85)+'px';
+        drop.style.cssText='left:'+(50+side*(17+charge*.18))+'%;top:'+y+'%;width:'+size+'px;height:'+size*(1+Math.random()*.85)+'px';
         canWrap.append(drop);
         var dx=side*(.04+.24*Math.random())*width,vy=width*(.06+.32*Math.random());
         var path=[];
