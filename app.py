@@ -15397,6 +15397,12 @@ del{position:relative;text-decoration:none!important;opacity:.8}del:after{conten
   var sfxCtx = null;
   var sfxOn = true;
   try{sfxOn=localStorage.getItem('rd_sound')!=='off';}catch(e){sfxOn=true;}
+  window.addEventListener('storage',function(event){
+    if(event.key!=='rd_sound' && event.key!==null)return;
+    sfxOn=localStorage.getItem('rd_sound')!=='off';
+    var toggle=document.getElementById('sound-toggle');
+    if(toggle)toggle.setAttribute('aria-pressed',String(sfxOn));
+  });
   function sfxUnlock() {
     if (sfxCtx || !sfxOn) return;
     try { sfxCtx = window.RDSFX ? window.RDSFX.ctx() : new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { sfxCtx = null; }
@@ -15463,7 +15469,7 @@ del{position:relative;text-decoration:none!important;opacity:.8}del:after{conten
       sfxOn = !sfxOn;
       try { localStorage.setItem("rd_sound", sfxOn ? "on" : "off"); } catch (e) {}
       btn.textContent="";btn.classList.add("rd-sound-icon");btn.setAttribute("aria-pressed",String(sfxOn));btn.setAttribute("aria-label","Sound");
-      if (sfxOn) { sfxUnlock(); fx("tick"); }
+      if (sfxOn) { if(window.RDSFX)window.RDSFX.unlock(); sfxUnlock(); fx("tick"); }
     };
   })();
 
@@ -17237,6 +17243,12 @@ WORK_PAGE_HTML = r"""<!doctype html>
   var sfxCtx = null;
   var sfxOn = true;
   try{sfxOn=localStorage.getItem('rd_sound')!=='off';}catch(e){sfxOn=true;}
+  window.addEventListener('storage',function(event){
+    if(event.key!=='rd_sound' && event.key!==null)return;
+    sfxOn=localStorage.getItem('rd_sound')!=='off';
+    var toggle=document.getElementById('sound-toggle');
+    if(toggle)toggle.setAttribute('aria-pressed',String(sfxOn));
+  });
   function sfxUnlock() {
     if (sfxCtx || !sfxOn) return;
     try { sfxCtx = window.RDSFX ? window.RDSFX.ctx() : new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { sfxCtx = null; }
@@ -17339,7 +17351,7 @@ WORK_PAGE_HTML = r"""<!doctype html>
       sfxOn = !sfxOn;
       try { localStorage.setItem("rd_sound", sfxOn ? "on" : "off"); } catch (e) {}
       btn.textContent="";btn.classList.add("rd-sound-icon");btn.setAttribute("aria-pressed",String(sfxOn));btn.setAttribute("aria-label","Sound");
-      if (sfxOn) { sfxUnlock(); fx("good"); }
+      if (sfxOn) { if(window.RDSFX)window.RDSFX.unlock(); sfxUnlock(); fx("good"); }
     };
   })();
 
@@ -18380,7 +18392,6 @@ WORK_PAGE_HTML = r"""<!doctype html>
       if (res.state) state = res.state;
       if (res.ok && res.state) {
         if (action === 'harvest') { fx('harvest'); if (window.RDSFX) { var plot = document.querySelectorAll('.farm-plot')[slot]; window.RDSFX.effect('✦', plot ? plot.getBoundingClientRect().left+plot.offsetWidth/2 : innerWidth/2, plot ? plot.getBoundingClientRect().top+plot.offsetHeight/2 : innerHeight/2); } }
-        if (action === 'water') fx('waterplant');
         setBalance(state.bucks);
       } else {
         farmError = res.error || courierWords('Не удалось выполнить действие. Попробуй ещё раз.', 'Could not complete the action. Please try again.', 'Aktion fehlgeschlagen. Bitte erneut versuchen.');
@@ -18402,6 +18413,7 @@ WORK_PAGE_HTML = r"""<!doctype html>
     var snap = state.farm[slot];
     if (!snap || !snap.can_water) return;
     var drop = document.createElement("div");
+    fx('waterplant');
     drop.className = "farm-water-drop";
     setSprite(drop, "farm_drop", "💧");
     plot.appendChild(drop);
@@ -19961,6 +19973,12 @@ PLAY_PAGE_HTML = r"""<!doctype html>
   // ---- звук и вибрация ----
   var sfxCtx = null, sfxOn = true;
   try{sfxOn=localStorage.getItem('rd_sound')!=='off';}catch(e){sfxOn=true;}
+  window.addEventListener('storage',function(event){
+    if(event.key!=='rd_sound' && event.key!==null)return;
+    sfxOn=localStorage.getItem('rd_sound')!=='off';
+    var toggle=document.getElementById('sound-toggle');
+    if(toggle)toggle.setAttribute('aria-pressed',String(sfxOn));
+  });
   function sfxUnlock() { if (sfxCtx || !sfxOn) return; try { sfxCtx = window.RDSFX ? window.RDSFX.ctx() : new (window.AudioContext || window.webkitAudioContext)(); } catch (e) {} }
   document.addEventListener("pointerdown", sfxUnlock, true);
   function tone(f, d, type, v, delay, to) {
@@ -19984,7 +20002,7 @@ PLAY_PAGE_HTML = r"""<!doctype html>
   var soundBtn = document.getElementById("sound-toggle");
   soundBtn.textContent="";soundBtn.classList.add("rd-sound-icon");soundBtn.setAttribute("aria-pressed",String(sfxOn));soundBtn.setAttribute("aria-label","Sound");
   soundBtn.onclick = function () { sfxOn = !sfxOn; try { localStorage.setItem("rd_sound", sfxOn ? "on" : "off"); } catch (e) {}
-    soundBtn.textContent="";soundBtn.classList.add("rd-sound-icon");soundBtn.setAttribute("aria-pressed",String(sfxOn));soundBtn.setAttribute("aria-label","Sound"); if (sfxOn) { sfxUnlock(); fx("draw"); } };
+    soundBtn.textContent="";soundBtn.classList.add("rd-sound-icon");soundBtn.setAttribute("aria-pressed",String(sfxOn));soundBtn.setAttribute("aria-label","Sound"); if (sfxOn) { if(window.RDSFX)window.RDSFX.unlock(); sfxUnlock(); fx("draw"); } };
 
   function initData() { return tg ? tg.initData : ""; }
   function api(path, body) {
@@ -20998,6 +21016,7 @@ def serialize_app_gift_inventory(user):
         item=gift_effective_item(GIFT_ITEMS[key],user)
         ready=item_ready_at(user,'gift',key,GIFT_ITEMS[key])
         result.append({'key':key,'name':item.get(user.get('lang'),item['ru']),'emoji':item['emoji'],'count':int(count),
+                       'image':shop_item_image('gift',key),
                        'ready_in':cooldown_phrase(user,ready) if ready else None})
     return result
 
@@ -22121,14 +22140,14 @@ setTimeout(function () { if (window.__tgSdkOnSettle) window.__tgSdkOnSettle(); }
 _SDK_TAG_RE = re.compile(r'<script src="/tg-sdk\.js"[^>]*>\s*</script>', re.S)
 
 
-SFX_TAG = '<script src="/sfx.js?v=sound17"></script>'
+SFX_TAG = '<script src="/sfx.js?v=sound18"></script>'
 
 
 async def sfx_js_handler(request):
     return web.Response(text=SFX_JS, content_type="application/javascript", headers={"Cache-Control": "public, max-age=3600"})
 
 
-SURFACE_TAG = '<link rel="stylesheet" href="/assets/surfaces.css?v=release6"><link rel="stylesheet" href="/assets/product.css?v=winter6"><script src="/assets/product.js?v=team16"></script><script src="/assets/craft_jobs.js?v=balloons1"></script><link rel="stylesheet" href="/assets/polish.css?v=dec18-2">'
+SURFACE_TAG = '<link rel="stylesheet" href="/assets/surfaces.css?v=release6"><link rel="stylesheet" href="/assets/product.css?v=winter6"><script src="/assets/product.js?v=team16"></script><script src="/assets/craft_jobs.js?v=balloons1"></script><link rel="stylesheet" href="/assets/polish.css?v=dec20-1">'
 
 def with_sfx(html):
     if SFX_TAG not in html:
@@ -22598,6 +22617,9 @@ SFX_JS = r"""// Общий звуковой движок мини-приложе
 (function () {
   if (window.RDSFX) return;
   var ctx = null, master = null;
+  // Same-origin game frames share the app's unlocked iOS audio session.
+  var hostAudio = null;
+  try { if (parent !== window && parent.RDSFX) hostAudio = parent.RDSFX; } catch(e) {}
   function impulse(c, sec, decay) {
     var len = Math.floor(c.sampleRate * sec), b = c.createBuffer(2, len, c.sampleRate);
     for (var ch = 0; ch < 2; ch++) { var d = b.getChannelData(ch); for (var i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, decay); }
@@ -22605,6 +22627,11 @@ SFX_JS = r"""// Общий звуковой движок мини-приложе
   }
   function enabled() { try{return localStorage.getItem('rd_sound')!=='off';}catch(e){return true;} }
   function init() {
+    if (hostAudio) {
+      ctx = hostAudio.ctx();
+      master = hostAudio.out();
+      return ctx;
+    }
     if (master) master.gain.value = enabled() ? .85 : 0;
     if (ctx && ctx.state !== 'closed') {
       if(enabled() && (ctx.state==='suspended'||ctx.state==='interrupted'))ctx.resume().catch(function(){});
@@ -22747,22 +22774,60 @@ SFX_JS = r"""// Общий звуковой движок мини-приложе
   function loadSample(kind){
     if(sampleBuffers[kind])return Promise.resolve(sampleBuffers[kind]);
     if(sampleLoads[kind])return sampleLoads[kind];
-    sampleLoads[kind]=fetch('/assets/audio/'+kind+'.wav?v=20261124a').then(function(r){if(!r.ok)throw Error('sample');return r.arrayBuffer();}).then(function(b){var c=init();return c?c.decodeAudioData(b):null;}).then(function(b){if(b)sampleBuffers[kind]=b;return b;}).catch(function(){delete sampleLoads[kind];return null;});
+    sampleLoads[kind]=fetch('/assets/audio/'+kind+'.wav?v=20261124a')
+      .then(function(r){if(!r.ok)throw Error('sample');return r.arrayBuffer();})
+      .then(function(bytes){
+        var c=init();
+        return new Promise(function(resolve,reject){c.decodeAudioData(bytes,resolve,reject);});
+      }).then(function(buffer){
+        // Garden recordings vary in peak level by more than 20 dB.
+        if(/^(waterplant|soil|harvest|drop)/.test(kind)){
+          var data=buffer.getChannelData(0), peak=0;
+          for(var i=0;i<data.length;i++)peak=Math.max(peak,Math.abs(data[i]));
+          var gain=Math.min(64,.68/Math.max(.001,peak));
+          for(var j=0;j<data.length;j++)data[j]*=gain;
+        }
+        sampleBuffers[kind]=buffer;
+        return buffer;
+      }).catch(function(){delete sampleLoads[kind];return null;});
     return sampleLoads[kind];
   }
   function sample(kind){
     if(!enabled()||sampleNames.indexOf(kind)<0)return;
     var now=Date.now(),gap=kind==='tick'?55:90;
     if(now-(lastSample[kind]||0)<gap)return;lastSample[kind]=now;
-    var requested=now;
+    var done=false;
+    function fallback(){
+      if(done)return;
+      done=true;
+      if(!enabled()||document.hidden)return;
+      if(/^waterplant|^drop/.test(kind)){
+        tone(510,.14,'sine',.14,0,1080);
+        tone(760,.12,'sine',.095,.095,1540);
+      }else tone(640,.08,'sine',.09,0,390);
+    }
+    var timer=setTimeout(fallback,180);
     loadSample(kind).then(function(buffer){
-      if(!buffer||!enabled()||Date.now()-requested>300)return;
-      var c=init();if(!c)return;var src=c.createBufferSource(),g=c.createGain();src.buffer=buffer;src.playbackRate.value=.96+Math.random()*.06;g.gain.value={tick:.14,drop:.17,soda:.27}[kind]||.32;src.connect(g);g.connect(c.destination);
+      clearTimeout(timer);
+      if(!buffer)return fallback();
+      if(done||!enabled()||document.hidden)return;
+      done=true;
+      var c=init();if(!c)return;
+      var src=c.createBufferSource(),g=c.createGain();
+      src.buffer=buffer;src.playbackRate.value=.96+Math.random()*.06;
+      g.gain.value={tick:.14,soda:.27}[kind]||.55;
+      src.connect(g);g.connect(master);
       if(sampleVoices.length>=4){try{sampleVoices.shift().stop();}catch(e){}}
       sampleVoices.push(src);src.onended=function(){sampleVoices=sampleVoices.filter(function(v){return v!==src;});};src.start();
     });
   }
-  document.addEventListener('pointerdown',function(){if(enabled())sampleNames.forEach(loadSample);},{once:true,capture:true});
+  // Avoid queuing every game's audio ahead of the first tap.
+  if(location.pathname==='/work'){
+    document.addEventListener('pointerdown',function(){
+      if(enabled()&&document.getElementById('game-farm'))
+        sampleNames.filter(function(k){return /^(waterplant|soil|harvest)/.test(k);}).forEach(loadSample);
+    },{once:true,passive:true});
+  }
   function care(kind,item) {
     sample(kind==='drink'?(item==='sparkling_water'||item==='beer'?'soda':'water'):(kind==='eat'?(item==='snack'||item==='breakfast'?'crunch':'eat'):kind));
   }
@@ -22829,6 +22894,7 @@ SFX_JS = r"""// Общий звуковой движок мини-приложе
   // Resume from the original gesture, before asynchronous requests or postMessage.
   var primed=false;
   function unlockAudio(){
+    if(hostAudio)return hostAudio.unlock();
     if(!enabled()){if(master)master.gain.value=0;return;}
     if(ctx&&ctx.state==='running'&&primed){master.gain.value=.85;return;}
     try{
@@ -22845,17 +22911,11 @@ SFX_JS = r"""// Общий звуковой движок мини-приложе
     }
   }
   window.RDSFX.unlock=unlockAudio;
-  function gesture(){
-    unlockAudio();
-    try{
-      if(window.parent!==window&&window.parent.RDSFX)window.parent.RDSFX.unlock();
-    }catch(e){}
-  }
   ['pointerdown','touchend','click','keydown'].forEach(function(type){
-    document.addEventListener(type,gesture,{capture:true,passive:true});
+    document.addEventListener(type,unlockAudio,{capture:true,passive:true});
   });
   document.addEventListener('visibilitychange',function(){
-    if(!document.hidden&&ctx&&enabled())unlockAudio();
+    if(!document.hidden&&(ctx||hostAudio)&&enabled())unlockAudio();
   });
 })();
 
@@ -23300,7 +23360,7 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
       <section id="reply-choices" aria-label="Reply suggestions" hidden></section>
       <div id="composer"><button id="hide-keyboard" type="button" aria-label="Свернуть клавиатуру" hidden>⌄</button>
         <button id="energy-action" class="composer-action" type="button"><img src="/assets/ui_energizer.webp" alt=""><span id="energy-count"></span></button>
-        <button id="inventory-action" class="composer-action" type="button" aria-label="Рюкзак" title="Рюкзак"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7V5.8A2.8 2.8 0 0 1 9.8 3h4.4A2.8 2.8 0 0 1 17 5.8V7M5 8.5A2.5 2.5 0 0 1 7.5 6h9A2.5 2.5 0 0 1 19 8.5v10a2.5 2.5 0 0 1-2.5 2.5h-9A2.5 2.5 0 0 1 5 18.5zM5 12h14M9 12v2.2a3 3 0 0 0 6 0V12" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+        <button id="inventory-action" class="composer-action" type="button" aria-label="Инвентарь" title="Инвентарь"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7V5.8A2.8 2.8 0 0 1 9.8 3h4.4A2.8 2.8 0 0 1 17 5.8V7M5 8.5A2.5 2.5 0 0 1 7.5 6h9A2.5 2.5 0 0 1 19 8.5v10a2.5 2.5 0 0 1-2.5 2.5h-9A2.5 2.5 0 0 1 5 18.5zM5 12h14M9 12v2.2a3 3 0 0 0 6 0V12" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
         <div class="input-shell"><button id="photo-action" class="composer-action" type="button" aria-label="Photo"><span id="photo-count"></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5l2-2h4l2 2h4v15H4V5z" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="12" cy="12" r="4" fill="none" stroke="currentColor" stroke-width="1.8"/></svg></button><div id="input-ghost" aria-hidden="true"></div><textarea id="input" rows="1"></textarea></div>
         <button id="send" type="button" aria-label="send">➤</button>
       </div>
@@ -23745,33 +23805,110 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
   $('h-bucks').onclick=function(){var box=$('sheet-box');box.innerHTML='';renderEconomy(box);$('sheet').classList.add('on');};
   $('inventory-action').onclick=openInventory;
   function openInventory(){
-    var box=$('sheet-box');box.innerHTML='';box.appendChild(el('h3',null,tr('Инвентарь','Inventory','Inventar')));
-    var gifts=state.gift_inventory||[],tickets=state.travel_tickets||[],wardrobe=state.content_settings&&state.content_settings.inventory||{};
-    var canGive=!!(state.conversation&&state.conversation.mode==='meeting'&&!(state.journey&&state.journey.active));
-    var list=el('div','backpack-list');
-    list.appendChild(el('h4',null,tr('Подарки','Gifts','Geschenke')));
-    gifts.forEach(function(item){
-      var row=el('section','backpack-row');row.append(el('span','backpack-art',item.emoji),el('strong',null,item.name),el('small','backpack-count','×'+item.count));
-      if(canGive&&!item.ready_in){var send=el('button','btn ghost',tr('Подарить','Give','Schenken'));send.onclick=function(){sendGift(item.key,'',send);};row.appendChild(send);var note=el('input','gift-picker-note');note.placeholder=tr('Добавить слова','Add a note','Nachricht hinzufügen');note.maxLength=150;row.appendChild(note);var sendNote=el('button','btn backpack-note-send',tr('С текстом','With note','Mit Text'));sendNote.onclick=function(){sendGift(item.key,note.value,sendNote);};row.appendChild(sendNote);}
-      else if(item.ready_in)row.appendChild(el('small','backpack-hint',item.ready_in));
-      list.appendChild(row);
-    });
-    if(!gifts.length)list.appendChild(el('p','note backpack-empty',tr('Подарков пока нет','No gifts yet','Noch keine Geschenke')));
-    if(gifts.length&&!canGive)list.appendChild(el('small','backpack-hint',tr('Подарки можно вручить только при встрече','Gifts can only be given in person','Geschenke kannst du nur persönlich überreichen')));
-    list.appendChild(el('h4',null,tr('Билеты на поездки','Outing tickets','Ausflugstickets')));
-    tickets.forEach(function(ticket){var row=el('section','backpack-row');row.append(el('span','backpack-art','🎟'),el('strong',null,tr('Билет: ','Ticket: ','Ticket: ')+ticket.label),el('small','backpack-count','×'+ticket.count));var choose=el('button','btn ghost',tr('Выбрать место','Choose a place','Ort wählen'));choose.onclick=function(){$('sheet').classList.remove('on');setTab('places');};row.appendChild(choose);list.appendChild(row);});
-    if(!tickets.length)list.appendChild(el('p','note backpack-empty',tr('Билетов пока нет','No tickets yet','Noch keine Tickets')));
+    var box=$('sheet-box'),panel=el('section','inventory-panel');
+    box.classList.remove('appearance-locked');
+    var gifts=state.gift_inventory||[],tickets=state.travel_tickets||[];
+    var wardrobe=state.content_settings&&state.content_settings.inventory||{};
     var owned=Object.keys(wardrobe).filter(function(key){return wardrobe[key];}).length;
-    if(owned){list.appendChild(el('h4',null,tr('Гардероб','Wardrobe','Kleiderschrank')));var row=el('section','backpack-row');row.append(el('span','backpack-art','👕'),el('strong',null,tr('Купленные вещи','Owned items','Gekaufte Kleidung')),el('small','backpack-count','×'+owned));var open=el('button','btn ghost',tr('Открыть','Open','Öffnen'));open.onclick=function(){$('sheet').classList.remove('on');setTab('wardrobe');};row.appendChild(open);list.appendChild(row);}
-    box.appendChild(list);$('sheet').classList.add('on');
+    var canGive=state.conversation&&state.conversation.mode==='meeting'&&!(state.journey&&state.journey.active);
+    var head=el('header','inventory-head'),title=el('h3',null,tr('Инвентарь','Inventory','Inventar'));
+    var close=el('button','inventory-close','×');
+    close.setAttribute('aria-label',tr('Закрыть','Close','Schließen'));
+    close.onclick=function(){$('sheet').classList.remove('on');};
+    head.append(title,close);
+    var tabs=el('div','inventory-tabs'),grid=el('div','inventory-grid'),footer=el('div','inventory-action');
+    var groups=[{name:tr('Подарки','Gifts','Geschenke'),items:gifts},{name:tr('Билеты','Tickets','Tickets'),items:tickets}];
+    var notes={},source=null;
+    var back=el('button','inventory-back',title.textContent);
+    head.prepend(back);
+    function detailMode(open){
+      back.hidden=footer.hidden=!open;
+      title.hidden=tabs.hidden=grid.hidden=open;
+    }
+    detailMode(false);
+    back.onclick=function(){
+      detailMode(false);
+      if(source)source.focus({preventScroll:true});
+    };
+    panel.onkeydown=function(e){
+      if(e.key==='Escape'){if(footer.hidden)close.click();else back.click();}
+    };
+    function select(card,item,isTicket){
+      source=card;
+      var art=el('div','inventory-art');
+      art.appendChild(card.firstElementChild.cloneNode(true));
+      [[17,52],[26,18],[78,27],[84,64],[22,76],[67,8]].forEach(function(at,i){
+        var star=el('i');
+        star.style.cssText='--x:'+at[0]+'%;--y:'+at[1]+'%;--delay:'+(-i*.37)+'s';
+        art.appendChild(star);
+      });
+      var label=el('strong',null,item.name||item.label),action=el('button','inventory-go');
+      var quantity=el('small',null,tr('В наличии','Available','Verfügbar')+' · '+item.count);
+      footer.replaceChildren(art,label,quantity);
+      detailMode(true);footer.scrollTop=0;
+      if(card.matches(':focus-visible'))back.focus({preventScroll:true});
+      if(isTicket){
+        action.textContent=tr('Выбрать место','Choose a place','Ort wählen');
+        action.onclick=function(){close.click();setTab('places');};
+      }else if(!canGive||item.ready_in){
+        footer.appendChild(el('small',null,item.ready_in||tr('Подарки можно вручить при встрече','Give gifts in person','Geschenke beim Treffen überreichen')));
+        return;
+      }else{
+        var note=el('input','inventory-note');
+        note.placeholder=tr('Добавить пару слов…','Add a message…','Nachricht hinzufügen…');
+        note.setAttribute('aria-label',note.placeholder);note.maxLength=150;note.value=notes[item.key]||'';
+        note.oninput=function(){notes[item.key]=note.value;};
+        footer.appendChild(note);
+        action.textContent=tr('Подарить','Give gift','Schenken');
+        action.onclick=function(){sendGift(item.key,note.value.trim(),action);};
+      }
+      footer.appendChild(action);
+    }
+    function show(index){
+      Array.from(tabs.children).forEach(function(b,i){b.setAttribute('aria-pressed',String(index===i));});
+      grid.replaceChildren();footer.replaceChildren();
+      var items=groups[index].items;
+      if(!items.length){
+        grid.appendChild(el('p','inventory-empty',index?tr('Билетов пока нет','No tickets yet','Noch keine Tickets'):tr('Подарков пока нет','No gifts yet','Noch keine Geschenke')));
+      }
+      var shelf;
+      items.forEach(function(item,i){
+        if(i%3===0){shelf=el('div','inventory-shelf');grid.appendChild(shelf);}
+        var card=el('button','inventory-item'),pic=el('img');
+        pic.alt='';pic.draggable=false;
+        pic.onerror=function(){pic.replaceWith(el('span','inventory-fallback',item.emoji||'◇'));};
+        pic.src=index?'/assets/outing_pass_'+item.key+'.webp':item.image||'/assets/gift_'+item.key+'.webp';
+        card.append(pic,el('span','inventory-name',item.name||item.label),el('small','inventory-qty','×'+item.count));
+        card.onclick=function(){select(card,item,index===1);};
+        shelf.appendChild(card);
+      });
+      grid.scrollTop=0;
+    }
+    groups.forEach(function(group,i){
+      var tab=el('button',null,group.name);
+      tab.appendChild(el('small',null,String(group.items.reduce(function(sum,it){return sum+Number(it.count);},0))));
+      tab.onclick=function(){show(i);};tabs.appendChild(tab);
+    });
+    if(owned){
+      var clothes=el('button',null,tr('Гардероб','Wardrobe','Kleidung'));
+      clothes.appendChild(el('small',null,String(owned)));
+      clothes.onclick=function(){close.click();setTab('wardrobe');};tabs.appendChild(clothes);
+    }
+    panel.append(head,tabs,grid,footer);
+    box.replaceChildren(panel);box.scrollTop=0;
+    show(!gifts.length&&tickets.length?1:0);
+    $('sheet').classList.add('on');
   }
+  var giftPending=false;
   function sendGift(key,note,button){
-    if(button)button.disabled=true;
+    if(giftPending)return;
+    giftPending=true;
+    button.disabled=true;
     api('/api/app/gift',{item:key,note:note}).then(function(res){
       if(res.state)state=receiveChatState(res.state);
       if(!res.ok){toastError(res.error||'Error');if(button)button.disabled=false;return;}
       $('sheet').classList.remove('on');render();schedulePoll();
-    }).catch(function(){if(button)button.disabled=false;toastError(tr('Не удалось вручить подарок','Could not give the gift','Geschenk konnte nicht überreicht werden'));});
+    }).catch(function(){if(button)button.disabled=false;toastError(tr('Не удалось вручить подарок','Could not give the gift','Geschenk konnte nicht überreicht werden'));}).finally(function(){giftPending=false;});
   }
   // ---- чат ----
   function nearBottom() { var m = $("msgs"); return m.scrollHeight - m.scrollTop - m.clientHeight < 140; }
@@ -23953,7 +24090,7 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
         var finishes=mechanical?{fair:['Слоновая кость','Ivory'],light:['Жемчужный','Pearl white'],olive:['Оливковый металл','Olive metal'],tan:['Бронза','Bronze'],brown:['Медь','Copper'],dark:['Графит','Graphite']}:{fair:['Светло-сиреневая','Pale lavender'],light:['Бирюзовая','Turquoise'],olive:['Зелёная','Green'],tan:['Янтарная','Amber'],brown:['Фиолетовая','Violet'],dark:['Тёмно-синяя','Midnight blue']};
         if(finishes[item.key])itemLabel=tr(finishes[item.key][0],finishes[item.key][1]);
       }
-      var option=el('option',null,itemLabel);option.value=item.key;select.appendChild(option);});select.value=values[field.key]||field.items[0].key;if(!select.value)select.value=field.items[0].key;values[field.key]=select.value;select.onchange=function(){values[field.key]=select.value;if(onchange)onchange();};label.appendChild(select);grid.appendChild(label);});container.appendChild(grid);container.appendChild(el('p','note',tr('Эти параметры определяют внешность персонажа на следующих фото.','Details for future photos. No preset reference images.','Angaben für neue Fotos. Keine Bildvorlagen.')));
+      var option=el('option',null,itemLabel);option.value=item.key;select.appendChild(option);});select.value=values[field.key]||field.items[0].key;if(!select.value)select.value=field.items[0].key;values[field.key]=select.value;select.onchange=function(){values[field.key]=select.value;if(onchange)onchange();};label.appendChild(select);grid.appendChild(label);});container.appendChild(grid);if(container!==$('view-onb'))container.appendChild(el('p','note',tr('Эти параметры определяют внешность персонажа на следующих фото.','Details for future photos. No preset reference images.','Angaben für neue Fotos. Keine Bildvorlagen.')));
   }
   document.addEventListener('pointerdown',function(e){var b=e.target.closest('button');if(!b||b.disabled||b.id==='send')return;b.classList.remove('press-pop');void b.offsetWidth;b.classList.add('press-pop');setTimeout(function(){b.classList.remove('press-pop');},300);});
   function shareTelegram(url,text){
@@ -24140,7 +24277,15 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
       flightEndsAt=0;flight.remove();$('msgs').classList.remove('message-in-flight');
       cancelChatFlight=function(){};
     };
-    motion.onfinish=cancelChatFlight;
+    motion.onfinish=function(){
+      cancelChatFlight();
+      if(!bubble.isConnected)return;
+      if(tier==='pro')bubble.animate([{filter:'brightness(1.24)'},{filter:'none'}],{duration:440});
+      if(tier==='super_pro'||tier==='elite'){
+        bubble.animate([{filter:'brightness(1.3) saturate(1.28)'},{filter:'none'}],
+          {duration:tier==='elite'?840:590,easing:'ease-out'});
+      }
+    };
   }
   var flightEndsAt=0,cancelChatFlight=function(){};
   $('send').addEventListener('pointerdown',function(e){if(document.activeElement===$('input'))e.preventDefault();});
@@ -24690,7 +24835,7 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
   var avatarAfterPayment=false;
   function requestProfileAvatar(){if(state.character.avatar_pending)return;if(!(state.character.avatar_credits>0)&&!((state.photos||{}).total>0)){pay('avatar_generate','stars');return;}api('/api/app/avatar-generate',{}).then(function(res){if(res.state)state=receiveChatState(res.state);if(!res.ok)toast(res.error);render();schedulePoll();if(frames.wardrobe)frames.wardrobe.contentWindow.postMessage({type:"rd-wardrobe-refresh"},location.origin);});}
   function photoReferenceButton(container,enabled){
-    var button=el('button','btn ghost photo-reference-button',tr('Внешность по фото · 3 разбора в день','Appearance from photo · 3 analyses/day','Aussehen aus Foto · 3 Analysen/Tag'));button.type='button';button.disabled=!enabled;if(!enabled)button.textContent=tr('🔒 Внешность по фото · для подписчиков','🔒 Appearance from photo · subscribers','🔒 Aussehen aus Foto · Abonnenten');
+    var button=el('button','btn ghost photo-reference-button',tr('Внешность по фото · 3 разбора в день','Appearance from photo · 3 analyses/day','Aussehen aus Foto · 3 Analysen/Tag'));button.type='button';button.disabled=!enabled;if(!enabled)button.replaceChildren(el('span',null,tr('Внешность по фото','Appearance from photo','Aussehen aus Foto')),planLock('STANDARD'));
     button.onclick=function(){var input=document.createElement('input');input.type='file';input.accept='image/jpeg,image/png,image/webp';input.id='reference-upload-input';input.hidden=true;document.body.appendChild(input);input.onchange=function(){var file=input.files&&input.files[0];input.remove();if(!file)return;if(file.size>12*1024*1024){toast(tr('Выбери фото до 12 МБ','Choose a photo under 12 MB','Foto unter 12 MB wählen'));return;}var reader=new FileReader();reader.onload=function(){var image=new Image();image.onload=function(){var scale=Math.min(1,768/Math.max(image.width,image.height)),canvas=document.createElement('canvas');canvas.width=Math.max(1,Math.round(image.width*scale));canvas.height=Math.max(1,Math.round(image.height*scale));canvas.getContext('2d').drawImage(image,0,0,canvas.width,canvas.height);var data=canvas.toDataURL('image/jpeg',.82);if(data.length>600000)data=canvas.toDataURL('image/jpeg',.55);button.disabled=true;button.textContent=tr('Распознаю внешность…','Reading appearance…','Aussehen wird erkannt…');api('/api/app/photo-reference',{action:'analyze',image:data,gender:state.onboarding?ob.gender:state.character.gender}).then(function(res){button.disabled=false;button.textContent=tr('Внешность по фото','Appearance from photo','Aussehen aus Foto');if(!res.ok){toast(res.error);return;}reviewPhotoReference(res.draft,data);}).catch(function(){button.disabled=false;toast('Network error');});};image.onerror=function(){toast(tr('Не удалось открыть фото','Cannot open photo','Foto kann nicht geöffnet werden'));};image.src=reader.result;};reader.readAsDataURL(file);};input.click();};container.appendChild(button);
   }
   function reviewPhotoReference(draft,preview){
@@ -24757,7 +24902,7 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
       if(open){playerName.focus();playerName.select();}
     }
     edit.onclick=function(){editMode(true);};
-    nameSettings.append(label,edit,playerName,saveName);identity.appendChild(nameSettings);
+    nameSettings.append(label,edit,playerName,saveName,nameHint(playerName));identity.appendChild(nameSettings);
     editMode(false);
     if(s.is_main_admin){
       var testError=el('button','btn ghost profile-test-error',tr('Тест ошибки','Test error','Fehler testen'));
@@ -24817,7 +24962,7 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
     if (s.character.appearance_fields || s.character.looks && s.character.looks.length) {
       var lk = el("button", null, ui.look_btn);
       lk.onclick = function () {
-        if(s.character.appearance_fields){var box=$('sheet-box');box.innerHTML='';box.appendChild(el('h4',null,ui.look_title));var values=Object.assign({},s.character.appearance||{});values.race=(s.content_settings||{}).race||'human';var fieldsHost=el('div');raceField(box,values.race,(s.content_settings||{}).races||[],function(value){values.race=value;fieldsHost.innerHTML='';appearanceFields(fieldsHost,values,s.character.appearance_fields);});box.appendChild(fieldsHost);appearanceFields(fieldsHost,values,s.character.appearance_fields);if(!s.character.can_edit_appearance){box.classList.add('appearance-locked');box.appendChild(el('p','note',s.character.appearance_locked_reason||tr('🔒 Изменения доступны с SUPER PRO и ELITE. Предпросмотр бесплатный.','🔒 Changes require SUPER PRO or ELITE. Preview is free.','🔒 Änderungen mit SUPER PRO oder ELITE. Vorschau kostenlos.')));}else box.classList.remove('appearance-locked');var save=el('button','btn',tr('Сохранить внешность','Save appearance','Aussehen speichern'));save.disabled=!s.character.can_edit_appearance;if(save.disabled)save.textContent='🔒 SUPER PRO / ELITE';save.onclick=function(){save.disabled=true;api('/api/app/appearance',{appearance:values,race:values.race}).then(function(res){if(res.state)state=receiveChatState(res.state);if(!res.ok)toast(res.error);else $('sheet').classList.remove('on');render();});};box.appendChild(save);$('sheet').classList.add('on');return;}
+        if(s.character.appearance_fields){var box=$('sheet-box');box.innerHTML='';box.appendChild(el('h4',null,ui.look_title));var values=Object.assign({},s.character.appearance||{});values.race=(s.content_settings||{}).race||'human';var fieldsHost=el('div');raceField(box,values.race,(s.content_settings||{}).races||[],function(value){values.race=value;fieldsHost.innerHTML='';appearanceFields(fieldsHost,values,s.character.appearance_fields);});box.appendChild(fieldsHost);appearanceFields(fieldsHost,values,s.character.appearance_fields);if(!s.character.can_edit_appearance){box.classList.add('appearance-locked');box.appendChild(el('p','note',s.character.appearance_locked_reason||tr('🔒 Изменения доступны с SUPER PRO и ELITE. Предпросмотр бесплатный.','🔒 Changes require SUPER PRO or ELITE. Preview is free.','🔒 Änderungen mit SUPER PRO oder ELITE. Vorschau kostenlos.')));}else box.classList.remove('appearance-locked');var save=el('button','btn',tr('Сохранить внешность','Save appearance','Aussehen speichern'));save.disabled=!s.character.can_edit_appearance;if(save.disabled)save.replaceChildren(planLock('SUPER PRO'));save.onclick=function(){save.disabled=true;api('/api/app/appearance',{appearance:values,race:values.race}).then(function(res){if(res.state)state=receiveChatState(res.state);if(!res.ok)toast(res.error);else $('sheet').classList.remove('on');render();});};box.appendChild(save);$('sheet').classList.add('on');return;}
         var box = $("sheet-box"); box.innerHTML = ""; box.appendChild(el("h4", null, ui.look_title));
         var g2 = el("div", "looks");
         s.character.looks.forEach(function (L) {
@@ -25162,7 +25307,7 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
     c.appendChild(el('p','note',tr('Формат общения меняется по ходу разговора: переписка или встреча.','Chat or meeting follows your conversation.','Chat oder Treffen folgt eurem Gespräch.')));
     function row(label, on, locked, lockText, fn) {
       var r = el("div", "sw"), l = el("span", null, label);
-      if (locked) l.appendChild(el("span", "lk", "🔒 " + lockText));
+      if (locked) l.appendChild(planLock(lockText));
       var t = el("button", "tg" + (on ? " on" : "") + (locked ? " locked" : "")); t.onclick = fn;
       r.appendChild(l); r.appendChild(t); c.appendChild(r);
     }
@@ -25255,6 +25400,16 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
   }
   var ob = {}, obStep = 0;
   var playerDraft=null,playerEditing=false;
+  function planLock(tier){
+    var badge=el('span','lk plan-lock',tr('Требуется ','Requires ','Benötigt ')+tier);
+    badge.dataset.tier=tier.toLowerCase().replace(/ /g,'_');
+    return badge;
+  }
+  function nameHint(input){
+    var note=el('p','creation-help',tr('Так персонаж будет к тебе обращаться.','Your character will call you by this name.','So wird dich deine Figur ansprechen.'));
+    note.id=input.id+'-help';input.setAttribute('aria-describedby',note.id);
+    return note;
+  }
   function renderOnb() {
     var o = state.onboarding, ui = state.ui, v = $("view-onb");
     if (!ob.gender) ob.gender = o.default_gender;
@@ -25268,14 +25423,14 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
       playerInput.value=ob.player_name===undefined?(o.player_name||''):ob.player_name;
       ob.player_name=playerInput.value;
       playerInput.oninput=function(){ob.player_name=playerInput.value;};
-      v.append(playerLabel,playerInput);
+      v.append(playerLabel,playerInput,nameHint(playerInput));
     }
     var top = el("div", "ob-top"); top.appendChild(el("div", "big", "✨")); top.appendChild(el("h2", null, ui.ob_title));
     var dots = el("div", "ob-dots"); for (var i = 0; i < 5; i++) dots.appendChild(el("i", i <= obStep ? "on" : ""));
     top.appendChild(dots); v.appendChild(top);
     function opt(item, key, cls) {
       var b = el("button", "opt" + (ob[key] === item.key ? " on" : "") + (item.locked ? " locked" : "") + (cls ? " " + cls : ""));
-      if (item.locked) b.appendChild(el("span", "lk", ui.ob_locked.replace("{tier}", item.locked)));
+      if (item.locked) b.appendChild(planLock(item.locked));
       b.appendChild(el("b", null, item.label)); if (item.desc) b.appendChild(el("span", null, item.desc));
       b.onclick = function () {
         if(item.locked){toastError(tr('Характер «'+item.label+'» доступен с '+item.locked,'“'+item.label+'” requires '+item.locked,'„'+item.label+'“ erfordert '+item.locked));return;}
@@ -25287,6 +25442,10 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
     var looks = (o.looks || []).filter(function (L) { return L.world === ob.world && L.gender === ob.gender; });
     var step = [["world", o.worlds, ui.ob_world], ["gender", o.genders, ui.ob_gender], ["look", looks, ui.ob_look], ["style", o.styles, ui.ob_style], ["acquaintance",[],tr("Как вы познакомились?","How did you meet?","Wie habt ihr euch kennengelernt?")]][obStep];
     v.appendChild(el("div", "ob-q", step[2]));
+    if(step[0]==='look')v.appendChild(el('p','creation-help',tr(
+      'Укажи детали внешности, чтобы персонаж мог присылать тебе свои фото и выглядеть на них узнаваемо.',
+      'Choose your character’s features so they can send you photos with a consistent look.',
+      'Wähle die Merkmale deiner Figur, damit sie dir Fotos mit einem einheitlichen Aussehen schicken kann.')));
     if(step[0]==='acquaintance'){
       ob.acquaintance=ob.acquaintance||'new';
       var choices=el('div','opts2');
