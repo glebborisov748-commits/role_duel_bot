@@ -143,6 +143,7 @@
       });
       node.className = 'lab-tube' + (index === state.last?.[1] ? ' lab-received' : '');
       node.setAttribute('aria-pressed', 'false');
+      if(tube.length === 4 && tube.every(color => color === tube[0]))node.classList.add('lab-pure');
       node.setAttribute('aria-label', word(12) + ' ' + (index+1) + ', ' + (tube.map((color) => symbols[color]).join(' ') || word(13)));
       node.disabled = state.done;
       for (const color of tube) {

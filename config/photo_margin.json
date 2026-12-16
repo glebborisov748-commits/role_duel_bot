@@ -1,0 +1,18 @@
+{
+  "usd_rub": "83.7233",
+  "stars_reward_usd": "0.013",
+  "currency_conversion_reserve": "0.02",
+  "card_fee": "0.05",
+  "sbp_fee": "0.04",
+  "refund_reserve": "0.02",
+  "tax_reserve": "0.06",
+  "photo_retry_reserve": "0.15",
+  "planning_rub_per_photo": "0.35",
+  "text_tokens": {"input": 2000, "output": 220},
+  "text_usd_per_token": {
+    "deepseek-v4.1-flash": {"input": "0.0000003", "output": "0.0000012"},
+    "deepseek-v4-pro": {"input": "0.00000198", "output": "0.00000594"},
+    "deepseek-v4-pro-0813": {"input": "0.000000924", "output": "0.000002772"},
+    "grok-4.3": {"input": "0.00000125", "output": "0.0000025"}
+  }
+}

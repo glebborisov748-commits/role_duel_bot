@@ -42,6 +42,7 @@ import photo_wallet
 import plan_economy
 import premium_rules
 import photo_generation
+import photo_margin
 import generation_style
 import compliance_guard
 from generation_config import MODELS
@@ -6322,7 +6323,7 @@ def product_invoice_texts(user, payload):
     if payload=='farm_fertilizer':
         return ('Удобрение для одной грядки','Сокращает оставшееся время роста вдвое. В запасе может быть только одно удобрение.','Удобрение')
     if payload in photo_wallet.ALL_PACKS or payload=='scene_photo':
-        title=('Фото ×'+str(photo_wallet.ALL_PACKS[payload][0])) if payload in photo_wallet.ALL_PACKS else 'Сцена + фото'
+        title=('Фотокредиты ×'+str(photo_wallet.ALL_PACKS[payload][0]*photo_wallet.CREDITS_PER_PHOTO)) if payload in photo_wallet.ALL_PACKS else 'Сцена + фото'
         return title,title,title
     if payload=='avatar_generate':
         title={'ru':'Образ персонажа','de':'Charakterbild'}.get(user.get('lang'),'Character portrait')
@@ -7157,7 +7158,7 @@ async def activity_pool_cmd(message: types.Message):
 async def admin_help_cmd(message: types.Message):
     if message.from_user.id not in ADMIN_IDS and message.from_user.id!=MAIN_ADMIN_ID:return
     common='/admin_help — команды\n/stats — статистика\n/support_queue — очередь обращений\n/support — поддержка'
-    chief='\n/tehwork on причина | off — техработы\n/tehwork preview on | off — проверить экран только у себя\n/photos on | off причина — временно отключить фото\n/test_energizer — бесплатный энергетик себе\n/photo_prices — себестоимость фото по тарифам\n/giveenergizers ID количество — энергетики\n/givebucks ID количество — баксы\n/grant ID тип количество — выдать ресурс или подписку\n/grant_me bucks 5000 energizers 10 — выдать себе сразу два ресурса\n/setlevel ID уровень — сближение\n/revoke_subscription ID — снять подписку\n/test_mode on|off|reset — тестовая работа с отдельным балансом\n/maintenance partial|full|off — частичные или полные техработы\n/staff ID tester|developer|moderator|support|none — роли команды\n/work_pool on|all|off — ротация, все работы или скрыть пул\n/games_pool on|all|off — открыть все игры или скрыть пул\n/work_release on|off — прежние игры для всех / откат\n/courier_release on|off — новый курьер для всех / откат\n/ai_models — переключение моделей без перезапуска\n/ai_model chat|hot ID — точный выбор модели\n/ai_model hot same — для сцен как в переписке\n/photo_model ID — модель распознавания внешности\n/image_model — модели портретов\n/text_model — модели переписки\n/set_text_prompt — стиль речи\n/set_image_prompt — стиль кадра\n/show_prompts — модели и шаблоны\n/show_fixed_rules — правила\n/set_fixed_rules text|image — изменить правила\n/reset_prompts — сброс шаблонов\n/cancel_prompt — отмена ввода\n/models — список моделей\n/model_test — сравнить кандидатов (расчётный бюджет 15 ₽)\n/broadcast — рассылка\n/cancel_broadcast — отмена рассылки\n/giveaway_all — массовая выдача\n/reset_me — сброс своего профиля\n/reset_all — сброс всех профилей'
+    chief='\n/tehwork on причина | off — техработы\n/tehwork preview on | off — проверить экран только у себя\n/photos on | off причина — временно отключить фото\n/test_energizer — бесплатный энергетик себе\n/photo_prices — себестоимость фото по тарифам\n/photo_margin — маржа фотопакетов\n/giveenergizers ID количество — энергетики\n/givebucks ID количество — баксы\n/grant ID тип количество — выдать ресурс или подписку\n/grant_me bucks 5000 energizers 10 — выдать себе сразу два ресурса\n/setlevel ID уровень — сближение\n/revoke_subscription ID — снять подписку\n/test_mode on|off|reset — тестовая работа с отдельным балансом\n/maintenance partial|full|off — частичные или полные техработы\n/staff ID tester|developer|moderator|support|none — роли команды\n/work_pool on|all|off — ротация, все работы или скрыть пул\n/games_pool on|all|off — открыть все игры или скрыть пул\n/work_release on|off — прежние игры для всех / откат\n/courier_release on|off — новый курьер для всех / откат\n/ai_models — переключение моделей без перезапуска\n/ai_model chat|hot ID — точный выбор модели\n/ai_model hot same — для сцен как в переписке\n/photo_model ID — модель распознавания внешности\n/image_model — модели портретов\n/text_model — модели переписки\n/set_text_prompt — стиль речи\n/set_image_prompt — стиль кадра\n/show_prompts — модели и шаблоны\n/show_fixed_rules — правила\n/set_fixed_rules text|image — изменить правила\n/reset_prompts — сброс шаблонов\n/cancel_prompt — отмена ввода\n/models — список моделей\n/model_test — сравнить кандидатов (расчётный бюджет 15 ₽)\n/broadcast — рассылка\n/cancel_broadcast — отмена рассылки\n/giveaway_all — массовая выдача\n/reset_me — сброс своего профиля\n/reset_all — сброс всех профилей'
     from aiogram.types import InlineKeyboardMarkup, InlineKeyboardButton, CopyTextButton
     commands = common + (chief if message.from_user.id == MAIN_ADMIN_ID else "")
     examples = [line.split(" — ")[0] for line in commands.strip().splitlines()]
@@ -13831,7 +13832,7 @@ del,.old-price,s.old-price{display:inline-block!important;width:max-content!impo
 .collection-favorite{font-size:11px!important;width:100%}.card-footer:has(.collection-favorite){flex-wrap:wrap}
 .wardrobe-photo{width:100%;min-width:0;box-sizing:border-box;padding:14px;border:1px solid #59466a;border-radius:18px;margin:14px 0;background:#161524}.wardrobe-photo h3{margin:0 0 12px}.wardrobe-photo .wardrobe-result{display:block;width:100%;height:auto;max-height:420px;object-fit:contain;margin:0 auto 12px;border-radius:14px;cursor:zoom-in}.wardrobe-photo button{position:static!important;width:100%!important;max-width:100%;min-width:0;white-space:normal!important;overflow-wrap:anywhere;box-sizing:border-box}.card-footer{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:auto;min-width:0}.card-footer .buy-btn{min-width:0;max-width:100%;flex:1 1 92px;white-space:normal;overflow-wrap:anywhere}.card-footer .price{white-space:nowrap;flex:0 0 auto}.card{min-width:0}.card-name{overflow-wrap:anywhere}.card-effects{min-width:0}
 </style>
-<script src="/assets/photo_viewer.js"></script><script src="/assets/ui_motion.js?v=nova28a"></script></head>
+<script src="/assets/photo_viewer.js"></script><script src="/assets/ui_motion.js?v=nova29b"></script></head>
 <body>
   <div id="stats"></div>
   <div id="illness-badge"></div>
@@ -14355,6 +14356,7 @@ del,.old-price,s.old-price{display:inline-block!important;width:max-content!impo
   }
 
   function buy(category, key, note) {
+    if(window.RDSFX&&RDSFX.unlock)RDSFX.unlock();
     var itemKey = category + ":" + key;
     busyKeys[itemKey] = true;
     render();
@@ -14433,6 +14435,8 @@ del,.old-price,s.old-price{display:inline-block!important;width:max-content!impo
   }
 
   function buyEnergizer(key) {
+    if(window.RDSFX&&RDSFX.unlock)RDSFX.unlock();
+    if(window.RDUI&&RDUI.prepareEnergy)RDUI.prepareEnergy();
     var itemKey = "energizer:" + key;
     if (busyKeys[itemKey]) return;
     if (!tg || !tg.openInvoice) {
@@ -14456,7 +14460,7 @@ del,.old-price,s.old-price{display:inline-block!important;width:max-content!impo
         delete busyKeys[itemKey];
         if ((typeof result === "string" ? result : result && result.status) === "paid") {
           playEnergyPurchase(key);
-          setTimeout(refreshState, 1200);
+          refreshEnergyAfterPayment(Number(state&&state.energizers||0),0);
         } else {
           render();
         }
@@ -14464,6 +14468,17 @@ del,.old-price,s.old-price{display:inline-block!important;width:max-content!impo
     }).catch(function () {
       delete busyKeys[itemKey];
       shopError(state.ui.webapp_shop_invoice_error);render();
+    });
+  }
+
+  function refreshEnergyAfterPayment(previous,attempt){
+    api("/api/state").then(function(res){
+      if(res.ok&&res.state){state=res.state;render();}
+      if(attempt<5&&Number(state&&state.energizers||0)<=previous){
+        setTimeout(function(){refreshEnergyAfterPayment(previous,attempt+1);},350+attempt*190);
+      }
+    }).catch(function(){
+      if(attempt<5)setTimeout(function(){refreshEnergyAfterPayment(previous,attempt+1);},500);
     });
   }
 
@@ -15133,7 +15148,7 @@ def site_prices_html():
         ("Подписки на 30 дней", ("subscribe_standard", "subscribe_pro", "subscribe_super", "subscribe_elite")),
         ("Подписки на 7 дней", tuple(WEEKLY_SUBSCRIPTIONS)),
         ("Энергетики", tuple(ENERGIZER_PACKS)),
-        ("Пакеты фото", tuple(photo_wallet.PACKS)),
+        ("Фотокредиты", tuple(photo_wallet.PACKS)),
         ("Внутриигровые баксы", tuple(BUCKS_PACKS)),
     ]
     sections = []
@@ -16957,7 +16972,7 @@ WORK_PAGE_HTML = r"""<!doctype html>
 #game-farm{position:relative;padding-bottom:72px}#farm-plots{grid-template-columns:repeat(2,minmax(0,1fr));align-items:stretch;gap:12px}.farm-plot,.farm-plot.has-bed{height:auto!important;min-height:265px;display:flex;flex-direction:column;align-items:stretch;padding:10px;overflow:visible!important}.farm-scene,.farm-scene.has-bed{position:relative!important;top:auto!important;left:auto!important;right:auto!important;bottom:auto!important;flex:0 0 120px;height:120px!important;width:100%!important;margin:6px 0 12px}.farm-status,.farm-preview,.farm-actions,.farm-watered-pips{position:relative!important;inset:auto!important;transform:none!important;width:100%!important;height:auto!important;box-sizing:border-box}.farm-watered-pips{display:flex;justify-content:center;min-height:8px}.farm-status{font-size:13px!important;line-height:1.45;min-height:38px;white-space:normal!important;margin:0 0 6px;padding:5px!important}.farm-preview{font-size:11px!important;line-height:1.45;opacity:.8;margin:0 0 8px;padding:0!important}.farm-actions{margin-top:auto;display:flex;justify-content:flex-end;align-items:center;min-height:42px;gap:6px}.farm-action-btn{position:static!important;max-width:100%;min-width:0;white-space:normal;line-height:1.3;padding:9px!important;box-sizing:border-box}.fertilizer-use{width:36px!important;min-height:36px!important;border-radius:12px!important;font-size:19px!important}.farm-plot-empty,.farm-plot-buy{justify-content:center}.farm-plot-empty{position:static!important;margin:auto}.fertilizer-dock{position:sticky;bottom:12px;float:right;clear:both;margin:8px 0 0 auto;z-index:12;width:46px}.fertilizer-dock>summary{list-style:none;display:grid;place-items:center;width:46px;height:46px;border-radius:16px;background:#244536;border:1px solid #85b79877;cursor:pointer;box-shadow:0 4px 16px #0004}.fertilizer-dock>summary::-webkit-details-marker{display:none}.fertilizer-dock .fertilizer-card{position:absolute;bottom:54px;right:0;width:min(310px,calc(100vw - 64px));box-sizing:border-box;background:#1a2b24;margin:0;box-shadow:0 12px 30px #0007;animation:fertilizerOpen .22s ease-out}.fertilizer-dock:not([open]) .fertilizer-card{display:none}.fertilizer-actions button{white-space:normal;min-width:0}.farm-test{clear:both}@keyframes fertilizerOpen{from{opacity:0;transform:translateY(8px) scale(.97)}to{opacity:1;transform:none}}@media(min-width:600px){#farm-plots{grid-template-columns:repeat(3,minmax(0,1fr))}}
 #game-farm .fertilizer-dock{position:fixed;right:14px;bottom:18px;float:none;margin:0;width:46px}.fertilizer-dock>summary img{width:29px;height:29px;object-fit:contain}.farm-plot-buy{min-height:180px!important;align-self:start}.farm-plot-buy button{width:100%;margin:auto 0}
 </style>
-<script src="/assets/ui_motion.js?v=nova28a"></script></head>
+<script src="/assets/ui_motion.js?v=nova29b"></script></head>
 <body>
   <div id="topbar">
     <button id="work-back" type="button" aria-label="Назад к развлечениям">←</button><div id="title"></div>
@@ -21325,8 +21340,8 @@ def serialize_app_state(user):
         "photo_exclusions":user.get("photo_exclusions",[]),
         "avatar_price_stars": product_stars("avatar_generate", user),
         "purchase_products":[{"payload":k,"amount":v[0],"stars":product_stars(k,user),"rub":product_rub(k,user),
-                              "saving":max(0,round(100*(1-(v[1]/v[0])/(photo_wallet.PACKS['photo_3'][1]/3)))),
-                              "image":"/assets/photo_pack_"+str(min(20,v[0]))+".webp"} for k,v in photo_wallet.PACKS.items()],
+                              "saving":max(0,round(100*(1-(v[1]/v[0])/(max(stars/units for units,stars in photo_wallet.PACKS.values()))))),
+                              "image":"/assets/photo_credit.webp"} for k,v in photo_wallet.PACKS.items()],
         "release":"20261124a",
         "reply_choices": serialize_reply_choices(user),
         "pending": bool(user.get("app_pending")),"photo_pending":bool(user.get("photo_pending")),
@@ -22285,6 +22300,59 @@ async def photos_service_cmd(message: types.Message):
     await message.answer('Создание фото включено.' if parts[1]=='on' else 'Новые генерации фото отключены. Чат и остальные разделы работают.')
 
 
+@dp.message(Command('photo_margin'))
+async def photo_margin_cmd(message: types.Message):
+    if not _prompt_owner(message):
+        return
+    from decimal import Decimal, InvalidOperation
+    assumptions = photo_margin.ASSUMPTIONS
+    try:
+        rate = Decimal(os.getenv('PHOTO_USD_RUB',assumptions['usd_rub']))
+        card = Decimal(os.getenv('PLATEGA_CARD_FEE',assumptions['card_fee']))
+        sbp = Decimal(os.getenv('PLATEGA_SBP_FEE',assumptions['sbp_fee']))
+        if not (rate.is_finite() and rate > 0 and 0 <= card < 1 and 0 <= sbp < 1):
+            raise ValueError()
+    except (InvalidOperation,ValueError):
+        return await message.answer('Проверь PHOTO_USD_RUB, PLATEGA_CARD_FEE и PLATEGA_SBP_FEE.')
+    image_override = generation_style.read(user_data.get('__settings__',{})).get('image_model')
+    routes = {
+        world:{image_override or photo_generation.model_for(world,gender,tier)
+               for tier in photo_generation.PORTRAIT_MODELS for gender in ('female','male')}
+        for world in ('anime','realism')
+    }
+    quotes = {}
+    if photo_generation.token():
+        try:
+            quotes = await photo_generation.portrait_quotes(model_id=image_override)
+        except Exception:
+            logging.warning('Photo quotes are unavailable for margin report')
+    unit_cost, missing = photo_margin.portrait_cost(quotes,routes,rate)
+    refund,tax,conversion,retry = (Decimal(assumptions[key]) for key in
+                                  ('refund_reserve','tax_reserve','currency_conversion_reserve','photo_retry_reserve'))
+    lines = ['Фотокредиты · расчёт на продажу пакета',
+             f'USD {rate} ₽ · карта {card:.1%} · СБП {sbp:.1%}',
+             f'Запасы на возвраты {refund:.0%}, налоги {tax:.0%}, конвертацию Stars {conversion:.0%}, повторы генерации {retry:.0%}.',
+             f'Расчётная себестоимость с планированием · до {unit_cost:.2f} ₽ за кредит.']
+    if missing:
+        lines.append('Для этих моделей котировку аккаунта заменяет ориентир из photo_economy.json: '+', '.join(missing))
+    lines.append('Порядок каналов · Stars / карта / СБП. Остаток в ₽ до постоянных расходов.')
+    coupon_user = {'coupon': {'discount': FIRST_BUY_COUPON, 'until': (datetime.now()+timedelta(hours=1)).isoformat()}}
+    for payload,(units,_) in photo_wallet.PACKS.items():
+        count = units * photo_wallet.CREDITS_PER_PHOTO
+        stars,rub = product_stars(payload),product_rub(payload)
+        full = photo_margin.contribution(count,stars,rub,unit_cost,rate,card_fee=card,sbp_fee=sbp)
+        discounted = product_stars(payload,coupon_user)
+        discounted_rub = product_rub(payload,coupon_user)
+        promo = photo_margin.contribution(count,discounted,discounted_rub,unit_cost,rate,card_fee=card,sbp_fee=sbp)
+        lines.append(f'\n{count} фотокр. · {stars} ⭐ / {rub} ₽')
+        for title,results in (('Без скидки',full),('Первый купон',promo)):
+            lines.append(title+' · '+' / '.join(f'{profit:.1f} ₽ ({profit/gross:.1%})' for gross,profit in results))
+    tokens = assumptions['text_tokens']
+    lines.append(f"\nТекст · {tokens['input']:,} токенов входа и {tokens['output']:,} выхода без кэша".replace(',',' '))
+    lines.extend(f'{model} · {value:.3f} ₽ за вызов' for model,value in photo_margin.text_estimates(rate).items())
+    await _prompt_reply(message, '\n'.join(lines))
+
+
 @dp.message(Command('photo_prices'))
 async def photo_prices_cmd(message: types.Message):
     if not message.from_user or message.from_user.id != MAIN_ADMIN_ID or message.chat.type != 'private':
@@ -22465,14 +22533,14 @@ setTimeout(function () { if (window.__tgSdkOnSettle) window.__tgSdkOnSettle(); }
 _SDK_TAG_RE = re.compile(r'<script src="/tg-sdk\.js"[^>]*>\s*</script>', re.S)
 
 
-SFX_TAG = '<script src="/sfx.js?v=sound19"></script>'
+SFX_TAG = '<script src="/sfx.js?v=sound20"></script>'
 
 
 async def sfx_js_handler(request):
     return web.Response(text=SFX_JS, content_type="application/javascript", headers={"Cache-Control": "public, max-age=3600"})
 
 
-SURFACE_TAG = '<link rel="stylesheet" href="/assets/surfaces.css?v=release6"><link rel="stylesheet" href="/assets/product.css?v=winter6"><script src="/assets/product.js?v=team17"></script><script src="/assets/craft_jobs.js?v=balloons1"></script><link rel="stylesheet" href="/assets/polish.css?v=dec29-2">'
+SURFACE_TAG = '<link rel="stylesheet" href="/assets/surfaces.css?v=release6"><link rel="stylesheet" href="/assets/product.css?v=winter6"><script src="/assets/product.js?v=team17"></script><script src="/assets/craft_jobs.js?v=balloons1"></script><link rel="stylesheet" href="/assets/polish.css?v=dec30-1">'
 
 def with_sfx(html):
     if SFX_TAG not in html:
@@ -22965,7 +23033,8 @@ SFX_JS = r"""// Общий звуковой движок мини-приложе
     primed=false;
     var AC = window.AudioContext || window.webkitAudioContext;
     if (!AC) return null;
-    try { ctx = new AC(); } catch (e) { return null; }
+    try { ctx = new AC({latencyHint:'interactive'}); }
+    catch(e) { try { ctx = new AC(); } catch(error) { return null; } }
     var comp = ctx.createDynamicsCompressor();
     comp.threshold.value = -16; comp.knee.value = 14; comp.ratio.value = 3.5; comp.attack.value = 0.004; comp.release.value = 0.25;
     var soft = ctx.createBiquadFilter(); soft.type = "lowpass"; soft.frequency.value = 8000; soft.Q.value = 0.5;
@@ -23157,18 +23226,43 @@ SFX_JS = r"""// Общий звуковой движок мини-приложе
     sample(kind==='drink'?(item==='sparkling_water'||item==='beer'?'soda':'water'):(kind==='eat'?(item==='snack'||item==='breakfast'?'crunch':'eat'):kind));
   }
   window.addEventListener('storage',function(){if(master) master.gain.value=enabled()?.85:0;});
-  function purchase(){if(!enabled())return;[1046.5,1396.9,1568].forEach(function(f,i){bell(f,.16,.025,i*.055);});}
+  // After native checkout iOS can interrupt audio even while the page stays visible.
+  // Resume immediately, then schedule relative to the live audio clock. Drop stale cues.
+  function playFresh(cue){
+    if(!enabled())return;
+    unlockAudio();
+    var c=init();
+    if(!c)return;
+    if(c.state==='running'){cue();return;}
+    var deadline=performance.now()+180;
+    c.resume().then(function(){
+      if(c.state==='running'&&enabled()&&performance.now()<=deadline)cue();
+    }).catch(function(){});
+  }
+  function paymentAck(){
+    playFresh(function(){
+      tone(988,.09,'triangle',.044,0,1318);
+      bell(1568,.16,.028,.045);
+    });
+  }
+  function purchase(){
+    playFresh(function(){[1046.5,1396.9,1568].forEach(function(f,i){bell(f,.16,.025,i*.055);});});
+  }
   function energyPurchase(amount){
     feedback('energy-purchase');
-    if(!enabled())return;
+    playFresh(function(){energyNotes(amount);});
+  }
+  function energyNotes(amount){
     var tier=amount>=35?3:amount>=15?2:amount>=6?1:0;
     if(tier===3){
-      noise(.46,.036,290,0,1900,'bandpass');
-      tone(156,.26,'sine',.09,.5,55);
-      noise(.072,.048,2200,.82,580,'bandpass');
-      tone(310,.14,'triangle',.046,.85,142);
-      noise(.45,.029,800,1.15,4300,'bandpass');
-      [392,587,784,988,1175,1568].forEach(function(f,i){bell(f,.56,.035,1.24+i*.085);});
+      tone(494,.1,'triangle',.068,0,740);
+      bell(988,.18,.048,.045);
+      if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+      tone(132,.17,'sine',.075,.25,62);
+      noise(.087,.043,2650,.43,630,'bandpass');
+      tone(310,.14,'triangle',.043,.43,142);
+      noise(.26,.025,950,.49,4300,'bandpass');
+      [523.25,784,1046.5,1568].forEach(function(f,i){bell(f,.42,.035,.79+i*.069);});
       return;
     }
     for(var strike=0;strike<=tier;strike++){
@@ -23180,7 +23274,9 @@ SFX_JS = r"""// Общий звуковой движок мини-приложе
     tone(106,.34,'sine',.055+tier*.012,.15+tier*.08,45);
   }
   function subscriptionPurchase(level){
-    if(!enabled())return;
+    playFresh(function(){subscriptionNotes(level);});
+  }
+  function subscriptionNotes(level){
     var notes={
       standard:[440,550,660,880],
       pro:[493.88,587.33,739.99,987.77,1174.66],
@@ -23198,7 +23294,7 @@ SFX_JS = r"""// Общий звуковой движок мини-приложе
     }
   }
   function reward(kind){if(!enabled())return;if(kind==='none'){tone(392,.15,'sine',.025);return;}var notes=kind==='gold'||kind==='rainbow'?[523.25,659.25,783.99]:[659.25,783.99];notes.forEach(function(f,i){bell(f,.42,.035,i*.09);});}
-  window.RDSFX = {purchase:purchase,energyPurchase:energyPurchase,subscriptionPurchase:subscriptionPurchase,reward:reward, game:gameSound, burst:burst, feedback:feedback, sample:sample, care:care, effect:effect, impact:impact, ctx: init, out: out, tone: tone, bell: bell, pluck: pluck, pad: pad, sparkle: sparkle, noise: noise,
+  window.RDSFX = {purchase:purchase,paymentAck:paymentAck,energyPurchase:energyPurchase,subscriptionPurchase:subscriptionPurchase,reward:reward, game:gameSound, burst:burst, feedback:feedback, sample:sample, care:care, effect:effect, impact:impact, ctx: init, out: out, tone: tone, bell: bell, pluck: pluck, pad: pad, sparkle: sparkle, noise: noise,
                    tick: tick, sent: sent, received: received, PENTA: PENTA };
 
   var currencyScheduled = false;
@@ -23672,7 +23768,7 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
   .message-reactions .reaction-vector:has(.reaction-burst) { z-index:8; }
   @media (prefers-reduced-motion: reduce) { .reaction-burst { display:none; } }
 </style>
-<script src="/assets/photo_viewer.js"></script><script src="/assets/ui_motion.js?v=nova28a"></script></head>
+<script src="/assets/photo_viewer.js"></script><script src="/assets/ui_motion.js?v=nova29b"></script></head>
 <body>
 <div id="bgfx"></div>
 <div id="root">
@@ -25053,6 +25149,7 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
   var invoiceBusy=false;
   function pay(payload, method, button) {
     if(invoiceBusy)return;
+    if(window.RDSFX&&RDSFX.unlock)RDSFX.unlock();
     invoiceBusy=true;
     if(button)button.setAttribute('aria-busy','true');
     haptic('medium');
@@ -25075,13 +25172,14 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
           release();
           if(status==='failed'){toastError(tr('Telegram не завершил оплату. Попробуй снова.','Telegram could not complete payment. Try again.','Telegram konnte die Zahlung nicht abschließen.'));return;}
           if(status==='paid'||status==='pending'){
+            if(status==='paid'&&window.RDSFX&&RDSFX.paymentAck)RDSFX.paymentAck();
             if(subscriptionLevelForPayload(payload)){
               pendingSubscriptionPayload=payload;
               if(subscriptionPendingTimer)clearTimeout(subscriptionPendingTimer);
               subscriptionPendingTimer=setTimeout(function(){pendingSubscriptionPayload=null;subscriptionPendingTimer=null;},180000);
             }
             if(payload==='avatar_generate')avatarAfterPayment=true;
-            if(!subscriptionLevelForPayload(payload))haptic('success');toast(state.ui.paid_wait);pollFor(10);
+            if(!subscriptionLevelForPayload(payload))haptic('success');toast(state.ui.paid_wait);load(true).then(function(){pollFor(10);});
           }
         });
       }catch(e){followLink();}

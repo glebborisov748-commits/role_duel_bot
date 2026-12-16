@@ -5,9 +5,9 @@ from generation_config import read_config
 
 ECONOMY = read_config("photo_economy.json")
 CREDITS_PER_PHOTO = ECONOMY["legacy_photo_credits"]
-from plan_economy import MONTHLY_PHOTOS as MONTHLY, WEEKLY_PHOTOS as WEEKLY, PHOTO_PACKS as PACKS
+from plan_economy import MONTHLY_PHOTOS as MONTHLY, WEEKLY_PHOTOS as WEEKLY, PHOTO_PACKS as PACKS, PREVIOUS_PHOTO_PACKS, VALUE_PACKS
 LEGACY_PACKS={'photo_1':(1,10),'photo_5':(5,45),'photo_15':(15,120)}
-ALL_PACKS={**LEGACY_PACKS,**PACKS}
+ALL_PACKS={**LEGACY_PACKS,**VALUE_PACKS,**PREVIOUS_PHOTO_PACKS,**PACKS}
 
 def now():return datetime.now()
 def ensure(user):

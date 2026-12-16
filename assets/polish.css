@@ -1440,7 +1440,7 @@ body .streak-celebration-flame>img{transition:filter .86s}
 .charge-floor{position:absolute;bottom:10%;width:96%;height:13%;border-radius:50%;background:radial-gradient(ellipse,#060422 27%,transparent 69%);border-bottom:2px solid var(--halo);box-shadow:0 6px 16px -6px var(--halo),inset 0 -7px 12px -9px white}
 .charge-floor::after{content:"";position:absolute;inset:-35% -6%;border-radius:50%;border:1px solid var(--halo);opacity:.28}
 .pile-piece{position:absolute;aspect-ratio:420/901;transform:translate(-50%,-50%) rotate(var(--tilt));z-index:2;filter:drop-shadow(0 5px 5px #050226a8)}
-/* One 1254px atlas. The rim at y=837 occludes all 18 cans. */
+/* One 1254px atlas. The front rim occludes both rows of cans. */
 .compact-chest{position:absolute;width:85%;bottom:11%;aspect-ratio:1254/640;z-index:2}
 .compact-chest::before,.compact-chest::after,.chest-lid{
  content:"";position:absolute;left:0;top:-89.0625%;width:100%;aspect-ratio:1;
@@ -1448,17 +1448,28 @@ body .streak-celebration-flame>img{transition:filter .86s}
 }
 .compact-chest::before{clip-path:inset(45% 0 0)}
 .compact-chest::after{z-index:3;clip-path:inset(66.7% 0 0)}
-.chest-inside{position:absolute;inset:0}
-.chest-inside{z-index:2;clip-path:polygon(13% 8%,87% 8%,93% 42%,7% 42%)}
-.chest-lid{left:-1%;width:102%;top:-22%;aspect-ratio:1254/440;z-index:4;opacity:0}
-.chest-light{position:absolute;inset:-78% -28% 15%;background:radial-gradient(ellipse,#fff 5%,#8afaffcc 20%,#9f63ff66 36%,transparent 66%);opacity:0;z-index:5}
+/* Closed atlas sprite and an inside panel share the same hinge line. */
+.chest-inside{position:absolute;inset:0;z-index:2;clip-path:polygon(14% 3%,86% 3%,93% 42%,7% 42%)}
+.chest-lid{left:-1%;width:102%;top:-22%;aspect-ratio:1254/440;z-index:4;opacity:0;
+ transform-origin:50% 32%;backface-visibility:hidden}
+.chest-open-lid{position:absolute;left:10%;right:10%;height:62%;bottom:99%;z-index:1;
+ box-sizing:border-box;border:2px solid #698bbd;border-radius:11px 11px 4px 4px;transform-origin:bottom center;
+ background:linear-gradient(141deg,#77a0cf77,transparent 28%,#435976aa 76%,#171b42),#0e1c36;
+ box-shadow:inset 0 0 0 2px #151831,inset 0 0 23px #43c0e42b,0 0 8px #465cbd55;}
+.chest-open-lid::before{content:"";position:absolute;inset:8% 5% 9%;border-radius:6px;border:1px solid #315b7a;
+ background:repeating-linear-gradient(128deg,#07142a 0 5px,#122342 5px 10px);box-shadow: inset 0 0 13px #06091b}
+.chest-open-lid span{position:absolute;inset:auto 9% 8%;height:2px;border-radius:50%;background:#9deaff;
+ box-shadow:0 0 7px #30bcff,0 0 18px #25b7ef}
+.chest-light{position:absolute;inset:-57% -8% 32%;background:radial-gradient(ellipse at 50% 62%,#e4ffff 0%,#59ecffb8 18%,#815cff45 39%,transparent 67%);opacity:0;z-index:3}
 .charge-sweep{position:absolute;inset:0;overflow:hidden;z-index:3;mask-image:radial-gradient(ellipse,black 24%,transparent 69%);mix-blend-mode:screen}
 .charge-sweep::after{content:"";position:absolute;inset:0;background:linear-gradient(113deg,transparent 39%,#ecffff66 49%,transparent 52%);animation:charge-scan .84s 1.6s both}
-.pack-stage>strong,.charge-3.pack-stage>strong{animation-delay:1.2s}
+.pack-stage>strong{animation-delay:1.2s}
+.charge-3.pack-stage>strong{animation-delay:.98s}
 @media(prefers-reduced-motion:no-preference){
- .compact-chest{animation:deliver-box .68s both}
- .chest-lid{animation:lift-lid .58s .68s both}
- .chest-light{animation:release-glow .87s .76s both}
+ .compact-chest{animation:deliver-box .285s both}
+ .chest-lid{animation:lift-lid .29s .36s both}
+ .chest-open-lid{animation:open-panel .42s .49s both}
+ .chest-light{animation:release-glow .65s .44s both}
  .chest-rise{animation:chest-rise .52s cubic-bezier(.15,.72,.28,1) both}
  .charge-floor{animation:charge-floor-in .6s .35s both}
 }
@@ -1466,18 +1477,23 @@ body .streak-celebration-flame>img{transition:filter .86s}
 @keyframes charge-scan{from{transform:translateX(-84%)}to{transform:translateX(84%)}}
 @keyframes deliver-box{from{transform:translateY(-65%) scale(.44);opacity:0}65%{transform:translateY(4%) scale(1.03)}82%{transform:translateY(-3%)}to{transform:none}}
 @keyframes lift-lid{
- 0%,12%{opacity:1;transform:none}
- 27%{opacity:1;transform:translateY(-5%)}
- 68%{opacity:1;transform:translateY(-83%) scale(.97)}
- 100%{opacity:0;transform:translateY(-139%) scale(.88)}
+ 0%,12%{opacity:1;transform:perspective(600px) rotateX(0)}
+ 59%{opacity:1;transform:perspective(600px) rotateX(-57deg)}
+ 100%{opacity:0;transform:perspective(600px) rotateX(-91deg)}
+}
+@keyframes open-panel{
+ from{opacity:0;transform:scaleY(.05) skewX(-2deg)}
+ 25%{opacity:1}
+ 75%{opacity:1;transform:scaleY(1.07)}
+ to{opacity:1;transform:scaleY(1)}
 }
 @keyframes chest-rise{
- from{opacity:0;transform:translate(-50%,7%)}
- 25%{opacity:1}
- 75%{transform:translate(-50%,-55%)}
- to{transform:translate(-50%,-50%)}
+ from{opacity:0;transform:translate(-50%,0) rotate(var(--tilt))}
+ 27%{opacity:1}
+ 75%{transform:translate(-50%,-54%) rotate(var(--tilt))}
+ to{transform:translate(-50%,-50%) rotate(var(--tilt))}
 }
-@keyframes release-glow{36%{opacity:1}to{opacity:0}}
+@keyframes release-glow{0%,100%{opacity:0}24%{opacity:1}62%{opacity:.38}}
 .fire-legend,.fire-receipt,.fire-upcoming,.fire-prize{display:flex;flex-wrap:wrap;gap:4px 9px;justify-content:flex-start}
 .fire-legend>span,.fire-receipt>span,.fire-upcoming>span,.fire-prize>span{display:inline-flex;align-items:center;gap:3px;white-space:nowrap}
 .fire-upcoming,.fire-legend{margin:8px 0;font-size:13px}

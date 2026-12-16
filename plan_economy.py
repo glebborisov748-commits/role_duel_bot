@@ -24,7 +24,9 @@ PRODUCT_BY_TIER = {
 }
 MONTHLY_PHOTOS = {'standard': 5, 'pro': 14, 'super_pro': 27, 'elite': 40}
 WEEKLY_PHOTOS = {'standard': 1, 'pro': 3, 'super_pro': 7, 'elite': 10}
-PHOTO_PACKS = {'photo_3': (3, 59), 'photo_8': (8, 149), 'photo_20': (20, 349)}
+# Frozen SKUs remain redeemable for invoices issued before the catalog change.
+PREVIOUS_PHOTO_PACKS = {'photo_3': (3, 59), 'photo_8': (8, 149), 'photo_20': (20, 349)}
+PHOTO_PACKS = {'photo_credits_8': (4, 55), 'photo_credits_20': (10, 129), 'photo_credits_48': (24, 299)}
 AVATAR_STARS = 19
 WELCOME_PRO_STARS = 119
 

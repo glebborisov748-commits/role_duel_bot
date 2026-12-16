@@ -1,5 +1,15 @@
 (function(){
   var reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var energyArt;
+  function prepareEnergy(){
+    if(energyArt)return;
+    energyArt=['charge_neon.webp','charge_nova.webp','energizer_2.png','energizer_6.png'].map(function(file){
+      var img=new Image();
+      img.src='/assets/'+file;
+      if(img.decode)img.decode().catch(function(){});
+      return img;
+    });
+  }
   function number(node,key,value,prefix){
     if(!node)return;
     value=Number(value)||0;
@@ -94,16 +104,16 @@
     if(high){
       var box=document.createElement('div');
       box.className='compact-chest';
-      box.innerHTML='<div class="chest-inside"></div><div class="chest-lid"></div><div class="chest-light"></div>';
+      box.innerHTML='<div class="chest-open-lid"><span></span></div><div class="chest-inside"></div><div class="chest-lid"></div><div class="chest-light"></div>';
       stage.append(box);
       // Both rows are clipped to the opening, including during the reveal.
       var inside=box.querySelector('.chest-inside');
       for(var row=0;row<2;row++){
         for(var col=0;col<6;col++){
-          var can=canAt(inside,50+(col-2.5)*(12.9+row*.9),35+row*15,13.2+row,0);
+          var can=canAt(inside,50+(col-2.5)*(12.45+row*1.22),27+row*23,13.2+row*.6,(col-2.5)*(row?2:1));
           if(!reduced){
             can.classList.add('chest-rise');
-            can.style.animationDelay=(1050+row*170+Math.abs(col-2.5)*55)+'ms';
+            can.style.animationDelay=(704+row*154+Math.abs(col-2.5)*42)+'ms';
           }
         }
       }
@@ -130,7 +140,7 @@
       });
     }
     if(!reduced){
-      glitter(stage,high?38:26,high?1060:1150,high?'#84faff':'#a2edff');
+      glitter(stage,high?20:26,high?740:1150,high?'#84faff':'#a2edff');
       // Thin reflected streak travels across the finished reward.
       var gleam=document.createElement('div');
       gleam.className='charge-sweep';
@@ -138,11 +148,12 @@
     }
   }
   function energyPurchase(amount){
+    prepareEnergy();
     var tier=amount>=35?3:amount>=15?2:amount>=6?1:0;
     var f=document.createElement('div');
     f.className='charge-show charge-'+tier;
     f.setAttribute('aria-hidden','true');
-    var pack=[2,6,15,35][tier],duration=[1200,2000,3200,3650][tier];
+    var pack=[2,6,15,35][tier],duration=[1200,2000,3200,2900][tier];
     if(tier<2)f.innerHTML='<div class="charge-burst"><img alt="" src="/assets/energizer_'+pack+'.png"><strong>+'+pack+'</strong></div>';
     document.body.appendChild(f);
     if(tier>=2){
@@ -188,5 +199,5 @@
     if(window.RDSFX&&window.RDSFX.energyPurchase)window.RDSFX.energyPurchase(amount);
     else if(window.RDSFX&&window.RDSFX.feedback)window.RDSFX.feedback('reward');
   }
-  window.RDUI={medal:medal,number:number,purchase:purchase,energyPurchase:energyPurchase};
+  window.RDUI={medal:medal,number:number,purchase:purchase,prepareEnergy:prepareEnergy,energyPurchase:energyPurchase};
 })();

@@ -38,3 +38,11 @@
 .lab button.lab-in-flight {position:fixed;z-index:8;pointer-events:none;transform-origin:50% 0}
 .lab-source-pouring {opacity:0!important}
 .lab-stream {width:4px;margin-left:-2px;border-radius:45%;transform-origin:top;background:linear-gradient(90deg,#fff8,transparent),var(--liquid);opacity:0}
+.lab button.lab-pure {box-shadow:0 0 13px #aeeeff68,0 8px 10px -4px #020618,inset 1px -2px 2px #d3ebf0}
+.lab button.lab-pure::before {border-color:#ccfff3;box-shadow:0 0 8px #91ffd290}
+@media(prefers-reduced-motion:no-preference){
+ .lab button.lab-pure.lab-received {animation:lab-complete .55s ease-out}
+}
+@keyframes lab-complete {
+ 35%{box-shadow:0 0 23px #90ffdaad,0 0 8px #beffd5;transform:translateY(-3px)}
+}
