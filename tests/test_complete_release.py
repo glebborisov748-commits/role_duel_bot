@@ -19,8 +19,6 @@ class PremiumRuleTests(unittest.TestCase):
  def test_photo_packs_discount_volume_and_keep_old_receipts(self):
   expected=[6,16,40,100,200] if VALUE_PRICING else [8,20,48]
   self.assertEqual([x[0]*photo_wallet.CREDITS_PER_PHOTO for x in photo_wallet.PACKS.values()],expected)
-  self.assertEqual(photo_wallet.frame_counts(8),{'anime':8,'realism':4})
-  self.assertEqual(photo_wallet.frame_counts(7),{'anime':7,'realism':3})
   ratios=[price/n for n,price in photo_wallet.PACKS.values()]
   self.assertGreater(ratios[0],ratios[1]);self.assertGreater(ratios[1],ratios[2])
   self.assertEqual(photo_wallet.ALL_PACKS['photo_1'],(1,10))

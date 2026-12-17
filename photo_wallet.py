@@ -40,10 +40,6 @@ def price(user):
  return ECONOMY['styles'][world]['credits']
 
 
-def frame_counts(credits):
-    return {style: credits // rules["credits"] for style, rules in ECONOMY["styles"].items()}
-
-
 def available(user):
  total = balance(user)
  held = sum(r.get('held_credits',0) for r in user['photo_reservations'].values())

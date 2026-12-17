@@ -6324,9 +6324,8 @@ def product_invoice_texts(user, payload):
         return ('Удобрение для одной грядки','Сокращает оставшееся время роста вдвое. В запасе может быть только одно удобрение.','Удобрение')
     if payload in photo_wallet.ALL_PACKS:
         credits=photo_wallet.ALL_PACKS[payload][0]*photo_wallet.CREDITS_PER_PHOTO
-        frames=photo_wallet.frame_counts(credits)
         title=f'Фотокредиты ×{credits}'
-        description=f'{title} ({frames["anime"]} аниме-фото или {frames["realism"]} фото в реализме) · 1K'
+        description=f'{title} ({credits//photo_wallet.price(user)} фото для твоего персонажа в 1K)' if user.get('world') in ('anime','realism') else title
         return title,description,title
     if payload=='scene_photo':
         return ('Сцена + фото',)*3
@@ -21352,7 +21351,7 @@ def serialize_app_state(user):
         "photo_exclusions":user.get("photo_exclusions",[]),
         "avatar_price_stars": product_stars("avatar_generate", user),
         "purchase_products":[{"payload":k,"amount":v[0],"stars":product_stars(k,user),"rub":product_rub(k,user),
-                              "frames":photo_wallet.frame_counts(v[0]*photo_wallet.CREDITS_PER_PHOTO),
+                              "frames":v[0]*photo_wallet.CREDITS_PER_PHOTO//photo_wallet.price(user),
                               "saving":max(0,round(100*(1-(v[1]/v[0])/(max(stars/units for units,stars in photo_wallet.PACKS.values()))))),
                               "image":"/assets/photo_credit_pack_"+("pair","fan","heap")[min(index,2)]+".webp"}
                              for index,(k,v) in enumerate(photo_wallet.PACKS.items())],
@@ -25825,11 +25824,14 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
     creditShortcut.onclick=function(){photoTitle.focus();photoTitle.scrollIntoView({block:'start'});};
     var wallet=s.photos||{},rate=wallet.credits_per_photo||2;
     photoSection.appendChild(el('p','note',tr('Баланс','Balance','Guthaben')+' · '+(wallet.credits||0)+tr(' фотокр.',' photo credits',' Fotocredits')));
-    var animeCost=wallet.rates.anime.credits,realismCost=wallet.rates.realism.credits;
+    var frameCost=wallet.price;
+    var frameStyle=s.character.world==='realism'
+      ? tr('Реализм','Realism','Realismus')
+      : tr('Аниме','Anime','Anime');
     photoSection.appendChild(el('p','note',tr(
-      'За кадр в 1K · аниме '+animeCost+' фотокр., реализм '+realismCost+' фотокр.',
-      'Per 1K photo · anime '+animeCost+' credit, realism '+realismCost+' credits.',
-      'Pro 1K-Foto · Anime '+animeCost+' Credit, Realismus '+realismCost+' Credits.'
+      frameStyle+' · '+frameCost+' фотокр. за кадр в 1K',
+      frameStyle+' · '+frameCost+' credit(s) per 1K photo',
+      frameStyle+' · '+frameCost+' Credit(s) pro 1K-Foto'
     )));
     (s.purchase_products||[]).forEach(function(o){
       var card=el('div','photo-pack credit-bundle');
@@ -25839,11 +25841,10 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
       art.appendChild(image);
       var info=el('div','credit-bundle-info');
       info.appendChild(el('b',null,o.amount*rate+tr(' фотокредитов',' photo credits',' Fotocredits')));
-      var frames=o.frames;
       info.appendChild(el('small','credit-bundle-frames',tr(
-        '('+frames.anime+' аниме-фото или '+frames.realism+' фото в реализме)',
-        '('+frames.anime+' anime or '+frames.realism+' realistic photos)',
-        '('+frames.anime+' Anime- oder '+frames.realism+' realistische Fotos)'
+        '('+o.frames+' фото для твоего персонажа)',
+        '('+o.frames+' photos for your character)',
+        '('+o.frames+' Fotos für deinen Charakter)'
       )));
       if(o.saving>0)info.appendChild(el('small','pack-unit',tr('Выгода ','Save ','Ersparnis ')+o.saving+'%'));
       info.appendChild(payRow(o.payload,{stars_label:o.stars,rub:o.rub}));

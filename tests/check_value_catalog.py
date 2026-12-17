@@ -25,6 +25,13 @@ for key,(amount,stars) in photo_wallet.PACKS.items():
     assert app.product_stars(key)==stars and stars/amount<last
     last=stars/amount
     assert photo_wallet.ALL_PACKS[key][0]==amount
+    credits=amount*photo_wallet.CREDITS_PER_PHOTO
+    for world,cost in (('anime',1),('realism',2)):
+        title,description,_=app.product_invoice_texts({'lang':'ru','world':world},key)
+        assert title==f'Фотокредиты ×{credits}'
+        assert f'({credits//cost} фото для твоего персонажа в 1K)' in description
+    title,description,_=app.product_invoice_texts({'lang':'ru'},key)
+    assert description==title
 assert not app.SCENES_ENABLED
 import asyncio
 from types import SimpleNamespace
