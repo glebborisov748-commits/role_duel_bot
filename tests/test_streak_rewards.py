@@ -48,17 +48,17 @@ class TestStreakRewards(unittest.TestCase):
         before = self.user.copy()
         send(self.user)
         reward = self.user['chat_streak_receipts']['25']
-        self.assertEqual(reward, dict(bucks=1000, photos=5, energizers=5, defib_stock=1))
+        self.assertEqual(reward, dict(bucks=1000, photos=1, energizers=1))
         for field in ('photo_credits', 'energizers', 'defib_stock', 'bucks'):
             key = 'photos' if field == 'photo_credits' else field
-            self.assertEqual(self.user[field]-before[field], reward[key])
+            self.assertEqual(self.user.get(field,0)-before.get(field,0), reward.get(key,0))
         self.assertNotIn('intim_scenes', self.user)
         self.day += timedelta(days=3)
-        balances = [self.user[k] for k in ('photo_credits','energizers','defib_stock','bucks')]
+        balances = [self.user.get(k,0) for k in ('photo_credits','energizers','defib_stock','bucks')]
         for _ in range(25):
             send(self.user)
             self.day += timedelta(days=1)
-        self.assertEqual([self.user[k] for k in ('photo_credits','energizers','defib_stock','bucks')], balances)
+        self.assertEqual([self.user.get(k,0) for k in ('photo_credits','energizers','defib_stock','bucks')], balances)
 
     def test_historical_claim_does_not_show_new_bonus(self):
         self.user['chat_streak_milestones'] = {'25':'2026-10-25'}

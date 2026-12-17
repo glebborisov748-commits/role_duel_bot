@@ -1,0 +1,13 @@
+# Cost exposure review
+
+Published retail prices are unchanged in this delivery. This is a code-level review, not a claim that every vulnerability is ruled out.
+
+- ELITE now reserves at most 8 Grok 4.5 requests per account/day, then DeepSeek V4 Pro. SUPER PRO remains 10 premium requests/day. The shared persisted counter prevents resetting the quota by switching tiers. Administrative text-model overrides can intentionally bypass normal tier routing; assess the actual /show_prompts output when budgeting.
+- Moving ELITE's fallback from Flash to V4 Pro increases recurring chat costs. There is no new provider price verified here, so existing margin tables cannot establish profit for this revised routing. Price increases were not applied.
+- Photo model selection varies by tier. config/generation_models.json routes high tiers to openai-gpt-image-2-generate, whereas config/photo_economy.json estimates 2.1 RUB anime / 4.2 RUB realism by style, not by actual chosen model. Those are estimates, not verified invoices for every tier. This mismatch can understate costs. No routing or cost estimate was silently changed.
+- Welcome, subscription, daily/channel and streak rewards consume real generation capacity without separate revenue. New streak rewards reduced prospectively: days 5/15/20 get 1 drink; day 25/30 get 1 legacy photo unit (2 photo tokens) plus 1 drink. After day 30, 2 tokens every 20 days, otherwise 1 drink per 5-day milestone. Already received balances/receipts are preserved. Internal legacy field photos still means a storage unit; UI uses photo tokens.
+- Regular chat has bounded context and output tokens in ai_budget.py, but system prompts and image planning are additional costs. High daily usage, repeated retries and long contexts can exceed an average-user margin. No hard daily spend cap is introduced in this delivery.
+- Payment runtime checks cover authenticated access, exact price/currency checks, verified provider callbacks and duplicate callback fulfillment. A button or client 'paid' callback alone does not grant a purchase. Native Stars remain independent of Platega review mode.
+- Platega fees supplied by the owner are 14% bank/SBP and 4% crypto, leaving 86% or 96% of retail before tax, hosting, AI and refunds. Crypto UI remains a stub, so that percentage is a planning assumption, not enabled settlement. Stars developer proceeds must use actual net withdrawal receipts, not the customer's RUB purchase cost.
+
+Next measurement needed: provider usage invoices grouped by actual model, paid/free user cohort and generated image, net receipts by payment method, retry volume, infrastructure and tax. Without those inputs no reliable new whole-bot margin percentage is asserted.

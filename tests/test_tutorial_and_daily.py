@@ -61,6 +61,10 @@ class Rewards(TestCase):
         self.assertEqual([plan_economy.reserve_premium_turn(user,'super_pro','day') for _ in range(11)],
                          [True]*10+[False])
         self.assertTrue(plan_economy.reserve_premium_turn(user,'super_pro','tomorrow'))
+        elite={}
+        self.assertEqual([plan_economy.reserve_premium_turn(elite,'elite','day') for _ in range(9)],[True]*8+[False])
+        self.assertTrue(plan_economy.reserve_premium_turn(elite,'super_pro','day'))
+        self.assertFalse(plan_economy.reserve_premium_turn(elite,'elite','day'))
 
     def test_tier_routes_with_legacy_main(self):
         settings={model_routing.KEY: {'ai':'deepseek-v4-pro'}}

@@ -4171,7 +4171,7 @@ def generation_models_text(config):
         level = 'standard' if tier == 'free' else tier
         chat = config.get('text_model') or subscription_chat_model(tier)
         if not config.get('text_model') and tier in plan_economy.PREMIUM_TURNS:
-            fallback = subscription_chat_model('pro')
+            fallback = 'deepseek-v4-pro' if tier == 'elite' else subscription_chat_model('pro')
             if chat != fallback:
                 chat += f' · {plan_economy.PREMIUM_TURNS[tier]} в день, затем {fallback}'
         anime, male, real = [config.get('image_model') or photo_generation.model_for(world,gender,level)
@@ -8344,7 +8344,7 @@ async def ai_chat_answer(user, *, replace_answer=None):
     custom_speech = bool(config.get('text'))
     system_prompt = build_prompt(user, default_speech=False) if custom_speech else build_prompt(user)
     model = config.get('text_model') or subscription_chat_model(tier)
-    fallback = subscription_chat_model('pro') if tier in ('super_pro', 'elite') else None
+    fallback = 'deepseek-v4-pro' if tier == 'elite' else subscription_chat_model('pro') if tier == 'super_pro' else None
     if config.get('text_model'):
         fallback = model
     if tier in plan_economy.PREMIUM_TURNS:
@@ -21119,14 +21119,14 @@ def streak_reward(day):
     if not reward["bucks"] or day == 1:
         return reward
     bonuses = {
-        5: {"energizers": 2},
+        5: {"energizers": 1},
         10: {"photos": 1},
-        15: {"defib_stock": 1},
-        20: {"energizers": 3, "photos": 1},
-        25: {"photos": 5, "energizers": 5, "defib_stock": 1},
-        30: {"photos": 2, "energizers": 3},
+        15: {"energizers": 1},
+        20: {"energizers": 1},
+        25: {"photos": 1, "energizers": 1},
+        30: {"photos": 1, "energizers": 1},
     }
-    reward.update(bonuses.get(day, {"photos": 1} if day % 10 == 0 else {"energizers": 2}))
+    reward.update(bonuses.get(day, {"photos": 1} if day % 20 == 0 else {"energizers": 1}))
     return reward
 
 
@@ -21289,14 +21289,14 @@ def app_sub_offers(user):
         overrides = generation_style.read(user_data.get('__settings__', {}))
         model = overrides.get('text_model') or subscription_chat_model(tier)
         label = model_routing.MODEL_LABELS.get(model, model)
-        if (tier in plan_economy.PREMIUM_TURNS and not overrides.get('text_model')
+        if (tier == 'elite' and not overrides.get('text_model')
                 and model != subscription_chat_model('pro')):
             turns = plan_economy.PREMIUM_TURNS[tier]
-            fallback_label = model_routing.MODEL_LABELS.get(subscription_chat_model('pro'), subscription_chat_model('pro'))
+            fallback_label = 'DeepSeek V4 Pro' if tier == 'elite' else model_routing.MODEL_LABELS.get(subscription_chat_model('pro'), subscription_chat_model('pro'))
             benefits.append(text(f"{label}: до {turns} запросов в день, затем {fallback_label}",
                                  f"{label}: up to {turns} requests a day, then {fallback_label}",
                                  f"{label}: bis zu {turns} Anfragen täglich, danach {fallback_label}"))
-        elif tier in ("standard","pro","super_pro","elite"):
+        elif tier == 'elite':
             benefits.append(text(f"Модель чата: {label}", f"Chat model: {label}", f"Chat-Modell: {label}"))
         if tier in photo_generation.PORTRAIT_MODELS:
             benefits.append(text("Портреты в реалистичном стиле и аниме",
@@ -22686,7 +22686,7 @@ async def sfx_js_handler(request):
     return web.Response(text=SFX_JS, content_type="application/javascript", headers={"Cache-Control": "public, max-age=3600"})
 
 
-SURFACE_TAG = '<link rel="stylesheet" href="/assets/surfaces.css?v=garden-album1"><link rel="stylesheet" href="/assets/product.css?v=winter6"><script src="/assets/product.js?v=team17"></script><script src="/assets/craft_jobs.js?v=balloons1"></script><link rel="stylesheet" href="/assets/polish.css?v=checkout6">'
+SURFACE_TAG = '<link rel="stylesheet" href="/assets/surfaces.css?v=garden-album1"><link rel="stylesheet" href="/assets/product.css?v=winter6"><script src="/assets/product.js?v=team17"></script><script src="/assets/craft_jobs.js?v=balloons1"></script><link rel="stylesheet" href="/assets/polish.css?v=checkout7">'
 
 def with_sfx(html):
     if SFX_TAG not in html:
@@ -25151,14 +25151,14 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
     var line=el('span',cls), names={
       bucks:['icon_bucks',tr('Баксы','Bucks','Bucks')],
       energizers:['ui_energizer',tr('Энергетики','Energy drinks','Energydrinks')],
-      photos:['photo_pack_1',tr('Фото','Photos','Fotos')],
+      photos:['photo_credit_pack_pair',tr('Фотожетоны','Photo tokens','Fotojetons')],
       defib_stock:['exchange_defib',tr('Дефибриллятор','Defibrillator','Defibrillator')]
     };
     Object.keys(names).forEach(function(key){
       if(reward&&!reward[key])return;
       var part=el('span'),image=el('img');
       image.src='/assets/'+names[key][0]+'.webp';image.alt=reward?names[key][1]:'';
-      part.append(image,document.createTextNode(reward?' +'+reward[key]:' '+names[key][1]));
+      part.append(image,document.createTextNode(reward?' +'+(key==='photos'?reward[key]*((state.photos||{}).credits_per_photo||2):reward[key]):' '+names[key][1]));
       line.append(part);
     });
     return line;
@@ -25330,8 +25330,7 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
     var overlay=el('div','checkout-overlay');overlay.setAttribute('role','dialog');overlay.setAttribute('aria-modal','true');overlay.setAttribute('aria-label',tr('Выбор оплаты','Payment options','Zahlungsarten'));
     var sky=el('div','checkout-sky');sky.setAttribute('aria-hidden','true');
     for(var i=0;i<34;i++){var star=el('i');star.style.cssText='left:'+Math.random()*100+'%;top:'+Math.random()*100+'%;width:'+(2+Math.random()*4)+'px;animation-delay:-'+Math.random()*7+'s';sky.appendChild(star);}
-    overlay.appendChild(sky);
-    var panel=el('div','checkout-panel');
+    var panel=el('div','checkout-panel');panel.appendChild(sky);
     var savedFocus=document.activeElement;
     function dismiss(){overlay.remove();document.removeEventListener('keydown',escapeCheckout);if(savedFocus&&savedFocus.isConnected)savedFocus.focus({preventScroll:true});}
     function escapeCheckout(event){if(event.key==='Escape'){event.preventDefault();event.stopPropagation();dismiss();}}
@@ -25357,6 +25356,34 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
       if(selected==='stars'){submitStarsPayment(payload,'stars',submit);return;}
       status.hidden=false;status.textContent=tr('Оплата пока недоступна.','Payment is temporarily unavailable.','Zahlung ist vorübergehend nicht verfügbar.');
     };
+    var s=state;
+    var promo=el('div','card welcome-promo');promo.appendChild(el('h4',null,tr('Промокод','Promo code','Aktionscode')));
+    var offer=state.welcome_pro;
+    if(offer){
+      var details=el('details');details.appendChild(el('summary',null,tr('Твоя скидка на первый месяц PRO','Your first-month PRO offer','Dein erster PRO-Monat')));
+      var expires=new Date(offer.until).toLocaleString(document.documentElement.lang);
+      details.append(el('code',null,offer.code),el('p','note',tr('Действует до ','Valid until ','Gültig bis ')+expires));
+      promo.appendChild(details);
+    }
+    if(offer&&offer.redeemed)promo.appendChild(payRow('subscribe_pro_welcome',{stars_label:(state.offers.find(function(o){return o.payload==='subscribe_pro';})||{}).old_stars+' → '+offer.stars}));
+    else {
+      var field=el('input');field.placeholder='XTUF-16UY-tuhx';field.maxLength=24;field.setAttribute('aria-label',tr('Промокод','Promo code','Aktionscode'));
+      var promoEntry=el('div','promo-entry');
+      var paste=el('button','promo-paste','');paste.type='button';paste.setAttribute('aria-label',tr('Вставить промокод из буфера обмена','Paste promo code from clipboard','Aktionscode aus der Zwischenablage einfügen'));paste.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5H6a2 2 0 0 0-2 2v13h12v-2M9 3h9a2 2 0 0 1 2 2v12H9zM12 8h5M12 12h5M12 16h3" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+      paste.onclick=function(){if(navigator.clipboard&&navigator.clipboard.readText){navigator.clipboard.readText().then(function(text){if(text&&text.trim()){field.value=text.trim();field.focus();}else{field.focus();toast(tr('Буфер обмена пуст','Clipboard is empty','Zwischenablage ist leer'));}}).catch(function(){field.focus();toast(tr('Зажми поле и выбери «Вставить»','Touch and hold the field, then choose Paste','Halte das Feld gedrückt und wähle Einfügen'));});}else{field.focus();toast(tr('Зажми поле и выбери «Вставить»','Touch and hold the field, then choose Paste','Halte das Feld gedrückt und wähle Einfügen'));}};
+      var apply=el('button','btn',tr('Применить','Apply','Anwenden'));
+      apply.onclick=function(){
+        apply.disabled=true;
+        api('/api/app/settings',{welcome_code:field.value}).then(function(res){
+          if(!res.ok){toastError(res.error);return;}
+          if(res.state)state=receiveChatState(res.state);
+          field.value='';if(res.promo_notice)toast(res.promo_notice);
+          dismiss();openCheckout(payload==='subscribe_pro'&&state.welcome_pro&&state.welcome_pro.redeemed?'subscribe_pro_welcome':payload);
+        }).catch(function(){toastError(tr('Нет связи','Connection lost','Keine Verbindung'));}).finally(function(){apply.disabled=false;});
+      };
+      promoEntry.append(field,paste);promo.append(promoEntry,apply);
+    }
+    var promoDetails=el('details','checkout-promo');promoDetails.appendChild(el('summary',null,tr('Есть промокод?','Have a promo code?','Aktionscode?')));promoDetails.appendChild(promo);panel.appendChild(promoDetails);
     panel.append(submit,status);overlay.appendChild(panel);document.body.appendChild(overlay);update();back.focus({preventScroll:true});
   }
   function submitStarsPayment(payload, method, button) {
@@ -25538,19 +25565,6 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
       row.appendChild(el('span','rd-saving',new Intl.NumberFormat(document.documentElement.lang,{maximumFractionDigits:1}).format(pack.amount/pack.stars)+tr(' баксов за ⭐',' bucks per ⭐',' Bucks pro ⭐')));
       var buy = el('button', 'btn', pack.stars + ' ⭐'); buy.onclick = function () { pay(pack.payload, 'stars'); };
       row.appendChild(buy);
-      if(state.is_main_admin){
-        var free=el('button','free-bucks','0 ★');
-        free.title=tr('Получить бесплатно','Free pack','Kostenlos');
-        free.onclick=async function(){
-          free.disabled=true;
-          try{
-            var result=await api('/api/app/admin-grant-product',{payload:pack.payload});
-            if(!result.ok)throw Error(result.error);
-            RDUI.purchase();await load(true);
-          }catch(e){toastError(e.message);}finally{free.disabled=false;}
-        };
-        row.appendChild(free);
-      }
       card.appendChild(row);
     });
     v.appendChild(card);
@@ -25929,7 +25943,8 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
     close.setAttribute('aria-label',tr('Закрыть','Close','Schließen'));
     close.appendChild(RDProduct.icon('close'));
     close.onclick=function(){$('sheet').classList.remove('on');};
-    heading.appendChild(close);v.appendChild(heading);
+    var balance=el('span','premium-token-balance',tr('У тебя: ','You have: ','Dein Guthaben: ')+((s.photos||{}).credits||0));balance.appendChild(icon('photo_credit_pack_pair','🪙','premium-token-icon'));
+    heading.append(balance,close);v.appendChild(heading);
     if(!s.ever_subscribed&&!tier)v.appendChild(el('div','banner',tr('За первую покупку любой подписки — 1000 баксов в подарок','First subscription: 1000 bucks','Erstes Abo: 1000 Bucks')));
     var sub = el("div", "card"); sub.appendChild(el("h4", null, tr('Подписки','Subscriptions','Abonnements')));
     sub.appendChild(el('p','note',tr(
@@ -26005,16 +26020,6 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
     photoTitle.tabIndex=-1;
     photoSection.appendChild(photoTitle);
     var wallet=s.photos||{},rate=wallet.credits_per_photo||2;
-    photoSection.appendChild(el('p','note',tr('Фотожетоны на балансе','Photo token balance','Fotojeton-Guthaben')+' · '+(wallet.credits||0)));
-    var frameCost=wallet.price;
-    var frameStyle=s.character.world==='realism'
-      ? tr('Реализм','Realism','Realismus')
-      : tr('Аниме','Anime','Anime');
-    photoSection.appendChild(el('p','note',tr(
-      frameStyle+' · '+frameCost+' фотожет. за кадр в 1K',
-      frameStyle+' · 1K photo costs '+frameCost+' '+(frameCost===1?'token':'tokens'),
-      frameStyle+' · 1K-Foto kostet '+frameCost+' '+(frameCost===1?'Jeton':'Jetons')
-    )));
     (s.purchase_products||[]).forEach(function(o){
       var card=el('div','photo-pack credit-bundle');
       var art=el('div','credit-bundle-art');
@@ -26023,11 +26028,6 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
       art.appendChild(image);
       var info=el('div','credit-bundle-info');
       info.appendChild(el('b',null,o.amount*rate+tr(' фотожетонов',' photo tokens',' Fotojetons')));
-      info.appendChild(el('small','credit-bundle-frames',tr(
-        '('+o.frames+' фото для твоего персонажа)',
-        '('+o.frames+' photos for your character)',
-        '('+o.frames+' Fotos für deinen Charakter)'
-      )));
       if(o.saving>0)info.appendChild(el('small','pack-unit',tr('Выгода ','Save ','Ersparnis ')+o.saving+'%'));
       info.appendChild(payRow(o.payload,{stars_label:o.stars,rub:o.rub}));
       card.append(art,info);
@@ -26035,33 +26035,7 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
     });
     v.appendChild(photoSection);
     renderEconomy(v);
-    var promo=el('div','card welcome-promo');promo.appendChild(el('h4',null,tr('Промокод','Promo code','Aktionscode')));
-    var offer=s.welcome_pro;
-    if(offer){
-      var details=el('details');details.appendChild(el('summary',null,tr('Твоя скидка на первый месяц PRO','Your first-month PRO offer','Dein erster PRO-Monat')));
-      var expires=new Date(offer.until).toLocaleString(document.documentElement.lang);
-      details.append(el('code',null,offer.code),el('p','note',tr('Действует до ','Valid until ','Gültig bis ')+expires));
-      promo.appendChild(details);
-    }
-    if(offer&&offer.redeemed)promo.appendChild(payRow('subscribe_pro_welcome',{stars_label:(s.offers.find(function(o){return o.payload==='subscribe_pro';})||{}).old_stars+' → '+offer.stars}));
-    else {
-      var field=el('input');field.placeholder='XTUF-16UY-tuhx';field.maxLength=24;field.setAttribute('aria-label',tr('Промокод','Promo code','Aktionscode'));
-      var promoEntry=el('div','promo-entry');
-      var paste=el('button','promo-paste','');paste.type='button';paste.setAttribute('aria-label',tr('Вставить промокод из буфера обмена','Paste promo code from clipboard','Aktionscode aus der Zwischenablage einfügen'));paste.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5H6a2 2 0 0 0-2 2v13h12v-2M9 3h9a2 2 0 0 1 2 2v12H9zM12 8h5M12 12h5M12 16h3" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>';
-      paste.onclick=function(){if(navigator.clipboard&&navigator.clipboard.readText){navigator.clipboard.readText().then(function(text){if(text&&text.trim()){field.value=text.trim();field.focus();}else{field.focus();toast(tr('Буфер обмена пуст','Clipboard is empty','Zwischenablage ist leer'));}}).catch(function(){field.focus();toast(tr('Зажми поле и выбери «Вставить»','Touch and hold the field, then choose Paste','Halte das Feld gedrückt und wähle Einfügen'));});}else{field.focus();toast(tr('Зажми поле и выбери «Вставить»','Touch and hold the field, then choose Paste','Halte das Feld gedrückt und wähle Einfügen'));}};
-      var apply=el('button','btn',tr('Применить','Apply','Anwenden'));
-      apply.onclick=function(){
-        apply.disabled=true;
-        api('/api/app/settings',{welcome_code:field.value}).then(function(res){
-          if(!res.ok){toastError(res.error);return;}
-          if(res.state)state=receiveChatState(res.state);
-          field.value='';if(res.promo_notice)toast(res.promo_notice);
-          openPurchases();var section=v.querySelector('.welcome-promo');if(section)section.scrollIntoView({block:'end'});
-        }).catch(function(){toastError(tr('Нет связи','Connection lost','Keine Verbindung'));}).finally(function(){apply.disabled=false;});
-      };
-      promoEntry.append(field,paste);promo.append(promoEntry,apply);
-    }
-    v.appendChild(promo);$('sheet').classList.add('on');
+    $('sheet').classList.add('on');
   }
   function subscriptionTerms(week,month,readOnly){
     var row=el('div','rd-sub-terms');

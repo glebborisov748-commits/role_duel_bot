@@ -64,7 +64,7 @@ def photo_budget(stars, count):
     return Decimal(stars) * Decimal('0.013') * Decimal('0.30') / (Decimal(count) * Decimal('1.15'))
 
 
-PREMIUM_TURNS = {'super_pro': 10, 'elite': 10}
+PREMIUM_TURNS = {'super_pro': 10, 'elite': 8}
 SUBSCRIPTION_DISCOUNT_LIMIT = .05
 
 

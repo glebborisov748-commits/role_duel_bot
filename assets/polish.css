@@ -1617,3 +1617,15 @@ body .credit-bundle {
 @media(prefers-reduced-motion:reduce){.checkout-sky i{animation:none;opacity:.4}}
 .checkout-overlay .payment-art{display:block;background-image:url('/assets/payment_art.png');background-repeat:no-repeat;background-size:200% 100%;width:44px;height:44px;flex:none}
 .payment-art-stars{background-position:left center}.payment-art-card{background-position:right center}
+/* Payment artwork uses the original atlas at its native aspect ratio. */
+.checkout-overlay .payment-art{width:52px;height:52px;background-size:200% auto;background-position-y:center;filter:drop-shadow(0 2px 3px #0005)}
+.checkout-overlay .checkout-panel{isolation:isolate;overflow:hidden}
+.checkout-overlay .checkout-sky{z-index:-1;opacity:.55;inset:0;border-radius:inherit}
+.checkout-overlay .checkout-methods,.checkout-overlay .checkout-heading,.checkout-overlay .checkout-submit,.checkout-overlay .checkout-promo{position:relative;z-index:1}
+.checkout-promo{margin:16px 0;color:#c6b8de;font-size:14px}.checkout-promo summary{cursor:pointer}.checkout-promo .welcome-promo{margin:10px 0;padding:12px}
+#sheet .premium-heading{top:-10px;padding:9px 11px;gap:8px;background:#21182c91;backdrop-filter:blur(15px);border-radius:19px;min-height:0;box-shadow:0 6px 20px #0002}
+#sheet .premium-heading h3{font-size:18px;flex:1;line-height:1.2}
+#sheet .premium-heading-art{width:27px;height:27px}
+#sheet .premium-heading .pd-icon-button{width:34px;height:34px;min-height:34px;flex:none}
+.premium-token-balance{display:flex;align-items:center;gap:4px;white-space:nowrap;font-size:12px;color:#ddd4f4;border:1px solid #a58bc955;border-radius:12px;padding:5px 7px;background:#17132366}.premium-token-icon{width:24px;height:24px;object-fit:contain}
+@media(max-width:360px){#sheet .premium-heading h3{font-size:15px}#sheet .premium-heading-art{display:none}.premium-token-balance{font-size:11px}}
