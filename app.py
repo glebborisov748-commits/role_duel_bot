@@ -15067,7 +15067,7 @@ def website_checkout_preview():
               <fieldset><legend>Способ оплаты</legend>
                 <label><input type="radio" name="method-{key}" value="stars"> Telegram Stars · {stars} ⭐</label>
                 <label><input type="radio" name="method-{key}" value="sbp" checked> СБП</label>
-                <label><input type="radio" name="method-{key}" value="card"> Банковская карта · НСПК</label>
+                <label><input type="radio" name="method-{key}" value="card"> Банковская карта</label>
                 <label><input type="radio" name="method-{key}" value="crypto"> Криптовалюта</label>
               </fieldset>
               <p class="review-total">Итого · {price} ₽ · {html_lib.escape(title)}</p>
@@ -22693,7 +22693,7 @@ async def sfx_js_handler(request):
     return web.Response(text=SFX_JS, content_type="application/javascript", headers={"Cache-Control": "public, max-age=3600"})
 
 
-SURFACE_TAG = '<link rel="stylesheet" href="/assets/surfaces.css?v=garden-album1"><link rel="stylesheet" href="/assets/product.css?v=winter6"><script src="/assets/product.js?v=team17"></script><script src="/assets/craft_jobs.js?v=balloons1"></script><link rel="stylesheet" href="/assets/polish.css?v=checkout4">'
+SURFACE_TAG = '<link rel="stylesheet" href="/assets/surfaces.css?v=garden-album1"><link rel="stylesheet" href="/assets/product.css?v=winter6"><script src="/assets/product.js?v=team17"></script><script src="/assets/craft_jobs.js?v=balloons1"></script><link rel="stylesheet" href="/assets/polish.css?v=checkout5">'
 
 def with_sfx(html):
     if SFX_TAG not in html:
@@ -25101,7 +25101,7 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
         var item=perks.children[index++];
         if(!item){closeText.hidden=false;followItem(closeText);return;}
         item.classList.add('shown');
-        try{if(window.RDSFX&&localStorage.getItem('rd_sound')!=='off')RDSFX.tone(620+(index%3)*70,.16,'sine',.018,0,820);}catch(e){}
+        try{if(window.RDSFX&&localStorage.getItem('rd_sound')!=='off')RDSFX.tone(390,.12,'sine',.006,0);}catch(e){}
         if(reduced)reveal();
         else {followItem(item);setTimeout(reveal,350);}
       }
@@ -25337,27 +25337,25 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
     var head=el('div','checkout-heading');
     var back=el('button','pd-icon-button','←');back.type='button';back.setAttribute('aria-label',tr('Назад','Back','Zurück'));back.onclick=openPurchases;
     var close=el('button','pd-icon-button','×');close.type='button';close.setAttribute('aria-label',tr('Закрыть','Close','Schließen'));close.onclick=function(){$('sheet').classList.remove('on');};
-    head.append(back,el('h3',null,tr('Твоя покупка','Your purchase','Dein Kauf')),close);
-    panel.append(head,el('h4',null,product.title),el('p','checkout-description',product.description));
-    var offer=(state.offers||[]).find(function(item){return item.payload===payload;});
-    if(offer&&offer.perks){
-      var perks=el('details','checkout-perks');perks.appendChild(el('summary',null,tr('Все преимущества подписки','All plan benefits','Alle Abo-Vorteile')));
-      var list=el('ul');offer.perks.forEach(function(text){list.appendChild(el('li',null,text));});perks.appendChild(list);panel.appendChild(perks);
-    }
-    var label=el('label','checkout-method',tr('Способ оплаты','Payment method','Zahlungsart'));
-    var method=el('select');
-    [['stars','Telegram Stars'],['sbp','СБП'],['card',tr('Банковская карта · НСПК','Bank card · NSPK','Bankkarte · NSPK')],['crypto',tr('Криптовалюта','Cryptocurrency','Kryptowährung')]].forEach(function(item){var option=el('option',null,item[1]);option.value=item[0];method.appendChild(option);});
-    label.appendChild(method);panel.appendChild(label);
-    var total=el('strong','checkout-total');
+    head.append(back,el('h3',null,tr('Выбери способ оплаты','Choose payment method','Zahlungsart wählen')),close);
+    panel.appendChild(head);
+    var methods=el('div','checkout-methods');methods.setAttribute('role','group');methods.setAttribute('aria-label',tr('Способ оплаты','Payment method','Zahlungsart'));
+    var selected='stars',choices=[];
+    [['sbp','СБП'],['card',tr('Банковская карта','Bank card','Bankkarte')],['stars','Telegram Stars'],['crypto',tr('Криптовалюта','Cryptocurrency','Kryptowährung')]].forEach(function(item){
+      var choice=el('button','checkout-choice');choice.type='button';choice.dataset.method=item[0];
+      var image=el('img','checkout-method-icon');image.src='/assets/payment_'+item[0]+'.svg';image.alt='';
+      choice.append(image,el('span','checkout-method-name',item[1]),el('strong','checkout-method-price',item[0]==='stars'?product.stars+' ⭐':product.rub+' ₽'));
+      choice.onclick=function(){selected=item[0];update();};methods.appendChild(choice);choices.push(choice);
+    });
+    panel.appendChild(methods);
     var status=el('p','checkout-status');status.setAttribute('role','status');status.setAttribute('aria-live','polite');status.hidden=true;
     var submit=el('button','btn checkout-submit');submit.type='button';
-    function update(){var price=method.value==='stars'?product.stars+' ⭐':product.rub+' ₽';total.textContent=tr('Итого · ','Total · ','Gesamt · ')+price;submit.textContent=tr('Оплатить ','Pay ','Bezahlen ')+price;status.hidden=true;}
-    method.onchange=update;
+    function update(){choices.forEach(function(choice){var active=choice.dataset.method===selected;choice.classList.toggle('selected',active);choice.setAttribute('aria-pressed',String(active));});submit.textContent=tr('Оплатить ','Pay ','Bezahlen ')+(selected==='stars'?product.stars+' ⭐':product.rub+' ₽');status.hidden=true;}
     submit.onclick=function(){
-      if(method.value==='stars'&&!state.platega_review){submitStarsPayment(payload,'stars',submit);return;}
+      if(selected==='stars'&&!state.platega_review){submitStarsPayment(payload,'stars',submit);return;}
       status.hidden=false;status.textContent=tr('Оплата пока недоступна.','Payment is temporarily unavailable.','Zahlung ist vorübergehend nicht verfügbar.');
     };
-    panel.append(total,submit,status);box.appendChild(panel);$('sheet').classList.add('on');update();
+    panel.append(submit,status);box.appendChild(panel);$('sheet').classList.add('on');update();
   }
   function submitStarsPayment(payload, method, button) {
     pendingReceiptProducts[payload]=(state.payment_receipts||[]).map(function(receipt){return receipt.id;});
@@ -25930,26 +25928,6 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
     close.appendChild(RDProduct.icon('close'));
     close.onclick=function(){$('sheet').classList.remove('on');};
     heading.appendChild(close);v.appendChild(heading);
-    var creditShortcut=el('button','btn ghost premium-photo-link',tr('Купить фотожетоны','Buy photo tokens','Fotojetons kaufen'));
-    creditShortcut.type='button';
-    v.appendChild(creditShortcut);
-    if(!s.has_purchased&&(s.purchase_products||[]).length){
-      var firstPack=s.purchase_products[0];
-      var intro=el('div','card beginner-photo-offer');
-      intro.appendChild(el('h4',null,tr('Начать с фото','Start with photos','Mit Fotos starten')));
-      intro.appendChild(el('p',null,tr(
-        (firstPack.amount*(s.photos.credits_per_photo||2))+' фотожетонов ('+firstPack.frames+' фото для твоего персонажа в 1K)',
-        (firstPack.amount*(s.photos.credits_per_photo||2))+' photo tokens ('+firstPack.frames+' photos of your character in 1K)',
-        (firstPack.amount*(s.photos.credits_per_photo||2))+' Fotojetons ('+firstPack.frames+' Fotos deines Charakters in 1K)'
-      )));
-      intro.appendChild(el('p','note',tr(
-        'Разовая покупка. Жетоны начислятся после оплаты и сохранятся без срока действия. Фото создаются из переписки с персонажем.',
-        'One-time purchase. Tokens arrive after payment and never expire. Photos use your conversation with the character.',
-        'Einmaliger Kauf. Die Jetons werden nach der Zahlung gutgeschrieben und verfallen nicht. Fotos entstehen aus dem Gespräch.'
-      )));
-      intro.appendChild(payRow(firstPack.payload,{stars_label:firstPack.stars,rub:firstPack.rub}));
-      v.appendChild(intro);
-    }
     if(!s.ever_subscribed&&!tier)v.appendChild(el('div','banner',tr('За первую покупку любой подписки — 1000 баксов в подарок','First subscription: 1000 bucks','Erstes Abo: 1000 Bucks')));
     var sub = el("div", "card"); sub.appendChild(el("h4", null, tr('Подписки','Subscriptions','Abonnements')));
     sub.appendChild(el('p','note',tr(
@@ -26024,7 +26002,6 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
     photoTitle.id='premium-photo-title';
     photoTitle.tabIndex=-1;
     photoSection.appendChild(photoTitle);
-    creditShortcut.onclick=function(){photoTitle.focus();photoTitle.scrollIntoView({block:'start'});};
     var wallet=s.photos||{},rate=wallet.credits_per_photo||2;
     photoSection.appendChild(el('p','note',tr('Фотожетоны на балансе','Photo token balance','Fotojeton-Guthaben')+' · '+(wallet.credits||0)));
     var frameCost=wallet.price;
@@ -26088,8 +26065,6 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
     var row=el('div','rd-sub-terms');
     [[week,tr('7 дней','7 days','7 Tage')],[month,tr('30 дней','30 days','30 Tage')]].forEach(function(pair){
       var offer=pair[0],button=el('button','btn',pair[1]+'\n'+offer.stars+' ⭐'+(offer.rub?' / '+offer.rub+' ₽':''));if(offer.old_stars>offer.stars){var old=el('del',null,offer.old_stars+' ⭐'+(offer.rub&&offer.old_rub?' / '+offer.old_rub+' ₽':''));button.prepend(old,document.createTextNode(' → '));}button.dataset.payload=offer.payload;if(!offer.payload.endsWith('_week'))button.classList.add('monthly-best');
-      if(offer.photos)button.appendChild(el('small','sub-term-credits',
-        (offer.photos*((state.photos||{}).credits_per_photo||2))+tr(' фотожет.',' photo tokens',' Fotojetons')));
       button.disabled=!!readOnly;
       button.onclick=function(){pay(offer.payload,'stars',button);};row.appendChild(button);
     });return row;

@@ -1597,3 +1597,14 @@ body .credit-bundle {
 .subscription-celebration .subscription-rim {display:none!important}
 .subscription-celebration .subscription-celebration-card.perks-scrolling {-webkit-mask-image:none;mask-image:none}
 .rd-sub-terms .btn {white-space:pre-line;line-height:1.45;min-width:0}
+
+.checkout-heading h3 {font-size:18px;text-align:center;line-height:1.35}
+.checkout-methods{display:grid;gap:12px;margin:28px 0 24px}
+.checkout-panel .checkout-choice{display:flex;align-items:center;gap:12px;width:100%;padding:18px 14px;border:1px solid #74619666;border-radius:19px;background:linear-gradient(115deg,#22223a,#211a30);color:#eee9fa;text-align:left;font:inherit;cursor:pointer;transition:border-color .2s,background .2s}
+.checkout-panel .checkout-choice.selected{border-color:#c0a5fa;background:linear-gradient(115deg,#383050,#2e2544);box-shadow:0 0 0 2px #ba96ff15}
+.checkout-method-icon{width:32px;height:32px;flex:none}
+.checkout-method-name{flex:1;font-size:14px}
+.checkout-method-price{white-space:nowrap;font-size:15px;color:#d6c6ff}
+.checkout-choice[data-method=stars] .checkout-method-price{color:#ffdb8c}
+.checkout-panel .checkout-submit{border-radius:17px;min-height:54px}
+@media(max-width:360px){.checkout-panel .checkout-choice{gap:8px;padding:16px 10px}.checkout-method-name{font-size:13px}.checkout-method-price{font-size:14px}}
