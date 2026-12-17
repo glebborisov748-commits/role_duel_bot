@@ -22703,7 +22703,7 @@ async def sfx_js_handler(request):
     return web.Response(text=SFX_JS, content_type="application/javascript", headers={"Cache-Control": "public, max-age=3600"})
 
 
-SURFACE_TAG = '<link rel="stylesheet" href="/assets/surfaces.css?v=garden-album1"><link rel="stylesheet" href="/assets/product.css?v=winter6"><script src="/assets/product.js?v=team17"></script><script src="/assets/craft_jobs.js?v=balloons1"></script><link rel="stylesheet" href="/assets/polish.css?v=checkout9">'
+SURFACE_TAG = '<link rel="stylesheet" href="/assets/surfaces.css?v=garden-album1"><link rel="stylesheet" href="/assets/product.css?v=winter6"><script src="/assets/product.js?v=team17"></script><script src="/assets/craft_jobs.js?v=balloons1"></script><link rel="stylesheet" href="/assets/polish.css?v=checkout10">'
 
 def with_sfx(html):
     if SFX_TAG not in html:
@@ -25961,7 +25961,7 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
     close.appendChild(RDProduct.icon('close'));
     close.onclick=function(){$('sheet').classList.remove('on');};
     var balance=el('span','premium-token-balance',tr('У тебя: ','You have: ','Dein Guthaben: ')+((s.photos||{}).credits||0));balance.appendChild(icon('photo_credit_pack_pair','🪙','premium-token-icon'));
-    heading.append(balance,close);v.appendChild(heading);
+    heading.appendChild(close);v.appendChild(heading);
     if(!s.ever_subscribed&&!tier)v.appendChild(el('div','banner',tr('За первую покупку любой подписки — 1000 баксов в подарок','First subscription: 1000 bucks','Erstes Abo: 1000 Bucks')));
     var sub = el("div", "card"); sub.appendChild(el("h4", null, tr('Подписки','Subscriptions','Abonnements')));
     sub.appendChild(el('p','note',tr(
@@ -26035,7 +26035,7 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
     var photoTitle=el('h3',null,tr('Фотожетоны','Photo tokens','Fotojetons'));
     photoTitle.id='premium-photo-title';
     photoTitle.tabIndex=-1;
-    photoSection.appendChild(photoTitle);
+    var photoHeading=el('div','photo-section-heading');photoHeading.append(photoTitle,balance);photoSection.appendChild(photoHeading);
     var wallet=s.photos||{},rate=wallet.credits_per_photo||2;
     (s.purchase_products||[]).forEach(function(o){
       var card=el('div','photo-pack credit-bundle');

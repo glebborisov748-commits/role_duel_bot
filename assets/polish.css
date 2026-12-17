@@ -1633,3 +1633,13 @@ body .credit-bundle {
 @keyframes medal-field{from{opacity:0}to{opacity:1}}
 /* Standalone artwork fits its whole canvas; no CSS sprite crop or extra edge filter. */
 .checkout-overlay .checkout-method-icon{width:48px;height:48px;flex:none;object-fit:contain;image-rendering:auto;filter:none;background:none}
+/* Compact three-cell store header; wallet belongs to the token section. */
+#sheet .premium-heading{grid-template-columns:24px minmax(0,1fr) 30px;gap:7px;padding:6px 9px;top:-4px;border-radius:16px;min-height:44px;box-sizing:border-box}
+#sheet .premium-heading-art{display:block;width:24px;height:24px}
+#sheet .premium-heading h3{font-size:16px;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#sheet .premium-heading .pd-icon-button{width:30px;height:30px;min-height:30px;margin:0}
+.photo-section-heading{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:18px 0 12px}
+.photo-section-heading h3{margin:0;min-width:0;font-size:18px}
+.photo-section-heading .premium-token-balance{flex:none;font-size:12px;padding:4px 7px}
+.photo-section-heading .premium-token-icon{width:22px;height:22px}
+@media(max-width:360px){#sheet .premium-heading h3{font-size:14px}.photo-section-heading{gap:6px}.photo-section-heading h3{font-size:16px}}
