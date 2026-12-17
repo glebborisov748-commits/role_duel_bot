@@ -22691,7 +22691,7 @@ async def sfx_js_handler(request):
     return web.Response(text=SFX_JS, content_type="application/javascript", headers={"Cache-Control": "public, max-age=3600"})
 
 
-SURFACE_TAG = '<link rel="stylesheet" href="/assets/surfaces.css?v=garden-album1"><link rel="stylesheet" href="/assets/product.css?v=winter6"><script src="/assets/product.js?v=team17"></script><script src="/assets/craft_jobs.js?v=balloons1"></script><link rel="stylesheet" href="/assets/polish.css?v=checkout13">'
+SURFACE_TAG = '<link rel="stylesheet" href="/assets/surfaces.css?v=garden-album1"><link rel="stylesheet" href="/assets/product.css?v=winter6"><script src="/assets/product.js?v=team17"></script><script src="/assets/craft_jobs.js?v=balloons1"></script><link rel="stylesheet" href="/assets/polish.css?v=checkout14">'
 
 def with_sfx(html):
     if SFX_TAG not in html:
@@ -26513,10 +26513,11 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
   var resettingDay=false;
   setInterval(function(){if(!resettingDay&&state&&state.quests&&Date.now()>=state.quests.reset_at*1000){resettingDay=true;load(true).finally(function(){resettingDay=false;});}},1000);
   var inp = $("input");
+  new ResizeObserver(updateChatControls).observe($('composer'));
   var inputSizer=null;
   function autosize(){
     if(!inputSizer){inputSizer=document.createElement('textarea');inputSizer.tabIndex=-1;inputSizer.setAttribute('aria-hidden','true');inputSizer.style.cssText='position:fixed;left:-10000px;top:0;height:0;min-height:0;max-height:none;visibility:hidden;pointer-events:none;overflow:hidden;resize:none';document.body.appendChild(inputSizer);}
-    var style=getComputedStyle(inp);['font','lineHeight','letterSpacing','padding','border','boxSizing','wordBreak','whiteSpace'].forEach(function(k){inputSizer.style[k]=style[k];});inputSizer.style.width=inp.getBoundingClientRect().width+'px';inputSizer.value=inp.value||' ';var height=Math.min(Math.max(120,Math.min(220,innerHeight*.3)),inputSizer.scrollHeight);if(Math.abs(inp.getBoundingClientRect().height-height)>1)inp.style.height=height+'px';
+    var style=getComputedStyle(inp);['font','lineHeight','letterSpacing','padding','border','boxSizing','wordBreak','whiteSpace'].forEach(function(k){inputSizer.style[k]=style[k];});inputSizer.style.width=inp.getBoundingClientRect().width+'px';inputSizer.value=inp.value||' ';var height=Math.min(Math.max(96,Math.min(160,(window.visualViewport?visualViewport.height:innerHeight)*.28)),inputSizer.scrollHeight);if(Math.abs(inp.getBoundingClientRect().height-height)>1)inp.style.height=height+'px';
   }
   var completion='';
   function ghostComplete(){

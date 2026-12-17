@@ -1663,3 +1663,6 @@ body .credit-bundle {
 #sheet .premium-heading .pd-icon-button{width:42px;height:42px;min-height:42px;padding:0;display:grid;place-items:center}
 #sheet .premium-heading .pd-icon-button svg{width:28px;height:28px}
 @media(max-width:360px){#sheet .premium-heading{grid-template-columns:24px minmax(0,1fr) 40px;gap:5px;padding-inline:8px}#sheet .premium-heading-art{width:24px;height:24px}#sheet .premium-heading h3{font-size:16.5px}#sheet .premium-heading .pd-icon-button{width:40px;height:40px;min-height:40px}}
+.pd-product #view-chat #composer #input{transition:height .18s cubic-bezier(.2,.7,.3,1);overflow-y:auto;overscroll-behavior:contain}
+body.pd-product #root .keyboard-dismiss:not([hidden]){height:26px;min-height:26px}
+@media(prefers-reduced-motion:reduce){.pd-product #view-chat #composer #input{transition:none}}
