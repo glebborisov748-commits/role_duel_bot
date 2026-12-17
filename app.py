@@ -15048,7 +15048,7 @@ def website_checkout_preview():
             tier, days = plans[key]
             credits = (photo_wallet.WEEKLY if days == 7 else photo_wallet.MONTHLY)[tier]
             credits *= photo_wallet.CREDITS_PER_PHOTO
-            title = f"{tier.upper().replace("_", " ")} · {days} дней"
+            title = f"{tier.upper().replace('_', ' ')} · {days} дней"
             description = f"Энергетики в день · {ENERGIZERS_DAILY_STIPEND[tier]}. Фотожетоны сразу на весь срок · {credits}."
         elif key in photo_wallet.PACKS:
             description = "Для создания фото персонажа в 1K."
