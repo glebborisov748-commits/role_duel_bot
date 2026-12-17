@@ -1656,3 +1656,10 @@ body .credit-bundle {
 .checkout-overlay .checkout-promo{border:0!important;box-shadow:none!important;background:none!important;padding:0!important}
 .checkout-overlay .checkout-promo>.welcome-promo,.checkout-overlay .welcome-promo details,.checkout-overlay .welcome-promo summary{border:0!important;box-shadow:none!important;background:none!important;border-radius:0!important}
 .checkout-overlay .checkout-promo:before,.checkout-overlay .checkout-promo:after,.checkout-overlay .welcome-promo:before,.checkout-overlay .welcome-promo:after{display:none!important}
+/* Final header sizing: larger title and close glyph without adding another row. */
+#sheet .premium-heading{grid-template-columns:28px minmax(0,1fr) 42px;min-height:56px;padding:6px 10px;gap:7px}
+#sheet .premium-heading-art{width:28px;height:28px}
+#sheet .premium-heading h3{font-size:19px;font-weight:750}
+#sheet .premium-heading .pd-icon-button{width:42px;height:42px;min-height:42px;padding:0;display:grid;place-items:center}
+#sheet .premium-heading .pd-icon-button svg{width:28px;height:28px}
+@media(max-width:360px){#sheet .premium-heading{grid-template-columns:24px minmax(0,1fr) 40px;gap:5px;padding-inline:8px}#sheet .premium-heading-art{width:24px;height:24px}#sheet .premium-heading h3{font-size:16.5px}#sheet .premium-heading .pd-icon-button{width:40px;height:40px;min-height:40px}}
