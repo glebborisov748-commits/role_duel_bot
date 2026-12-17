@@ -14391,16 +14391,6 @@ del,.old-price,s.old-price{display:inline-block!important;width:max-content!impo
   function render() {
     if (!state) return;
     try {
-      if(!wardrobeOnly&&!document.getElementById('premium-store-entry')){
-        var premiumEntry=document.createElement('button');
-        premiumEntry.id='premium-store-entry';premiumEntry.type='button';premiumEntry.className='shop-premium-entry';
-        premiumEntry.textContent=state.lang==='ru'?'Подписки и фотожетоны':state.lang==='de'?'Abos und Fotojetons':'Plans and photo tokens';
-        premiumEntry.onclick=function(){
-          if(window.parent!==window)window.parent.postMessage({type:'rd-open-purchases'},location.origin);
-          else location.assign('/app?premium=1');
-        };
-        document.getElementById('tabs').insertAdjacentElement('beforebegin',premiumEntry);
-      }
       renderStats(state);renderExchange(state);
       var banner = document.getElementById("promo-banner");
       var promoSignature=String(state.promo_max)+"|"+String(state.promo_banner);
@@ -25362,7 +25352,7 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
     var selected='stars',choices=[];
     [['sbp','СБП'],['card',tr('Банковская карта','Bank card','Bankkarte')],['stars','Telegram Stars'],['crypto',tr('Криптовалюта','Cryptocurrency','Kryptowährung')]].forEach(function(item){
       var choice=el('button','checkout-choice');choice.type='button';choice.dataset.method=item[0];
-      var image=el('img','checkout-method-icon');image.src='/assets/payment_'+(item[0]==='sbp'?'sbp_full':item[0])+(item[0]==='crypto'?'.png':item[0]==='stars'||item[0]==='card'?'_clean.svg':'.svg');image.alt='';image.decoding='async';
+      var image=el('img','checkout-method-icon');image.src='/assets/payment_'+item[0]+(item[0]==='crypto'?'.png':item[0]==='stars'||item[0]==='card'?'_clean.svg':'.svg');image.alt='';image.decoding='async';
       choice.append(image,el('span','checkout-method-name',item[1]),el('strong','checkout-method-price',item[0]==='stars'?product.stars+' ⭐':product.rub+' ₽'));
       choice.onclick=function(){selected=item[0];update();};methods.appendChild(choice);choices.push(choice);
     });
