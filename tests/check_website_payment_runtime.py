@@ -70,7 +70,11 @@ async def run():
                 markup = await preview.text()
                 assert preview.ok and "STANDARD · 30 дней" in markup
                 assert "Фотожетоны ×" in markup and "Оплата пока недоступна." in markup
-                assert '<summary class="btn">Оплатить ' in markup
+                assert '<summary class="btn">Выбрать оплату ' in markup
+                for title in ("SUPER PRO · 30 дней", "SUPER PRO · 7 дней", "ELITE · 30 дней", "ELITE · 7 дней", "Романтическая сцена"):
+                    assert title in markup
+                assert markup.count('<article class="card">') == 22
+                assert "intim_scene" not in app.website_payment_catalog()
                 assert "website-pay-script" not in markup and not preview.cookies
                 blocked = await browser.post("/api/pay", json={"product": "subscribe_standard"})
                 assert blocked.status == 503 and not provider_posts

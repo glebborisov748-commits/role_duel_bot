@@ -9,6 +9,16 @@
     });
   });
   document.querySelectorAll(".pay-preview").forEach(function (details) {
+    function updateTotal() {
+      var method = details.querySelector("input:checked");
+      var amount = method && method.value === "stars"
+        ? details.dataset.stars + " ⭐" : details.dataset.rub + " ₽";
+      details.querySelector(".review-total").textContent = "Итого · " + amount + " · " + details.dataset.title;
+      details.querySelector(".review-pay").textContent = "Оплатить " + amount;
+      details.querySelector(".review-status").hidden = true;
+    }
+    details.addEventListener("change", updateTotal);
+    updateTotal();
     details.addEventListener("toggle", function () {
       if (!details.open) return;
       document.querySelectorAll(".pay-preview[open]").forEach(function (other) {

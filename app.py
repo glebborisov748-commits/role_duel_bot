@@ -15033,34 +15033,39 @@ async def website_login_id(token, client_id, nonce):
 
 
 def website_checkout_preview():
-    """Show ordinary goods and the purchase interaction before checkout is connected."""
+    """Show the full public catalogue without changing live payment eligibility."""
     plans = {
         "subscribe_standard": ("standard", 30), "subscribe_standard_week": ("standard", 7),
         "subscribe_pro": ("pro", 30), "subscribe_pro_week": ("pro", 7),
+        "subscribe_super": ("super_pro", 30), "subscribe_super_week": ("super_pro", 7),
+        "subscribe_elite": ("elite", 30), "subscribe_elite_week": ("elite", 7),
     }
-    available = set(website_payment_catalog())
     cards = []
-    for key in (*plans, *ENERGIZER_PACKS, *photo_wallet.PACKS, *BUCKS_PACKS):
-        if key not in available:
-            continue
+    for key in (*plans, *ENERGIZER_PACKS, *photo_wallet.PACKS, *BUCKS_PACKS,
+                "intim_scene", "avatar_generate", "wake_now", "defibrillator"):
         title, description, _ = product_invoice_texts({"lang": "ru"}, key)
         if key in plans:
             tier, days = plans[key]
             credits = (photo_wallet.WEEKLY if days == 7 else photo_wallet.MONTHLY)[tier]
             credits *= photo_wallet.CREDITS_PER_PHOTO
-            title = f"{tier.upper()} · {days} дней"
+            title = f"{tier.upper().replace("_", " ")} · {days} дней"
             description = f"Энергетики в день · {ENERGIZERS_DAILY_STIPEND[tier]}. Фотожетоны сразу на весь срок · {credits}."
         elif key in photo_wallet.PACKS:
             description = "Для создания фото персонажа в 1K."
+        if key == "intim_scene":
+            title = "Романтическая сцена"
+            description = "Одна дополнительная текстовая сцена с персонажем. Фото оплачивается отдельно фотожетонами."
         price = product_rub(key)
+        stars = product_stars(key)
         cards.append(f"""
           <article class="card">
             <b>{html_lib.escape(title)}</b>
             <p>{html_lib.escape(description)}</p>
-            <p class="price">{price} ₽</p>
-            <details class="pay-preview">
-              <summary class="btn">Оплатить {price} ₽</summary>
+            <p class="price">{price} ₽ · {stars} ⭐</p>
+            <details class="pay-preview" data-rub="{price}" data-stars="{stars}" data-title="{html_lib.escape(title, quote=True)}">
+              <summary class="btn">Выбрать оплату · {price} ₽ / {stars} ⭐</summary>
               <fieldset><legend>Способ оплаты</legend>
+                <label><input type="radio" name="method-{key}" value="stars"> Telegram Stars · {stars} ⭐</label>
                 <label><input type="radio" name="method-{key}" value="sbp" checked> СБП</label>
                 <label><input type="radio" name="method-{key}" value="card"> Банковская карта · НСПК</label>
                 <label><input type="radio" name="method-{key}" value="crypto"> Криптовалюта</label>
@@ -15075,7 +15080,7 @@ def website_checkout_preview():
         '<section class="pay-review"><p class="pay-review-intro">Выбери покупку и способ оплаты. Подписка действует 7 или 30 дней и не продлевается автоматически. Внутри Telegram доступна оплата Stars.</p>'
         '<div class="grid">' + "".join(cards) + '</div></section>'
         '<link rel="stylesheet" href="/assets/payment_preview.css?v=1">'
-        '<script src="/assets/payment_preview.js?v=1" defer></script>'
+        '<script src="/assets/payment_preview.js?v=2" defer></script>'
     )
 
 
@@ -22688,7 +22693,7 @@ async def sfx_js_handler(request):
     return web.Response(text=SFX_JS, content_type="application/javascript", headers={"Cache-Control": "public, max-age=3600"})
 
 
-SURFACE_TAG = '<link rel="stylesheet" href="/assets/surfaces.css?v=garden-album1"><link rel="stylesheet" href="/assets/product.css?v=winter6"><script src="/assets/product.js?v=team17"></script><script src="/assets/craft_jobs.js?v=balloons1"></script><link rel="stylesheet" href="/assets/polish.css?v=checkout3">'
+SURFACE_TAG = '<link rel="stylesheet" href="/assets/surfaces.css?v=garden-album1"><link rel="stylesheet" href="/assets/product.css?v=winter6"><script src="/assets/product.js?v=team17"></script><script src="/assets/craft_jobs.js?v=balloons1"></script><link rel="stylesheet" href="/assets/polish.css?v=checkout4">'
 
 def with_sfx(html):
     if SFX_TAG not in html:
@@ -25096,6 +25101,7 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
         var item=perks.children[index++];
         if(!item){closeText.hidden=false;followItem(closeText);return;}
         item.classList.add('shown');
+        try{if(window.RDSFX&&localStorage.getItem('rd_sound')!=='off')RDSFX.tone(620+(index%3)*70,.16,'sine',.018,0,820);}catch(e){}
         if(reduced)reveal();
         else {followItem(item);setTimeout(reveal,350);}
       }
@@ -25972,9 +25978,9 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
       t.appendChild(planHeader(o.title,t.dataset.plan));
       if(o.replies){
         var limit=el('div','plan-replies');
-        limit.append(el('strong',null,tr('Расход энергии','Energy cost','Energieverbrauch')+' −'+o.saving_energy+'%'),
-          el('span',null,tr('За 7 дней','7 days','7 Tage')+' ≈ '+o.replies[0]+' · '+tr('за 30 дней','30 days','30 Tage')+' ≈ '+o.replies[1]),
-          el('small',null,tr('Ответы за ежедневные энергетики при текущем расходе. Повторы тоже тратят энергию.','Estimated replies from daily drinks at current cost, including retries.','Geschätzte Antworten aus täglichen Drinks inklusive Wiederholungen.')));
+        limit.append(el('strong',null,tr('Энергии хватает дольше','Energy lasts longer','Energie hält länger')+' −'+o.saving_energy+'%'),
+          el('span',null,tr('Примерно ответов за 7 дней','Approximate replies in 7 days','Ungefähre Antworten in 7 Tagen')+' ≈ '+o.replies[0]+' · '+tr('за 30 дней','30 days','30 Tage')+' ≈ '+o.replies[1]),
+          el('small',null,tr('Каждый ответ тратит меньше энергии на указанный процент. Оценка учитывает ежедневные энергетики; повторы тоже расходуют энергию.','Estimated replies from daily drinks at current cost, including retries.','Geschätzte Antworten aus täglichen Drinks inklusive Wiederholungen.')));
         t.appendChild(limit);
       }
       if(tier)t.appendChild(el('p','note',tr('Этот тариф уже активен','Your plan is active','Dein Abo ist aktiv')));
@@ -26090,7 +26096,7 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
   }
   function payRow(payload, o) {
     var row = el('div','pay');
-    var button=el('button','btn',state.ui.buy_stars.replace('{price}',o.stars_label));
+    var button=el('button','btn',state.ui.buy_stars.replace('{price}',o.stars_label)+(o.rub?' · '+o.rub+' ₽':''));
     button.onclick=function(){pay(payload,'stars',button);};
     row.appendChild(button);
     return row;

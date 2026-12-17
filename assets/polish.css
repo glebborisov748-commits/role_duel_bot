@@ -1592,3 +1592,8 @@ body .credit-bundle {
 .checkout-perks summary { cursor:pointer; }
 .checkout-perks li { margin:8px 0; line-height:1.4; }
 .shop-premium-entry { box-sizing:border-box; width:100%; min-height:48px; margin:10px 0 14px; border:1px solid #bca3d380; border-radius:15px; background:linear-gradient(115deg,#39324e,#292333); color:#f4e7fc; font:inherit; font-weight:650; cursor:pointer; }
+
+/* Keep the celebration surface clean for every subscription tier. */
+.subscription-celebration .subscription-rim {display:none!important}
+.subscription-celebration .subscription-celebration-card.perks-scrolling {-webkit-mask-image:none;mask-image:none}
+.rd-sub-terms .btn {white-space:pre-line;line-height:1.45;min-width:0}
