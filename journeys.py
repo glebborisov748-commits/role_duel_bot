@@ -134,6 +134,21 @@ def advance(user,now=None):
  user.setdefault('app_notices',[]).append({'id':'arrival:'+trip['id'],'text':{'ru':'Вы прибыли: ','en':'You arrived: ','de':'Angekommen: '}.get(user.get('lang'),'You arrived: ')+label(user,destination),'kind':'arrival'})
  return True
 
+def skip(user, trip_id, tier, now=None):
+ """Finish only this active trip; retain normal arrival, ticket and rest semantics."""
+ now = time.time() if now is None else now
+ if tier not in ('super_pro', 'elite'):
+  raise ValueError('Пропуск поездки доступен с SUPER PRO и ELITE')
+ trip = user.get('journey')
+ if not trip or trip.get('id') != trip_id:
+  raise ValueError('Поездка уже завершена или недоступна')
+ if user.get('illness'):
+  raise ValueError('Персонаж болеет дома. Сейчас доступна переписка.')
+ trip['ends_at'] = min(trip['ends_at'], now)
+ advance(user, now)
+ return 'arrived'
+
+
 def snapshot(user,now=None):
  now=time.time() if now is None else now;trip=user.get('journey');result={'active':None,'deferred':None,'server_now':now}
  if trip:

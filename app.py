@@ -21319,6 +21319,7 @@ def app_sub_offers(user):
                                  "Realistische Porträts und Anime"))
         benefits.append(chat_effects[tier])
         if tier!='standard':benefits.append(text('Анимированные реакции', 'Animated reactions','Animierte Reaktionen'))
+        if tier in ('super_pro','elite'):benefits.append(text('Можно пропускать ожидание поездок','Skip journey waiting time','Wartezeit bei Reisen überspringen'))
         if tier in ('super_pro','elite'):benefits += [text('Свой персонаж по описанию, включая героев игр; смена внешности без потери истории; характер «Покорный»','Custom character and fictional universe; appearance changes without losing history; accommodating personality','Aussehen ändern; entgegenkommender Charakter')]
         if tier!='standard':
             benefits.append(text('Можно отключить сообщения персонажа вне чата','Mute messages outside the chat','Nachrichten außerhalb des Chats stummschalten'))
@@ -21806,7 +21807,8 @@ async def api_app_journey_handler(request):
     try:
         ident=body.get('offer_id');action=body.get('action');destination=body.get('destination')
         if not isinstance(ident,str) or not isinstance(action,str) or destination is not None and not isinstance(destination,str):raise ValueError('Некорректный выбор')
-        journeys.choose(user,ident,action,destination)
+        if action == 'skip':journeys.skip(user,ident,get_subscription_level(user))
+        else:journeys.choose(user,ident,action,destination)
     except ValueError as exc:return _app_reply(user,False,str(exc))
     save_data(user_data)
     return _app_reply(user)
@@ -24329,10 +24331,10 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
   }
   function renderJourney(){
     renderScene();var data=state.journey||{},trip=data.active,saved=data.deferred,meeting=state.conversation&&state.conversation.mode==='meeting';
-    var signature=JSON.stringify([trip&&trip.id,saved&&saved.id,meeting&&state.conversation.location,data.meeting_until,data.rest_blocked,state.settings&&state.settings.lang]);
+    var signature=JSON.stringify([trip&&trip.id,saved&&saved.id,meeting&&state.conversation.location,data.meeting_until,data.rest_blocked,state.settings&&state.settings.lang,state.subscription&&state.subscription.level]);
     journeyPanel.hidden=tab!=='chat'||!trip&&!saved&&!meeting;
     if(signature===journeySignature){journeyTick();return;}journeySignature=signature;journeyPanel.innerHTML='';journeyAwaiting=null;
-    if(trip){var travelTitle=trip.destination==='home'?tr('Едем домой','Heading home','Fahrt nach Hause'):(trip.travel_verb+' '+trip.travel_phrase);journeyPanel.appendChild(el('strong',null,travelTitle));var progress=el('progress');progress.max=1;progress.value=trip.progress||0;progress.setAttribute('aria-label',tr('Прогресс поездки','Journey progress','Reisefortschritt'));journeyPanel.appendChild(progress);journeyPanel.appendChild(el('span','journey-clock'));if(trip.destination!=='home'&&trip.offer_id!=='outing-ended'){var cancel=el('button',null,tr('Отменить','Cancel','Abbrechen'));cancel.onclick=function(){journeyAction(trip.id,'cancel');};journeyPanel.appendChild(cancel);}journeyTick();}
+    if(trip){var travelTitle=trip.destination==='home'?tr('Едем домой','Heading home','Fahrt nach Hause'):(trip.travel_verb+' '+trip.travel_phrase);journeyPanel.appendChild(el('strong',null,travelTitle));var progress=el('progress');progress.max=1;progress.value=trip.progress||0;progress.setAttribute('aria-label',tr('Прогресс поездки','Journey progress','Reisefortschritt'));journeyPanel.appendChild(progress);journeyPanel.appendChild(el('span','journey-clock'));if(trip.destination!=='home'&&trip.offer_id!=='outing-ended'){var cancel=el('button',null,tr('Отменить','Cancel','Abbrechen'));cancel.onclick=function(){journeyAction(trip.id,'cancel');};journeyPanel.appendChild(cancel);}if(state.subscription&&['super_pro','elite'].includes(state.subscription.level)){var skip=el('button','journey-skip',tr('Пропустить поездку','Skip journey','Reise überspringen'));skip.type='button';skip.onclick=function(){journeyAction(trip.id,'skip');};journeyPanel.appendChild(skip);}journeyTick();}
     else if(meeting){var note=el('span','meeting-note',state.conversation.label);var progress=el('progress','meeting-progress');progress.max=1;progress.value=data.meeting_progress||0;var clock=el('span','journey-clock meeting-clock');journeyPanel.append(note,progress,clock);var leave=el('button','meeting-leave',tr('Разойтись','Say goodbye','Verabschieden'));leave.onclick=function(){leave.disabled=true;api('/api/app/leave',{method:'POST'}).then(function(res){if(res.state)state=receiveChatState(res.state);render();schedulePoll();}).catch(function(){leave.disabled=false;});};journeyPanel.appendChild(leave);journeyTick();}
     else if(saved){journeyPanel.appendChild(el('span',null,tr('Отложено: ','Saved for later: ','Vorgemerkt: ')+saved.label+' · '+durationLabel(saved.seconds)));var resume=el('button',null,tr('Поехать сейчас','Go now','Jetzt los'));resume.disabled=!!data.rest_blocked;if(saved.ticket_price&&!saved.has_ticket){resume.textContent=tr('Купить билет','Get ticket','Ticket kaufen');resume.disabled=false;resume.onclick=function(){setTab('shop','/shop?category=event');};}else resume.onclick=function(){journeyAction(saved.id,'resume');};journeyPanel.appendChild(resume);}
   }
@@ -26192,10 +26194,10 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
     function row(label, on, locked, lockText, fn) {
       var r = el("div", "sw"), l = el("span", null, label);
       if (locked) l.appendChild(planLock(lockText));
-      var t = el("button", "tg" + (on ? " on" : "") + (locked ? " locked" : "")); t.onclick = fn;
+      var t = el("button", "tg" + (on ? " on" : "") + (locked ? " locked" : "")); t.setAttribute("aria-pressed",String(!!on)); t.onclick = fn;
       r.appendChild(l); r.appendChild(t); c.appendChild(r);
     }
-    row(tr('Звуки интерфейса','Interface sounds','Oberflächentöne'),sndOn(),false,'',function(){try{localStorage.setItem('rd_sound',sndOn()?'off':'on');}catch(e){}if(window.RDSFX){RDSFX.unlock();if(sndOn())RDSFX.received();}render();});
+    row(tr('Звуки интерфейса','Interface sounds','Oberflächentöne'),sndOn(),false,'',function(event){var on=!sndOn();try{localStorage.setItem('rd_sound',on?'on':'off');}catch(e){}event.currentTarget.classList.toggle('on',on);event.currentTarget.setAttribute('aria-pressed',String(on));if(window.RDSFX){RDSFX.unlock();if(on)RDSFX.received();}});
     var ambienceOn=true;
     try{ambienceOn=localStorage.getItem('rd_ambience')!=='off';}catch(e){}
     row(tr('Фоновые звуки','Ambient audio','Hintergrundgeräusche'),ambienceOn,false,'',function(){
