@@ -1629,3 +1629,5 @@ body .credit-bundle {
 #sheet .premium-heading .pd-icon-button{width:34px;height:34px;min-height:34px;flex:none}
 .premium-token-balance{display:flex;align-items:center;gap:4px;white-space:nowrap;font-size:12px;color:#ddd4f4;border:1px solid #a58bc955;border-radius:12px;padding:5px 7px;background:#17132366}.premium-token-icon{width:24px;height:24px;object-fit:contain}
 @media(max-width:360px){#sheet .premium-heading h3{font-size:15px}#sheet .premium-heading-art{display:none}.premium-token-balance{font-size:11px}}
+[data-heat="7"]{--shift:280deg;--glow:#7ebaff}[data-heat="8"]{--shift:310deg;--glow:#b595ff}[data-heat="9"]{--shift:340deg;--glow:#f9a0ed}[data-heat="10"]{--shift:390deg;--glow:#ffb2ad}[data-heat="11"]{--shift:430deg;--glow:#efdb9a}[data-heat="12"]{--shift:470deg;--glow:#c6fff0}
+@keyframes medal-field{from{opacity:0}to{opacity:1}}

@@ -2707,7 +2707,7 @@ def get_xp_badge(user):
 def build_intimacy_rule(user):
     level = get_intimacy_level(user)
     if level == 1:
-        return "Вы только знакомитесь, будь вежлив(а) и дружелюбен(на), не переходи границы."
+        return "Вы давно знакомы, но текущая близость невысока; будь дружелюбен(на), соблюдай границы." if user.get("acquaintance") == "friends" else "Вы только знакомитесь, будь вежлив(а) и дружелюбен(на), не переходи границы."
     elif level == 2:
         return "Ты начинаешь чувствовать симпатию, можешь делать лёгкие комплименты."
     elif level == 3:
@@ -13918,7 +13918,7 @@ del,.old-price,s.old-price{display:inline-block!important;width:max-content!impo
 .collection-favorite{font-size:11px!important;width:100%}.card-footer:has(.collection-favorite){flex-wrap:wrap}
 .wardrobe-photo{width:100%;min-width:0;box-sizing:border-box;padding:14px;border:1px solid #59466a;border-radius:18px;margin:14px 0;background:#161524}.wardrobe-photo h3{margin:0 0 12px}.wardrobe-photo .wardrobe-result{display:block;width:100%;height:auto;max-height:420px;object-fit:contain;margin:0 auto 12px;border-radius:14px;cursor:zoom-in}.wardrobe-photo button{position:static!important;width:100%!important;max-width:100%;min-width:0;white-space:normal!important;overflow-wrap:anywhere;box-sizing:border-box}.card-footer{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:auto;min-width:0}.card-footer .buy-btn{min-width:0;max-width:100%;flex:1 1 92px;white-space:normal;overflow-wrap:anywhere}.card-footer .price{white-space:nowrap;flex:0 0 auto}.card{min-width:0}.card-name{overflow-wrap:anywhere}.card-effects{min-width:0}
 </style>
-<script src="/assets/photo_viewer.js"></script><script src="/assets/ui_motion.js?v=nova29b"></script></head>
+<script src="/assets/photo_viewer.js"></script><script src="/assets/ui_motion.js?v=nova30"></script></head>
 <body>
   <div id="stats"></div>
   <div id="illness-badge"></div>
@@ -17086,7 +17086,7 @@ WORK_PAGE_HTML = r"""<!doctype html>
 #game-farm{position:relative;padding-bottom:72px}#farm-plots{grid-template-columns:repeat(2,minmax(0,1fr));align-items:stretch;gap:12px}.farm-plot,.farm-plot.has-bed{height:auto!important;min-height:265px;display:flex;flex-direction:column;align-items:stretch;padding:10px;overflow:visible!important}.farm-scene,.farm-scene.has-bed{position:relative!important;top:auto!important;left:auto!important;right:auto!important;bottom:auto!important;flex:0 0 120px;height:120px!important;width:100%!important;margin:6px 0 12px}.farm-status,.farm-preview,.farm-actions,.farm-watered-pips{position:relative!important;inset:auto!important;transform:none!important;width:100%!important;height:auto!important;box-sizing:border-box}.farm-watered-pips{display:flex;justify-content:center;min-height:8px}.farm-status{font-size:13px!important;line-height:1.45;min-height:38px;white-space:normal!important;margin:0 0 6px;padding:5px!important}.farm-preview{font-size:11px!important;line-height:1.45;opacity:.8;margin:0 0 8px;padding:0!important}.farm-actions{margin-top:auto;display:flex;justify-content:flex-end;align-items:center;min-height:42px;gap:6px}.farm-action-btn{position:static!important;max-width:100%;min-width:0;white-space:normal;line-height:1.3;padding:9px!important;box-sizing:border-box}.farm-plot-empty,.farm-plot-buy{justify-content:center}.farm-plot-empty{position:static!important;margin:auto}@media(min-width:600px){#farm-plots{grid-template-columns:repeat(3,minmax(0,1fr))}}
 .farm-plot-buy{min-height:180px!important;align-self:start}.farm-plot-buy button{width:100%;margin:auto 0}
 </style>
-<script src="/assets/ui_motion.js?v=nova29b"></script></head>
+<script src="/assets/ui_motion.js?v=nova30"></script></head>
 <body>
   <div id="topbar">
     <button id="work-back" type="button" aria-label="Назад к развлечениям">←</button><div id="title"></div>
@@ -18054,9 +18054,9 @@ WORK_PAGE_HTML = r"""<!doctype html>
       heading.textContent=courierWords('Ур. ','Lv. ','St. ')+cableLevel+' · '+courierWords('Соедини номера без пересечений','Match numbers without crossing','Verbinde Zahlen ohne Kreuzung')+' · '+done+'/'+count;
     }
     title();
-    // Same endpoint order is necessary for planar routing. Each lane has
-    // a guaranteed corridor and several choices above/below the obstacles.
+    // Terminals sit inside the board, leaving a rim for routing around contacts.
     var order=Array.from({length:count},function(_,i){return i;});
+    if(cableLevel>=3){for(var swap=count-1;swap>0;swap--){var pick=Math.floor(Math.random()*(swap+1)),hold=order[swap];order[swap]=order[pick];order[pick]=hold;}if(order.every(function(value,i){return value===i;}))order.push(order.shift());}
     var obstacles=[],lane=300/count,columns=2+Math.min(3,Math.floor(cableLevel/3));
     order.forEach(function(row){
       for(var col=0;col<columns;col++){
@@ -18068,8 +18068,14 @@ WORK_PAGE_HTML = r"""<!doctype html>
         shape('circle',{cx:x,cy:y,r:r*.46,fill:'#371f34',stroke:'#aa596d'});
       }
     });
+    var walls=[];
+    for(var wall=1;wall<count;wall++){
+      var wx=75+Math.random()*70,wy=lane*wall,ww=55+Math.random()*45;
+      walls.push({x:wx,y:wy,w:ww});shape('rect',{x:wx,y:wy-4,width:ww,height:8,rx:4,fill:'#52617a',stroke:'#91a6be'});
+    }
     function blocked(x,y){
       if(x<2||x>298||y<2||y>298)return true;
+      if(walls.some(function(w){return x>w.x-4&&x<w.x+w.w+4&&Math.abs(y-w.y)<8;}))return true;
       if(obstacles.some(function(o){return (o.x-x)**2+(o.y-y)**2<(o.r+2)**2;}))return true;
       return pairs.some(function(pair){
         return pair.done&&pair.ink[Math.round(y)*301+Math.round(x)];
@@ -18081,7 +18087,7 @@ WORK_PAGE_HTML = r"""<!doctype html>
       return {x:x,y:y};
     }
     var pairs=order.map(function(dest,i){
-      return {start:pin(22,300*(i+.5)/count,i),end:pin(278,300*(dest+.5)/count,i),color:colors[i]};
+      var reverse=(cableLevel+i)%3===0;return {start:pin(reverse?278:22,lane*(i+.4+Math.random()*.2),i),end:pin(reverse?22:278,lane*(dest+.4+Math.random()*.2),i),color:colors[i]};
     });
     function point(e){
       var rect=board.getBoundingClientRect();
@@ -18099,7 +18105,7 @@ WORK_PAGE_HTML = r"""<!doctype html>
       board.setPointerCapture(e.pointerId);
       if(pair.done){pair.line.remove();pair.done=false;done--;title();}
       pair.ink=new Uint8Array(301*301);
-      drag={id:e.pointerId,pair:pair,last:pair.start,path:'M22 '+pair.start.y,
+      drag={id:e.pointerId,pair:pair,last:pair.start,path:'M'+pair.start.x+' '+pair.start.y,
         line:shape('path',{fill:'none',stroke:pair.color,'stroke-width':4,'stroke-linecap':'round','stroke-linejoin':'round'})};
       haptic('select');
     };
@@ -18604,7 +18610,7 @@ WORK_PAGE_HTML = r"""<!doctype html>
     panel.appendChild(node('small','Редкость находок: '+(d.chances||[]).map(function(x){return x.name+' '+x.chance+'%';}).join(' · ')));
     var total=Object.values(d.collection||{}).reduce(function(a,b){return a+b;},0);panel.appendChild(node('p','В коллекции находок: '+total));
   }
-  var pipeJob=null,pipeBusy=false,pipeRotations=[];
+  var pipeJob=null,pipeBusy=false,pipeRotations=[],pipeReadyAt=0;
   function pipeMask(kind,rotation){
     rotation%=4;var base={straight:5,elbow:3,tee:7}[kind];
     return ((base<<rotation)|(base>>(4-rotation)))&15;
@@ -18618,15 +18624,23 @@ WORK_PAGE_HTML = r"""<!doctype html>
         return x>=0&&y>=0&&x<size&&y<size&&(ports[i]&d[2])&&(ports[j]&d[3])?[j]:[];
       });
     }
-    var order=ports[start]&8?[start]:[],seen=new Set(order);
-    for(var i=0;i<order.length;i++)links(order[i]).forEach(function(j){if(!seen.has(j)){seen.add(j);order.push(j);}});
-    var complete=seen.has(goal)&&(ports[goal]&2);
+    var order=ports[start]&8?[start]:[],seen=new Set(order),parents={};
+    for(var i=0;i<order.length;i++)links(order[i]).forEach(function(j){if(!seen.has(j)){seen.add(j);parents[j]=order[i];order.push(j);}});
+    var complete=seen.has(goal)&&(ports[goal]&2),route=[];
+    if(complete){for(var at=goal;at!==undefined;at=parents[at])route.unshift(at);}
+    function localPort(from,to,rotation){var delta=to-from,side=delta===-size?0:delta===1?1:delta===size?2:3;return [[50,0],[100,50],[50,100],[0,50]][(side-rotation%4+4)%4];}
     var tiles=document.querySelectorAll('#pipe-board .pipe-tile');
     tiles.forEach(function(tile,i){
       tile.querySelector('svg').style.transform='rotate('+(pipeRotations[i]*90)+'deg)';
       tile.setAttribute('aria-label',courierWords('Труба ','Pipe ','Rohr ')+(i+1)+', '+pipeRotations[i]%4*90+'°');
-      if(complete&&seen.has(i)){
-        tile.style.setProperty('--flow-delay',order.indexOf(i)*Math.min(74,1050/order.length)+'ms');
+      tile.classList.remove('wet');
+      var step=route.indexOf(i);
+      if(complete&&step>=0){
+        var entry=localPort(i,step?route[step-1]:i-1,pipeRotations[i]);
+        var exit=localPort(i,step+1<route.length?route[step+1]:i+1,pipeRotations[i]);
+        var flow='M'+entry[0]+' '+entry[1]+'Q50 50 '+exit[0]+' '+exit[1];
+        tile.querySelector('.pipe-water').setAttribute('d',flow);tile.querySelector('.pipe-air').setAttribute('d',flow);
+        tile.style.setProperty('--flow-delay',step*Math.min(74,1050/route.length)+'ms');
         tile.classList.add('wet');
       }
     });
@@ -18648,6 +18662,7 @@ WORK_PAGE_HTML = r"""<!doctype html>
     var result=document.getElementById('pipe-result'),job=pipeJob;
     result.textContent=courierWords('Вода пошла!','Water flowing!','Wasser läuft!');
     try{
+      if(Date.now()<pipeReadyAt)await new Promise(function(resolve){setTimeout(resolve,pipeReadyAt-Date.now());});
       var res=await api('/api/work/workshop',{method:'POST',headers:{'Content-Type':'application/json'},
         body:JSON.stringify({action:'complete',id:job.id,values:pipeRotations.map(function(r){return r%4;})})});
       if(!res.ok)throw Error(res.error||'Проверь соединения');
@@ -18655,7 +18670,7 @@ WORK_PAGE_HTML = r"""<!doctype html>
       fx('good');result.textContent='+'+res.awarded;pipeJob=null;
       setTimeout(function(){if(activeGame==='workshop'&&!pipeJob)startPipes();},1950);
     }catch(e){
-      result.textContent=e.message;
+      result.textContent=e.message==='not_calibrated'?courierWords('Проверь соединение труб и попробуй ещё раз.','Check the pipe connections and retry.','Prüfe die Rohrverbindungen und versuche es erneut.'):e.message;
       var retry=document.createElement('button');retry.textContent=courierWords('Повторить','Retry','Erneut versuchen');
       retry.onclick=function(){if(!pipeBusy&&pipeJob===job)pipePaint();};result.appendChild(retry);
     }finally{pipeBusy=false;}
@@ -18674,7 +18689,7 @@ WORK_PAGE_HTML = r"""<!doctype html>
     pipePaint();
   }
   function startPipes(){
-    if(pipeJob){drawPipes();return;}drawPipes();api('/api/work/workshop',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'start'})}).then(function(res){if(!res.ok)return;pipeJob=res.job;pipeRotations=pipeJob.cells.map(function(cell){return cell.rotation;});if(activeGame==='workshop')drawPipes();});
+    if(pipeJob){drawPipes();return;}drawPipes();api('/api/work/workshop',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'start'})}).then(function(res){if(!res.ok)return;pipeJob=res.job;pipeReadyAt=Date.now()+4100;pipeRotations=pipeJob.cells.map(function(cell){return cell.rotation;});if(activeGame==='workshop')drawPipes();});
   }
 
   // ---------- Farm ----------
@@ -22686,7 +22701,7 @@ async def sfx_js_handler(request):
     return web.Response(text=SFX_JS, content_type="application/javascript", headers={"Cache-Control": "public, max-age=3600"})
 
 
-SURFACE_TAG = '<link rel="stylesheet" href="/assets/surfaces.css?v=garden-album1"><link rel="stylesheet" href="/assets/product.css?v=winter6"><script src="/assets/product.js?v=team17"></script><script src="/assets/craft_jobs.js?v=balloons1"></script><link rel="stylesheet" href="/assets/polish.css?v=checkout7">'
+SURFACE_TAG = '<link rel="stylesheet" href="/assets/surfaces.css?v=garden-album1"><link rel="stylesheet" href="/assets/product.css?v=winter6"><script src="/assets/product.js?v=team17"></script><script src="/assets/craft_jobs.js?v=balloons1"></script><link rel="stylesheet" href="/assets/polish.css?v=checkout8">'
 
 def with_sfx(html):
     if SFX_TAG not in html:
@@ -23914,7 +23929,7 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
   .message-reactions .reaction-vector:has(.reaction-burst) { z-index:8; }
   @media (prefers-reduced-motion: reduce) { .reaction-burst { display:none; } }
 </style>
-<script src="/assets/photo_viewer.js"></script><script src="/assets/ui_motion.js?v=nova29b"></script></head>
+<script src="/assets/photo_viewer.js"></script><script src="/assets/ui_motion.js?v=nova30"></script></head>
 <body>
 <div id="bgfx"></div>
 <div id="root">
@@ -24628,7 +24643,7 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
         guideBeat=cycle;
         hintAnimation=rock(1,19,800);
       }
-      var show=available&&(ready?phase<2400:phase>=1050&&phase<3450);
+      var show=available&&(ready?phase<2400:phase>=1400&&phase<3800);
       canWrap.dataset.coach=show?(ready?'pull':'swipe'):'idle';
       if(show){
         var r=(ready?ring:can).getBoundingClientRect();
@@ -24676,7 +24691,7 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
     function shake(dx,dy){
       if(finished||charge>=7)return;
       activeGesture();
-      var t=Date.now();if(t-lastShake<145)return;lastShake=t;charge++;
+      var t=Date.now();if(t-lastShake<220)return;lastShake=t;charge++;
       var direction=Math.abs(dx)>Math.abs(dy)?Math.sign(dx):Math.sign(dy)||1;
       canWrap.style.setProperty('--charge-light',String(charge/7));
       rock(direction,Math.min(32,14+Math.hypot(dx,dy)*.16),405);
@@ -25127,7 +25142,7 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
     });
   }
   function flameStage(count){
-    return Math.max(0,Math.min(6,Math.floor(count/5)));
+    return Math.max(0,Math.min(12,Math.floor(count/5)));
   }
   function decorateFire(flame,count){
     var stage=flameStage(Math.max(0,count));
