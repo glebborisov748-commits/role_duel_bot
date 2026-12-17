@@ -46,17 +46,13 @@ with sync_playwright() as pw:
         page.goto(BASE + '/app?tab=activities')
         page.locator('.pd-activity-card[data-job="farm"]').click()
         work = page.frame_locator('#view-work iframe')
-        work.locator('.fertilizer-dock summary').click()
-        dialog = work.locator('#farm-fertilizer-dialog:modal')
-        dialog.wait_for()
-        assert dialog.evaluate('d => d.parentNode === d.ownerDocument.body')
-        assert dialog.evaluate('''d => {
-          const r=d.getBoundingClientRect();
-          return d.contains(d.ownerDocument.elementFromPoint(r.left+r.width/2,r.top+24));
-        }''')
+        album = work.locator('.garden-album')
+        album.locator('summary').click()
+        assert album.locator('li:visible').count() == 10
+        assert album.evaluate('e => e.scrollWidth <= e.clientWidth')
         if width == 390:
-            page.screenshot(path=str(OUT / 'fertilizer.png'))
-        dialog.locator('.fertilizer-close').click()
+            page.screenshot(path=str(OUT / 'harvest-album.png'))
+        album.locator('summary').click()
         page.locator('#view-work iframe').evaluate('''f => {
           f.contentWindow.__farmImpacts = 0;
           f.contentWindow.RDSFX.impact = () => ++f.contentWindow.__farmImpacts;
@@ -96,4 +92,4 @@ with sync_playwright() as pw:
     page.screenshot(path=str(OUT / 'games.png'))
     assert not errors, errors
     browser.close()
-    print('Mobile polish passed: visible plans, unified ticket shop, isolated fertilizer modal, no watering impact, animated can and illustrated wheel.')
+    print('Mobile polish passed: visible plans, unified ticket shop, harvest album, no watering impact, animated can and illustrated wheel.')

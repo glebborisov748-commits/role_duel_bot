@@ -23,9 +23,9 @@ with sync_playwright() as playwright:
             root = plant.bounding_box()
             bed = plant.locator('..').bounding_box()
             assert bed['y'] <= root['y'] + root['height'] <= bed['y'] + bed['height']
-        page.locator('.fertilizer-dock summary').click()
-        page.wait_for_function('document.querySelector(".fertilizer-card").matches(":modal")')
-        page.locator('.fertilizer-close').click()
+        page.locator('.garden-album summary').click()
+        assert page.locator('.garden-album li:visible').count() == 10
+        page.locator('.garden-album summary').click()
         if width == 390:
             page.locator('#game-farm').screenshot(path='/tmp/neon-farm-live.png')
 

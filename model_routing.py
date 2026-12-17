@@ -10,7 +10,7 @@ TIER_ROUTES = ('free', 'pro', 'super_pro', 'elite')
 TIER_DEFAULTS = MODELS['text']['tiers']
 TIER_LABELS = {'free': 'FREE / STANDARD', 'pro': 'PRO', 'super_pro': 'SUPER PRO', 'elite': 'ELITE'}
 MODEL_LABELS = {
-    'grok-4.3': 'Grok 4.3', 'qwen3.7-plus': 'Qwen 3.7 Plus',
+    'grok-4.5': 'Grok 4.5', 'grok-4.3': 'Grok 4.3', 'qwen3.7-plus': 'Qwen 3.7 Plus',
     'deepseek-v3.2': 'DeepSeek V3.2',
     'mistral-large-2512': 'Mistral Large 3',
     'deepseek-v4.1-flash': 'DeepSeek V4.1 Flash',

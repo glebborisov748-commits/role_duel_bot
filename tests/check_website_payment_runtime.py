@@ -19,6 +19,7 @@ os.environ.update(
     BOT_TOKEN="123456:TEST_ONLY", PROVOD_API_KEY="test",
     DATA_DIR=tempfile.mkdtemp(prefix="rd-website-pay-"), WEBAPP_URL="https://role.test",
     TELEGRAM_LOGIN_CLIENT_ID="123456", PLATEGA_MERCHANT_ID="test-merchant", PLATEGA_SECRET="test-secret",
+    PLATEGA_REVIEW_MODE="0",
 )
 import app
 
@@ -35,6 +36,8 @@ async def run():
     server.add_routes([
         web.get("/pay", app.website_checkout_page),
         web.post("/api/pay", app.website_checkout_invoice),
+        web.post("/api/app/invoice", app.api_app_invoice_handler),
+        web.post("/api/shop/energizer/invoice", app.api_shop_energizer_invoice_handler),
         web.post("/api/platega/callback", app.platega_callback_handler),
     ])
 
@@ -62,6 +65,20 @@ async def run():
     with patch.object(app.httpx, "AsyncClient", side_effect=lambda **kw: actual_http(
             transport=httpx.MockTransport(provider), **kw)):
         async with TestClient(TestServer(server)) as browser:
+            with patch.object(app, "PLATEGA_REVIEW_MODE", True):
+                preview = await browser.get("/pay")
+                markup = await preview.text()
+                assert preview.ok and "STANDARD · 30 дней" in markup
+                assert "Фотожетоны ×" in markup and "Оплата пока недоступна." in markup
+                assert '<summary class="btn">Оплатить ' in markup
+                assert "website-pay-script" not in markup and not preview.cookies
+                blocked = await browser.post("/api/pay", json={"product": "subscribe_standard"})
+                assert blocked.status == 503 and not provider_posts
+                with patch.object(app.bot, "create_invoice_link", new_callable=AsyncMock) as invoice:
+                    for endpoint in ("/api/app/invoice", "/api/shop/energizer/invoice"):
+                        blocked = await browser.post(endpoint,json={"payload":"energizer_2","method":"stars"})
+                        assert blocked.status==503
+                    invoice.assert_not_awaited()
             page = await browser.get("/pay")
             assert page.ok, await page.text()
             assert "telegram-login.js" in await page.text()
@@ -98,9 +115,11 @@ async def run():
 
             assert (await callback("transaction-1", **{"X-Secret": "wrong"})).status == 403
             assert (await callback("transaction-1")).ok and user["energizers"] == 2
+            assert not app.payment_receipts(user)
             invoices["transaction-1"]["status"] = "CONFIRMED"
             invoices["transaction-1"]["paymentDetails"]["amount"] = quote - 1
             assert (await callback("transaction-1")).ok and user["energizers"] == 2
+            assert not app.payment_receipts(user)
             invoices["transaction-1"]["paymentDetails"]["amount"] = quote
             assert all(response.ok for response in await asyncio.gather(callback("transaction-1"), callback("transaction-1")))
             assert user["energizers"] == 4 and len(user["pending_payments"]) == 1
@@ -108,6 +127,9 @@ async def run():
             assert saved["energizers"] == 4
             assert list(saved["website_payment_receipts"]) == ["transaction-1"]
             assert saved["website_payment_receipts"]["transaction-1"]["amount"] == quote
+            receipt=app.payment_receipts(user)
+            assert len(receipt)==1 and receipt[0]["product"]==product
+            assert receipt[0]["channel"]=="platega" and receipt[0]["confirmed_epoch"]>0
 
     print("Website checkout passed: signed login, price checks, card and SBP, pending reuse, verified callback, exactly-once grants.")
 

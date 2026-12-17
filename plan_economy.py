@@ -7,14 +7,14 @@ VALUE_PRICING = os.getenv("RD_PRICE_CATALOG") == "value-v1"
 
 # Values are (Telegram Stars, RUB) before discounts.
 SUBSCRIPTION_PRICES = {
-    'subscribe_standard': (99, 119),
-    'subscribe_standard_week': (39, 49),
-    'subscribe_pro': (199, 259),
-    'subscribe_pro_week': (89, 109),
-    'subscribe_super': (419, 549),
-    'subscribe_super_week': (179, 229),
-    'subscribe_elite': (829, 1099),
-    'subscribe_elite_week': (349, 449),
+    'subscribe_standard': (159, 199),
+    'subscribe_standard_week': (49, 59),
+    'subscribe_pro': (359, 449),
+    'subscribe_pro_week': (119, 139),
+    'subscribe_super': (649, 799),
+    'subscribe_super_week': (209, 249),
+    'subscribe_elite': (1049, 1299),
+    'subscribe_elite_week': (329, 399),
 }
 PRODUCT_BY_TIER = {
     'standard': 'subscribe_standard',
@@ -22,39 +22,41 @@ PRODUCT_BY_TIER = {
     'super_pro': 'subscribe_super',
     'elite': 'subscribe_elite',
 }
-MONTHLY_PHOTOS = {'standard': 5, 'pro': 14, 'super_pro': 27, 'elite': 40}
-WEEKLY_PHOTOS = {'standard': 1, 'pro': 3, 'super_pro': 7, 'elite': 10}
+MONTHLY_PHOTOS = {'standard': 10, 'pro': 24, 'super_pro': 48, 'elite': 80}
+WEEKLY_PHOTOS = {'standard': 2, 'pro': 6, 'super_pro': 12, 'elite': 18}
 # Frozen SKUs remain redeemable for invoices issued before the catalog change.
 PREVIOUS_PHOTO_PACKS = {'photo_3': (3, 59), 'photo_8': (8, 149), 'photo_20': (20, 349)}
-PHOTO_PACKS = {'photo_credits_8': (4, 55), 'photo_credits_20': (10, 129), 'photo_credits_48': (24, 299)}
+PHOTO_PACKS = {'photo_credits_8': (4, 49), 'photo_credits_20': (10, 119), 'photo_credits_48': (24, 279)}
+PHOTO_PACK_RUB = {'photo_credits_8': 59, 'photo_credits_20': 149, 'photo_credits_48': 349}
+ENERGIZER_PRICES = {
+    'energizer_2': (25, 35),
+    'energizer_6': (65, 89),
+    'energizer_15': (149, 199),
+    'energizer_35': (329, 429),
+}
+EXTRA_PRICES = {
+    'avatar_generate': (19, 25),
+    'wake_now': (19, 25),
+    'defibrillator': (39, 49),
+    'spin_paid_20': (15, 19),
+    'spin_paid_webapp': (15, 19),
+    'spin_luck': (25, 35),
+    'bucks_5000': (10, 12),
+    'bucks_15000': (18, 22),
+    'bucks_50000': (35, 42),
+}
 AVATAR_STARS = 19
-WELCOME_PRO_STARS = 119
+WELCOME_PRO_STARS = 349
 
 VALUE_PACKS = {
     'photo_3': (3, 39), 'photo_8': (8, 89), 'photo_20': (20, 199),
     'photo_50': (50, 449), 'photo_100': (100, 849),
 }
-VALUE_MONTHLY = {'standard': 8, 'pro': 20, 'super_pro': 45, 'elite': 90}
-VALUE_WEEKLY = {'standard': 2, 'pro': 5, 'super_pro': 11, 'elite': 22}
-VALUE_SUBSCRIPTIONS = {
-    **SUBSCRIPTION_PRICES,
-    'subscribe_standard_week': (35, 45),
-    'subscribe_pro_week': (69, 89),
-    'subscribe_super_week': (149, 189),
-    'subscribe_elite_week': (289, 379),
-}
-if VALUE_PRICING:
-    PHOTO_PACKS = VALUE_PACKS
-    MONTHLY_PHOTOS = VALUE_MONTHLY
-    WEEKLY_PHOTOS = VALUE_WEEKLY
-    SUBSCRIPTION_PRICES = VALUE_SUBSCRIPTIONS
-    AVATAR_STARS = 15
+# Old payloads remain redeemable through VALUE_PACKS. The live catalogue has one price list.
 
 
 def photo_catalogs():
     yield 'Сейчас', MONTHLY_PHOTOS, WEEKLY_PHOTOS, SUBSCRIPTION_PRICES
-    if not VALUE_PRICING:
-        yield 'Проект', VALUE_MONTHLY, VALUE_WEEKLY, VALUE_SUBSCRIPTIONS
 
 
 def photo_budget(stars, count):
@@ -62,7 +64,8 @@ def photo_budget(stars, count):
     return Decimal(stars) * Decimal('0.013') * Decimal('0.30') / (Decimal(count) * Decimal('1.15'))
 
 
-PREMIUM_TURNS = {'super_pro': 8}
+PREMIUM_TURNS = {'super_pro': 10, 'elite': 10}
+SUBSCRIPTION_DISCOUNT_LIMIT = .05
 
 
 def reserve_premium_turn(user, tier, day):

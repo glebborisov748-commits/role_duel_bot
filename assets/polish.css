@@ -1578,3 +1578,17 @@ body .credit-bundle {
 .credit-bundle-frames { display: block; margin: 4px 0 6px; color: #ddd4eb; line-height: 1.35; }
 .premium-photo-link { margin: 4px 0 12px; }
 .premium-photo-section > h3 { scroll-margin-top: 104px; }
+.checkout-panel { max-width:440px; margin:0 auto; padding:4px 0 12px; }
+.checkout-heading { display:grid; grid-template-columns:44px minmax(0,1fr) 44px; align-items:center; gap:10px; }
+.checkout-heading h3 { margin:0; font-size:19px; }
+.checkout-panel h4 { margin:24px 0 8px; font-size:22px; }
+.checkout-description { line-height:1.55; color:#d5c9e6; }
+.checkout-method { display:grid; gap:9px; margin:24px 0 18px; font-size:14px; }
+.checkout-method select { box-sizing:border-box; width:100%; min-height:50px; border:1px solid #9887be80; border-radius:14px; padding:12px; background:#282237; color:#f9f4ff; font:inherit; }
+.checkout-total { display:block; font-size:24px; margin:20px 0 14px; }
+.checkout-panel .checkout-submit { width:100%; min-height:50px; background:linear-gradient(115deg,#c3e6ff,#cfbaff); color:#20162e; border:1px solid #eee6ff; }
+.checkout-status { padding:14px; border-radius:12px; background:#40334d; color:#eee0fb; }
+.checkout-perks { border:1px solid #9a7eba50; border-radius:12px; padding:12px; }
+.checkout-perks summary { cursor:pointer; }
+.checkout-perks li { margin:8px 0; line-height:1.4; }
+.shop-premium-entry { box-sizing:border-box; width:100%; min-height:48px; margin:10px 0 14px; border:1px solid #bca3d380; border-radius:15px; background:linear-gradient(115deg,#39324e,#292333); color:#f4e7fc; font:inherit; font-weight:650; cursor:pointer; }

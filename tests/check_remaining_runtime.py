@@ -19,17 +19,42 @@ def req(uid,body,mode='live'):
 async def call(handler,body,uid=UID,mode='live'):return json.loads((await handler(req(uid,body,mode))).text)
 async def main():
  u=setup();assert all(k in app.CROPS for k in app.farm_upgrade.NEW_CROPS)
- result=await call(app.api_work_fertilizer_handler,{'action':'buy'});assert result['ok'] and u['bucks']==8000;assert not (await call(app.api_work_fertilizer_handler,{'action':'buy'}))['ok'];assert u['bucks']==8000
- app.farm_plant(u,0,'mango');app.farm_plant(u,1,'tomato');before=app.farm_state(u);result=await call(app.api_work_fertilizer_handler,{'action':'use','slot':0});after=app.farm_state(u);assert result['ok'];assert abs(after[0]['seconds_left']-before[0]['seconds_left']/2)<3;assert abs(after[1]['seconds_left']-before[1]['seconds_left'])<3;assert result['state']['fertilizer']['ready_in']>=7198
- saved=u['farm_plots'][0]['growth_bonus_seconds'];assert not (await call(app.api_work_fertilizer_handler,{'action':'use','slot':0}))['ok'];assert u['farm_plots'][0]['growth_bonus_seconds']==saved;assert not (await call(app.api_work_fertilizer_handler,{'action':'buy'}))['ok']
- u['farm_fertilizer']={'owned':False,'ready_at':0};app.save_data(app.user_data)
- invoice=await call(app.api_work_fertilizer_handler,{'action':'invoice'});assert invoice['ok'];assert app.bot.create_invoice_link.call_args.kwargs['prices'][0].amount==5;assert not app.farm_upgrade.snapshot(u)['owned'];assert app.product_stars('farm_fertilizer',{'coupon':{'discount':.9}})==5
- query=SimpleNamespace(from_user=SimpleNamespace(id=UID),invoice_payload='farm_fertilizer',currency='XTR',total_amount=5,id='q');await app.pre_checkout(query);assert app.bot.answer_pre_checkout_query.call_args.kwargs['ok']
- await call(app.api_work_fertilizer_handler,{'action':'buy'});await app.pre_checkout(query);assert not app.bot.answer_pre_checkout_query.call_args.kwargs['ok']
- def payment(charge):return SimpleNamespace(from_user=SimpleNamespace(id=UID),chat=SimpleNamespace(id=UID),successful_payment=SimpleNamespace(invoice_payload='farm_fertilizer',telegram_payment_charge_id=charge,currency='XTR',total_amount=5),answer=AsyncMock())
- await app.payment_success(payment('raced-charge'));app.bot.refund_star_payment.assert_awaited_once();await app.payment_success(payment('raced-charge'));assert app.bot.refund_star_payment.await_count==1
- u['farm_fertilizer']={'owned':False,'ready_at':0};app.save_data(app.user_data);bucks=u['bucks'];await app.payment_success(payment('paid-charge'));assert app.farm_upgrade.snapshot(u)['owned'] and u['bucks']==bucks;await app.payment_success(payment('paid-charge'));assert u['processed_star_charges'].count('paid-charge')==1
- chief=setup(app.MAIN_ADMIN_ID);private=app.work_profile(chief);result=await call(app.api_work_fertilizer_handler,{'action':'test_stars'},uid=app.MAIN_ADMIN_ID,mode='sandbox');assert result['ok'] and private['farm_fertilizer']['owned'];assert 'farm_fertilizer' not in chief
+ for action in ('buy','invoice','test_stars'):
+  result=await call(app.api_work_fertilizer_handler,{'action':action})
+  assert not result['ok'] and u['bucks']==10000
+ app.bot.create_invoice_link.assert_not_awaited()
+ query=SimpleNamespace(from_user=SimpleNamespace(id=UID),invoice_payload='farm_fertilizer',currency='XTR',total_amount=5,id='q')
+ await app.pre_checkout(query)
+ assert not app.bot.answer_pre_checkout_query.call_args.kwargs['ok']
+ def payment(charge):
+  return SimpleNamespace(from_user=SimpleNamespace(id=UID),chat=SimpleNamespace(id=UID),successful_payment=SimpleNamespace(invoice_payload='farm_fertilizer',telegram_payment_charge_id=charge,currency='XTR',total_amount=5),answer=AsyncMock())
+ # A Stars charge approved before deployment can arrive afterward.
+ await app.payment_success(payment('paid-charge'))
+ assert app.farm_upgrade.snapshot(u)['owned'] and u['bucks']==10000
+ await app.payment_success(payment('paid-charge'))
+ assert u['processed_star_charges'].count('paid-charge')==1
+ await app.payment_success(payment('raced-charge'))
+ app.bot.refund_star_payment.assert_awaited_once()
+ await app.payment_success(payment('raced-charge'))
+ app.bot.refund_star_payment.assert_awaited_once()
+ app.farm_plant(u,0,'mango')
+ app.farm_plant(u,1,'tomato')
+ before=app.farm_state(u)
+ result=await call(app.api_work_fertilizer_handler,{'action':'use','slot':0})
+ after=app.farm_state(u)
+ assert result['ok'] and not result['state']['fertilizer']['owned']
+ assert abs(after[0]['seconds_left']-before[0]['seconds_left']/2)<3
+ assert abs(after[1]['seconds_left']-before[1]['seconds_left'])<3
+ assert not (await call(app.api_work_fertilizer_handler,{'action':'use','slot':0}))['ok']
+ assert app.farm_harvest(u,0) is None and not app.serialize_work_state(u)['garden_album']
+ done=(datetime.now()-timedelta(days=2)).isoformat()
+ for crop in ('mango','tomato','mango'):
+  u['farm_plots'][0]={'crop':crop,'planted_at':done,'watered_slots':0}
+  preview=app.farm_state(u)[0]['payout_preview']
+  before=u['bucks']
+  result=await call(app.api_work_farm_harvest_handler,{'slot':0})
+  assert result['ok'] and u['bucks']==before+preview
+ assert len(result['state']['garden_album'])==2 and set(result['state']['garden_album'])=={'mango','tomato'}
  u=setup();image='data:image/webp;base64,'+base64.b64encode((Path(__file__).resolve().parents[1]/'assets/work_mango.webp').read_bytes()).decode()
  analyzer=AsyncMock(return_value={'appearance':{k:v for k,v in app.character_options.DEFAULT.items() if k in app.character_options.VISUAL_KEYS},'description':'Тёмные волосы.'});app.analyze_reference_photo=analyzer
  assert not (await call(app.api_photo_reference_handler,{'action':'analyze','image':image}))['ok'];analyzer.assert_not_awaited()
@@ -52,5 +77,5 @@ async def main():
   event=Message(message_id=10+index,date=datetime.now(),chat=Chat(id=app.MAIN_ADMIN_ID,type='private'),from_user=User(id=app.MAIN_ADMIN_ID,is_bot=False,first_name='Chief'),text=command)
   await app.dp.feed_update(app.bot,Update(update_id=100+index,message=event))
  assert app.bot.session.make_request.await_count>=2
- print('Remaining API: targeted half-time boost, use-triggered stock, spend-once, fixed-price Stars + race refunds/replay, sandbox isolation; subscriber photo draft/apply/quota/no raw storage; hidden collection purchase/favorite guards passed')
+ print('Remaining API: seasonal harvest album, retired fertilizer with durable Stars fulfillment and refund replay; subscriber photo draft/apply/quota/no raw storage; hidden collection purchase/favorite guards passed')
 asyncio.run(main())

@@ -3,15 +3,16 @@
     "provider": "provod",
     "tiers": {
       "free": "deepseek-v4.1-flash",
-      "pro": "deepseek-v4-pro",
-      "super_pro": "deepseek-v4-pro-0813",
-      "elite": "grok-4.3"
+      "pro": "deepseek-v4.1-flash",
+      "super_pro": "grok-4.5",
+      "elite": "grok-4.5"
     },
     "reasoning_none": [
       "deepseek-v4-pro",
       "deepseek-v4-pro-0813",
       "deepseek-v4.1-flash"
     ],
+    "reasoning_low": ["grok-4.5"],
     "ids": []
   },
   "image": {

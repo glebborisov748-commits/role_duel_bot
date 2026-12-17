@@ -11,15 +11,25 @@ for catalog in ('current', 'value-v1'):
         subprocess.run([sys.executable, '-c', '''
 import os
 import app, photo_wallet, premium_rules
+from datetime import datetime, timedelta
 value = os.environ['RD_PRICE_CATALOG']=='value-v1'
-assert app.product_stars('defibrillator')==(15 if value else 50)
-assert app.product_rub('defibrillator')==(18 if value else 60)
-assert app.product_stars('wake_now')==(9 if value else 25)
-assert app.product_stars('subscribe_pro_week')==(69 if value else 89)
-assert app.product_stars('subscribe_pro')==199
-assert photo_wallet.MONTHLY['elite']==(90 if value else 40)
-assert premium_rules.PHOTO_LIMITS[7]['elite']==(22 if value else 10)
-assert ('photo_100' in photo_wallet.PACKS)==value
+assert app.product_stars('defibrillator')==39
+assert app.product_rub('defibrillator')==49
+assert app.product_stars('wake_now')==19
+assert app.product_stars('subscribe_pro_week')==119
+assert app.product_stars('subscribe_pro')==359
+assert photo_wallet.MONTHLY['elite']==80
+assert premium_rules.PHOTO_LIMITS[7]['elite']==18
+assert 'photo_100' not in photo_wallet.PACKS
+for key,rub in app.plan_economy.PHOTO_PACK_RUB.items():
+    assert app.product_rub(key)==rub
+for key,(stars,rub) in app.plan_economy.EXTRA_PRICES.items():
+    if key not in ('spin_paid_20','spin_paid_webapp'):
+        assert app.product_stars(key)==stars and app.product_rub(key)==rub
+coupon={'coupon':{'discount':.15,'until':(datetime.now()+timedelta(days=1)).isoformat()}}
+for key,rub in app.plan_economy.PHOTO_PACK_RUB.items():
+    expected=round(rub*app.product_stars(key,coupon)/app.PRODUCTS[key]['stars'])
+    assert app.product_rub(key,coupon)==expected
 last = float('inf')
 for key,(amount,stars) in photo_wallet.PACKS.items():
     assert app.product_stars(key)==stars and stars/amount<last
@@ -28,10 +38,22 @@ for key,(amount,stars) in photo_wallet.PACKS.items():
     credits=amount*photo_wallet.CREDITS_PER_PHOTO
     for world,cost in (('anime',1),('realism',2)):
         title,description,_=app.product_invoice_texts({'lang':'ru','world':world},key)
-        assert title==f'Фотокредиты ×{credits}'
+        assert title==f'Фотожетоны ×{credits}'
         assert f'({credits//cost} фото для твоего персонажа в 1K)' in description
     title,description,_=app.product_invoice_texts({'lang':'ru'},key)
     assert description==title
+for uid,days,quota in ((10001,7,photo_wallet.WEEKLY),(10002,30,photo_wallet.MONTHLY)):
+    user=app.get_user(uid)
+    before=photo_wallet.available(user)
+    app.grant_subscription_days(user,'standard',days)
+    available=photo_wallet.available(user)
+    assert available==before+quota['standard']*photo_wallet.CREDITS_PER_PHOTO
+    app._reset_daily_quota_if_needed(user)
+    user['last_daily_reset']='2000-01-01'
+    app._reset_daily_quota_if_needed(user)
+    assert photo_wallet.available(user)==available
+    user['photo_grants'][0]['expires_at']=(datetime.now()-timedelta(days=1)).isoformat()
+    assert photo_wallet.available(user)==before
 assert not app.SCENES_ENABLED
 import asyncio
 from types import SimpleNamespace
@@ -46,8 +68,8 @@ with patch.object(app.photo_generation,'token',return_value='mock'), patch.objec
         app.photo_generation,'portrait_quotes',new=AsyncMock(return_value=models)):
     asyncio.run(app.photo_prices_cmd(msg))
 report = msg.answer.await_args.args[0]
-assert len(report)<4096 and ('Проект' in report)==(not value)
-assert 'есть превышение' in report
+assert len(report)<4096 and 'Сейчас' in report
+assert 'Текущие пакеты' in report and ('есть превышение' in report or 'в пределах бюджета' in report)
 
 print('Catalog passed:',os.environ['RD_PRICE_CATALOG'])
 '''], env=env, check=True)

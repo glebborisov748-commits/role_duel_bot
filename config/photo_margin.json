@@ -15,6 +15,7 @@
     "deepseek-v4.1-flash": {"input": "0.0000003", "output": "0.0000012"},
     "deepseek-v4-pro": {"input": "0.00000198", "output": "0.00000594"},
     "deepseek-v4-pro-0813": {"input": "0.000000924", "output": "0.000002772"},
-    "grok-4.3": {"input": "0.00000125", "output": "0.0000025"}
+    "grok-4.3": {"input": "0.00000125", "output": "0.0000025"},
+    "grok-4.5": {"input": "0.000002", "output": "0.000006"}
   }
 }

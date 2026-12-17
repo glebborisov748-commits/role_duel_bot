@@ -56,19 +56,19 @@ class Rewards(TestCase):
 
     def test_model_budget(self):
         user={}
-        self.assertEqual(model_routing.tier_model({},'elite'),'grok-4.3')
+        self.assertEqual(model_routing.tier_model({},'elite'),'grok-4.5')
         self.assertEqual(model_routing.tier_model({},'standard'),model_routing.tier_model({},None))
-        self.assertEqual([plan_economy.reserve_premium_turn(user,'super_pro','day') for _ in range(9)],
-                         [True]*8+[False])
+        self.assertEqual([plan_economy.reserve_premium_turn(user,'super_pro','day') for _ in range(11)],
+                         [True]*10+[False])
         self.assertTrue(plan_economy.reserve_premium_turn(user,'super_pro','tomorrow'))
 
     def test_tier_routes_with_legacy_main(self):
         settings={model_routing.KEY: {'ai':'deepseek-v4-pro'}}
         for tier, chat, real, anime in [
             ('standard','deepseek-v4.1-flash','image-gpt-v3-generate','animake-v1.1'),
-            ('pro','deepseek-v4-pro','nano-banana-2-generate','nano-banana-2-generate'),
-            ('super_pro','deepseek-v4-pro-0813','openai-gpt-image-2-generate','nano-banana-2-generate'),
-            ('elite','grok-4.3','openai-gpt-image-2-generate','openai-gpt-image-2-generate')]:
+            ('pro','deepseek-v4.1-flash','nano-banana-2-generate','nano-banana-2-generate'),
+            ('super_pro','grok-4.5','openai-gpt-image-2-generate','nano-banana-2-generate'),
+            ('elite','grok-4.5','openai-gpt-image-2-generate','openai-gpt-image-2-generate')]:
             self.assertEqual(model_routing.tier_model(settings,tier),chat)
             for world, expected in [('realism',real),('anime',anime)]:
                 payload=photo_generation.image_payload('shirt',world=world,level=tier)
