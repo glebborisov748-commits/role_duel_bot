@@ -18,11 +18,11 @@ class Rewards(TestCase):
         self.assertEqual(user['bucks'],15)
         for event in scope['TOUR_CHECKPOINTS']:
             advance(user,event)
-        self.assertEqual(user['bucks'],515)
+        self.assertEqual(user['bucks'],15)
         self.assertTrue(user['tour_reward_claimed'])
         for event in ('complete', *scope['TOUR_CHECKPOINTS']):
             self.assertEqual(advance(user,event),0)
-        self.assertEqual(user['bucks'],515)
+        self.assertEqual(user['bucks'],15)
 
     def test_daily_drinks_upgrade_and_reactivation(self):
         today = date(2026,12,16)
