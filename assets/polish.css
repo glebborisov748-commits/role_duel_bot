@@ -1643,3 +1643,13 @@ body .credit-bundle {
 .photo-section-heading .premium-token-balance{flex:none;font-size:12px;padding:4px 7px}
 .photo-section-heading .premium-token-icon{width:22px;height:22px}
 @media(max-width:360px){#sheet .premium-heading h3{font-size:14px}.photo-section-heading{gap:6px}.photo-section-heading h3{font-size:16px}}
+#sheet .premium-heading{grid-template-columns:26px minmax(0,1fr) 36px;min-height:50px;padding:7px 10px}
+#sheet .premium-heading h3{font-size:17px}
+#sheet .premium-heading .pd-icon-button{width:36px;height:36px;min-height:36px}
+#sheet .premium-heading .pd-icon-button svg{width:22px;height:22px}
+.checkout-overlay .checkout-panel{background:radial-gradient(ellipse at 75% 0,#35224577,transparent 65%),linear-gradient(155deg,#151022fa,#090c19fc)}
+.checkout-overlay .checkout-promo .welcome-promo{border:0;box-shadow:none;background:none;padding:8px 0;margin:0}
+.checkout-promo .welcome-promo details{border:0;background:none;box-shadow:none;padding:4px 0}
+.checkout-promo .promo-applied{font-size:14px;color:#c9e8d5;padding:8px 0}
+.bucks-pack-buy{display:grid;gap:3px;white-space:nowrap;min-width:100px}.bucks-pack-buy span:last-child{font-size:13px;color:#cfc4e4}
+@media(max-width:360px){#sheet .premium-heading h3{font-size:15px}}

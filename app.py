@@ -21528,7 +21528,7 @@ def serialize_app_state(user):
                          "title": {"standard": "STANDARD", "pro": "🔥 PRO", "super_pro": "✨ SUPER PRO", "elite": "💎 ELITE"}.get(sub_level),
                          "until": datetime.fromisoformat(expiry).strftime("%d.%m.%Y") if expiry else None},
         "relationship": relationship_state(user),
-        "bucks_packs": [{"payload": key, "amount": amount, "stars": PRODUCTS[key]["stars"],
+        "bucks_packs": [{"payload": key, "amount": amount, "stars": product_stars(key,user), "rub": product_rub(key,user),
                           "saving": round((1 - PRODUCTS[key]["stars"] / amount / (PRODUCTS['bucks_5000']['stars'] / BUCKS_PACKS['bucks_5000'])) * 100)}
                          for key, amount in BUCKS_PACKS.items()],
         "quests": daily_quest_state(user),
@@ -22703,7 +22703,7 @@ async def sfx_js_handler(request):
     return web.Response(text=SFX_JS, content_type="application/javascript", headers={"Cache-Control": "public, max-age=3600"})
 
 
-SURFACE_TAG = '<link rel="stylesheet" href="/assets/surfaces.css?v=garden-album1"><link rel="stylesheet" href="/assets/product.css?v=winter6"><script src="/assets/product.js?v=team17"></script><script src="/assets/craft_jobs.js?v=balloons1"></script><link rel="stylesheet" href="/assets/polish.css?v=checkout10">'
+SURFACE_TAG = '<link rel="stylesheet" href="/assets/surfaces.css?v=garden-album1"><link rel="stylesheet" href="/assets/product.css?v=winter6"><script src="/assets/product.js?v=team17"></script><script src="/assets/craft_jobs.js?v=balloons1"></script><link rel="stylesheet" href="/assets/polish.css?v=checkout11">'
 
 def with_sfx(html):
     if SFX_TAG not in html:
@@ -25341,6 +25341,7 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
   }
   function pay(payload){openCheckout(payload);}
   function openCheckout(payload){
+    if(payload==='subscribe_pro'&&state.welcome_pro&&state.welcome_pro.redeemed)payload='subscribe_pro_welcome';
     var product=(state.checkout_products||{})[payload];
     if(!product){submitStarsPayment(payload);return;}
     var previous=document.querySelector('.checkout-overlay');if(previous)previous.remove();
@@ -25361,7 +25362,7 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
     var selected='stars',choices=[];
     [['sbp','СБП'],['card',tr('Банковская карта','Bank card','Bankkarte')],['stars','Telegram Stars'],['crypto',tr('Криптовалюта','Cryptocurrency','Kryptowährung')]].forEach(function(item){
       var choice=el('button','checkout-choice');choice.type='button';choice.dataset.method=item[0];
-      var image=el('img','checkout-method-icon');image.src='/assets/payment_'+item[0]+(item[0]==='crypto'?'.png':item[0]==='stars'||item[0]==='card'?'_clean.svg':'.svg');image.alt='';image.decoding='async';
+      var image=el('img','checkout-method-icon');image.src='/assets/payment_'+(item[0]==='sbp'?'sbp_full':item[0])+(item[0]==='crypto'?'.png':item[0]==='stars'||item[0]==='card'?'_clean.svg':'.svg');image.alt='';image.decoding='async';
       choice.append(image,el('span','checkout-method-name',item[1]),el('strong','checkout-method-price',item[0]==='stars'?product.stars+' ⭐':product.rub+' ₽'));
       choice.onclick=function(){selected=item[0];update();};methods.appendChild(choice);choices.push(choice);
     });
@@ -25374,7 +25375,7 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
       status.hidden=false;status.textContent=tr('Оплата пока недоступна.','Payment is temporarily unavailable.','Zahlung ist vorübergehend nicht verfügbar.');
     };
     var s=state;
-    var promo=el('div','card welcome-promo');promo.appendChild(el('h4',null,tr('Промокод','Promo code','Aktionscode')));
+    var promo=el('div','welcome-promo');
     var offer=state.welcome_pro;
     if(offer){
       var details=el('details');details.appendChild(el('summary',null,tr('Твоя скидка на первый месяц PRO','Your first-month PRO offer','Dein erster PRO-Monat')));
@@ -25382,7 +25383,7 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
       details.append(el('code',null,offer.code),el('p','note',tr('Действует до ','Valid until ','Gültig bis ')+expires));
       promo.appendChild(details);
     }
-    if(offer&&offer.redeemed)promo.appendChild(payRow('subscribe_pro_welcome',{stars_label:(state.offers.find(function(o){return o.payload==='subscribe_pro';})||{}).old_stars+' → '+offer.stars}));
+    if(offer&&offer.redeemed)promo.appendChild(el('p','promo-applied',tr('Промокод применён · PRO '+offer.stars+' ⭐','Promo applied · PRO '+offer.stars+' ⭐','Aktionscode angewendet · PRO '+offer.stars+' ⭐')));
     else {
       var field=el('input');field.placeholder='XTUF-16UY-tuhx';field.maxLength=24;field.setAttribute('aria-label',tr('Промокод','Promo code','Aktionscode'));
       var promoEntry=el('div','promo-entry');
@@ -25580,7 +25581,7 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
       var row = el('div', 'rd-pack'); row.appendChild(icon('icon_bucks', '💵'));
       row.appendChild(el('b', null, pack.amount.toLocaleString()));
       row.appendChild(el('span','rd-saving',new Intl.NumberFormat(document.documentElement.lang,{maximumFractionDigits:1}).format(pack.amount/pack.stars)+tr(' баксов за ⭐',' bucks per ⭐',' Bucks pro ⭐')));
-      var buy = el('button', 'btn', pack.stars + ' ⭐'); buy.onclick = function () { pay(pack.payload, 'stars'); };
+      var buy = el('button', 'btn bucks-pack-buy');buy.append(el('span',null,pack.stars+' ⭐'),el('span',null,pack.rub+' ₽')); buy.onclick = function () { pay(pack.payload, 'stars'); };
       row.appendChild(buy);
       card.appendChild(row);
     });
