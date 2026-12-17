@@ -50,8 +50,8 @@
         tr("Энергетики", "Energizers", "Energydrinks"),
       ],
       photos: [
-        "photo_pack_1",
-        tr("Фото от персонажа", "Character photos", "Charakterfotos"),
+        "photo_credit_pack_pair",
+        tr("Фотожетоны", "Photo tokens", "Fotojetons"),
       ],
       pro: [
         "icon_star",
@@ -96,7 +96,7 @@
     var counted = ["bucks", "energizers", "photos"].indexOf(kind) !== -1;
     return {
       art: option[0],
-      text: option[1] + (counted ? " · " + amount.toLocaleString() : ""),
+      text: option[1] + (counted ? " · " + (kind === "photos" ? amount * 2 : amount).toLocaleString() : ""),
     };
   }
   function banner(button, event, tr, open) {

@@ -1653,3 +1653,6 @@ body .credit-bundle {
 .checkout-promo .promo-applied{font-size:14px;color:#c9e8d5;padding:8px 0}
 .bucks-pack-buy{display:grid;gap:3px;white-space:nowrap;min-width:100px}.bucks-pack-buy span:last-child{font-size:13px;color:#cfc4e4}
 @media(max-width:360px){#sheet .premium-heading h3{font-size:15px}}
+.checkout-overlay .checkout-promo{border:0!important;box-shadow:none!important;background:none!important;padding:0!important}
+.checkout-overlay .checkout-promo>.welcome-promo,.checkout-overlay .welcome-promo details,.checkout-overlay .welcome-promo summary{border:0!important;box-shadow:none!important;background:none!important;border-radius:0!important}
+.checkout-overlay .checkout-promo:before,.checkout-overlay .checkout-promo:after,.checkout-overlay .welcome-promo:before,.checkout-overlay .welcome-promo:after{display:none!important}

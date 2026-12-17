@@ -6341,7 +6341,7 @@ def product_invoice_texts(user, payload):
         return ('Сцена + фото',)*3
     if payload=='avatar_generate':
         title={'ru':'Образ персонажа','de':'Charakterbild'}.get(user.get('lang'),'Character portrait')
-        return title,{'ru':'Одно фото персонажа в полный рост. При ошибке фото останется на балансе.','de':'Ein Ganzkörperbild. Bei einem Fehler bleibt das Foto im Guthaben.'}.get(user.get('lang'),'One full-length portrait. If generation fails, the photo stays in your balance.'),title
+        return title,{'ru':'Один портрет в полный рост. При ошибке оплаченная генерация сохранится.','de':'Ein Ganzkörperbild. Bei einem Fehler bleibt das Foto im Guthaben.'}.get(user.get('lang'),'One full-length portrait. If generation fails, the photo stays in your balance.'),title
     if payload in WEEKLY_SUBSCRIPTIONS:
         title = WEEKLY_SUBSCRIPTIONS[payload][0].replace('_', ' ').upper() + ' · 7 ' + ('дней' if user.get('lang') == 'ru' else 'days')
         return title, title, title
@@ -8191,11 +8191,9 @@ APP_SEEN_ONLINE_SECONDS = 45  # приложение опрашивает сер
 def app_open_kb(user, text_key="open_app_btn", *, documents=False):
     rows = [[InlineKeyboardButton(
         text=get_text(user, text_key), web_app=WebAppInfo(url=f"{WEBAPP_URL}/app"), style="success")]]
-    rows.append([InlineKeyboardButton(text=get_text(user, "shop_btn"), web_app=WebAppInfo(url=f"{WEBAPP_URL}/app?tab=shop"))])
-    rows.append([InlineKeyboardButton(text=get_text(user, "our_channel"), url=CHANNEL_URL),
-                 InlineKeyboardButton(text=get_text(user, "support_btn"), callback_data="open_support")])
     if documents:
-        rows.extend(legal_document_rows(user))
+        rows.append([button for row in legal_document_rows(user) for button in row])
+    rows.append([InlineKeyboardButton(text=get_text(user, "support_btn"), callback_data="open_support")])
     return InlineKeyboardMarkup(inline_keyboard=rows)
 
 
@@ -15036,7 +15034,7 @@ def website_checkout_preview():
             title = f"{tier.upper().replace('_', ' ')} · {days} дней"
             description = f"Энергетики в день · {ENERGIZERS_DAILY_STIPEND[tier]}. Фотожетоны сразу на весь срок · {credits}."
         elif key in photo_wallet.PACKS:
-            description = "Для создания фото персонажа в 1K."
+            description = "Фотожетоны для генерации изображений в 1K."
         if key == "intim_scene":
             title = "Романтическая сцена"
             description = "Одна дополнительная текстовая сцена с персонажем. Фото оплачивается отдельно фотожетонами."
@@ -18046,7 +18044,7 @@ WORK_PAGE_HTML = r"""<!doctype html>
     title();
     // Terminals sit inside the board, leaving a rim for routing around contacts.
     var order=Array.from({length:count},function(_,i){return i;});
-    if(cableLevel>=3){for(var swap=count-1;swap>0;swap--){var pick=Math.floor(Math.random()*(swap+1)),hold=order[swap];order[swap]=order[pick];order[pick]=hold;}if(order.every(function(value,i){return value===i;}))order.push(order.shift());}
+
     var obstacles=[],lane=300/count,columns=2+Math.min(3,Math.floor(cableLevel/3));
     order.forEach(function(row){
       for(var col=0;col<columns;col++){
@@ -18117,7 +18115,7 @@ WORK_PAGE_HTML = r"""<!doctype html>
       drag.last=p;drag.path+=' L'+Math.round(p.x)+' '+Math.round(p.y);
       drag.line.setAttribute('d',drag.path);
       if(near(p,drag.pair.end)){
-        drag.line.setAttribute('d',drag.path+' L278 '+drag.pair.end.y);
+        drag.line.setAttribute('d',drag.path+' L'+drag.pair.end.x+' '+drag.pair.end.y);
         drag.line.setAttribute('opacity','.78');drag.pair.line=drag.line;drag.pair.done=true;drag=null;
         done++;title();fx('wire');haptic('success');
         if(done===count)cableWin();
@@ -20740,7 +20738,7 @@ APP_TEXTS = {
         "tab_profile": "Профиль",
         "online": "в сети", "typing": "печатает…", "asleep": "спит 😴", "sick": "болеет",
         "placeholder": "Сообщение…", "send": "Отправить",
-        "empty": "Напиши первым — персонаж ждёт 💬",
+        "empty": "С чего начнётся ваша история? Расскажи, что у тебя сегодня на уме.",
         "reroll": "🔄 Другой ответ",
         "asleep_title": "😴 Персонаж уснул — энергия закончилась",
         "asleep_text": "Разбуди энергетиком или подожди, пока выспится.",
@@ -22693,7 +22691,7 @@ async def sfx_js_handler(request):
     return web.Response(text=SFX_JS, content_type="application/javascript", headers={"Cache-Control": "public, max-age=3600"})
 
 
-SURFACE_TAG = '<link rel="stylesheet" href="/assets/surfaces.css?v=garden-album1"><link rel="stylesheet" href="/assets/product.css?v=winter6"><script src="/assets/product.js?v=team17"></script><script src="/assets/craft_jobs.js?v=balloons1"></script><link rel="stylesheet" href="/assets/polish.css?v=checkout11">'
+SURFACE_TAG = '<link rel="stylesheet" href="/assets/surfaces.css?v=garden-album1"><link rel="stylesheet" href="/assets/product.css?v=winter6"><script src="/assets/product.js?v=team17"></script><script src="/assets/craft_jobs.js?v=balloons1"></script><link rel="stylesheet" href="/assets/polish.css?v=checkout12">'
 
 def with_sfx(html):
     if SFX_TAG not in html:
@@ -23130,7 +23128,7 @@ def serialize_referral(user):
 
 
 async def app_page_handler(request):
-    return web.Response(text=with_sfx(APP_PAGE_HTML.replace("</head>", SURFACE_TAG + '<script src="/assets/reactions.js?v=1"></script><link rel="stylesheet" href="/assets/winter.css?v=winter16"><script src="/assets/winter.js?v=winter18b"></script><link rel="stylesheet" href="/assets/chat.css?v=glass13"><script src="/assets/weather.js?v=fullsurface2"></script></head>', 1)), content_type="text/html",headers={"Cache-Control":"no-store","X-RoleDuel-Release":"20261124a"})
+    return web.Response(text=with_sfx(APP_PAGE_HTML.replace("</head>", SURFACE_TAG + '<script src="/assets/reactions.js?v=1"></script><link rel="stylesheet" href="/assets/winter.css?v=winter16"><script src="/assets/winter.js?v=winter19"></script><link rel="stylesheet" href="/assets/chat.css?v=glass13"><script src="/assets/weather.js?v=fullsurface2"></script></head>', 1)), content_type="text/html",headers={"Cache-Control":"no-store","X-RoleDuel-Release":"20261124a"})
 
 # Нативная кнопка «Назад» Telegram на внутренних страницах (магазин, колесо, игры, работа, гайд) --
 # возвращает в главное приложение /app, так что всё выглядит как одно мини-приложение.
@@ -24840,7 +24838,7 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
     var cachedRows={};box.querySelectorAll(".row[data-render-key]").forEach(function(row){row.getAnimations({subtree:true}).forEach(function(animation){if(animation.animationName==='spoken-letter'){animation.finish();animation.cancel();}});row.querySelectorAll('[data-speaking]').forEach(function(letter){letter.style.animation='none';letter.removeAttribute('data-speaking');});cachedRows[row.dataset.renderKey]=row;});box.innerHTML = "";
 
     if (!s.messages.length && !s.pending) box.appendChild(el("div", "empty", s.ui.empty));
-    if(!s.messages.length&&!s.pending){var discover=el('button','pd-button',tr('Выбрать место для встречи','Find a place to meet','Treffpunkt wählen'));discover.onclick=function(){setTab('places');};box.appendChild(discover);}
+    if(!s.messages.length&&!s.pending){var discover=el('button','pd-button',tr('Начать с простого «Как прошёл твой день?»','Start with “How was your day?”','Mit „Wie war dein Tag?“ beginnen'));discover.onclick=function(){$('input').value=tr('Как прошёл твой день?','How was your day?','Wie war dein Tag?');$('input').focus();};box.appendChild(discover);}
 
     var meeting=liveDialogue(s);
     box.classList.toggle('meeting',meeting);
@@ -25678,7 +25676,7 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
         state=receiveChatState(res.state);render();
         if(res.award){
           if(window.RDSFX)RDSFX.reward();
-          toast(tr('Обучение пройдено! +500 баксов. Хватит на цветы в магазине.','Tutorial complete! +500 bucks. Enough for flowers in the shop.','Einführung geschafft! +500 Bucks. Das reicht für Blumen.'));
+          toast(tr('Обучение пройдено! Можно начинать общение.','Tutorial complete! You are ready to chat.','Einführung geschafft! Du kannst loslegen.'));
         }else if(completed)toast(tr('Обучение пройдено','Tutorial complete','Einführung geschafft'));
       });
     }
@@ -25689,10 +25687,6 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
     function show(){
       if(checkpoints[index]&&!state.settings.tour_reward_claimed)checkpoint(checkpoints[index]);
       startedAt=Date.now();waiting=false;scrolled=null;target=null;overlay.dataset.step=index;overlay.dataset.backdrop='dim';panel.innerHTML='';var bar=el('div','tour-top',tr('Обучение','Tutorial','Einführung')+' · '+(index+1)+' / '+steps.length),exit=el('button','tour-close','×');exit.setAttribute('aria-label',tr('Закончить обучение','Close tutorial','Einführung schließen'));exit.onclick=function(){close(false);};bar.appendChild(exit);panel.appendChild(bar);panel.appendChild(el('h3',null,steps[index].title));panel.appendChild(el('p',null,steps[index].text));
-      if((index===0||index===14)&&!state.settings.tour_reward_claimed){
-        var bonus=el('div','tour-bonus'),money=el('img');money.alt='';money.src='/assets/icon_bucks.webp';
-        bonus.append(money,document.createTextNode(tr('+500 баксов за первое прохождение','+500 bucks for your first completion','+500 Bucks für den ersten Abschluss')));panel.appendChild(bonus);
-      }
       if(!steps[index].action){var button=el('button','btn tour-next',tr('Далее','Next','Weiter'));button.onclick=next;panel.appendChild(button);}else panel.appendChild(el('p','tour-wait',tr('Попробуй — продолжим после действия','Try it to continue','Probiere es aus, um fortzufahren')));
       cancelAnimationFrame(frameId);frameId=requestAnimationFrame(position);
     }
@@ -27833,7 +27827,7 @@ async def api_app_task_handler(request):
     return _app_reply(user)
 
 
-TOUR_REWARD = 500
+TOUR_REWARD = 0
 TOUR_CHECKPOINTS = ('start', 'activities', 'gifts', 'profile', 'complete')
 
 
