@@ -81,7 +81,7 @@ async def run():
                 with patch.object(app.bot, "create_invoice_link", new_callable=AsyncMock) as invoice:
                     for endpoint in ("/api/app/invoice", "/api/shop/energizer/invoice"):
                         blocked = await browser.post(endpoint,json={"payload":"energizer_2","method":"stars"})
-                        assert blocked.status==503
+                        assert blocked.status==401
                     invoice.assert_not_awaited()
             page = await browser.get("/pay")
             assert page.ok, await page.text()

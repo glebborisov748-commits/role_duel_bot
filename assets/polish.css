@@ -1608,3 +1608,12 @@ body .credit-bundle {
 .checkout-choice[data-method=stars] .checkout-method-price{color:#ffdb8c}
 .checkout-panel .checkout-submit{border-radius:17px;min-height:54px}
 @media(max-width:360px){.checkout-panel .checkout-choice{gap:8px;padding:16px 10px}.checkout-method-name{font-size:13px}.checkout-method-price{font-size:14px}}
+.checkout-overlay{position:fixed;inset:0;z-index:1400;display:flex;align-items:flex-end;justify-content:center;background:#08081596;backdrop-filter:blur(9px);padding:16px;box-sizing:border-box;isolation:isolate}
+.checkout-overlay .checkout-panel{position:relative;width:100%;max-width:480px;max-height:calc(100dvh - 32px);overflow:auto;margin:0;padding:22px 18px 24px;box-sizing:border-box;border:1px solid #a28bdc55;border-radius:28px;background:radial-gradient(ellipse at 80% 0,#42326099,transparent 65%),linear-gradient(155deg,#211a35f5,#111324fa);box-shadow:0 18px 70px #0008}
+.checkout-overlay .checkout-heading{grid-template-columns:40px minmax(0,1fr);padding-right:8px}
+.checkout-sky{position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:-1}
+.checkout-sky i{position:absolute;aspect-ratio:1;background:#e4dbff;clip-path:polygon(50% 0,62% 38%,100% 50%,62% 62%,50% 100%,38% 62%,0 50%,38% 38%);animation:night-star 6s ease-in-out infinite}
+.checkout-overlay .checkout-method-icon{width:40px;height:40px;object-fit:contain}
+@media(prefers-reduced-motion:reduce){.checkout-sky i{animation:none;opacity:.4}}
+.checkout-overlay .payment-art{display:block;background-image:url('/assets/payment_art.png');background-repeat:no-repeat;background-size:200% 100%;width:44px;height:44px;flex:none}
+.payment-art-stars{background-position:left center}.payment-art-card{background-position:right center}

@@ -6782,9 +6782,6 @@ async def check_pending_payments():
 
 
 async def send_stars_invoice(chat_id, user, payload):
-    if PLATEGA_REVIEW_MODE:
-        await bot.send_message(chat_id, "Оплата пока недоступна.")
-        return
     title, description, label = product_invoice_texts(user, payload)
     await bot.send_invoice(
         chat_id=chat_id,
@@ -14707,8 +14704,6 @@ async def api_shop_energizer_invoice_handler(request):
     фронтенде через openInvoice(), та же схема, что и api_spin_paid_invoice_handler. Сама выдача
     энергетиков — не здесь, а в grant_product по приходу successful_payment (см. payload в
     ENERGIZER_PACKS)."""
-    if PLATEGA_REVIEW_MODE:
-        return web.json_response({"ok":False,"error":"Оплата пока недоступна."},status=503)
     init_data = request.headers.get("X-Telegram-Init-Data", "")
     user_id, user, error = resolve_webapp_user(init_data)
     if error:
@@ -21319,11 +21314,11 @@ def app_sub_offers(user):
                        "stars": product_stars(payload, user), "old_stars":regular_stars(payload),"old_rub":SUBSCRIPTION_PRICES[payload][1], "stars_label": str(product_stars(payload,user)),"photos":photo_wallet.MONTHLY[tier],
                        "replies":[math.floor(days*drinks*ENERGIZER_RESTORE_AMOUNT/cost) for days in (7,30)],
                        "saving_energy":round(100*(1-STAT_DECAY_MULTIPLIER[tier])),
-                       "rub": product_rub(payload, user) if "platega" in methods else None})
+                       "rub": product_rub(payload, user)})
     for base in list(offers):
         payload = base['payload'] + '_week'
         offers.append({**base, 'payload': payload, 'title': base['title'] + ' · 7 ' + ('дней' if user.get('lang') == 'ru' else 'days'),
-                       'stars':product_stars(payload,user),'old_stars':regular_stars(payload),'old_rub':SUBSCRIPTION_PRICES[payload][1],'stars_label':str(product_stars(payload,user)), 'photos':photo_wallet.WEEKLY[{'subscribe_standard':'standard','subscribe_pro':'pro','subscribe_super':'super_pro','subscribe_elite':'elite'}[base['payload']]], 'rub':product_rub(payload,user) if 'platega' in available_payment_methods(payload) else None})
+                       'stars':product_stars(payload,user),'old_stars':regular_stars(payload),'old_rub':SUBSCRIPTION_PRICES[payload][1],'stars_label':str(product_stars(payload,user)), 'photos':photo_wallet.WEEKLY[{'subscribe_standard':'standard','subscribe_pro':'pro','subscribe_super':'super_pro','subscribe_elite':'elite'}[base['payload']]], 'rub':product_rub(payload,user)})
     return offers
 
 
@@ -21961,8 +21956,6 @@ async def api_app_wake_handler(request):
 
 async def api_app_invoice_handler(request):
     """Create a Telegram Stars invoice for a Mini App purchase."""
-    if PLATEGA_REVIEW_MODE:
-        return web.json_response({"ok":False,"error":"Оплата пока недоступна."},status=503)
     user_id, user, body, err = await _app_request(request, allow_dead=True)
     if err:
         return err
@@ -22693,7 +22686,7 @@ async def sfx_js_handler(request):
     return web.Response(text=SFX_JS, content_type="application/javascript", headers={"Cache-Control": "public, max-age=3600"})
 
 
-SURFACE_TAG = '<link rel="stylesheet" href="/assets/surfaces.css?v=garden-album1"><link rel="stylesheet" href="/assets/product.css?v=winter6"><script src="/assets/product.js?v=team17"></script><script src="/assets/craft_jobs.js?v=balloons1"></script><link rel="stylesheet" href="/assets/polish.css?v=checkout5">'
+SURFACE_TAG = '<link rel="stylesheet" href="/assets/surfaces.css?v=garden-album1"><link rel="stylesheet" href="/assets/product.css?v=winter6"><script src="/assets/product.js?v=team17"></script><script src="/assets/craft_jobs.js?v=balloons1"></script><link rel="stylesheet" href="/assets/polish.css?v=checkout6">'
 
 def with_sfx(html):
     if SFX_TAG not in html:
@@ -25316,6 +25309,7 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
       try{localStorage.setItem('rd-payment-receipts',JSON.stringify(seenWebsiteReceipts));}catch(e){}
       delete pendingReceiptProducts[receipt.product];
       setTimeout(function(){
+        var checkout=document.querySelector('.checkout-overlay');if(checkout)checkout.remove();
         var level=subscriptionLevelForPayload(receipt.product);
         if(level){
           pendingSubscriptionPayload=null;
@@ -25332,18 +25326,26 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
   function openCheckout(payload){
     var product=(state.checkout_products||{})[payload];
     if(!product){submitStarsPayment(payload);return;}
-    var box=$('sheet-box');box.replaceChildren();box.scrollTop=0;
+    var previous=document.querySelector('.checkout-overlay');if(previous)previous.remove();
+    var overlay=el('div','checkout-overlay');overlay.setAttribute('role','dialog');overlay.setAttribute('aria-modal','true');overlay.setAttribute('aria-label',tr('Выбор оплаты','Payment options','Zahlungsarten'));
+    var sky=el('div','checkout-sky');sky.setAttribute('aria-hidden','true');
+    for(var i=0;i<34;i++){var star=el('i');star.style.cssText='left:'+Math.random()*100+'%;top:'+Math.random()*100+'%;width:'+(2+Math.random()*4)+'px;animation-delay:-'+Math.random()*7+'s';sky.appendChild(star);}
+    overlay.appendChild(sky);
     var panel=el('div','checkout-panel');
+    var savedFocus=document.activeElement;
+    function dismiss(){overlay.remove();document.removeEventListener('keydown',escapeCheckout);if(savedFocus&&savedFocus.isConnected)savedFocus.focus({preventScroll:true});}
+    function escapeCheckout(event){if(event.key==='Escape'){event.preventDefault();event.stopPropagation();dismiss();}}
+    document.addEventListener('keydown',escapeCheckout);
+    overlay.addEventListener('click',function(event){if(event.target===overlay)dismiss();});
     var head=el('div','checkout-heading');
-    var back=el('button','pd-icon-button','←');back.type='button';back.setAttribute('aria-label',tr('Назад','Back','Zurück'));back.onclick=openPurchases;
-    var close=el('button','pd-icon-button','×');close.type='button';close.setAttribute('aria-label',tr('Закрыть','Close','Schließen'));close.onclick=function(){$('sheet').classList.remove('on');};
-    head.append(back,el('h3',null,tr('Выбери способ оплаты','Choose payment method','Zahlungsart wählen')),close);
+    var back=el('button','pd-icon-button','←');back.type='button';back.setAttribute('aria-label',tr('Назад','Back','Zurück'));back.onclick=dismiss;
+    head.append(back,el('h3',null,tr('Выбери способ оплаты','Choose payment method','Zahlungsart wählen')));
     panel.appendChild(head);
     var methods=el('div','checkout-methods');methods.setAttribute('role','group');methods.setAttribute('aria-label',tr('Способ оплаты','Payment method','Zahlungsart'));
     var selected='stars',choices=[];
     [['sbp','СБП'],['card',tr('Банковская карта','Bank card','Bankkarte')],['stars','Telegram Stars'],['crypto',tr('Криптовалюта','Cryptocurrency','Kryptowährung')]].forEach(function(item){
       var choice=el('button','checkout-choice');choice.type='button';choice.dataset.method=item[0];
-      var image=el('img','checkout-method-icon');image.src='/assets/payment_'+item[0]+'.svg';image.alt='';
+      var image;if(item[0]==='stars'||item[0]==='card'){image=el('span','checkout-method-icon payment-art payment-art-'+item[0]);image.setAttribute('aria-hidden','true');}else{image=el('img','checkout-method-icon');image.src='/assets/payment_'+item[0]+(item[0]==='crypto'?'.png':'.svg');image.alt='';}
       choice.append(image,el('span','checkout-method-name',item[1]),el('strong','checkout-method-price',item[0]==='stars'?product.stars+' ⭐':product.rub+' ₽'));
       choice.onclick=function(){selected=item[0];update();};methods.appendChild(choice);choices.push(choice);
     });
@@ -25352,10 +25354,10 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
     var submit=el('button','btn checkout-submit');submit.type='button';
     function update(){choices.forEach(function(choice){var active=choice.dataset.method===selected;choice.classList.toggle('selected',active);choice.setAttribute('aria-pressed',String(active));});submit.textContent=tr('Оплатить ','Pay ','Bezahlen ')+(selected==='stars'?product.stars+' ⭐':product.rub+' ₽');status.hidden=true;}
     submit.onclick=function(){
-      if(selected==='stars'&&!state.platega_review){submitStarsPayment(payload,'stars',submit);return;}
+      if(selected==='stars'){submitStarsPayment(payload,'stars',submit);return;}
       status.hidden=false;status.textContent=tr('Оплата пока недоступна.','Payment is temporarily unavailable.','Zahlung ist vorübergehend nicht verfügbar.');
     };
-    panel.append(submit,status);box.appendChild(panel);$('sheet').classList.add('on');update();
+    panel.append(submit,status);overlay.appendChild(panel);document.body.appendChild(overlay);update();back.focus({preventScroll:true});
   }
   function submitStarsPayment(payload, method, button) {
     pendingReceiptProducts[payload]=(state.payment_receipts||[]).map(function(receipt){return receipt.id;});
