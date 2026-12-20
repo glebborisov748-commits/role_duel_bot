@@ -20,7 +20,7 @@
     if (window.RDSFX) window.RDSFX.feedback(kind);
   }
   function show(message) { byId('status').textContent = message; }
-  async function send(action, fields = {}) {
+  async function send(action, fields = {}, animation) {
     if (busy) return;
     busy = true;
     try {
@@ -31,6 +31,7 @@
         body: JSON.stringify({action, revision:state?.revision, ...fields})
       });
       const data = await response.json();
+      if (animation) await animation;
       if (!data.state) {
         show(data.message || data.error || word(11));
         return;
@@ -50,6 +51,7 @@
     } catch (error) {
       byId('status').replaceChildren(button(word(11), () => send('state')));
     } finally {
+      if (animation) await animation;
       busy = false;
     }
   }
@@ -82,7 +84,7 @@
         {transform:'skewY(' + (poursRight ? -23 : 23) + 'deg)',offset:.38},
         {transform:'skewY(' + (poursRight ? -15 : 15) + 'deg)',offset:.68},
         {transform:'skewY(0)'}
-      ], {duration:555,delay:index*10,easing:'ease-in-out'});
+      ], {duration:275,delay:index*10,easing:'ease-in-out'});
     });
     const x = mouthX-originX;
     const y = safeTop-a.top;
@@ -91,9 +93,9 @@
       {transform:'translate(' + x + 'px,' + y + 'px) rotate(' + tilt + 'deg)',offset:.36},
       {transform:'translate(' + x + 'px,' + y + 'px) rotate(' + (tilt*1.04) + 'deg)',offset:.68},
       {transform:'none'}
-    ],{duration:555,easing:'ease-in-out'});
+    ],{duration:275,easing:'ease-in-out'});
     stream.animate([{opacity:0,transform:'scaleY(.1)'},{opacity:1,transform:'scaleY(1)',offset:.32},
-                    {opacity:1,offset:.73},{opacity:0}],{delay:170,duration:255,fill:'both'});
+                    {opacity:1,offset:.73},{opacity:0}],{delay:76,duration:150,fill:'both'});
     try { await flight.finished; }
     finally {
       flask.remove();
@@ -104,6 +106,7 @@
 
   function render(bucks) {
     document.documentElement.lang = lang;
+    byId('back').textContent = {ru:'‹ Развлечения',en:'‹ Activities',de:'‹ Aktivitäten'}[lang] || '‹ Activities';
     byId('title').textContent = word(0);
     byId('kicker').textContent = word(1);
     byId('help').textContent = word(2);
@@ -144,10 +147,8 @@
           return;
         }
         const source = selected;
-        busy = true;
-        try { await animatePour(board.children[source], node, color); }
-        finally { busy = false; }
-        send('pour', {source,target:index});
+        const animation = animatePour(board.children[source], node, color).catch(() => {});
+        send('pour', {source,target:index}, animation);
       });
       node.className = 'lab-tube' + (index === state.last?.[1] ? ' lab-received' : '');
       node.setAttribute('aria-pressed', 'false');
@@ -158,7 +159,6 @@
         const layer = document.createElement('span');
         layer.className = 'lab-layer';
         layer.style.setProperty('--liquid',colors[color]);
-        layer.textContent = symbols[color];
         layer.setAttribute('aria-hidden','true');
         node.append(layer);
       }
@@ -169,6 +169,11 @@
   function boot() {
     if (booted) return;
     booted = true;
+    byId('back').onclick = (event) => {
+      if (window.parent === window) return;
+      event.preventDefault();
+      window.parent.postMessage({type:'rd-work-back'}, location.origin);
+    };
     byId('undo').onclick = () => send('undo');
     byId('reset').onclick = () => send('restart');
     byId('next').onclick = () => send('level',{level:state.level+1});

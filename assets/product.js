@@ -534,10 +534,29 @@
         var release = group("Публикация");
         release.appendChild(node("p", "pd-caption",
           "Проверь чат, магазин и игры в тестовом боте. Публикация отправит в main сборку " + data.release + "."));
+        var notesLabel = node("label", "staff-release-notes", "Что нового в RoleDuel");
+        var notes = node("textarea", "staff-release-draft");
+        notes.maxLength = 1500;
+        notes.rows = 5;
+        notes.placeholder = "Заголовок обновления\nЧто изменилось и где это найти";
+        var storageKey = "rd-release-draft:" + data.release;
+        try { notes.value = localStorage.getItem(storageKey) ?? data.publish?.notes ?? ""; } catch (_) {}
+        notes.addEventListener("input", function () {
+          try { localStorage.setItem(storageKey, notes.value); } catch (_) {}
+        });
+        notesLabel.appendChild(notes);
+        release.appendChild(notesLabel);
+        release.appendChild(button("Скопировать текст обновления", async function () {
+          if (!notes.value.trim()) { notes.focus(); return; }
+          try {
+            await navigator.clipboard.writeText(notes.value.trim());
+            message.textContent = "Текст обновления скопирован.";
+          } catch (_) { notes.focus(); notes.select(); }
+        }, "pd-button secondary"));
         var publish = button("Опубликовать проверенную сборку", async function () {
           publish.disabled = true;
           try {
-            await request({action: "publish", revision: data.publish.revision});
+            await request({action: "publish", revision: data.publish.revision, notes: notes.value.trim()});
             message.textContent = "Запрос принят GitHub. Результат смотри в журнале публикаций.";
           } catch (error) {
             message.textContent = error.message;

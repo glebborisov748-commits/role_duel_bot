@@ -11,3 +11,14 @@ def avatar_prompt(user,appearance,context,level):
  world='natural realistic character image' if user.get('world')=='realism' else 'highly detailed anime illustration'
  return (world+'. Exactly one adult '+profile_options.photo_subject(user.get('race','human'),user.get('gender'))+', age 25+. Complete full-length character, head and shoes fully visible, generous margins. Selected appearance: '+appearance+'. '+profile_options.clothing_facts(user,level)+'. '+context+
  '. Non-explicit fashion scene in one continuous uninterrupted composition. Depict this character exactly once, face and body in the same scene.')
+
+def onboarding_avatar_prompt(user, appearance):
+    style = ('natural smartphone selfie, realistic skin texture' if user.get('world') == 'realism'
+             else 'polished anime profile portrait with natural selfie framing')
+    subject = profile_options.photo_subject(user.get('race', 'human'), user.get('gender'))
+    return (
+        f'{style}. One fictional adult {subject}, age 25 or older. {appearance}. '
+        'Preserve the selected facial features, hair color, hairstyle, eye color and skin tone. '
+        'Centered square headshot, face clearly visible from forehead to chin, eyes looking toward the camera, '
+        'gentle natural lighting, soft neutral background, casually dressed, no text or logos.'
+    )

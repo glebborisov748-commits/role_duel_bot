@@ -3,6 +3,11 @@ import re,time
 import journeys
 import starter_scenarios
 ACQUAINTANCES={'new':('Недавно познакомились','New acquaintances','Gerade kennengelernt'),'friends':('Давние знакомые','Old acquaintances','Alte Bekannte'),'neighbors':('Соседи','Neighbors','Nachbarn'),'colleagues':('Коллеги','Colleagues','Kollegen')}
+ACQUAINTANCES.update({
+    'strangers': ('Ещё не знакомы', 'We haven’t met', 'Wir kennen uns noch nicht'),
+    'online': ('Знакомы только онлайн', 'We only know each other online', 'Wir kennen uns nur online'),
+})
+ONBOARDING_ACQUAINTANCES = ('strangers', 'new', 'friends', 'online')
 LOCATIONS={k:v[0] for k,v in journeys.DESTINATIONS.items()}
 def snapshot(user):
  location=user.get('chat_location') if not (user.get('journey') or user.get('illness')) else None;lang={'ru':0,'en':1,'de':2}.get(user.get('lang'),0)
@@ -30,7 +35,14 @@ def apply(user,text):
 
 def instruction(user):
  known=user.get('acquaintance','new');known=known if known in ACQUAINTANCES else 'new'
- intro={'new':'Вы только знакомитесь. Не выдумывай общие события и воспоминания.','friends':'Вы давно знакомы. Не называй собеседника незнакомцем, чужим и не начинай знакомство заново. Принимай заданные анкетой сведения о знакомстве как факты; не выдумывай общие события сверх них.','neighbors':'Вы соседи; это не означает романтическую близость.','colleagues':'Вы коллеги; это не означает романтическую близость.'}[known]
+ intro = {
+     'strangers': 'Это первое знакомство. Не выдумывай общие события и воспоминания.',
+     'new': 'Вы недавно познакомились. Продолжай знакомство и учитывай уже известные факты.',
+     'friends': 'Вы давно знакомы. Не называй собеседника незнакомцем и не начинай знакомство заново. Учитывай анкету и общие события из истории, не придумывай новые воспоминания.',
+     'online': 'Вы знакомы по переписке. Не выдумывай прошлые встречи вживую. Учитывай события текущей истории.',
+     'neighbors': 'Вы соседи; это не означает романтическую близость.',
+     'colleagues': 'Вы коллеги; это не означает романтическую близость.',
+ }[known]
  intro+=' '+starter_scenarios.rule(user)
  if user.get('illness'):
   return intro+' Ты болеешь у себя дома и переписываешься на расстоянии. Встретиться и поехать куда-либо сможешь после выздоровления. Если тебя прямо спрашивают о лекарствах, можешь сказать, что сейчас не хватает денег на курс. Не проси регулярно что-либо покупать и не связывай помощь с отношениями.'

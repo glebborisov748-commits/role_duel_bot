@@ -1435,7 +1435,11 @@ async def remember_username_middleware(handler, event, data):
         or getattr(getattr(event, "callback_query", None), "from_user", None)
         or getattr(getattr(event, "edited_message", None), "from_user", None)
     )
-    if from_user and not staging_allowed(from_user.id):return
+    if from_user and not staging_allowed(from_user.id):
+        message = getattr(event, 'message', None)
+        if message and message.chat.type == 'private' and (message.text or '').strip().split(' ', 1)[0] == '/start':
+            await message.answer('RoleDuel TEST доступен только приглашённым тестерам.')
+        return
     if from_user and from_user.username:
         user = get_user(from_user.id)
         if user.get("username") != from_user.username:
@@ -2210,6 +2214,12 @@ FOOD_ITEMS = {
     "restaurant": {"emoji": "🍽", "ru": "Ресторан", "en": "Restaurant", "de": "Restaurant", "price": 600, "satiety": 95, "mood": 6,
                    "category": "food", "cooldown_minutes": 45,
                    "reaction_hint": "Настоящий поход в ресторан — не просто еда, а маленькое свидание, благодарность восторженная и чуть взволнованная."},
+    "pizza": {"emoji": "🍕", "ru": "Пицца", "en": "Pizza", "de": "Pizza", "price": 425,
+              "satiety": 50, "mood": 10, "category": "food", "cooldown_minutes": 25,
+              "reaction_hint": "Отреагируй на угощение и можешь выбрать любимую начинку."},
+    "popcorn": {"emoji": "🍿", "ru": "Попкорн", "en": "Popcorn", "de": "Popcorn", "price": 125,
+                 "satiety": 15, "mood": 7, "category": "food", "cooldown_minutes": 10,
+                 "reaction_hint": "Если персонажи в кино, отреагируй на попкорн во время сеанса. Иначе это просто угощение."},
     "sushi": {"emoji": "🍣", "ru": "Суши-сет", "en": "Sushi set", "de": "Sushi-Set", "price": 750, "satiety": 85, "mood": 10,
               "category": "food", "cooldown_minutes": 45,
               "reaction_hint": "Необычный, изысканный выбор — благодарность удивлённая и довольная, ты оценила, что подошли к делу с фантазией."},
@@ -3820,7 +3830,18 @@ def build_prompt(user, *, default_speech=True):
     )
     name_ban = name_ban + look_rule(user)
     intimacy_rule = build_intimacy_rule(user)
-    mood_rule = build_mood_rule(user)
+    if not user.get('illness'):
+        name_ban += (
+            " Если по разговору уместно предложить прогулку, можно назвать настоящее место из игры: "
+            + ", ".join(journeys.label(user, destination) for destination in ('park', 'cafe', 'restaurant', 'cinema', 'beach'))
+            + ". Иногда можно упомянуть шоколадки, пиццу, суши или попкорн как угощение. "
+            "Не проси сделать покупку, не называй цену и не считай предложение уже выполненным."
+        )
+    mood_rule = build_mood_rule(user) + (
+        " Передавай настроение короткими репликами, темпом речи и реакцией на текущую сцену. "
+        "Сохраняй характер персонажа: один говорит прямо, другой замолкает или просит немного времени. "
+        "После паузы в общении можно порадоваться новой встрече, не упрекая собеседника и не требуя подарков."
+    )
     energy_rule = build_energy_rule(user)
     tipsy_rule = build_tipsy_rule(user)
     illness_rule = build_illness_rule(user) + build_illness_extra(user)
@@ -13983,12 +14004,14 @@ del,.old-price,s.old-price{display:inline-block!important;width:max-content!impo
 </style>
 <script src="/assets/photo_viewer.js"></script><script src="/assets/ui_motion.js?v=nova30"></script></head>
 <body>
-  <div id="stats" class="shop-sticky-balance"></div>
+  <header class="store-toolbar">
+    <div id="stats" class="shop-sticky-balance"></div>
+    <div id="tabs" class="shop-category-bar"></div>
+  </header>
   <div id="illness-badge"></div>
   <div id="promo-banner"></div>
   <div id="coupon-note"></div>
   <section id="exchange-feature" class="exchange-feature" hidden></section>
-  <div id="tabs" class="shop-category-bar"></div>
   <div id="items">Loading…</div>
   <div id="footer-hint"></div>
   <div id="full-screen-msg"></div>
@@ -14055,9 +14078,7 @@ del,.old-price,s.old-price{display:inline-block!important;width:max-content!impo
   function renderStats(s){
     var holder=document.getElementById('stats');holder.replaceChildren();
     var entries=[
-      ['bucks','icon_bucks',s.bucks,'','Баксы','Bucks','Bucks'],
-      ['energy','icon_energy',s.energy,'/'+s.energy_max,'Энергия','Energy','Energie'],
-      ['mood','icon_heart',s.mood_value,'','Настроение','Mood','Stimmung']
+      ['bucks','icon_bucks',s.bucks,'','Баланс','Balance','Guthaben']
     ];
     entries.forEach(function(entry,i){
       var tile=document.createElement('span'),count=document.createElement('span'),img=document.createElement('img');
@@ -14066,8 +14087,8 @@ del,.old-price,s.old-price{display:inline-block!important;width:max-content!impo
       tile.setAttribute('aria-label',label+' '+entry[2]+entry[3]);
       count.className='store-stat-value';
       if(statsValues[i]!=null)count.dataset.value=statsValues[i];
-      if(entry[0]==='mood'){var mark=document.createElement('span');mark.textContent=s.mood_emoji||'😐';mark.setAttribute('aria-hidden','true');tile.appendChild(mark);}
-      else{img.src='/assets/'+entry[1]+'.webp';img.alt='';tile.appendChild(img);}
+      var caption=document.createElement('span');caption.className='store-balance-label';caption.textContent=label;
+      img.src='/assets/'+entry[1]+'.webp';img.alt='';tile.append(caption,img);
       window.RDUI.number(count,'shop-'+i,entry[2],'');tile.appendChild(count);
       if(entry[3]){var max=document.createElement('small');max.textContent=entry[3];tile.appendChild(max);}
       holder.appendChild(tile);
@@ -14104,9 +14125,6 @@ del,.old-price,s.old-price{display:inline-block!important;width:max-content!impo
     if(tickets||dates){
       list.push({key:'event',name:s.lang==='ru'?'Свидания и поездки':s.lang==='de'?'Treffen und Ausflüge':'Dates and outings',
         items:(tickets?tickets.items:[]).concat(dates?dates.items:[])});
-    }
-    if (s.custom_gift) {
-      list.push({key: "custom", name: s.ui.shop_category_custom, items: [], custom: true});
     }
     if (s.medicine && s.medicine.length) {
       list.splice(wardrobe?1:0,0,{
@@ -14166,7 +14184,7 @@ del,.old-price,s.old-price{display:inline-block!important;width:max-content!impo
     var status=document.createElement('p');status.className='note';status.textContent=s.wardrobe_pending?(s.lang==='ru'?'Готовим фото… Можно продолжать пользоваться приложением.':'Preparing photo… You can keep using the app.'):s.wardrobe_error?(s.lang==='ru'?'Не удалось создать фото. Попытка возвращена.':'Photo failed. Your credit was returned.'):(s.lang==='ru'?'На фото учитывается надетая одежда.':'The photo uses your equipped outfit.');scene.appendChild(status);
     generate.textContent=s.wardrobe_pending?(s.lang==='ru'?'Создаём фото…':'Creating photo…'):(s.lang==='ru'?'Создать фото · ':'Create photo · ')+(s.wardrobe_generation_credits>0?(s.lang==='ru'?'оплачено':'paid'):s.photo_balance>0?(s.lang==='ru'?'1 фото':'1 photo'):s.avatar_price_stars+' ⭐');if(s.photo_service&&s.photo_service.available===false){generate.disabled=true;generate.textContent=s.photo_service.message;}scene.appendChild(generate);return scene;
   }
-  var fittingItem=null;
+  var fittingItem=null,fittingLookGroup="all";
   function fittingRoom(s){
     var room=document.createElement('div');room.className='wardrobe-room';
     var stage=document.createElement('div');stage.className='fitting-stage';var base=document.createElement('img');base.className='tailor-base';base.src=s.wardrobe_fitting||('/assets/fitting_'+(s.wardrobe_gender==='male'?'male':'female')+'_13.webp');base.alt='';stage.appendChild(base);(s.fitting_layers||[]).forEach(function(layer){var image=document.createElement('img');image.className='fitting-detail';image.src=layer.url;image.alt=layer.slot;image.dataset.slot=layer.slot;image.style.transform='translate('+(Number(layer.offset_x)||0)+'%,'+(Number(layer.offset_y)||0)+'%) scale('+(Number(layer.scale)||1)+')';image.style.transformOrigin='50% '+(Number(layer.origin_y)||0)+'%';stage.appendChild(image);});
@@ -14191,13 +14209,13 @@ del,.old-price,s.old-price{display:inline-block!important;width:max-content!impo
     controls.appendChild(wardrobePhotoCard(s,generate));
     var ready=document.createElement('details');ready.className='complete-looks';var summary=document.createElement('summary');summary.textContent=(s.lang==='ru'?'Мои образы на манекене · ':'My mannequin looks · ')+(s.complete_looks||[]).filter(function(l){return l.owned;}).length;ready.appendChild(summary);
     var lookGrid=document.createElement('div');lookGrid.className='complete-look-grid';var status=document.createElement('p');status.className='fitting-note';var wear=document.createElement('button');wear.type='button';wear.className='btn';wear.hidden=true;
-    var available=(s.complete_looks||[]).filter(function(l){return l.owned;}),lookGroup='sets',visibleLooks=8,filters=document.createElement('div');filters.className='look-filters';
-    var groupLabels=s.lang==='ru'?{sets:'Комплекты',clothes:'Одежда',hats:'Головные уборы',accessories:'Аксессуары'}:{sets:'Sets',clothes:'Clothing',hats:'Headwear',accessories:'Accessories'};
-    if(!available.some(function(l){return (l.group||'sets')===lookGroup;}))lookGroup=available.length?(available[0].group||'sets'):'sets';
+    var available=(s.complete_looks||[]).filter(function(l){return l.owned;}),lookGroup=fittingLookGroup,visibleLooks=8,filters=document.createElement('div');filters.className='look-filters';
+    var groupLabels=s.lang==='ru'?{all:'Всё',clothes:'Одежда',hats:'Головные уборы',accessories:'Аксессуары',sets:'Комплекты'}:{all:'All',clothes:'Clothing',hats:'Headwear',accessories:'Accessories',sets:'Sets'};
+    function inLookGroup(look,group){return group==='all'||(look.group||'sets')===group;}
     var more=document.createElement('button');more.type='button';more.className='btn ghost look-more';more.onclick=function(){visibleLooks+=8;drawLooks();};
     function drawLooks(){filters.textContent='';lookGrid.textContent='';
-      Object.keys(groupLabels).forEach(function(g){var count=available.filter(function(l){return (l.group||'sets')===g;}).length;if(!count)return;var filter=document.createElement('button');filter.type='button';filter.dataset.lookGroup=g;filter.className='look-filter'+(lookGroup===g?' selected':'');filter.textContent=groupLabels[g]+' · '+count;filter.onclick=function(){lookGroup=g;visibleLooks=8;drawLooks();};filters.appendChild(filter);});
-      var matches=available.filter(function(l){return (l.group||'sets')===lookGroup;});
+      Object.keys(groupLabels).forEach(function(g){var count=available.filter(function(l){return inLookGroup(l,g);}).length;if(!count)return;var filter=document.createElement('button');filter.type='button';filter.dataset.lookGroup=g;filter.className='look-filter'+(lookGroup===g?' selected':'');filter.textContent=groupLabels[g]+' · '+count;filter.onclick=function(){lookGroup=g;fittingLookGroup=g;visibleLooks=8;drawLooks();};filters.appendChild(filter);});
+      var matches=available.filter(function(l){return inLookGroup(l,lookGroup);});
       matches.slice(0,visibleLooks).forEach(function(look){var card=document.createElement('button');card.type='button';card.className='complete-look';card.dataset.lookKey=look.key;card.title=look.label;card.disabled=!look.owned;if(!look.owned)card.title='🔒 '+look.label;var art=document.createElement('img');art.src=look.image;art.loading='lazy';art.alt=look.label;card.appendChild(art);var caption=document.createElement('span');caption.textContent=look.label;card.appendChild(caption);card.onclick=function(){base.src=look.image;generate.disabled=true;generate.textContent=s.lang==='ru'?'Сначала надень выбранный образ':'Wear this look first';try{sessionStorage.setItem(cabinetKey,'1');}catch(e){}stage.querySelectorAll('.fitting-detail').forEach(function(i){i.hidden=true;i.style.setProperty('display','none','important');});stage.classList.add('cabinet-open');cabinet.setAttribute('aria-expanded','true');cabinetLabel.textContent='×';status.textContent=(s.lang==='ru'?'Предпросмотр: ':'Preview: ')+look.label;wear.hidden=false;wear.disabled=!look.owned||s.wardrobe_pending;wear.textContent=look.owned?(s.lang==='ru'?(look.kind==='item'?'Надеть вещь':'Надеть образ'):(look.kind==='item'?'Equip item':'Wear this look')):(s.lang==='ru'?'Сначала купи вещи этого комплекта':'Buy the items first');wear.onclick=function(){wear.disabled=true;api('/api/wardrobe',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({look:look.key})}).then(function(res){if(res.state)state=res.state;if(!res.ok)alert(res.error);else if(window.parent!==window)window.parent.postMessage({type:'rd-tutorial-equipped'},location.origin);render();});};stage.scrollIntoView({block:'center',behavior:'smooth'});};lookGrid.appendChild(card);});
       more.hidden=matches.length<=visibleLooks;more.textContent=(s.lang==='ru'?'Показать ещё · ':'Show more · ')+Math.max(0,matches.length-visibleLooks);
       if(!available.length){var empty=document.createElement('p');empty.className='fitting-note';empty.textContent=s.lang==='ru'?'Здесь появятся образы твоих вещей. Базовая одежда остаётся на манекене.':'Your owned items will appear here. The mannequin keeps its base clothing.';lookGrid.appendChild(empty);}
@@ -21291,14 +21309,23 @@ async def _app_request(request, allow_dead=False):
     return user_id, user, body if isinstance(body, dict) else {}, None
 
 
+def onboarding_avatar_available(user):
+    return not user.get('onboarding_avatar_used') and photo_service()['available'] and bool(photo_generation.token())
+
+
 def serialize_onboarding(user):
     lang = user.get("lang") or "ru"
     sub = get_subscription_level(user)
+    language_index = {"ru": 0, "en": 1, "de": 2}.get(lang, 0)
+    acquaintance_labels = [
+        {"key": key, "label": chat_context.ACQUAINTANCES[key][language_index]}
+        for key in chat_context.ONBOARDING_ACQUAINTANCES
+    ]
     styles = []
     for key in STYLES:
         tier = None if is_style_unlocked(key, user) else (style_required_tier(key))
         styles.append({"key": key, "label": style_display_label(key, user), "desc": (STYLES[key].get("summary") or (STYLES[key]["description"],STYLES[key]["label_en"],STYLES[key]["label_de"]))[{"ru":0,"en":1,"de":2}.get(lang,1)], "locked": tier})
-    return {"player_name":user.get("player_name",""),"starter":starter_scenarios.choices(lang),"name_options":character_name_options(user),"acquaintances":[{"key":k,"label":v[{"ru":0,"en":1,"de":2}.get(lang,0)]} for k,v in chat_context.ACQUAINTANCES.items()],"can_photo_reference":bool(get_subscription_level(user)),"photos":photo_wallet.balance(user),"avatar_attempts":photo_wallet.balance(user)+user.get("portrait_credits",0),"avatar_photo_credits":photo_wallet.available(user),"avatar_photo_rates":photo_wallet.ECONOMY["styles"],"paid_avatar_attempts":user.get("portrait_credits",0),"templates":[],"avatar_presets":[],"creation_presets":{g:character_options.creation_presets(lang,g) for g in ("male","female")},"appearance_fields_by_gender":{g:[f for f in character_options.choices(lang,g) if f["key"]!="accessory"] for g in ("male","female")},"races":profile_options.choices(profile_options.RACES,lang),"portrait_enabled":False,"appearance_fields":[f for f in character_options.choices(lang,user.get("gender")) if f["key"]!="accessory"],"appearance_defaults":{k:v for k,v in character_options.DEFAULT.items() if k in character_options.VISUAL_KEYS},"worlds": [{"key": "realism", "label": get_text(user, "realism"), "desc": at(user, "ob_realism")},
+    return {"player_name":user.get("player_name",""),"starter":starter_scenarios.choices(lang),"name_options":character_name_options(user),"acquaintances":acquaintance_labels,"can_photo_reference":bool(get_subscription_level(user)),"photos":photo_wallet.balance(user),"avatar_attempts":photo_wallet.balance(user)+user.get("portrait_credits",0),"avatar_photo_credits":photo_wallet.available(user),"free_avatar":onboarding_avatar_available(user),"avatar_photo_rates":photo_wallet.ECONOMY["styles"],"paid_avatar_attempts":user.get("portrait_credits",0),"templates":[],"avatar_presets":[],"creation_presets":{g:character_options.creation_presets(lang,g) for g in ("male","female")},"appearance_fields_by_gender":{g:[f for f in character_options.choices(lang,g) if f["key"]!="accessory"] for g in ("male","female")},"races":profile_options.choices(profile_options.RACES,lang),"portrait_enabled":False,"appearance_fields":[f for f in character_options.choices(lang,user.get("gender")) if f["key"]!="accessory"],"appearance_defaults":{k:v for k,v in character_options.DEFAULT.items() if k in character_options.VISUAL_KEYS},"worlds": [{"key": "realism", "label": get_text(user, "realism"), "desc": at(user, "ob_realism")},
                        {"key": "anime", "label": get_text(user, "anime"), "desc": at(user, "ob_anime")}],
             "genders": [{"key": "female", "label": at(user, "ob_female")}, {"key": "male", "label": at(user, "ob_male")}],
             "default_gender": "female" if user.get("user_gender") != "female" else "male",
@@ -21454,10 +21481,22 @@ def context_purchase(user):
     for pattern,candidate in ((r'худи|hoodie','hoodie'),(r'футболк|t-shirt','cotton_tshirt'),(r'рубашк|shirt','shirt')):
         if re.search(pattern,text) and not (user.get('inventory') or {}).get(candidate) and profile_options.gender_matches(user,candidate):
             category='wardrobe';key=candidate;break
+    if not key and re.search(r'хоч(?:у|ется)|угост|would love|feel like|in the mood|lust auf|hätte gern', text):
+        for pattern, candidate, kind in (
+            (r'шоколад|chocolate|schokolade|pralinen', 'sweets', 'gift'),
+            (r'пицц|pizza', 'pizza', 'food'),
+            (r'попкорн|popcorn', 'popcorn', 'food'),
+            (r'ролл|суши|sushi', 'sushi', 'food'),
+        ):
+            if re.search(pattern, text):
+                category, key = kind, candidate
+                break
     if not key and re.search(r'букет|цветы|bouquet|flowers',text):
         key=next((k for k in ('flowers','bouquet','roses') if k in GIFT_ITEMS),None);category='gift'
     if not key:return None
     item=profile_options.WARDROBE[key] if category=='wardrobe' else GIFT_ITEMS[key] if category=='gift' else FOOD_ITEMS[key]
+    if category=='gift':
+        item = gift_effective_item(item, user)
     if category=='gift' and gift_locked_level(user,key):return None
     image='/assets/'+profile_options.catalog_image(key,user.get('gender','female'))+'.webp' if category=='wardrobe' else shop_item_image(category,key)
     return {'message_id':last.get('id'),'key':key,'category':category,'name':item.get(lang,item['ru']),'image':image,'emoji':item['emoji'],'price':item['price'] if category=='wardrobe' else item_price(user,category,key,item),'effects':'Останется в гардеробе' if category=='wardrobe' else format_item_effects(item,user),'ready_in':False if category=='wardrobe' else bool(item_ready_at(user,category,key,item))}
@@ -22395,9 +22434,17 @@ async def api_app_create_handler(request):
     if race=='human' and user['appearance'].get('species') in ('cat','elf'):user['race']='catfolk' if user['appearance']['species']=='cat' else 'elf'
     award_referral(user)
     request_character_portrait(user)
-    if photo_service()['available'] and body.get('generate_avatar') is True and not body.get('avatar') and get_display_style(user)!='temptation' and not fandom_catalog.photo_disabled(user) and photo_generation.token() and photo_wallet.reserve_portrait(user):
-        job_id=secrets.token_hex(12);user['avatar_job']={'id':job_id,'started':datetime.now().isoformat()}
-        asyncio.create_task(generate_profile_avatar(user,job_id))
+    wants_avatar = body.get('generate_avatar') is True and not body.get('avatar')
+    avatar_allowed = wants_avatar and get_display_style(user) != 'temptation' and not fandom_catalog.photo_disabled(user)
+    free_avatar = avatar_allowed and onboarding_avatar_available(user)
+    paid_avatar = (avatar_allowed and not free_avatar and photo_service()['available']
+                   and photo_generation.token() and photo_wallet.reserve_portrait(user))
+    if free_avatar or paid_avatar:
+        job_id = secrets.token_hex(12)
+        user['avatar_job'] = {'id': job_id, 'started': datetime.now().isoformat(), 'onboarding': free_avatar}
+        if free_avatar:
+            user['onboarding_avatar_used'] = True
+        asyncio.create_task(generate_profile_avatar(user, job_id))
     elif photo_service()['available'] and body.get('generate_avatar') is True and not body.get('avatar'):
         user.setdefault('app_notices',[]).append('Генерация сейчас недоступна для этого образа. Баланс фото сохранён.')
     user["app_pending"] = None
@@ -22423,13 +22470,14 @@ def avatar_unstick(user):
 
 
 async def generate_profile_avatar(user,job_id):
+    starter_portrait = bool((user.get('avatar_job') or {}).get('onboarding'))
     try:
         context=photo_context.recent(user)
         background='a simple softly lit neutral backdrop'
         config = generation_style.read(user_data.get('__settings__', {}))
         if config and get_display_style(user) in ADULT_STYLE_KEYS:
             config = {}
-        if context or config.get('image'):
+        if not starter_portrait and (context or config.get('image')):
             if not all(compliance_guard.permits_request(value) for value in (config.get('image'),)):
                 raise ValueError('Unsupported avatar request')
             frame = json.dumps(context,ensure_ascii=False)
@@ -22441,7 +22489,11 @@ async def generate_profile_avatar(user,job_id):
             if not decoded or decoded.get('allowed') is False or not compliance_guard.valid_choices(decoded, scene_photos.PLAN_FIELDS):
                 raise ValueError('Invalid portrait plan')
             background=scene_photos.environment(plan)
-        prompt=photo_context.avatar_prompt(user,photo_appearance(user),background,get_intimacy_level(user))
+        appearance = photo_appearance(user)
+        if starter_portrait:
+            prompt = photo_context.onboarding_avatar_prompt(user, appearance)
+        else:
+            prompt = photo_context.avatar_prompt(user, appearance, background, get_intimacy_level(user))
         prompt += '\n' + generation_style.fixed_rules('image')
         raw,ext=await asyncio.wait_for(photo_generation.generate(prompt,world=user.get('world'),gender=user.get('gender'),appearance=user.get('appearance'),race=user.get('race','human'),level=get_subscription_level(user),model_id=config.get('image_model'),exclusions=user.get('photo_exclusions',())),timeout=280)
         if (user.get('avatar_job') or {}).get('id')!=job_id:return
@@ -22452,13 +22504,23 @@ async def generate_profile_avatar(user,job_id):
         except Exception:
             os.remove(os.path.join(AVATAR_DIR,name))
             raise
-        user.update(avatar=name,avatar_fullbody=name,avatar_generated=True)
+        user.update(avatar=name, avatar_generated=True)
+        if starter_portrait:
+            user.pop('avatar_fullbody', None)
+        else:
+            user['avatar_fullbody'] = name
         user.pop('avatar_error',None);user.pop('avatar_job',None)
     except (Exception,asyncio.CancelledError) as exc:
         if (user.get('avatar_job') or {}).get('id')==job_id:
             photo_wallet.finish(user,'avatar',refund=True);user.pop('avatar_job',None)
             user['avatar_error']=photo_generation.error_code(exc)
-        user.setdefault('app_notices',[]).append('Не удалось создать аватарку. Попытка возвращена; повторить можно через карандаш в профиле.' if user.get('lang','ru')=='ru' else 'Avatar generation failed. Your attempt was returned; retry using the profile pencil.')
+        if starter_portrait:
+            notice = {'ru': 'Не удалось создать бесплатную аватарку. Фотожетоны не списаны.',
+                      'en': 'The free avatar could not be generated. No photo tokens were spent.',
+                      'de': 'Das kostenlose Profilbild konnte nicht erstellt werden. Es wurden keine Fotojetons verbraucht.'}
+            user.setdefault('app_notices', []).append(notice.get(user.get('lang'), notice['ru']))
+        else:
+            user.setdefault('app_notices',[]).append('Не удалось создать аватарку. Попытка возвращена; повторить можно через карандаш в профиле.' if user.get('lang','ru')=='ru' else 'Avatar generation failed. Your attempt was returned; retry using the profile pencil.')
         logging.warning('Profile portrait failed: %s',photo_generation.error_code(exc))
         if isinstance(exc,asyncio.CancelledError):raise
     finally:save_data(user_data)
@@ -22803,7 +22865,7 @@ async def sfx_js_handler(request):
     return web.Response(text=SFX_JS, content_type="application/javascript", headers={"Cache-Control": "public, max-age=3600"})
 
 
-SURFACE_TAG = '<link rel="stylesheet" href="/assets/surfaces.css?v=garden-album1"><link rel="stylesheet" href="/assets/product.css?v=winter6"><script src="/assets/product.js?v=team18"></script><script src="/assets/craft_jobs.js?v=balloons1"></script><link rel="stylesheet" href="/assets/polish.css?v=review17">'
+SURFACE_TAG = '<link rel="stylesheet" href="/assets/surfaces.css?v=garden-album1"><link rel="stylesheet" href="/assets/product.css?v=winter6"><script src="/assets/product.js?v=staff-notes1"></script><script src="/assets/craft_jobs.js?v=balloons1"></script><link rel="stylesheet" href="/assets/polish.css?v=staging-ui19">'
 
 def with_sfx(html):
     if SFX_TAG not in html:
@@ -23240,7 +23302,7 @@ def serialize_referral(user):
 
 
 async def app_page_handler(request):
-    html = with_sfx(APP_PAGE_HTML.replace("</head>", SURFACE_TAG + '<script src="/assets/reactions.js?v=1"></script><link rel="stylesheet" href="/assets/winter.css?v=winter16"><script src="/assets/winter.js?v=winter19"></script><link rel="stylesheet" href="/assets/chat.css?v=glass13"><script src="/assets/weather.js?v=fullsurface3"></script></head>', 1))
+    html = with_sfx(APP_PAGE_HTML.replace("</head>", SURFACE_TAG + '<script src="/assets/reactions.js?v=1"></script><link rel="stylesheet" href="/assets/winter.css?v=winter16"><script src="/assets/winter.js?v=winter19"></script><link rel="stylesheet" href="/assets/chat.css?v=glass13"><script src="/assets/weather.js?v=scene-weather4"></script></head>', 1))
     if STAGING_MODE:
         label = 'Тестовая версия · пробные ответы' if STAGING_MOCK_AI else 'Тестовая версия'
         badge = ('<div role="status" style="position:fixed;inset:auto 0 0;z-index:2147483640;'
@@ -24057,7 +24119,7 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
       <div id="sleep"></div>
       <button id="jump-latest" type="button" aria-label="Последнее сообщение" hidden>↓</button>
       <section id="reply-choices" aria-label="Reply suggestions" hidden></section>
-      <div id="composer"><button id="hide-keyboard" type="button" aria-label="Свернуть клавиатуру" hidden>⌄</button>
+      <div id="composer" class="compact-composer"><button id="hide-keyboard" type="button" aria-label="Свернуть клавиатуру" hidden>⌄</button>
         <button id="energy-action" class="composer-action" type="button"><img src="/assets/ui_energizer.webp" alt=""><span id="energy-count"></span></button>
         <button id="inventory-action" class="composer-action" type="button" aria-label="Инвентарь" title="Инвентарь"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7V5.8A2.8 2.8 0 0 1 9.8 3h4.4A2.8 2.8 0 0 1 17 5.8V7M5 8.5A2.5 2.5 0 0 1 7.5 6h9A2.5 2.5 0 0 1 19 8.5v10a2.5 2.5 0 0 1-2.5 2.5h-9A2.5 2.5 0 0 1 5 18.5zM5 12h14M9 12v2.2a3 3 0 0 0 6 0V12" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
         <div class="input-shell"><button id="photo-action" class="composer-action" type="button" aria-label="Photo"><span id="photo-count"></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5l2-2h4l2 2h4v15H4V5z" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="12" cy="12" r="4" fill="none" stroke="currentColor" stroke-width="1.8"/></svg></button><div id="input-ghost" aria-hidden="true"></div><textarea id="input" rows="1"></textarea></div>
@@ -24135,12 +24197,12 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
   var swipeStart=null;
   var banner=$('toast');
   banner.addEventListener('pointerdown',function(e){
-    if(!e.isPrimary||noticeClosing||!noticeActive||e.button!==0)return;
+    if(e.isPrimary===false||noticeClosing||!noticeActive||e.button!==0)return;
     if(e.target.closest('button'))return;
     swipeStart={id:e.pointerId,y:e.clientY,start:performance.now()};
     clearTimeout(toastT);
     // Keep button clicks targeted at the original element even outside its bounds.
-    banner.setPointerCapture(e.pointerId);
+    try{banner.setPointerCapture(e.pointerId);}catch(_){}
   });
   function dragNotice(e){
     if(!swipeStart||swipeStart.id!==e.pointerId)return;
@@ -24192,13 +24254,13 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
     if(noticeClosing||!noticeActive)return;
     noticeClosing=true;swipeStart=null;clearTimeout(toastT);
     var t=banner,reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
-    if(mode==='pieces'&&!reduce){
-      noticeDust(t);
-      t.animate([{clipPath:'inset(0 0 0 0)',opacity:1},{clipPath:'inset(0 100% 0 0)',opacity:0,filter:'blur(6px)'}],{duration:280,fill:'forwards'}).onfinish=function(){this.cancel();};
-    }
-    if(mode==='up'&&!reduce)t.animate([{translate:t.style.translate},{translate:'0 -240px',opacity:0}],{duration:240,easing:'ease-out'});
     t.classList.remove('on');
     setTimeout(function(){t.style.translate='';noticeActive=null;noticeClosing=false;nextNotice();},reduce?50:325);
+    if(!reduce&&t.animate&&mode==='pieces'){
+      t.animate([{clipPath:'inset(0)',opacity:1},{clipPath:'inset(0 100% 0 0)',opacity:0}],{duration:240});
+      try{noticeDust(t);}catch(_){}
+    }
+    if(!reduce&&t.animate&&mode==='up')t.animate([{translate:t.style.translate||'none'},{translate:'0 -240px',opacity:0}],{duration:240,easing:'ease-out'});
   }
   function toast(value){
     var item=typeof value==='string'?{text:value}:value;
@@ -24614,7 +24676,7 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
   var premiumFromLink=new URLSearchParams(location.search).has('premium');
   // ---- чат ----
   function nearBottom() { var m = $("msgs"); return m.scrollHeight - m.scrollTop - m.clientHeight < 140; }
-  function updateChatControls(){var vv=window.visualViewport;$('view-chat').style.setProperty('--composer-height',$('composer').offsetHeight+'px');$('jump-latest').hidden=nearBottom();$('hide-keyboard').hidden=document.activeElement!==$('input');$('jump-latest').style.bottom=($('composer').offsetHeight+42)+'px';}
+  function updateChatControls(){var vv=window.visualViewport;$('composer').classList.toggle('composing',document.activeElement===$('input')||!!$('input').value.trim());$('view-chat').style.setProperty('--composer-height',$('composer').offsetHeight+'px');$('jump-latest').hidden=nearBottom();$('hide-keyboard').hidden=document.activeElement!==$('input');$('jump-latest').style.bottom=($('composer').offsetHeight+42)+'px';}
   var keyboardClose=el('button','keyboard-dismiss');keyboardClose.type='button';keyboardClose.setAttribute('aria-label','Свернуть клавиатуру');keyboardClose.innerHTML='<span aria-hidden="true">⌄</span>';$('nav').insertAdjacentElement('afterend',keyboardClose);keyboardClose.onclick=function(){$('input').blur();if(tg&&tg.hideKeyboard)tg.hideKeyboard();};
   function keyboardVisual(){var on=document.activeElement===$('input');document.body.classList.toggle('keyboard-open',on);keyboardClose.hidden=!on;}
   var historyTouchY=null;$('msgs').addEventListener('touchstart',function(e){historyTouchY=document.activeElement===$('input')&&e.touches.length===1?e.touches[0].clientY:null;},{passive:true});$('msgs').addEventListener('touchmove',function(e){if(historyTouchY!==null&&e.touches.length===1&&e.touches[0].clientY-historyTouchY>18){keyboardClose.click();historyTouchY=null;}},{passive:true});
@@ -24622,7 +24684,7 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
   var keyboardTouch=null;document.addEventListener('pointerdown',function(e){if(document.activeElement!==$('input')||e.target.closest('button,input,textarea,select,a,.rd-tour,.rd-photo-viewer'))return;keyboardTouch={x:e.clientX,y:e.clientY,node:e.target};},true);
   document.addEventListener('pointerup',function(e){if(!keyboardTouch)return;var t=keyboardTouch;keyboardTouch=null;var dy=e.clientY-t.y,dx=Math.abs(e.clientX-t.x);if(dy>25&&dx<60||Math.abs(dy)<8&&dx<8&&!t.node.closest('.bub'))keyboardClose.click();},true);
   window.addEventListener('message',function(e){if(e.origin!==location.origin||!e.data||!Object.keys(frames).some(function(k){return frames[k]&&frames[k].contentWindow===e.source;}))return;if(e.data.type==='rd-purchase'){window.RDUI.purchase();load();}else if(e.data.type==='rd-energy-purchase'&&frames.shop&&e.source===frames.shop.contentWindow){window.RDUI.energyPurchase(e.data.amount);load();}else if(e.data.type==='rd-surface-notice'&&typeof e.data.text==='string'){toastError(e.data.text.slice(0,320));}});
-  $('jump-latest').onclick=function(){$('msgs').scrollTo({top:$('msgs').scrollHeight,behavior:'smooth'});};$('hide-keyboard').onclick=function(){$('input').blur();this.hidden=true;};$('msgs').addEventListener('scroll',updateChatControls);$('input').addEventListener('focus',updateChatControls);$('input').addEventListener('blur',updateChatControls);if(window.visualViewport)visualViewport.addEventListener('resize',updateChatControls);
+  $('jump-latest').onclick=function(){$('msgs').scrollTo({top:$('msgs').scrollHeight,behavior:'smooth'});};$('hide-keyboard').onclick=function(){$('input').blur();this.hidden=true;};$('msgs').addEventListener('scroll',updateChatControls);$('input').addEventListener('focus',updateChatControls);$('input').addEventListener('blur',updateChatControls);$('input').addEventListener('input',updateChatControls);if(window.visualViewport)visualViewport.addEventListener('resize',updateChatControls);
   function scrollBottom(force) { var m = $("msgs"); if (force || nearBottom()){if(chatScrollFrame)cancelAnimationFrame(chatScrollFrame);chatScrollFrame=requestAnimationFrame(function () {chatScrollFrame=null;m.scrollTop = m.scrollHeight;});} }
   function renderReplyChoices() {
     var box = $('reply-choices'); box.innerHTML = '';
@@ -24985,7 +25047,7 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
       if (!m.card && (!meeting || m.role==='user')) bindMessageMenu(b, m);
       w.appendChild(b);renderDialogueActions(w,m);
       if(s.purchase_offer&&String(s.purchase_offer.message_id)===String(m.id)){
-        var offer=s.purchase_offer,menu=el('details','context-purchase'),summary=el('summary',null,tr('Посмотреть подходящий товар','View item','Artikel ansehen'));menu.appendChild(summary);var item=el('div','context-purchase-card');if(offer.image){var art=el('img');art.src=offer.image;art.alt='';item.appendChild(art);}var description=el('span',null,offer.name+' · '+offer.price+' 💵');item.appendChild(description);var buy=el('button',null,tr('Купить','Buy','Kaufen'));buy.disabled=!!offer.ready_in;buy.onclick=function(){buy.disabled=true;api('/api/buy',{category:offer.category,key:offer.key}).then(function(res){if(res.ok){window.RDUI.purchase();menu.remove();load();}else{buy.disabled=false;toast(res.error||'Error');}}).catch(function(){buy.disabled=false;});};item.appendChild(buy);menu.appendChild(item);w.appendChild(menu);
+        var offer=s.purchase_offer,menu=el('details','context-purchase'),summary=el('summary',null,offer.emoji+' '+offer.name+' · '+offer.price+' 💵');menu.appendChild(summary);var item=el('div','context-purchase-card');if(offer.image){var art=el('img');art.src=offer.image;art.alt='';item.appendChild(art);}var description=el('span',null,offer.name+' · '+offer.price+' 💵');item.appendChild(description);var buy=el('button',null,tr('Купить','Buy','Kaufen'));buy.disabled=!!offer.ready_in;buy.onclick=function(){buy.disabled=true;api('/api/buy',{category:offer.category,key:offer.key}).then(function(res){if(res.ok){window.RDUI.purchase();menu.remove();load();}else{buy.disabled=false;toast(res.error||'Error');}}).catch(function(){buy.disabled=false;});};item.appendChild(buy);menu.appendChild(item);w.appendChild(menu);
       }
       if (m.edited) w.appendChild(el("div", "rd-edited", tr("изменено", "edited")));
       var reactionBar=el('div','message-reactions');
@@ -25119,13 +25181,19 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
     if(state.photo_pending||(state.character&&state.character.avatar_pending))return true;
     return Date.now()-chatActivity<CHAT_IDLE_MS;
   }
+  function moodLabel(stats){
+    var mood=Number((stats||{}).mood)||0;
+    var label=mood<=-70?tr('Грустит','Sad','Traurig'):mood<=-30?tr('Не в духе','Irritable','Gereizt'):mood<30?tr('Спокойствие','Calm','Ruhig'):mood<70?tr('Хорошее настроение','Good mood','Gut gelaunt'):tr('Радость','Joyful','Fröhlich');
+    return ((stats||{}).mood_emoji||'😐')+' '+label;
+  }
   function updatePresence(){
     if(!state||state.onboarding||!state.character)return;
     var s=state,c=s.character,online=characterOnline(),phase=s.pending?(online?(readElapsed()>=CHAT_TYPE_MS?'typing':readElapsed()>=CHAT_READ_MS?'reading':'online'):'offline'):(online?'online':'offline');
     var away=online&&!s.pending&&!s.photo_pending&&!c.avatar_pending&&Date.now()-chatActivity>=15000;var ava=$('h-ava'),status=$('h-status');ava.classList.toggle('away',away);ava.classList.toggle('offline',!online);ava.dataset.presence=away?'away':online?'online':'offline';status.dataset.phase=phase;status.className='status'+(phase==='typing'?' typing':'');
     if(s.journey&&s.journey.active){ava.classList.add('in-person');status.textContent=tr('В дороге','On our way','Unterwegs');return;}
-    if(s.conversation&&s.conversation.mode==='meeting'){ava.classList.add('in-person');status.textContent=s.conversation.label;return;}ava.classList.remove('in-person');
+    if(s.conversation&&s.conversation.mode==='meeting'){ava.classList.add('in-person');status.textContent=s.conversation.label+' · '+moodLabel(s.stats);return;}ava.classList.remove('in-person');
     var text=c.avatar_pending?tr('создаёт аватарку…','creating avatar…','Avatar entsteht…'):s.photo_pending?tr('отправляет фото…','sending a photo…','sendet ein Foto…'):s.asleep?s.ui.asleep:!online?tr('не в сети','offline','offline'):phase==='typing'?s.ui.typing:away?tr('отошёл','away','kurz weg').replace('отошёл',c.gender==='female'?'отошла':'отошёл'):(s.illness&&!s.pending?s.illness+' · '+s.ui.sick:s.ui.online);
+    if(s.stats&&!s.asleep&&!s.illness&&phase!=='typing'&&!c.avatar_pending&&!s.photo_pending)text+=' · '+moodLabel(s.stats);
     if(status.textContent!==text)status.textContent=text;
   }
   function cancelChatTurn(){chatTurn=null;}
@@ -25472,7 +25540,7 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
     var methods=el('div','checkout-methods');methods.setAttribute('role','group');methods.setAttribute('aria-label',tr('Способ оплаты','Payment method','Zahlungsart'));
     var selected='stars',choices=[];
     [['sbp','СБП'],['card',tr('Банковская карта','Bank card','Bankkarte')],['stars','Telegram Stars'],['crypto',tr('Криптовалюта','Cryptocurrency','Kryptowährung')]].forEach(function(item){
-      var choice=el('button','checkout-choice');choice.type='button';choice.dataset.method=item[0];
+      var choice=el('button','checkout-choice');choice.type='button';choice.dataset.method=item[0];choice.style.setProperty('--method-order', choices.length);
       var image=el('img','checkout-method-icon');image.src='/assets/payment_'+item[0]+(item[0]==='crypto'?'.png':item[0]==='stars'||item[0]==='card'?'_clean.svg':item[0]==='sbp'?'.svg?v=mark2':'.svg');image.alt='';image.decoding='async';
       choice.append(image,el('span','checkout-method-name',item[1]),el('strong','checkout-method-price',item[0]==='stars'?product.stars+' ⭐':product.rub+' ₽'));
       choice.onclick=function(){selected=item[0];update();};methods.appendChild(choice);choices.push(choice);
@@ -25750,16 +25818,16 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
     function step(target,title,text,action,frame){return {target:target,title:title,text:text,action:action,frame:frame};}
     var steps=[
       step('#h-en',tr('Энергия для общения','Energy for chatting','Energie zum Chatten'),tr('Сообщения расходуют энергию. Чтобы пополнить её, используй энергетик: встряхни банку и потяни кольцо. Текущий запас виден сверху.','Messages use energy. Shake an energy drink and pull its tab to replenish it.','Nachrichten verbrauchen Energie. Energydrink schütteln und Lasche ziehen.')),
-      step('#energy-action img',tr('Энергетик','Energy drink','Energydrink'),tr('Число рядом с банкой — твой запас. Когда энергия снизится, встряхни банку и потяни кольцо вверх.','The number shows your stock. When energy drops, shake the can and pull the tab up.','Die Zahl zeigt deinen Vorrat. Bei weniger Energie Dose schütteln und Lasche hochziehen.')),
+      step('#energy-action',tr('Энергетик','Energy drink','Energydrink'),tr('Число рядом с банкой — твой запас. Когда энергия снизится, встряхни банку и потяни кольцо вверх.','The number shows your stock. When energy drops, shake the can and pull the tab up.','Die Zahl zeigt deinen Vorrat. Bei weniger Energie Dose schütteln und Lasche hochziehen.')),
       step('#nav [data-tab="places"]',tr('Места и встречи','Places and meetings','Orte und Treffen'),tr('Открой «Места». Здесь выбирают, куда сходить вместе.','Open Places to choose somewhere to meet.','Öffne Orte für gemeinsame Treffen.'),'click'),
       step('.pd-place-card',tr('Договоритесь о встрече','Plan a meeting','Treffen planen'),tr('Время дороги видно до поездки. Сначала предложи встречу персонажу, затем выбери подходящее время в чате.','Travel time is shown beforehand. Suggest a meeting, then agree on a time in chat.','Die Reisezeit siehst du vorher. Schlage zuerst ein Treffen vor.')),
       step('#nav [data-tab="activities"]',tr('Занятия','Activities','Aktivitäten'),tr('Открой «Развлечения», чтобы выбрать занятие.','Work and games are here. Open Activities.','Arbeit und Spiele sind hier. Öffne Aktivitäten.'),'click'),
-      step('#view-activities',tr('Работа и игры','Daily work and games','Tägliche Arbeit und Spiele'),tr('На вкладке «Работа» выбирай мастерскую или сад. В мастерских выполняют короткие заказы за баксы. На вкладке «Игры» можно выбрать партию с персонажем или другом.','Choose a workshop or garden under Work. Games offers a match with a companion or friend.','Wähle Werkstatt oder Garten. Unter Spiele findest du gemeinsame Partien.')),
+      step('#view-activities .pd-segment',tr('Работа и игры','Daily work and games','Tägliche Arbeit und Spiele'),tr('На вкладке «Работа» выбирай мастерскую или сад. В мастерских выполняют короткие заказы за баксы. На вкладке «Игры» можно выбрать партию с персонажем или другом.','Choose a workshop or garden under Work. Games offers a match with a companion or friend.','Wähle Werkstatt oder Garten. Unter Spiele findest du gemeinsame Partien.')),
       step('#nav [data-tab="shop"]',tr('Магазин и гардероб','Shop and wardrobe','Shop und Garderobe'),tr('Открой магазин. Гардероб находится в верхней панели.','Open the shop. The wardrobe is in the top bar.','Die Garderobe findest du oben im Shop.'),'click'),
       step('#section-shortcuts [data-destination="wardrobe"]',tr('Примерка и фотография','Fitting and a photo','Anprobe und Foto'),tr('Примерка купленных вещей бесплатна. Создание фото запускается отдельно — стоимость видна на кнопке.','Trying on owned clothes is free. Photo generation is separate; its cost is on the button.','Eigene Kleidung anzuprobieren ist kostenlos. Der Fotopreis steht auf der Taste.'),'click'),
       step('#section-shortcuts [data-destination="shop"]',tr('Магазин рядом','The shop is nearby','Der Shop ist nah'),tr('Открой магазин этой кнопкой.','Open the shop using this button.','Öffne den Shop mit dieser Taste.'),'click'),
       step('[data-category="gift"]',tr('Подарки','Gifts','Geschenke'),tr('Открой «Подарки». Здесь можно выбрать подарок для персонажа.','Open Gifts to choose a present.','Öffne Geschenke, um ein Geschenk auszuwählen.'),'click','shop'),
-      step('#items .card:first-child',tr('Эффект и стоимость','Effect and price','Wirkung und Preis'),tr('На карточке товара указано, что он даёт и сколько стоит.','Read the effect and price before buying. The tutorial makes no purchases.','Lies Wirkung und Preis. Das Tutorial kauft nichts.'),null,'shop'),
+      step('#items .card:first-child',tr('Эффект и стоимость','Effect and price','Wirkung und Preis'),tr('На карточке товара указано, что он даёт и сколько стоит.','The item card shows its effects and price.','Auf der Karte siehst du Wirkung und Preis.'),null,'shop'),
       step('#nav [data-tab="profile"]',tr('Профиль и настройки','Profile and settings','Profil und Einstellungen'),tr('Здесь состояние персонажа, задания, настройки и поддержка. Открой профиль.','Open Profile for status, quests, settings and support.','Öffne das Profil für Status, Aufgaben, Einstellungen und Hilfe.'),'click'),
       step('#daily-quests',tr('Задания дня','Daily quests','Tagesaufgaben'),tr('Прогресс сохраняется. Выполнив задание, забери награду его кнопкой.','Progress is saved. Claim a completed quest with its button.','Fortschritt bleibt erhalten. Hole Belohnungen per Taste ab.')),
       step('#sup-text',tr('Если нужна помощь','When you need help','Wenn du Hilfe brauchst'),tr('Опиши проблему и отправь обращение. Место в очереди видно в профиле.','Describe the issue and send a request. Queue position appears in your profile.','Beschreibe dein Problem. Deinen Warteschlangenplatz siehst du im Profil.')),
@@ -26422,10 +26490,10 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
       v.append(playerLabel,playerInput,nameHint(playerInput));
     }
     var top = el("div", "ob-top"); top.appendChild(el("div", "big", "✨")); top.appendChild(el("h2", null, ui.ob_title));
-    var dots = el("div", "ob-dots"); for (var i = 0; i < 5; i++) dots.appendChild(el("i", i <= obStep ? "on" : ""));
-    top.appendChild(dots); v.appendChild(top);
+    v.appendChild(top);
     function opt(item, key, cls) {
       var b = el("button", "opt" + (ob[key] === item.key ? " on" : "") + (item.locked ? " locked" : "") + (cls ? " " + cls : ""));
+        b.setAttribute('aria-pressed', String(ob[key] === item.key));
       if (item.locked) b.appendChild(planLock(item.locked));
       b.appendChild(el("b", null, item.label)); if (item.desc) b.appendChild(el("span", null, item.desc));
       b.onclick = function () {
@@ -26436,23 +26504,21 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
       return b;
     }
     var looks = (o.looks || []).filter(function (L) { return L.world === ob.world && L.gender === ob.gender; });
-    var step = [["world", o.worlds, ui.ob_world], ["gender", o.genders, ui.ob_gender], ["look", looks, ui.ob_look], ["style", o.styles, ui.ob_style], ["acquaintance",[],tr("Как вы познакомились?","How did you meet?","Wie habt ihr euch kennengelernt?")]][obStep];
+    var step = [["world", o.worlds, ui.ob_world], ["gender", o.genders, ui.ob_gender], ["look", looks, ui.ob_look], ["style", o.styles, ui.ob_style], ["acquaintance",[],tr("Как давно вы знакомы?","How long have you known each other?","Wie lange kennt ihr euch?")]][obStep];
     v.appendChild(el("div", "ob-q", step[2]));
     if(step[0]==='look')v.appendChild(el('p','creation-help',tr(
       'Укажи детали внешности, чтобы персонаж мог присылать тебе свои фото и выглядеть на них узнаваемо.',
       'Choose your character’s features so they can send you photos with a consistent look.',
       'Wähle die Merkmale deiner Figur, damit sie dir Fotos mit einem einheitlichen Aussehen schicken kann.')));
     if(step[0]==='acquaintance'){
-      ob.acquaintance=ob.acquaintance||'new';
       var choices=el('div','opts2');
-      choices.append(opt({key:'new',label:tr('Новое знакомство','New acquaintance','Neu kennengelernt')},'acquaintance'),
-        opt({key:'friends',label:tr('Давно знакомы','Known each other for a while','Schon länger bekannt')},'acquaintance'));
+      (o.acquaintances||[]).forEach(function(item){choices.appendChild(opt(item,'acquaintance'));});
       var background=el('textarea','ob-in');
       background.maxLength=500; background.value=ob.meeting_background||'';
-      background.placeholder=tr('Откуда персонаж и как давно вы знакомы?','Where is your character from, and how long have you known each other?','Woher kommt die Figur und wie lange kennt ihr euch?');
+      background.placeholder=tr('Например: из соседнего города, приехал на учёбу','For example: from a nearby town, here to study','Zum Beispiel: aus der Nachbarstadt, zum Studium hier');
       background.setAttribute('aria-label',background.placeholder);
       background.oninput=function(){ob.meeting_background=background.value;};
-      v.append(choices,background);
+      v.append(choices,el("div","ob-q onb-origin",tr("Откуда персонаж? · по желанию","Where are they from? · optional","Woher kommt die Figur? · optional")),background);
     }else if(step[0]==='look'&&o.appearance_fields_by_gender){
       ob.appearance=Object.assign({},o.appearance_defaults||{},ob.appearance||{});
       if(ob.appearance_gender!==ob.gender){ob.appearance.hair_style=ob.gender==='male'?'short':'waves';ob.appearance.accessory='none';ob.appearance_gender=ob.gender;}
@@ -26509,14 +26575,21 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
       var needed=avatarCost?avatarCost.credits:2;
       var gen=el('button','btn ghost'+(ob.generate_avatar?' selected':''),
         (ob.generate_avatar?'✓ ':'')+tr('Создать аватарку','Create avatar','Avatar erstellen')+' · '+
-        (o.paid_avatar_attempts?tr('предоплачено','prepaid','bezahlt'):needed+tr(' фотожет.',' photo tokens',' Fotojetons')));
-      gen.id='onb-generate-avatar';gen.disabled=!o.paid_avatar_attempts&&o.avatar_photo_credits<needed;
+        (o.free_avatar?tr('первое селфи бесплатно','first selfie free','erstes Selfie kostenlos'):o.paid_avatar_attempts?tr('предоплачено','prepaid','bezahlt'):needed+tr(' фотожет.',' photo tokens',' Fotojetons')));
+      gen.id='onb-generate-avatar';gen.disabled=!o.free_avatar&&!o.paid_avatar_attempts&&o.avatar_photo_credits<needed;
       gen.onclick=function(){ob.generate_avatar=!ob.generate_avatar;ob.avatar=null;renderOnb();};v.appendChild(gen);
       var upload=el('button','btn ghost',ob.avatar?tr('Фото выбрано · изменить','Photo selected · change','Foto gewählt · ändern'):tr('Загрузить свою аватарку','Upload avatar','Profilbild hochladen'));upload.onclick=function(){pickImage(function(data){ob.avatar=data;ob.generate_avatar=false;renderOnb();});};v.appendChild(upload);if(ob.avatar){var ownPreview=el('img','onb-own-avatar');ownPreview.src=ob.avatar;ownPreview.alt=tr('Выбранная аватарка','Selected avatar','Gewählter Avatar');v.appendChild(ownPreview);}
     }
     if(obStep===2){
       v.appendChild(el('div','onb-or',tr('или','or','oder')));
-      if(!o.can_custom){var locked=el('div','onb-locked-custom');locked.append(el('span',null,tr('Создать своего персонажа','Create your own character','Eigene Figur erstellen')),el('small',null,'🔒 SUPER PRO'));v.appendChild(locked);}
+      if(!o.can_custom){
+        var locked=el('div','onb-locked-custom'),lockedField=el('textarea','ob-in');
+        lockedField.disabled=true;
+        lockedField.placeholder=tr('Имя, характер и история персонажа…','Character name, personality and story…','Name, Persönlichkeit und Geschichte…');
+        lockedField.setAttribute('aria-label',lockedField.placeholder);
+        locked.append(el('strong',null,tr('Свой персонаж','Custom character','Eigene Figur')),planLock('SUPER PRO'),lockedField);
+        v.appendChild(locked);
+      }
     }
     if (obStep === 2 && o.can_custom) {
       v.appendChild(el("div", "ob-q", ui.ob_custom));
@@ -26524,8 +26597,10 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
       ta.oninput = function () { ob.custom = ta.value;var text=ta.value.toLowerCase().split(/характер\s*:|история\s*:/)[0];if(/кошк|кошач|неко|cat[ -]?(girl|boy|ears)/.test(text))ob.appearance.species='cat';else if(/эльф|elf/.test(text))ob.appearance.species='elf';if(/бел(?:ые|ыми|ых) волос|white hair|серебрист|silver hair/.test(text))ob.appearance.hair_color='silver';Object.keys(ob.appearance).forEach(function(k){var select=v.querySelector('[data-appearance="'+k+'"]');if(select)select.value=ob.appearance[k];});var preview=v.querySelector('.appearance-live');if(preview)preview.src='/api/appearance-preview.svg?'+new URLSearchParams(Object.assign({gender:ob.gender,world:ob.world},ob.appearance)).toString();}; v.appendChild(ta);
     }
     var nav = el("div", "ob-nav");
-    if (obStep > 0) { var bk = el("button", "btn ghost", ui.ob_back); bk.onclick = function () { obStep--; renderOnb(); }; nav.appendChild(bk); }
-    var last = obStep === 4, nx = el("button", "btn", last ? ui.ob_done : ui.ob_next);
+    var progress=el("span","onb-progress",String(obStep+1)+" / 5");nav.appendChild(progress);
+    nav.setAttribute("aria-label",tr("Шаг создания персонажа","Character creation step","Schritt der Charaktererstellung"));
+    if (obStep > 0) { var bk = el("button", "btn ghost", "‹ "+ui.ob_back); bk.onclick = function () { obStep--; renderOnb(); }; nav.appendChild(bk); }
+    var last = obStep === 4, nx = el("button", "btn", last ? ui.ob_done : ui.ob_next+" ›");
     nx.disabled = !ob[step[0]];
     nx.onclick = function () {
       if(obStep===0 && !String(ob.player_name||'').trim()){toastError(tr('Укажи, как к тебе обращаться','Enter the name we should use','Gib deinen Namen ein'));return;}
@@ -27288,10 +27363,12 @@ def staff_panel_snapshot(uid):
         result['self_id'] = uid
         result['promotions_enabled'] = PROMOTIONS_ENABLED
         result['work_sandbox'] = bool(get_user(uid).get('work_preview_enabled'))
+        saved_notes = staff_settings().get('last_release_notes') or {}
         result['publish'] = {
             'ready': bool(STAGING_MODE and BUILD_REVISION and os.getenv('RD_RELEASE_TOKEN', '').strip()),
             'revision': BUILD_REVISION,
             'log_url': release_control.WORKFLOW_URL,
+            'notes': saved_notes.get('text', '') if saved_notes.get('revision') == BUILD_REVISION else '',
         }
         result['gifts'] = [{'key':key,'name':item['ru']} for key,item in GIFT_ITEMS.items() if key not in LEGACY_OUTING_GIFTS]
         result['members'] = [{'id':key,**value} for key,value in staff_settings().get('staff_roles',{}).items() if value.get('role')]
@@ -27392,7 +27469,11 @@ async def api_staff_handler(request):
                 raise PermissionError('Публикация доступна главному администратору в тестовом боте.')
             if body.get('revision') != BUILD_REVISION:
                 raise ValueError('Сборка изменилась. Открой панель заново и проверь новую версию.')
+            notes = body.get('notes', '')
+            if not isinstance(notes, str) or len(notes) > 1500:
+                raise ValueError('Текст обновления должен быть не длиннее 1500 символов.')
             await release_control.request_release(staging=STAGING_MODE, actor=uid, chief=MAIN_ADMIN_ID, revision=BUILD_REVISION)
+            staff_settings()['last_release_notes'] = {'revision': BUILD_REVISION, 'text': notes.strip()}
             staff_access.audit(staff_settings(), uid, 'publish_requested', BUILD_REVISION)
         elif kind == 'work_sandbox':
             if uid != MAIN_ADMIN_ID:
@@ -28027,6 +28108,8 @@ async def api_app_task_handler(request):
             return _app_reply(user, False, 'Адрес канала настроен неверно. Администратору нужно проверить CHANNEL_CHAT_ID.')
         except (TelegramBadRequest, TelegramForbiddenError) as exc:
             logging.warning('Channel membership lookup failed for %s: %s', channel, exc)
+            if STAGING_MODE:
+                return _app_reply(user, False, 'Проверка канала недоступна. Проверь CHANNEL_CHAT_ID и права администратора у тестового бота в этом канале.')
             return _app_reply(user,False,'Telegram не подтвердил подписку. Попробуй позже или напиши в поддержку.')
         except Exception as exc:
             logging.warning('Channel membership lookup failed: %s', exc)
