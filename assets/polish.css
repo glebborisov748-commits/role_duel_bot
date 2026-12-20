@@ -1723,12 +1723,48 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 @keyframes checkout-sheet-in {from {transform:translate3d(0,22%,0) scale(.98);opacity:.15} to {transform:translate3d(0,0,0) scale(1);opacity:1}}
 @keyframes checkout-choice-in {from {transform:translateY(8px);opacity:0} to {transform:translateY(0);opacity:1}}
 
-.store-toolbar {position:sticky;top:0;z-index:22;padding:3px 0 8px;background:#1a1625f0;backdrop-filter:blur(14px);border-bottom:1px solid #9f8cb63b}
-body[data-catalog] .store-toolbar #stats {position:static!important;display:flex;justify-content:flex-start;grid-template-columns:none;background:transparent!important;border:0!important;margin:0;padding:6px 8px}
-.store-toolbar .store-stat {display:inline-flex;gap:6px;align-items:center}
-.store-balance-label {font-size:12px;color:#cec1e0;margin-right:3px}
-.store-toolbar .shop-category-bar {position:static!important;margin:0;padding:0 8px 2px}
-.store-toolbar .shop-category-bar .tab.active {border-color:#d2baf2;background:linear-gradient(135deg,#54416f,#35304e);color:#fff}
+
+body[data-catalog] #stats.shop-sticky-balance {
+  position:sticky!important;top:5px!important;z-index:23;display:flex;justify-content:flex-end;
+  width:auto;min-height:0;margin:5px 8px 8px;padding:0;border:0!important;
+  background:transparent!important;box-shadow:none!important;backdrop-filter:none;pointer-events:none;
+}
+body[data-catalog] #stats.shop-sticky-balance .store-stat {
+  min-height:27px;display:inline-flex;align-items:center;gap:5px;padding:3px 8px;
+  border:1px solid #ae91df52;border-radius:99px;background:#221932f5;
+  box-shadow:0 2px 10px #100a19a0;pointer-events:auto;white-space:nowrap;
+}
+.store-balance-label {font-size:10px;color:#ded0f2}
+body[data-catalog] #stats.shop-sticky-balance img {width:17px;height:17px;object-fit:contain}
+body[data-catalog] #stats.shop-sticky-balance .store-stat-value {font-size:13px}
+body[data-catalog] #tabs.shop-category-bar {
+  display:flex!important;position:static!important;flex-wrap:nowrap!important;align-items:stretch;
+  gap:5px!important;overflow-x:auto!important;overflow-y:hidden!important;margin:0 0 9px!important;padding:0 8px 4px;
+  scrollbar-width:thin;scrollbar-color:#70548f transparent
+}
+body[data-catalog] #tabs.shop-category-bar .tab {
+  flex:1 0 auto;width:auto!important;min-width:max-content!important;min-height:38px!important;
+  padding:4px 7px!important;gap:4px;border-radius:10px!important;
+  font-size:clamp(10px,2.9vw,12px)!important;white-space:nowrap;overflow-wrap:normal!important
+}
+body[data-catalog] #tabs.shop-category-bar .tab img {width:15px;height:15px;object-fit:contain;margin:0}
+body[data-catalog] #tabs.shop-category-bar .tab.active {border-color:#d2baf2;background:linear-gradient(135deg,#54416f,#35304e);color:#fff}
+#section-shortcuts.pd-shortcuts[data-group="wardrobe"] {gap:5px;padding:6px 8px}
+#section-shortcuts.pd-shortcuts[data-group="wardrobe"] > button[data-destination] {
+  flex:1 1 0;min-width:0;justify-content:center;min-height:42px;padding:5px 2px;
+  border:1px solid #a88bce66;border-radius:11px;background:#2a223c;color:#f5eefc;
+  font-size:clamp(10px,2.9vw,13px);white-space:nowrap;font-weight:700
+}
+#section-shortcuts.pd-shortcuts[data-group="wardrobe"] > button[data-destination].on {background:#4a3765;border-color:#d0afea}
+#section-shortcuts.pd-shortcuts[data-group="wardrobe"] > button[data-destination="premium"] {background:#3c2b39;border-color:#b68b5e;color:#ffe0a6}
+#section-shortcuts.pd-shortcuts[data-group="wardrobe"] .pd-icon-button {flex:0 0 30px;width:30px;height:36px}
+.wardrobe-filter-modes {display:flex;gap:7px}
+.wardrobe-filter-mode {flex:1;border:1px solid #9378ad75;border-radius:11px;min-height:38px;background:#272035;color:#f3eafa;font:inherit}
+.wardrobe-filter-mode[aria-pressed="true"] {background:#4e3869;border-color:#c5a5ea}
+body[data-catalog="wardrobe"] .clothing-filter.wardrobe-tools {display:grid;grid-template-columns:minmax(0,1fr);gap:7px;padding:8px;border-radius:15px}
+body[data-catalog="wardrobe"] .wardrobe-tools select {width:100%}
+body[data-catalog="wardrobe"] .fitting-stage {max-height:245px;margin-bottom:0}
+body[data-catalog="wardrobe"] .wardrobe-room .fitting-controls .fitting-note {font-size:12px}
 body[data-catalog="wardrobe"] .look-filters {display:flex;flex-wrap:wrap;gap:7px;margin-block:10px}
 body[data-catalog="wardrobe"] .look-filter.selected {border-color:#cbb1fa;color:#f8f0ff;background:#473460}
 

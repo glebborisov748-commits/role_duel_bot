@@ -402,9 +402,9 @@
     host.appendChild(node("strong", "", labels[tab] || ""));
     if (group === "wardrobe") {
       [
-        ["shop", "Товары"],
-        ["wardrobe", "Гардероб"],
-        ["premium", "Премиум"],
+        ["shop", {ru:"Товары",de:"Shop"}[lang] || "Shop"],
+        ["wardrobe", {ru:"Гардероб",de:"Garderobe"}[lang] || "Wardrobe"],
+        ["premium", {ru:"Премиум"}[lang] || "Premium"],
       ].forEach(function (pair) {
         var control = button(
           pair[1],
@@ -415,6 +415,7 @@
           tab === pair[0] ? "on" : "",
         );
         control.dataset.destination = pair[0];
+        if (tab === pair[0]) control.setAttribute("aria-current", "page");
         if(pair[0]!=="premium")control.prepend(icon(pair[0]==="wardrobe"?"hanger":"goods"));
         host.appendChild(control);
       });

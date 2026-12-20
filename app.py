@@ -9014,11 +9014,10 @@ BUCKS_EXCHANGE = {
     "energizer": {"emoji": "⚡", "ru": "1 энергетик", "en": "1 energizer", "price": 12000},
     "defib": {"emoji": "🔌", "ru": "Дефибриллятор", "en": "Defibrillator", "price": 20000},
     "scene": {"emoji": "🔥", "ru": "Романтическая сцена", "en": "Romantic scene", "price": 30000},
-    "photos": {"emoji":"📷","ru":"2 фото","en":"2 photos","price":18000},
 }
 # Что продаётся сегодня: каждый день что-то одно и купить можно один раз -- глоток бесплатного удовольствия,
 # после которого хочется ещё (а дальше -- только за звёзды). Энергетик чаще остальных.
-EXCHANGE_ROTATION = ["energizer", "energizer", "defib", "photos"]
+EXCHANGE_ROTATION = ["energizer", "energizer", "defib"]
 
 
 def exchange_period():
@@ -9069,7 +9068,6 @@ def buy_exchange(user, key):
             user["dead"] = False  # уже мёртв -- сразу воскрешаем
         else:
             user["defib_stock"] = user.get("defib_stock", 0) + 1  # иначе лежит в запасе до случая
-    if key=='photos':photo_wallet.ensure(user);photo_wallet.grant(user,2)
     user["exchange_period_bought"]=exchange_period()
     save_data(user_data)
     return True, None
@@ -10193,6 +10191,13 @@ def serialize_shop_state(user):
         # Preserve catalog placement for daily offers.
         if items:
             categories.append({"key": shop_category, "name": get_text(user, SHOP_CATEGORY_TEXT_KEY[shop_category]), "items": items})
+
+    treats = ('snack', 'breakfast', 'meal', 'sushi', 'pizza', 'popcorn')
+    categories.append({
+        "key": "food",
+        "name": {"ru": "Угощения", "de": "Snacks"}.get(lang, "Treats"),
+        "items": [serialize_item(FOOD_ITEMS, key, False) for key in treats],
+    })
 
     inventory=user.get('inventory') or {}
     for adult,category,title in ((False,'wardrobe',{'ru':'👗 Гардероб','de':'Garderobe'}.get(lang,'Wardrobe')),(True,'adult_shop',{'ru':'🔞 Секс-шоп','de':'18+ Shop'}.get(lang,'18+ shop'))):
@@ -14005,10 +14010,8 @@ del,.old-price,s.old-price{display:inline-block!important;width:max-content!impo
 </style>
 <script src="/assets/photo_viewer.js"></script><script src="/assets/ui_motion.js?v=nova30"></script></head>
 <body>
-  <header class="store-toolbar">
-    <div id="stats" class="shop-sticky-balance"></div>
-    <div id="tabs" class="shop-category-bar"></div>
-  </header>
+  <div id="stats" class="shop-sticky-balance"></div>
+  <nav id="tabs" class="shop-category-bar" aria-label="Shop categories"></nav>
   <div id="illness-badge"></div>
   <div id="promo-banner"></div>
   <div id="coupon-note"></div>
@@ -14116,15 +14119,11 @@ del,.old-price,s.old-price{display:inline-block!important;width:max-content!impo
     var dates=s.categories.find(function(category){return category.key==='date';});
     s.categories.forEach(function(c){
       if(['wardrobe','adult_shop','exchange','tickets','date'].includes(c.key))return;
-      if(c.key!=='food'){list.push(c);return;}
-      var groups=[['drinks','Напитки','Drinks','Getränke',['water','sparkling_water','coconut_water','beer','fine_wine']],['food','Еда','Food','Essen',null]];
-      groups.forEach(function(g){
-        var items=c.items.filter(function(i){return g[4]?g[4].includes(i.key):!groups[0][4].includes(i.key);});
-        if(items.length)list.push({key:g[0],name:s.lang==='ru'?g[1]:s.lang==='de'?g[3]:g[2],items:items});
-      });
+      list.push(c);
     });
     if(tickets||dates){
       list.push({key:'event',name:s.lang==='ru'?'Свидания и поездки':s.lang==='de'?'Treffen und Ausflüge':'Dates and outings',
+        short_name:s.lang==='ru'?'Свидания':s.lang==='de'?'Ausflüge':'Outings',
         items:(tickets?tickets.items:[]).concat(dates?dates.items:[])});
     }
     if (s.medicine && s.medicine.length) {
@@ -14137,7 +14136,10 @@ del,.old-price,s.old-price{display:inline-block!important;width:max-content!impo
         })
       });
     }
-    return list;
+    var order=['energizer','gift','event','food'];
+    if(s.medicine&&s.medicine.length)order.unshift('medicine');
+    function rank(category){var index=order.indexOf(category.key);return index<0?order.length:index;}
+    return list.sort(function(a,b){return rank(a)-rank(b);});
   }
 
   function renderTabs(s) {
@@ -14149,6 +14151,7 @@ del,.old-price,s.old-price{display:inline-block!important;width:max-content!impo
     var changed = el.dataset.selected !== activeTab;
     var previousScroll = el.scrollLeft;
     el.dataset.selected = activeTab;
+    el.dataset.count = cats.length;
     el.innerHTML = "";
     cats.forEach(function (c) {
       var btn = document.createElement("button");
@@ -14164,7 +14167,8 @@ del,.old-price,s.old-price{display:inline-block!important;width:max-content!impo
         btn.appendChild(restriction);
       }
       var label=c.name.replace(/[\p{Extended_Pictographic}\uFE0F]/gu,'').trim();
-      btn.appendChild(document.createTextNode(c.key==='adult_shop'?label.replace(/^18\+\s*/,''):label));
+      if(c.short_name)btn.setAttribute('aria-label',label);
+      btn.appendChild(document.createTextNode(c.key==='adult_shop'?label.replace(/^18\+\s*/,''):(c.short_name||label)));
       btn.onclick = function () { activeTab = c.key; render(); };
       el.appendChild(btn);
     });
@@ -14439,12 +14443,26 @@ del,.old-price,s.old-price{display:inline-block!important;width:max-content!impo
       lockedView.append(preview,lockedCaption);el.appendChild(lockedView);return;
     }
     if(current.locked&&current.key==='toys'){var lock=document.createElement('p');lock.className='wardrobe-lock';lock.textContent=current.lock_reason||(s.lang==='ru'?'🔒 Откроется с '+current.required_level+' уровня сближения':'🔒 Unlocks at relationship level '+current.required_level);el.appendChild(lock);return;}
-    if(current.key==='wardrobe')el.appendChild(fittingRoom(s));
     if(clothing){
       var filter=document.createElement('div');filter.className='clothing-filter';
       var mode=document.createElement('select');mode.setAttribute('aria-label','Показать одежду');[['owned',s.lang==='ru'?'Моя одежда':'My clothes'],['shop',s.lang==='ru'?'Купить одежду':'Shop clothes']].forEach(function(v){var o=document.createElement('option');o.value=v[0];o.textContent=v[1];mode.appendChild(o);});mode.value=window.rdClothesMode||'owned';
       var group=document.createElement('select');group.setAttribute('aria-label','Категория одежды');[['all','Все категории'],['body','Комплекты'],['top','Верх'],['bottom','Низ'],['shoes','Обувь'],['accessories','Аксессуары']].forEach(function(v){var o=document.createElement('option');o.value=v[0];o.textContent=v[1];group.appendChild(o);});group.value=window.rdClothesGroup||'all';
-      mode.onchange=function(){window.rdClothesMode=mode.value;renderItems(state);};group.onchange=function(){window.rdClothesGroup=group.value;renderItems(state);};filter.appendChild(mode);filter.appendChild(group);el.appendChild(filter);
+      mode.onchange=function(){window.rdClothesMode=mode.value;renderItems(state);};
+      group.onchange=function(){window.rdClothesGroup=group.value;renderItems(state);};
+      if(current.key==='wardrobe'){
+        filter.classList.add('wardrobe-tools');
+        var toggles=document.createElement('div');toggles.className='wardrobe-filter-modes';
+        [['owned',{ru:'Мои вещи',de:'Meine Kleidung'}],['shop',{ru:'В магазине',de:'Im Shop'}]].forEach(function(v){
+          var button=document.createElement('button');button.type='button';button.className='wardrobe-filter-mode';
+          var count=current.items.filter(function(item){return !!item.owned===(v[0]==='owned');}).length;
+          button.textContent=(v[1][s.lang]||(v[0]==='owned'?'My clothes':'In the shop'))+' · '+count;
+          button.setAttribute('aria-pressed',String(v[0]===mode.value));
+          button.onclick=function(){if(mode.value===v[0])return;mode.value=v[0];mode.onchange();};
+          toggles.appendChild(button);
+        });filter.appendChild(toggles);
+      }else{filter.appendChild(mode);}
+      filter.appendChild(group);el.appendChild(filter);
+      if(current.key==='wardrobe'&&mode.value==='owned')el.appendChild(fittingRoom(s));
       current=Object.assign({},current,{items:current.items.filter(function(item){var chosen=group.value,match=chosen==='all'||chosen===item.slot||(chosen==='accessories'&&['head','face','neck','ears','wrist'].indexOf(item.slot)>=0)||(chosen==='top'&&item.slot==='outerwear');return match&&(mode.value==='owned'?item.owned:!item.owned);})});
       if(!current.items.length){var empty=document.createElement('p');empty.className='wardrobe-empty';empty.textContent=s.lang==='ru'?'Здесь пока пусто. Переключи «Моя одежда» на «Купить одежду» или выбери другую категорию.':'Nothing here yet. Change the category or switch to Shop clothes.';el.appendChild(empty);}
     }
@@ -14681,7 +14699,6 @@ def shop_item_image(category, key):
     """Картинка товара: просто положи assets/<category>_<key>.png (webp/jpg), например assets/gift_ring.png,
     assets/food_sushi.png, assets/game_movie.png, assets/medicine_light_medicine.png -- появится в магазине сама;
     нет файла -- остаётся эмодзи."""
-    if category=='exchange' and key=='photos':return '/assets/photo_pack_2.webp'
     if category == "gift" and key in ("date", "sea_trip", "serenade", "theater"):
         return f"/assets/outing_gift_{key}.webp"
     for ext in ("png", "webp", "jpg"):
@@ -22866,7 +22883,7 @@ async def sfx_js_handler(request):
     return web.Response(text=SFX_JS, content_type="application/javascript", headers={"Cache-Control": "public, max-age=3600"})
 
 
-SURFACE_TAG = '<link rel="stylesheet" href="/assets/surfaces.css?v=garden-album1"><link rel="stylesheet" href="/assets/product.css?v=winter6"><script src="/assets/product.js?v=staff-notes1"></script><script src="/assets/craft_jobs.js?v=balloons1"></script><link rel="stylesheet" href="/assets/polish.css?v=staging-ui19">'
+SURFACE_TAG = '<link rel="stylesheet" href="/assets/surfaces.css?v=garden-album1"><link rel="stylesheet" href="/assets/product.css?v=winter6"><script src="/assets/product.js?v=catalog-nav2"></script><script src="/assets/craft_jobs.js?v=balloons1"></script><link rel="stylesheet" href="/assets/polish.css?v=catalog-compact20">'
 
 def with_sfx(html):
     if SFX_TAG not in html:

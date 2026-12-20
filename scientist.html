@@ -4,13 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Учёный</title>
-<link rel="stylesheet" href="/assets/scientist.css?v=lab-refresh1">
+<link rel="stylesheet" href="/assets/scientist.css?v=lab-campaign2">
 <script>
 window.__tgSdkSettled=false;
 window.__tgSdkOnSettle=function(){window.__tgSdkSettled=true;if(window.__tgTryBoot) window.__tgTryBoot();};
 </script>
 <script src="/tg-sdk.js" async onload="window.__tgSdkOnSettle()" onerror="window.__tgSdkOnSettle()"></script>
-<script src="/assets/scientist.js?v=lab-refresh1" defer></script>
+<script src="/assets/scientist.js?v=lab-campaign2" defer></script>
 </head>
 <body class="lab">
 <main id="lab">
@@ -23,15 +23,21 @@ window.__tgSdkOnSettle=function(){window.__tgSdkSettled=true;if(window.__tgTryBo
     </div>
     <img src="/assets/work_scientist.webp" alt="">
   </header>
-  <div class="lab-levels" id="lab-levels"></div>
-  <div class="lab-bar"><span id="lab-moves"></span><span id="lab-wallet"></span></div>
-  <section class="lab-board" id="lab-board" aria-label="Колбы"></section>
-  <p id="lab-status" role="status" aria-live="polite">Загружаем лабораторию…</p>
-  <footer class="lab-actions">
-    <button type="button" id="lab-undo">Отменить ход</button>
-    <button type="button" id="lab-reset">Сначала</button>
+  <section class="lab-play" id="lab-play" hidden>
+    <div class="lab-bar"><strong id="lab-level"></strong><span id="lab-moves"></span><span id="lab-wallet"></span></div>
+    <p class="lab-mechanic" id="lab-mechanic" hidden></p>
+    <div class="lab-board" id="lab-board" aria-label="Колбы"></div>
+    <footer class="lab-actions">
+      <button type="button" id="lab-undo">Отменить ход</button>
+      <button type="button" id="lab-reset">Сначала</button>
+    </footer>
+  </section>
+  <section class="lab-finish" id="lab-finish" hidden>
+    <span class="lab-check" aria-hidden="true">✓</span>
+    <h2 id="lab-result" tabindex="-1" aria-live="polite"></h2>
     <button type="button" id="lab-next" hidden>Следующий уровень</button>
-  </footer>
+  </section>
+  <p id="lab-status" role="status" aria-live="polite">Загружаем лабораторию…</p>
 </main>
 </body>
 </html>
