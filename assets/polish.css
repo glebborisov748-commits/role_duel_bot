@@ -1927,5 +1927,3 @@ body[data-catalog] {overflow-x:clip!important;overflow-y:visible!important}
 .streak-flame-badge.not-lit {animation:none!important}
 .streak-flame-badge.not-lit .inactive-streak-icon {width:22px;height:24px;filter:grayscale(1);opacity:.75;animation:none!important}
 .streak-flame-badge.not-lit .streak-flame-count {color:#b6b5c3}
-.energy-can-wrap .energy-brand-bolt {position:absolute;left:50%;top:57%;width:11%;height:15%;translate:-50% -50%;pointer-events:none;filter:drop-shadow(0 0 7px #46baff) drop-shadow(0 0 12px #6360ed);z-index:1}
-.energy-brand-bolt::before {content:"";position:absolute;inset:0;background:linear-gradient(145deg,#f5fcff,#78e6ff 55%,#5f91ff);clip-path:polygon(66% 0,17% 56%,51% 56%,30% 100%,86% 41%,52% 41%)}
