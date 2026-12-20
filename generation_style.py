@@ -1,6 +1,8 @@
 """Owner-selected presentation of ordinary replies and portrait plans."""
+import json
 import re
 from compliance_guard import POLICY
+from generation_config import read_config
 
 KEY = 'generation_style_v1'
 DEFAULT_SPEECH = "Говори цельными предложениями. Не имитируй заикание, не начинай с «э-э», «эм» и цепочек «ну». Многоточие допустимо один раз, когда пауза действительно меняет смысл. "
@@ -25,6 +27,23 @@ MANDATORY_BASE = {
     ),
 }
 FIXED_RULES = POLICY['fixed_rules']
+
+
+def _read_fixed_rules_preview():
+    """Read the deployed file for the admin command, separately from generation."""
+    try:
+        data = read_config('fixed_rules.json')
+    except (OSError, UnicodeError, json.JSONDecodeError):
+        data = None
+    if isinstance(data, dict) and all(
+        isinstance(data.get(kind), str) and data[kind].strip()
+        for kind in ('text', 'image')
+    ):
+        return 'config/fixed_rules.json', {kind: data[kind] for kind in ('text', 'image')}
+    return 'Дефолт (файл отсутствует или некорректен)', FIXED_RULES.copy()
+
+
+FIXED_RULES_PREVIEW = _read_fixed_rules_preview()
 
 def fixed_rules(settings, kind):
     return read(settings).get('fixed_'+kind, FIXED_RULES[kind])

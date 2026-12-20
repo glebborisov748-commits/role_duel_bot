@@ -4124,9 +4124,10 @@ async def generation_admin_cmd(message: types.Message):
             return await _save_generation(message, {'text':None, 'image':None, 'fixed_text':None, 'fixed_image':None},
                                           'Восстановлены стандартные шаблоны. Выбор моделей сохранён.')
         if command == '/show_fixed_rules':
-            settings = user_data.get('__settings__', {})
-            return await _prompt_reply(message, '\n\n'.join(
-                kind + '\n' + generation_style.fixed_rules(settings, kind) for kind in ('text','image')))
+            source, rules = generation_style.FIXED_RULES_PREVIEW
+            lines = [source + ' · просмотр. Активные правила смотри в /show_prompts.']
+            lines.extend(kind + '\n' + rules[kind] for kind in ('text', 'image'))
+            return await _prompt_reply(message, '\n\n'.join(lines))
         if command == '/show_prompts':
             config = generation_style.read(user_data.get('__settings__', {}))
             lines = ['Обычная переписка и портреты', generation_models_text(config),
