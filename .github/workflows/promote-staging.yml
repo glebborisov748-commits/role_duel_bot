@@ -31,4 +31,14 @@ jobs:
           [[ "$REVISION" =~ ^[0-9a-f]{40}$ ]] || { echo 'Invalid revision'; exit 1; }
           candidate=$(gh api "repos/$GH_REPO/git/ref/heads/staging" --jq '.object.sha')
           [[ "$candidate" == "$REVISION" ]] || { echo 'Staging has a different revision. Test its current build first.'; exit 1; }
+          production=$(gh api "repos/$GH_REPO/git/ref/heads/main" --jq '.object.sha')
+          for config in config/fixed_rules.json config/portrait_safety.json; do
+            production_blob=$(gh api "repos/$GH_REPO/contents/$config?ref=$production" --jq '.sha')
+            candidate_blob=$(gh api "repos/$GH_REPO/contents/$config?ref=$candidate" --jq '.sha')
+            if [[ -z "$production_blob" || "$production_blob" != "$candidate_blob" ]]; then
+              echo "Publication blocked: $config differs. Review production configuration separately."
+              exit 1
+            fi
+          done
+          [[ $(gh api "repos/$GH_REPO/git/ref/heads/main" --jq '.object.sha') == "$production" ]] || { echo 'Main changed while validating the configuration. Retry publication.'; exit 1; }
           gh api --method PATCH "repos/$GH_REPO/git/refs/heads/main" -f sha="$REVISION" -F force=false --jq '.object.sha'
