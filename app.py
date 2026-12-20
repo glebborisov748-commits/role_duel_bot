@@ -15782,10 +15782,10 @@ del{position:relative;text-decoration:none!important;opacity:.8}del:after{conten
   // Звуки (WebAudio, без файлов) и вибрация. Звук выключается кнопкой 🔊 в «Работе», выбор хранится в браузере.
   var sfxCtx = null;
   var sfxOn = true;
-  try{sfxOn=localStorage.getItem('rd_sound')!=='off';}catch(e){sfxOn=true;}
+  try{sfxOn=localStorage.getItem('rd_sound')==='on';}catch(e){sfxOn=false;}
   window.addEventListener('storage',function(event){
     if(event.key!=='rd_sound' && event.key!==null)return;
-    sfxOn=localStorage.getItem('rd_sound')!=='off';
+    sfxOn=localStorage.getItem('rd_sound')==='on';
     var toggle=document.getElementById('sound-toggle');
     if(toggle)toggle.setAttribute('aria-pressed',String(sfxOn));
   });
@@ -17628,10 +17628,10 @@ WORK_PAGE_HTML = r"""<!doctype html>
   // Звуки (WebAudio, без файлов) и вибрация. Звук выключается кнопкой 🔊 в «Работе», выбор хранится в браузере.
   var sfxCtx = null;
   var sfxOn = true;
-  try{sfxOn=localStorage.getItem('rd_sound')!=='off';}catch(e){sfxOn=true;}
+  try{sfxOn=localStorage.getItem('rd_sound')==='on';}catch(e){sfxOn=false;}
   window.addEventListener('storage',function(event){
     if(event.key!=='rd_sound' && event.key!==null)return;
-    sfxOn=localStorage.getItem('rd_sound')!=='off';
+    sfxOn=localStorage.getItem('rd_sound')==='on';
     var toggle=document.getElementById('sound-toggle');
     if(toggle)toggle.setAttribute('aria-pressed',String(sfxOn));
   });
@@ -20387,10 +20387,10 @@ PLAY_PAGE_HTML = r"""<!doctype html>
 
   // ---- звук и вибрация ----
   var sfxCtx = null, sfxOn = true;
-  try{sfxOn=localStorage.getItem('rd_sound')!=='off';}catch(e){sfxOn=true;}
+  try{sfxOn=localStorage.getItem('rd_sound')==='on';}catch(e){sfxOn=false;}
   window.addEventListener('storage',function(event){
     if(event.key!=='rd_sound' && event.key!==null)return;
-    sfxOn=localStorage.getItem('rd_sound')!=='off';
+    sfxOn=localStorage.getItem('rd_sound')==='on';
     var toggle=document.getElementById('sound-toggle');
     if(toggle)toggle.setAttribute('aria-pressed',String(sfxOn));
   });
@@ -21766,7 +21766,7 @@ async def app_generate(user_id, user, *, replace_answer=None):
 PHOTO_ENERGY_COST = 40
 
 
-async def app_photo_generate(user_id, user, request_text):
+async def app_photo_generate(user_id, user, request_text, *, mode='dialogue'):
     if not photo_service()['available']:
         user.setdefault('app_notices',[]).append(photo_service()['message']);user['app_pending']=None;user.pop('photo_pending',None);save_data(user_data);return
     pending = user.get("app_pending")
@@ -21775,8 +21775,8 @@ async def app_photo_generate(user_id, user, request_text):
     if get_display_style(user)=='temptation':
         user.setdefault('app_notices',[]).append('«Искушение» — стиль только для переписки. Для фото выбери другой характер.');user['app_pending']=None;user.pop('photo_pending',None);save_data(user_data);return
     try:
-        context = photo_context.recent(user)
-        if not context:
+        context = photo_context.recent(user) if mode == 'dialogue' else []
+        if mode == 'dialogue' and not context:
             user.setdefault('app_notices',[]).append('Пока нет контекста для фото. Сначала пообщайтесь.')
             return
 
@@ -21793,6 +21793,8 @@ async def app_photo_generate(user_id, user, request_text):
         scene = chat_context.generation_scene(user)
         instruction=photo_context.instruction(user,level,photo_appearance(user),character_level=level)
         instruction += ' Scene fields describe the setting. The same content rules apply in every setting.'
+        if mode == 'description':
+            instruction += ' Compose the frame from the provided description, with the selected character appearance and clothing. Use the description for the setting and pose where applicable.'
         frame = json.dumps({'conversation':context,'request':request_text,'character_level':level, **scene},
                            ensure_ascii=False)
         frame = generation_style.assemble('image', frame, config.get('image'), user,
@@ -21867,14 +21869,24 @@ async def api_app_photo_handler(request):
     if not photo_generation.token():
         return _app_reply(user, False, 'Генерация фото ещё не настроена.' if user.get('lang') == 'ru' else 'Photo generation is not configured yet.')
     if photo_wallet.available(user)<photo_wallet.price(user):return _app_reply(user,False,'Не хватает фотожетонов.')
-    if body.get('pair_action') is not None:return _app_reply(user,False,'Теперь фото создаётся по последнему диалогу. Обнови приложение.')
-    if not photo_context.recent(user):return _app_reply(user,False,{'ru':'Пока нет контекста. Сначала пообщайтесь с персонажем.','de':'Noch kein Kontext. Unterhalte dich zuerst mit deinem Charakter.'}.get(user.get('lang'),'No context yet. Chat with your companion first.'))
-    text = str(body.get('text') or 'A photo reflecting our most recent conversation, with one character.')[:2000]
+    if body.get('pair_action') is not None:return _app_reply(user,False,'Обнови приложение и выбери «По диалогу» или «По описанию».')
+    mode = body.get('mode', 'dialogue')
+    if mode not in ('dialogue', 'description'):
+        return _app_reply(user, False, 'Неизвестный режим создания фото.')
+    raw_text = body.get('text')
+    text = raw_text.strip()[:2000] if isinstance(raw_text, str) else ''
+    if mode == 'description' and not text:
+        return _app_reply(user, False, {'ru':'Напиши описание кадра.', 'de':'Beschreibe zuerst das Bild.'}.get(user.get('lang'), 'Describe the photo first.'))
+    if mode == 'dialogue' and not photo_context.recent(user):
+        return _app_reply(user,False,{'ru':'Пока нет контекста. Сначала пообщайтесь с персонажем.','de':'Noch kein Kontext. Unterhalte dich zuerst mit deinem Charakter.'}.get(user.get('lang'),'No context yet. Chat with your companion first.'))
+    if text and not compliance_guard.permits_request(text):
+        return _app_reply(user, False, {'ru':'Могу создать обычный портрет в одежде.', 'de':'Ich kann ein Porträt in Kleidung erstellen.'}.get(user.get('lang'), 'I can create a clothed portrait.'))
+    text = text or 'A photo reflecting our most recent conversation, with one character.'
     user['app_pending'] = datetime.now().isoformat()
     user['photo_pending'] = True
     user.pop('photo_error',None)
     save_data(user_data)
-    asyncio.create_task(app_photo_generate(user_id, user, text))
+    asyncio.create_task(app_photo_generate(user_id, user, text, mode=mode))
     return _app_reply(user)
 
 
@@ -22877,14 +22889,14 @@ setTimeout(function () { if (window.__tgSdkOnSettle) window.__tgSdkOnSettle(); }
 _SDK_TAG_RE = re.compile(r'<script src="/tg-sdk\.js"[^>]*>\s*</script>', re.S)
 
 
-SFX_TAG = '<script src="/sfx.js?v=sound20"></script>'
+SFX_TAG = '<script src="/sfx.js?v=ambient21"></script>'
 
 
 async def sfx_js_handler(request):
     return web.Response(text=SFX_JS, content_type="application/javascript", headers={"Cache-Control": "public, max-age=3600"})
 
 
-SURFACE_TAG = '<link rel="stylesheet" href="/assets/surfaces.css?v=garden-album1"><link rel="stylesheet" href="/assets/product.css?v=winter6"><script src="/assets/product.js?v=catalog-nav2"></script><script src="/assets/craft_jobs.js?v=balloons1"></script><link rel="stylesheet" href="/assets/polish.css?v=ritual-shop23">'
+SURFACE_TAG = '<link rel="stylesheet" href="/assets/surfaces.css?v=garden-album1"><link rel="stylesheet" href="/assets/product.css?v=winter6"><script src="/assets/product.js?v=dev-chat3"></script><script src="/assets/craft_jobs.js?v=balloons1"></script><link rel="stylesheet" href="/assets/polish.css?v=chat-finish24">'
 
 def with_sfx(html):
     if SFX_TAG not in html:
@@ -23321,7 +23333,7 @@ def serialize_referral(user):
 
 
 async def app_page_handler(request):
-    html = with_sfx(APP_PAGE_HTML.replace("</head>", SURFACE_TAG + '<script src="/assets/reactions.js?v=1"></script><link rel="stylesheet" href="/assets/winter.css?v=winter16"><script src="/assets/winter.js?v=calendar20"></script><link rel="stylesheet" href="/assets/chat.css?v=glass13"><script src="/assets/weather.js?v=scene-weather4"></script></head>', 1))
+    html = with_sfx(APP_PAGE_HTML.replace("</head>", SURFACE_TAG + '<script src="/assets/reactions.js?v=1"></script><link rel="stylesheet" href="/assets/winter.css?v=winter16"><script src="/assets/winter.js?v=calendar20"></script><link rel="stylesheet" href="/assets/chat.css?v=glass13"><script src="/assets/weather.js?v=scene-weather5"></script></head>', 1))
     html = release_identity.add_version_bar(html, staging=STAGING_MODE, mock_ai=STAGING_MOCK_AI)
     headers = {
         'Cache-Control': 'no-store',
@@ -23371,8 +23383,10 @@ SFX_JS = r"""// Общий звуковой движок мини-приложе
     for (var ch = 0; ch < 2; ch++) { var d = b.getChannelData(ch); for (var i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, decay); }
     return b;
   }
-  function enabled() { try{return localStorage.getItem('rd_sound')!=='off';}catch(e){return true;} }
+  function enabled() { try{return localStorage.getItem('rd_sound')==='on';}catch(e){return false;} }
   function init() {
+    if (!enabled()) return null;
+    useAmbientSession();
     if (hostAudio) {
       ctx = hostAudio.ctx();
       master = hostAudio.out();
@@ -23674,13 +23688,17 @@ SFX_JS = r"""// Общий звуковой движок мини-приложе
   // WKWebView may suspend the graph on backgrounding or after an invoice.
   // Resume from the original gesture, before asynchronous requests or postMessage.
   var primed=false;
+  function useAmbientSession(){
+    try{if(navigator.audioSession)navigator.audioSession.type='ambient';}catch(e){}
+  }
   function unlockAudio(){
     if(hostAudio)return hostAudio.unlock();
-    if(!enabled()){if(master)master.gain.value=0;return;}
+    if(!enabled()){
+      if(master)master.gain.value=0;
+      if(ctx&&ctx.state==='running')ctx.suspend().catch(function(){});
+      return;
+    }
     if(ctx&&ctx.state==='running'&&primed){master.gain.value=.85;return;}
-    try{
-      if(navigator.audioSession)navigator.audioSession.type='playback';
-    }catch(e){}
     var c=init();
     if(!c)return;
     if(c.state!=='running'&&primed)primed=false;
@@ -24147,7 +24165,7 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
         <button id="photo-action" class="composer-action" type="button" aria-label="Photo"><span id="photo-count"></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5l2-2h4l2 2h4v15H4V5z" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="12" cy="12" r="4" fill="none" stroke="currentColor" stroke-width="1.8"/></svg></button>
         <div class="composer-end">
           <button id="voice-action" class="composer-action" type="button" aria-label="Голосовое сообщение"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="12" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3m-3 0h6"/></svg></button>
-          <button id="send" type="button" aria-label="send">➤</button>
+          <button id="send" type="button" aria-label="Отправить" aria-hidden="true" tabindex="-1"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="m3.5 4.5 17 7.5-17 7.5 3.4-7.5-3.4-7.5Z"/><path d="M7 12h13"/></svg></button>
         </div>
       </div>
     </div>
@@ -24706,6 +24724,10 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
     var expanded=document.activeElement===input||!!input.value.trim();
     var changed=expanded!==composer.classList.contains('composing');
     composer.classList.toggle('composing',expanded);
+    $('send').tabIndex=expanded?0:-1;
+    $('send').setAttribute('aria-hidden',String(!expanded));
+    $('voice-action').tabIndex=expanded?-1:0;
+    $('voice-action').setAttribute('aria-hidden',String(expanded));
     return changed;
   }
   function updateChatControls(){
@@ -24719,7 +24741,7 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
   var keyboardClose=el('button','keyboard-dismiss');keyboardClose.type='button';keyboardClose.setAttribute('aria-label','Свернуть клавиатуру');keyboardClose.innerHTML='<span aria-hidden="true">⌄</span>';$('nav').insertAdjacentElement('afterend',keyboardClose);keyboardClose.onclick=function(){$('input').blur();if(tg&&tg.hideKeyboard)tg.hideKeyboard();};
   function keyboardVisual(){var on=document.activeElement===$('input');document.body.classList.toggle('keyboard-open',on);keyboardClose.hidden=!on;}
   var historyTouchY=null;$('msgs').addEventListener('touchstart',function(e){historyTouchY=document.activeElement===$('input')&&e.touches.length===1?e.touches[0].clientY:null;},{passive:true});$('msgs').addEventListener('touchmove',function(e){if(historyTouchY!==null&&e.touches.length===1&&e.touches[0].clientY-historyTouchY>18){keyboardClose.click();historyTouchY=null;}},{passive:true});
-  $('input').addEventListener('focus',keyboardVisual);$('input').addEventListener('focus',function(){var shell=$('composer').querySelector('.input-shell');if(!shell)return;shell.classList.add('focus-flare');});$('input').addEventListener('blur',function(){keyboardVisual();var shell=$('composer').querySelector('.input-shell');if(shell)shell.classList.remove('focus-flare');});keyboardClose.hidden=true;
+  $('input').addEventListener('focus',keyboardVisual);$('input').addEventListener('blur',keyboardVisual);keyboardClose.hidden=true;
   var keyboardTouch=null;document.addEventListener('pointerdown',function(e){if(document.activeElement!==$('input')||e.target.closest('button,input,textarea,select,a,.rd-tour,.rd-photo-viewer'))return;keyboardTouch={x:e.clientX,y:e.clientY,node:e.target};},true);
   document.addEventListener('pointerup',function(e){if(!keyboardTouch)return;var t=keyboardTouch;keyboardTouch=null;var dy=e.clientY-t.y,dx=Math.abs(e.clientX-t.x);if(dy>25&&dx<60||Math.abs(dy)<8&&dx<8&&!t.node.closest('.bub'))keyboardClose.click();},true);
   window.addEventListener('message',function(e){if(e.origin!==location.origin||!e.data||!Object.keys(frames).some(function(k){return frames[k]&&frames[k].contentWindow===e.source;}))return;if(e.data.type==='rd-purchase'){window.RDUI.purchase();load();}else if(e.data.type==='rd-energy-purchase'&&frames.shop&&e.source===frames.shop.contentWindow){window.RDUI.energyPurchase(e.data.amount);load();}else if(e.data.type==='rd-surface-notice'&&typeof e.data.text==='string'){toastError(e.data.text.slice(0,320));}});
@@ -24760,8 +24782,8 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
     if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;
     wrap.animate([
       {transform:'translateY(-3px)'},
-      {transform:'translateY(7px) rotate(-2deg)',offset:.15},
-      {transform:'translateY(-3px) rotate(1deg)',offset:.42},
+      {transform:'translateY(2px) rotate(-.7deg)',offset:.18},
+      {transform:'translateY(-2px)',offset:.43},
       {transform:'none'}
     ],{duration:500,easing:'ease-out'});
     var spray=el('canvas','soda-spray');
@@ -24924,7 +24946,7 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
       if(!finished)tensionFrame=requestAnimationFrame(tension);
     }
     function release(){if(!pulling)return;pulling=false;ring.classList.remove('pulling');canWrap.classList.remove('lifting');if(finished)return;held=0;pull=0;canWrap.style.setProperty('--strain',0);ring.style.setProperty('--pull-progress',0);activeGesture();hint.textContent=tr('Потяни кольцо вверх до щелчка','Pull the ring upwards until it clicks','Zieh den Ring bis zum Klicken hoch');}
-    ring.onpointerup=release;ring.onpointercancel=function(){pull=0;release();};
+    ring.onpointerup=release;ring.onpointercancel=function(){pull=0;release();};ring.onlostpointercapture=release;
     function openCan(){if(ring.disabled||finished)return;finished=true;marks.style.visibility='hidden';shakeCaption.hidden=true;ring.disabled=true;ring.style.display='none';close.disabled=true;if(enable)enable.remove();guide.remove();if(hintAnimation)hintAnimation.cancel();ring.classList.add('ring-open');canWrap.classList.add('can-opened');hint.textContent=tr('Пш-ш…','Psshh…','Psssch…');haptic('medium');
       if(sndOn()&&window.RDSFX){RDSFX.ctx();RDSFX.tone(2200,.055,'triangle',.055,0,1100);RDSFX.sample('soda');}
       canWrap.style.setProperty('--charge-light','0');
@@ -24936,7 +24958,8 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
     close.type='button';close.setAttribute('aria-label',tr('Закрыть','Close','Schließen'));close.onclick=cleanup;layer.appendChild(close);canWrap.appendChild(can);
     var bolt=el('span','energy-brand-bolt');bolt.setAttribute('aria-hidden','true');canWrap.appendChild(bolt);
     var lid=el('div','soda-lid');
-    lid.innerHTML='<i class="soda-hole"></i><svg class="soda-tab" viewBox="0 0 44 72" aria-hidden="true"><defs><linearGradient id="tabMetal" x2="100%" y2="75%"><stop stop-color="#58708d"/><stop offset=".24" stop-color="#f4f9ff"/><stop offset=".47" stop-color="#879fbb"/><stop offset=".7" stop-color="#e9faff"/><stop offset="1" stop-color="#41556c"/></linearGradient></defs><path fill-rule="evenodd" fill="url(#tabMetal)" stroke="#344962" stroke-width="1.3" d="M3 17 Q3 2 22 2 T41 17 L38 51 Q37 69 22 69 T6 51Z M10 19 Q9 9 22 9 T34 19 L33 28 Q33 34 22 34 T11 28Z M12 46 Q22 37 32 46 L31 54 Q22 60 13 54Z"/><circle cx="22" cy="61" r="4" fill="#dbeaff" stroke="#647a99"/></svg>';
+    lid.setAttribute('aria-hidden','true');
+    lid.innerHTML='<i class="soda-opening"><i class="soda-seal"></i></i><i class="soda-rivet"></i><i class="soda-tab"></i>';
     canWrap.appendChild(lid);canWrap.appendChild(ring);layer.appendChild(canWrap);layer.appendChild(hint);document.body.appendChild(layer);tensionFrame=requestAnimationFrame(tension);
     function allowMotion(){return DeviceMotionEvent.requestPermission().then(function(answer){if(answer==='granted'){try{localStorage.setItem('rd_motion','granted');}catch(e){}window.addEventListener('devicemotion',motion);if(enable)enable.remove();}else{try{localStorage.removeItem('rd_motion');}catch(e){}}}).catch(function(){});}
     if(navigator.maxTouchPoints>0&&window.DeviceMotionEvent&&typeof DeviceMotionEvent.requestPermission==='function'){
@@ -24951,8 +24974,22 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
   function requestComposerPhoto(){
     if(state.pending)return;
     var wallet=state.photos||{},cost=wallet.price||1;
-    var box=$('sheet-box');box.replaceChildren(el('h3',null,tr('Фото по диалогу','Photo from the chat','Foto zum Gespräch')));
+    var box=$('sheet-box');box.replaceChildren(el('h3',null,tr('Создать фото','Create a photo','Foto erstellen')));
     box.appendChild(el('p','note',tr('Стоимость · ','Cost · ','Kosten · ')+cost+tr(' фотожет.',' photo tokens',' Fotojetons')));
+    var mode='dialogue';
+    var modes=el('div','photo-source-modes');
+    modes.setAttribute('role','group');
+    modes.setAttribute('aria-label',tr('Источник кадра','Photo source','Bildquelle'));
+    var contextButton=el('button','photo-source-button',tr('По диалогу','From the chat','Aus dem Chat'));
+    var descriptionButton=el('button','photo-source-button',tr('По описанию','From a description','Nach Beschreibung'));
+    contextButton.type=descriptionButton.type='button';
+    modes.append(contextButton,descriptionButton);
+    var modeNote=el('p','photo-source-note');
+    var descriptionField=el('label','photo-description-field',tr('Описание кадра','Describe the photo','Bildbeschreibung'));
+    var description=el('textarea','ob-in');
+    description.rows=3;description.maxLength=2000;
+    description.placeholder=tr('Например: у окна в кафе, мягкий свет','For example: by a café window in soft light','Zum Beispiel: am Caféfenster bei sanftem Licht');
+    descriptionField.appendChild(description);
     var caption=el('label','note',tr('Что исключить','What to leave out','Was soll fehlen'));
     var negative=el('input','ob-in');negative.id='photo-negative';negative.maxLength=250;
     caption.htmlFor=negative.id;
@@ -24964,6 +25001,21 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
       'Mit Kommas: blurry, text, logo, watermark, overexposure, noise.'));
     var button=el('button','btn',tr('Создать фото','Create photo','Foto erstellen'));
     var save=el('button','btn ghost',tr('Сохранить исключения','Save exclusions','Ausschlüsse speichern'));
+    var exclusions=el('details','photo-exclusions');
+    exclusions.append(el('summary',null,tr('Что исключить','What to leave out','Was soll fehlen')),caption,negative,hint,save);
+    function selectMode(next){
+      mode=next;
+      var custom=mode==='description';
+      contextButton.setAttribute('aria-pressed',String(!custom));
+      descriptionButton.setAttribute('aria-pressed',String(custom));
+      descriptionField.hidden=!custom;
+      modeNote.textContent=custom
+        ?tr('Кадр по твоему описанию. Внешность персонажа сохраняется.','Use your description and the character’s appearance.','Bild nach deiner Beschreibung mit dem Aussehen der Figur.')
+        :tr('Кадр учитывает последние реплики в чате.','The photo uses recent messages in the chat.','Das Foto berücksichtigt die letzten Chatnachrichten.');
+    }
+    contextButton.onclick=function(){selectMode('dialogue');};
+    descriptionButton.onclick=function(){selectMode('description');};
+    selectMode('dialogue');
     async function saveExclusions(){
       var saved=await api('/api/app/settings',{photo_negative:negative.value});
       if(!saved.ok){toastError(saved.error);return false;}
@@ -24971,25 +25023,27 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
       return true;
     }
     async function perform(create){
-      button.disabled=save.disabled=true;
+      var custom=mode==='description', text=description.value.trim();
+      if(create&&custom&&!text){description.focus();return;}
+      if(create&&!custom&&!state.messages.some(function(m){return !m.card&&!m.photo&&m.text&&m.text!=='📷';})){
+        toast(tr('Пока нет контекста. Пообщайся с персонажем или выбери «По описанию».','Chat with your companion first or choose From a description.','Schreibe zuerst im Chat oder wähle Nach Beschreibung.'));
+        return;
+      }
+      button.disabled=save.disabled=contextButton.disabled=descriptionButton.disabled=true;
       try {
         if(!await saveExclusions())return;
         if(!create){toast(tr('Исключения сохранены','Exclusions saved','Ausschlüsse gespeichert'));return;}
         if(((state.photos||{}).available_credits||0)<cost){openPurchases();$('premium-photo-title').scrollIntoView({block:'start'});return;}
-        if(!state.messages.some(function(m){return !m.card&&!m.photo&&m.text&&m.text!=='📷';})){
-          toast(tr('Пока нет контекста. Сначала пообщайтесь с персонажем.','No context yet. Chat with your companion first.','Noch kein Kontext. Unterhalte dich zuerst.'));
-          return;
-        }
-        var res=await api('/api/app/photo',{text:tr('Фото по нашей последней беседе, один персонаж.','One character in our latest dialogue context.','Eine Person nach unserem letzten Gespräch.')});
+        var res=await api('/api/app/photo',{mode:mode,text:custom?text:''});
         if(!res.ok){toastError(res.error);return;}
         if(res.state)state=receiveChatState(res.state);
         $('sheet').classList.remove('on');render();schedulePoll();
       }catch(e){toastError(tr('Нет связи','Connection lost','Keine Verbindung'));}
-      finally{button.disabled=save.disabled=false;}
+      finally{button.disabled=save.disabled=contextButton.disabled=descriptionButton.disabled=false;}
     }
     save.onclick=function(){perform(false);};
     button.onclick=function(){perform(true);};
-    box.append(caption,negative,hint,save,button);$('sheet').classList.add('on');
+    box.append(modes,modeNote,descriptionField,exclusions,button);$('sheet').classList.add('on');
   }
   if(window.visualViewport)visualViewport.addEventListener('resize',function(){if(document.activeElement===$('input')){autosize();ghostComplete();}});
   document.addEventListener('contextmenu',function(e){if(!e.target.closest('input,textarea,[contenteditable=true]'))e.preventDefault();});
@@ -25259,6 +25313,9 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
     return map[String(payload).replace(/_week$/,'').replace('_welcome','')]||null;
   }
   function planGem(level){
+    if(level==='standard'){
+      var star=el('span','plan-gem plan-gem-standard');star.setAttribute('aria-hidden','true');return star;
+    }
     var name={pro:'pro',super:'super_pro',super_pro:'super_pro',elite:'elite'}[level];
     if(!name)return null;
     var gem=el('img','plan-gem plan-gem-'+name);
@@ -25294,12 +25351,10 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
     var title=el('div','subscription-celebration-title',tr('Подписка','Subscription','Abonnement'));
     var jeweled=level==='elite'||level==='super_pro';
     var plan=el('h2','subscription-celebration-plan',name);plan.id='subscription-activated-plan';
-    var activated=el('p','subscription-celebration-activated',previewOnly?tr('ПРЕДПРОСМОТР','PREVIEW','VORSCHAU'):tr('АКТИВИРОВАНА','ACTIVATED','AKTIVIERT'));
+    var activated=el('p','subscription-celebration-activated',previewOnly?tr('Предпросмотр','Preview','Vorschau'):tr('Подписка активирована','Subscription activated','Abonnement aktiviert'));
     var duration=String(payload||'').endsWith('_week')?tr('на 7 дней','for 7 days','für 7 Tage'):String(payload||'').indexOf('upgrade_to_')===0?tr('срок текущей подписки сохранён','your current subscription term is preserved','deine aktuelle Laufzeit bleibt erhalten'):tr('на 30 дней','for 30 days','für 30 Tage');
     if(jeweled){
       title.hidden=true;
-      activated.textContent=tr('Подписка активирована','Subscription activated','Abonnement aktiviert');
-      if(previewOnly){title.hidden=false;title.textContent=tr('Предпросмотр','Preview','Vorschau');}
     }
     var term=el('div','subscription-celebration-term',duration);
     var perksButton=el('button','subscription-perks-button',tr('Ваши привилегии','Your privileges','Deine Vorteile'));
@@ -25341,7 +25396,7 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
         var item=perks.children[index++];
         if(!item){closeText.hidden=false;followItem(closeText);return;}
         item.classList.add('shown');
-        try{if(window.RDSFX&&localStorage.getItem('rd_sound')!=='off')RDSFX.tone(390,.12,'sine',.006,0);}catch(e){}
+        try{if(window.RDSFX&&localStorage.getItem('rd_sound')==='on')RDSFX.tone(390,.12,'sine',.006,0);}catch(e){}
         if(reduced)reveal();
         else {followItem(item);setTimeout(reveal,350);}
       }
@@ -26426,7 +26481,7 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
   $("h-hot").onclick = function () { haptic("select"); setTab("hot"); };
 
   // ---- настройки: тихий режим, иммунитет, звук ----
-  function sndOn() { try{return localStorage.getItem('rd_sound')!=='off';}catch(e){return true;} }
+  function sndOn() { try{return localStorage.getItem('rd_sound')==='on';}catch(e){return false;} }
   function renderSettings(v) {
     var ui = state.ui, st = state.settings, c = el("div", "card");
     c.appendChild(el("h4", null, ui.set_title));
@@ -26439,10 +26494,11 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
       r.appendChild(l); r.appendChild(t); c.appendChild(r);
     }
     row(tr('Звуки интерфейса','Interface sounds','Oberflächentöne'),sndOn(),false,'',function(event){var on=!sndOn();try{localStorage.setItem('rd_sound',on?'on':'off');}catch(e){}event.currentTarget.classList.toggle('on',on);event.currentTarget.setAttribute('aria-pressed',String(on));if(window.RDSFX){RDSFX.unlock();if(on)RDSFX.received();}});
-    var ambienceOn=true;
-    try{ambienceOn=localStorage.getItem('rd_ambience')!=='off';}catch(e){}
+    var ambienceOn=false;
+    try{ambienceOn=localStorage.getItem('rd_ambience')==='on';}catch(e){}
     row(tr('Фоновые звуки','Ambient audio','Hintergrundgeräusche'),ambienceOn,false,'',function(){
       try{localStorage.setItem('rd_ambience',ambienceOn?'off':'on');}catch(e){}
+      if(window.RDWeather&&ambienceOn)RDWeather.stop();
       render();
     });
     row(tr('Сообщения от персонажа','Companion follow-ups','Nachrichten vom Charakter'),state.initiative_enabled!==false,['pro','super_pro','elite'].indexOf(state.subscription.level)<0,'PRO',function(){updateSetting({initiative_enabled:state.initiative_enabled===false});});
@@ -26725,6 +26781,11 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
       renderProfile();
       if(state.staff&&(state.staff.role||(state.staff.permissions||[]).length)){
         var staffButton=el('button','pd-button',tr('Команда и разработка','Team and development','Team und Entwicklung'));staffButton.id='staff-panel-open';staffButton.onclick=function(){RDProduct.staff(productContext());};$('view-profile').appendChild(staffButton);
+        if(RDProduct.developmentChat&&(state.staff.permissions||[]).includes('dev_chat')){
+          var devChat=el('button','pd-button',tr('Чат разработки','Development chat','Entwicklerchat'));
+          devChat.id='development-chat-open';devChat.onclick=function(){RDProduct.developmentChat(productContext(),tr);};
+          $('view-profile').appendChild(devChat);
+        }
       }
     }
     if (state.notices && state.notices.length) { flushNotices(); haptic("success"); state.notices = []; }
@@ -27544,6 +27605,40 @@ def staff_account_action(uid, body):
     staff_access.audit(staff_settings(),uid,op,target)
 
 
+async def api_staff_chat_handler(request):
+    uid, _, body, err = await _play_request(request)
+    if err:
+        return err
+    settings = staff_settings()
+    if not staff_access.can(settings, uid, MAIN_ADMIN_ID, 'dev_chat'):
+        return web.json_response({'ok': False, 'code': 'staff_access', 'error': 'Нет доступа к чату разработки.'}, status=403)
+    messages = settings.get('dev_chat_messages', [])
+    if 'text' in body:
+        raw_text = body.get('text')
+        text = raw_text.strip() if isinstance(raw_text, str) else ''
+        if not 1 <= len(text) <= 500:
+            return web.json_response({'ok': False, 'error': 'Напиши сообщение до 500 символов.'}, status=400)
+        nonce = body.get('nonce')
+        if not isinstance(nonce, str) or not re.fullmatch(r'[0-9a-f]{24}', nonce):
+            return web.json_response({'ok': False, 'error': 'Обнови окно чата.'}, status=400)
+        authored = [message for message in reversed(messages) if message['author_id'] == uid]
+        if not any(message['id'] == nonce for message in authored):
+            now = time.time()
+            if authored and now - authored[0]['at'] < 1:
+                return web.json_response({'ok': False, 'error': 'Подожди секунду перед отправкой.'}, status=429)
+            telegram = validate_webapp_init_data(request.headers.get('X-Telegram-Init-Data', ''))['user']
+            name = ' '.join(filter(None, (telegram.get('first_name'), telegram.get('last_name'))))
+            entry = dict(id=nonce, author_id=uid, name=(name.strip() or 'Участник')[:80],
+                         role=staff_access.role(settings, uid, MAIN_ADMIN_ID), at=now, text=text)
+            settings['dev_chat_messages'] = [*messages[-99:], entry]
+            save_data(user_data)
+            messages = settings['dev_chat_messages']
+    return web.json_response({'ok': True, 'messages': [
+        {**{key: message[key] for key in ('id', 'name', 'role', 'at', 'text')}, 'own': message['author_id'] == uid}
+        for message in messages
+    ]}, headers={'Cache-Control': 'no-store'})
+
+
 async def api_staff_handler(request):
     global maintenance_mode
     uid, user, body, err = await _play_request(request)
@@ -27757,6 +27852,7 @@ async def run_webapp_server():
     app_web.router.add_post("/api/app/leave", api_app_leave_handler)
     app_web.router.add_get("/api/staff", api_staff_handler)
     app_web.router.add_post("/api/staff", api_staff_handler)
+    app_web.router.add_post("/api/staff/chat", api_staff_chat_handler)
     app_web.router.add_post("/api/app/support", api_app_support_handler)
     app_web.router.add_post("/api/app/toggle", api_app_toggle_handler)
     app_web.router.add_post("/api/app/rename", api_app_rename_handler)

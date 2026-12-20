@@ -153,6 +153,12 @@ async def run():
         assert gs.assemble(kind,'base',None,{},[],'').count(gs.FIXED_RULES[kind]) == 1
     assert gs.FIXED_RULES['text'] in last['content']
     assert gs.FIXED_RULES['image'] in calls[-1]['messages'][-1]['content']
+    app.photo_wallet.grant(user, 2)
+    await app.app_photo_generate(901, user, 'Портрет у окна с мягким светом', mode='description')
+    description_frame = json.loads(calls[-1]['messages'][-1]['content'].splitlines()[0])
+    assert description_frame['conversation'] == []
+    assert description_frame['request'] == 'Портрет у окна с мягким светом'
+    assert app.photo_generation.generate.await_count == 3
     print('Private owner commands, JSON persistence, chat and portrait routing passed')
 
 

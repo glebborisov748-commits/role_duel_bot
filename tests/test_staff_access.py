@@ -10,6 +10,8 @@ class StaffAccessTests(unittest.TestCase):
         settings = {}
         staff_access.assign(settings, 1, 1, 22, 'tester')
         self.assertTrue(staff_access.can(settings, 22, 1, 'preview'))
+        self.assertTrue(staff_access.can(settings, 22, 1, 'dev_chat'))
+        self.assertTrue(staff_access.can(settings, 1, 1, 'dev_chat'))
         self.assertFalse(staff_access.can(settings, 22, 1, 'manage'))
         with self.assertRaises(PermissionError):
             staff_access.assign(settings, 22, 1, 22, 'developer')
@@ -17,6 +19,7 @@ class StaffAccessTests(unittest.TestCase):
             staff_access.assign(settings, 1, 1, 1, 'none')
         staff_access.assign(settings, 1, 1, 22, 'none')
         self.assertFalse(staff_access.can(settings, 22, 1, 'preview'))
+        self.assertFalse(staff_access.can(settings, 22, 1, 'dev_chat'))
 
     def test_partial_maintenance_is_section_scoped(self):
         settings = {}
@@ -39,6 +42,7 @@ class StaffAccessTests(unittest.TestCase):
         staff_access.assign(settings, 1, 1, 3, 'support')
         self.assertTrue(staff_access.can(settings, 3, 1, 'support'))
         self.assertFalse(staff_access.can(settings, 3, 1, 'preview'))
+        self.assertFalse(staff_access.can(settings, 3, 1, 'dev_chat'))
         staff_access.assign(settings, 1, 1, 3, 'none')
         self.assertFalse(staff_access.can(settings, 3, 1, 'support'))
 

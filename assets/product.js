@@ -423,6 +423,90 @@
       host.appendChild(documentLink("/refund", label, "pd-icon-button shop-refund-link", true));
     }
   }
+  function developmentChat(ctx, tr) {
+    var dialog = modal(tr('Чат разработки', 'Development chat', 'Entwicklerchat'));
+    dialog.classList.add('dev-chat');
+    var log = node('div', 'dev-chat-log');
+    log.setAttribute('role', 'log');
+    var status = node('p', 'dev-chat-status');
+    status.setAttribute('role', 'status');
+    var form = node('form', 'dev-chat-form');
+    var field = node('textarea', 'ob-in');
+    field.maxLength = 500;
+    field.rows = 2;
+    field.placeholder = tr('Сообщение команде…', 'Message the team…', 'Nachricht ans Team…');
+    field.setAttribute('aria-label', field.placeholder);
+    var submit = node('button', 'pd-button', tr('Отправить', 'Send', 'Senden'));
+    submit.type = 'submit';
+    form.append(field, submit);
+    dialog.append(log, status, form);
+    var roles = {
+      chief: tr('Владелец · Главный админ · Создатель', 'Owner · Lead admin · Creator', 'Inhaber · Hauptadmin · Ersteller'),
+      tester: tr('Тестер', 'Tester', 'Tester'),
+      developer: tr('Разработчик', 'Developer', 'Entwickler')
+    };
+    var timer, loading = false, posting = false, nonce = '', draft = '', last = null;
+    function render(messages, sending) {
+      var signature = messages.map(function (entry) { return entry.id; }).join('|');
+      if (last === signature) return;
+      var follow = last === null || sending || log.scrollHeight-log.scrollTop-log.clientHeight < 48;
+      last = signature;
+      log.replaceChildren();
+      if (!messages.length) log.appendChild(node('p', 'dev-chat-empty', tr('Сообщений пока нет', 'No messages yet', 'Noch keine Nachrichten')));
+      messages.forEach(function (entry) {
+        var card = node('article', 'dev-chat-message' + (entry.own ? ' is-own' : ''));
+        var name = node('header', 'dev-chat-author');
+        var time = new Date(entry.at * 1000);
+        var stamp = node('time', 'dev-chat-time', time.toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'}));
+        stamp.dateTime = time.toISOString();
+        stamp.title = time.toLocaleString();
+        name.append(node('b', '', entry.name), node('span', 'dev-chat-role', roles[entry.role]), stamp);
+        card.append(name, node('p', '', entry.text));
+        log.appendChild(card);
+      });
+      if (follow) log.scrollTop = log.scrollHeight;
+    }
+    async function sync(body) {
+      if (!dialog.open || loading) return;
+      loading = true;
+      submit.disabled = true;
+      clearTimeout(timer);
+      try {
+        var result = await ctx.api('/api/staff/chat', body || {});
+        if (!dialog.open) return;
+        if (!result.ok) {
+          status.textContent = result.error || tr('Чат недоступен', 'Chat unavailable', 'Chat nicht verfügbar');
+          if (result.code === 'staff_access' || ['auth','staging','maintenance','not_ready','dead'].includes(result.error)) {
+            form.hidden = true;log.replaceChildren();return;
+          }
+        } else {
+          status.textContent = '';
+          render(result.messages, !!body);
+          if (body && field.value.trim() === draft) field.value = '';
+          if (body) nonce = '';
+        }
+      } catch (error) {
+        status.textContent = tr('Нет связи. Попробуй ещё раз.', 'Connection lost. Try again.', 'Keine Verbindung. Versuch es erneut.');
+      } finally {
+        loading = posting = false;
+        submit.disabled = false;
+        if (dialog.open && !form.hidden) timer = setTimeout(function () { sync(); }, 3500);
+      }
+    }
+    form.onsubmit = function (event) {
+      event.preventDefault();
+      var text = field.value.trim();
+      if (!text || posting || loading) return;
+      if (text !== draft || !nonce) nonce = Array.from(crypto.getRandomValues(new Uint8Array(12)), function (byte) {
+        return byte.toString(16).padStart(2, '0');
+      }).join('');
+      draft = text;
+      posting = submit.disabled = true;
+      sync({text:text, nonce:nonce});
+    };
+    dialog.addEventListener('close', function () { clearTimeout(timer); });
+    sync();
+  }
   function staff(ctx) {
     var d = modal("Команда и разработка"),
       body = node("div", "pd-staff");
@@ -952,5 +1036,6 @@
     places: places,
     shortcut: shortcut,
     staff: staff,
+    developmentChat: developmentChat,
   };
 })();

@@ -12,7 +12,7 @@ with sync_playwright() as pw:
  const NativeAudio=window.Audio;window.Audio=function(src){const a=new NativeAudio(src);
  a.play=function(){window.weatherAudio.push({kind:'play',src});return Promise.resolve()};
  a.pause=function(){window.weatherAudio.push({kind:'pause',src})};return a;};""")
- assert page.request.post(BASE+'/audit/control',data={'winter_date':'2026-12-11','reset_services':True}).ok
+ assert page.request.post(BASE+'/audit/control',data={'winter_date':'2026-12-13','reset_services':True}).ok
  page.goto(BASE+'/app?tab=chat');page.locator('#weather-layer').wait_for(state='attached')
  # The virtual JS clock does not advance Chromium's compositor transitions.
  page.add_style_tag(content='#view-chat #msgs .bw:before,#view-chat #msgs .bw:after{transition:none!important}')
@@ -25,6 +25,10 @@ with sync_playwright() as pw:
  assert page.locator('#view-chat').get_attribute('data-weather')=='clear'
  assert page.locator('#view-chat').get_attribute('data-season-snow')=='true'
  assert level('--snow-level')==0
+ mode('rain')
+ assert not page.evaluate("weatherAudio.some(x=>x.kind==='play')")
+ page.locator('#ambience-toggle').evaluate('button=>button.click()')
+ assert page.evaluate("weatherAudio.some(x=>x.kind==='play'&&x.src.endsWith('/rainsoft.wav'))")
  mode('snow');page.clock.run_for(31000)
  snow=level('--snow-level');assert .2<snow<.5,snow
  cap=page.locator('#msgs .row.ai .bw').first.evaluate("n=>({o:getComputedStyle(n,'::before').opacity,t:getComputedStyle(n,'::before').transform,h:getComputedStyle(n,'::before').height,v:n.style.getPropertyValue('--snow-level')})")
@@ -61,7 +65,7 @@ with sync_playwright() as pw:
  assert page.evaluate("weatherAudio.filter(x=>x.src.endsWith('/thunder.wav')).at(-1).kind")=='pause'
  # Muting suppresses thunder and ambience. Reduced motion suppresses flashes.
  page.locator('#nav [data-tab="chat"]').click();page.emulate_media(reduced_motion='reduce')
- page.evaluate("localStorage.setItem('rd_sound','off');window.weatherAudio=[]")
+ page.evaluate("localStorage.setItem('rd_ambience','off');window.weatherAudio=[]")
  mode('storm');page.clock.run_for(50000)
  assert not page.evaluate("weatherAudio.some(x=>x.kind==='play')")
  assert not page.locator('#weather-layer').evaluate("n=>n.classList.contains('lightning-flash')")

@@ -5,10 +5,7 @@
   var messages = new Map(), tickAt = null, observed = null;
   var motion = window.matchMedia('(prefers-reduced-motion: reduce)');
   function backgroundEnabled() {
-    try { return localStorage.getItem('rd_ambience') !== 'off'; } catch(e) { return true; }
-  }
-  function soundEnabled() {
-    try { return backgroundEnabled() && localStorage.getItem('rd_sound') !== 'off'; } catch(e) { return true; }
+    try { return localStorage.getItem('rd_ambience') === 'on'; } catch(e) { return false; }
   }
   function visible() { return last && last.active && !last.state.onboarding && !document.hidden; }
   function stop() {
@@ -16,6 +13,7 @@
     activeSound = '';
   }
   function track(key, loop, volume) {
+    try { if(navigator.audioSession)navigator.audioSession.type='ambient'; } catch(e) {}
     if (!tracks[key]) {
       var audio = new Audio('/assets/audio/' + key + '.wav');
       audio.loop = loop; audio.preload = 'none'; audio.volume = volume;
@@ -25,7 +23,7 @@
   }
   function sound(mode) {
     var key = mode === 'storm' ? 'stormsoft' : mode === 'rain' ? 'rainsoft' : mode === 'snow' ? 'snowambient' : mode === 'wind' ? 'windambient' : '';
-    if (!visible() || !soundEnabled() || !unlocked || !key) { stop(); return; }
+    if (!visible() || !backgroundEnabled() || !unlocked || !key) { stop(); return; }
     if (activeSound === key && !tracks[key].paused) return;
     stop(); activeSound = key;
     track(key,true,{rainsoft:.63,stormsoft:.56,windambient:.62,snowambient:.55}[key]).play().catch(function () { activeSound = ''; });
@@ -50,7 +48,7 @@
       }
       thunderTimer=setTimeout(function(){
         thunderTimer=null;
-        if(current==='storm' && visible() && unlocked && soundEnabled()){
+        if(current==='storm' && visible() && unlocked && backgroundEnabled()){
           var audio=track('thunder',false,.24);audio.currentTime=.85;audio.play().catch(function(){});
         }
       },200+Math.random()*250);
