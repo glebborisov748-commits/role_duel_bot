@@ -1,4 +1,5 @@
 import staff_access
+import release_identity
 import activity_pools
 import craft_jobs
 import romantic_scenes
@@ -23303,13 +23304,13 @@ def serialize_referral(user):
 
 async def app_page_handler(request):
     html = with_sfx(APP_PAGE_HTML.replace("</head>", SURFACE_TAG + '<script src="/assets/reactions.js?v=1"></script><link rel="stylesheet" href="/assets/winter.css?v=winter16"><script src="/assets/winter.js?v=winter19"></script><link rel="stylesheet" href="/assets/chat.css?v=glass13"><script src="/assets/weather.js?v=scene-weather4"></script></head>', 1))
-    if STAGING_MODE:
-        label = 'Тестовая версия · пробные ответы' if STAGING_MOCK_AI else 'Тестовая версия'
-        badge = ('<div role="status" style="position:fixed;inset:auto 0 0;z-index:2147483640;'
-                 'pointer-events:none;text-align:center;background:#291841;color:#e3c9ff;'
-                 'font:11px system-ui">' + label + '</div>')
-        html = html.replace('</body>', badge + '</body>', 1)
-    headers = {'Cache-Control': 'no-store', 'X-RoleDuel-Release': BUILD_REVISION or 'unknown'}
+    html = release_identity.add_version_bar(html, staging=STAGING_MODE, mock_ai=STAGING_MOCK_AI)
+    headers = {
+        'Cache-Control': 'no-store',
+        'X-RoleDuel-Release': BUILD_REVISION or 'unknown',
+        'X-RoleDuel-Version': release_identity.version(STAGING_MODE),
+        'X-RoleDuel-Build': release_identity.build_id(),
+    }
     return web.Response(text=html, content_type='text/html', headers=headers)
 
 # Нативная кнопка «Назад» Telegram на внутренних страницах (магазин, колесо, игры, работа, гайд) --
@@ -27718,6 +27719,7 @@ async def run_webapp_server():
     await runner.setup()
     site = web.TCPSite(runner, "0.0.0.0", WEBAPP_PORT)
     await site.start()
+    print(f"✅ Mini App готов: {release_identity.startup_line(STAGING_MODE)}", flush=True)
     logging.info(f"🛍 Mini App слушает на 0.0.0.0:{WEBAPP_PORT}, публичный адрес: {WEBAPP_URL}/shop")
     while True:
         await asyncio.sleep(3600)
@@ -28027,13 +28029,11 @@ def daily_quest_state(user):
     owner = user.get('_telegram_id') == MAIN_ADMIN_ID
     channel = {'url':CHANNEL_URL,
                'title':{'ru':'Подпишись на канал · 500 баксов + 2 фотожетона','de':'Abonniere unseren Kanal'}.get(user.get('lang'),'Subscribe to our channel'),
-               'owner':owner}
-    if owner:
-        channel['title'] = {'ru':'Задания дня · доступ владельца','de':'Tagesaufgaben · Inhaberzugang'}.get(user.get('lang'),'Daily quests · owner access')
+               'owner':False}
     return {'day':local_today().isoformat(), 'reset_at':daily_reset_timestamp(),
             'bucks_multiplier':2 if has_active_subscription(user) else 1,
-            'locked':not (user.get('channel_quest_completed') or user.get('channel_reward_claimed')),
-            'channel':None if user.get('channel_reward_claimed') or (owner and user.get('channel_quest_completed')) else channel,
+            'locked':not (owner or user.get('channel_quest_completed') or user.get('channel_reward_claimed')),
+            'channel':None if owner or user.get('channel_reward_claimed') else channel,
             'items':items}
 
 
@@ -28119,7 +28119,7 @@ async def api_app_task_handler(request):
             user['bucks']=user.get('bucks',0)+500;user['intim_scenes']=user.get('intim_scenes',0)+1
             photo_wallet.ensure(user);photo_wallet.grant(user,CHANNEL_PHOTO_UNITS);user['channel_reward_claimed']=True
         user['channel_quest_completed']=True;save_data(user_data);return _app_reply(user)
-    if not (user.get('channel_quest_completed') or user.get('channel_reward_claimed')):return _app_reply(user,False,'Открой задания: подпишись на канал и нажми «Проверить подписку», чтобы открыть задания дня.')
+    if int(user_id) != MAIN_ADMIN_ID and not (user.get('channel_quest_completed') or user.get('channel_reward_claimed')):return _app_reply(user,False,'Открой задания: подпишись на канал и нажми «Проверить подписку», чтобы открыть задания дня.')
     ensure_quests(user)
     if body.get('day') != local_today().isoformat():
         return _app_reply(user, False, at(user, 'quest_expired'))
@@ -28341,13 +28341,12 @@ async def api_app_message_handler(request):
 
 
 async def main():
-    print("🚀 Role Duel запущен!")
+    print(f"🚀 Запуск RoleDuel: {release_identity.startup_line(STAGING_MODE)}", flush=True)
     print(f"🧠 Модель: {resolve_model('ai')} | интим-сцены: {resolve_model('intim')}")
     print(f"💾 Данные сохраняются в {os.path.abspath(DATA_FILE)}")
     print(f"👥 Загружено профилей: {len([k for k in user_data if k != '__settings__'])}")
     print(f"💳 Способы оплаты: {', '.join(available_payment_methods())}")
     print(f"🛍 Mini App магазин: {'включён, ' + WEBAPP_URL + '/shop' if WEBAPP_URL else 'выключен (WEBAPP_URL не задан)'}")
-    print("✅ БОТ ГОТОВ К РАБОТЕ!")
 
     for account_id,account in user_data.items():
         if account_id != '__settings__' and isinstance(account,dict):
@@ -28400,6 +28399,7 @@ async def main():
     asyncio.create_task(expire_online_rooms())
     asyncio.create_task(check_notifications())
     asyncio.create_task(check_pending_payments())
+    print(f"✅ Запуск приёма команд Telegram: {release_identity.startup_line(STAGING_MODE)}", flush=True)
     await dp.start_polling(bot)
 
 
