@@ -1364,6 +1364,8 @@ load_dotenv(os.getenv('RD_ENV_FILE') or None)
 import deployment
 import release_control
 STAGING_MODE=deployment.configure()
+STAGING_WEB_ONLY = os.getenv("RD_DEPLOYMENT") == "staging-web"
+STAGING_MOCK_AI = STAGING_WEB_ONLY and os.getenv("STAGING_AI", "mock") == "mock"
 BUILD_REVISION = release_control.build_revision()
 STAGING_TESTER_IDS = {int(v.strip()) for v in os.getenv('STAGING_TESTER_IDS', '').split(',') if v.strip()}
 
@@ -1379,7 +1381,7 @@ def staging_allowed(uid):
 BOT_TOKEN = os.getenv("BOT_TOKEN")
 PROVOD_API_KEY = os.getenv("PROVOD_API_KEY")
 
-if not BOT_TOKEN or not PROVOD_API_KEY:
+if not BOT_TOKEN or (not PROVOD_API_KEY and not STAGING_MOCK_AI):
     raise ValueError("Заполни BOT_TOKEN и PROVOD_API_KEY в .env!")
 
 # Telegram Mini App (веб-магазин) — полностью опциональная фича: пусто по умолчанию, ничего не
@@ -1394,7 +1396,24 @@ PLATEGA_REVIEW_MODE = os.getenv("PLATEGA_REVIEW_MODE", "1").strip().lower() not 
 APP_MODE = bool(WEBAPP_URL)
 WEBAPP_PORT = int(os.getenv("WEBAPP_PORT") or os.getenv("PORT") or 8080)
 
-client = OpenAI(api_key=PROVOD_API_KEY, base_url="https://api.provod.ai/v1", max_retries=0)
+def mock_provod(request):
+    if request.url.path == '/v1/chat/completions':
+        return httpx.Response(200, json={
+            'id': 'preview-chat', 'object': 'chat.completion', 'created': int(time.time()),
+            'model': 'preview', 'choices': [{'index': 0, 'finish_reason': 'stop', 'message': {
+                'role': 'assistant', 'content': 'Тестовый ответ. Можно проверить чат и оформление сообщений.',
+            }}],
+        })
+    if request.url.path == '/v1/models':
+        return httpx.Response(200, json={'object': 'list', 'data': []})
+    return httpx.Response(503, json={'error': {'message': 'Unavailable in mock AI mode'}})
+
+
+if STAGING_MOCK_AI:
+    client = OpenAI(api_key='preview-only', base_url='https://api.provod.ai/v1', max_retries=0,
+                    http_client=httpx.Client(transport=httpx.MockTransport(mock_provod)))
+else:
+    client = OpenAI(api_key=PROVOD_API_KEY, base_url="https://api.provod.ai/v1", max_retries=0)
 bot = Bot(token=BOT_TOKEN)
 dp = Dispatcher()
 logging.basicConfig(level=logging.INFO)
@@ -1426,7 +1445,17 @@ async def staging_payment_guard(make_request, bot, method):
         raise RuntimeError('Real payments are disabled in staging; use chief-admin grants')
     return await make_request(bot,method)
 
+async def shared_bot_preview_guard(make_request, bot, method):
+    # The test server shares login credentials with production. It may read Telegram,
+    # but must not accept updates, change menus, or send messages or invoices.
+    if method.__api_method__ not in ('getMe', 'getChatMember', 'getUserProfilePhotos', 'getFile'):
+        raise RuntimeError('Telegram write methods are unavailable in the test Mini App')
+    return await make_request(bot, method)
+
+
 bot.session.middleware.register(staging_payment_guard)
+if STAGING_WEB_ONLY:
+    bot.session.middleware.register(shared_bot_preview_guard)
 
 # Legacy environment values: hot-scene configuration is migrated once.
 # Persisted model routes now control both channels; normal chat uses the current economical instruction model.
@@ -21239,6 +21268,8 @@ def app_request_user(init_data):
     if (maintenance_mode and user_id != MAIN_ADMIN_ID) or (user_id==MAIN_ADMIN_ID and user.get('maintenance_preview')):
         return None, None, {"ok": False, "error": "maintenance", "message": get_text(user, "maintenance"), "lang":user.get("lang","ru")}
     if not (user["verified"] and user["agreement_accepted"]):
+        if STAGING_WEB_ONLY:
+            return None, None, {"ok": False, "error": "preview_agreement"}
         return None, None, {"ok": False, "error": "not_ready", "message": get_text(user, "webapp_character_not_ready")}
     return user_id, user, None
 
@@ -21842,6 +21873,19 @@ async def api_app_leave_handler(request):
     if journeys.leave_meeting(user):
         save_data(user_data)
     return _app_reply(user)
+
+
+async def api_preview_agreement(request):
+    if not STAGING_WEB_ONLY:
+        raise web.HTTPNotFound()
+    parsed = validate_webapp_init_data(request.headers.get('X-Telegram-Init-Data', ''))
+    uid = (parsed or {}).get('user', {}).get('id')
+    if type(uid) is not int or not staging_allowed(uid):
+        return web.json_response({'ok': False, 'error': 'Нет доступа к тестовой версии.'}, status=403)
+    user = get_user(uid)
+    user.update(verified=True, agreement_accepted=True)
+    save_data(user_data)
+    return web.json_response({'ok': True})
 
 
 async def api_app_state_handler(request):
@@ -23160,7 +23204,15 @@ def serialize_referral(user):
 
 
 async def app_page_handler(request):
-    return web.Response(text=with_sfx(APP_PAGE_HTML.replace("</head>", SURFACE_TAG + '<script src="/assets/reactions.js?v=1"></script><link rel="stylesheet" href="/assets/winter.css?v=winter16"><script src="/assets/winter.js?v=winter19"></script><link rel="stylesheet" href="/assets/chat.css?v=glass13"><script src="/assets/weather.js?v=fullsurface3"></script></head>', 1)), content_type="text/html",headers={"Cache-Control":"no-store","X-RoleDuel-Release":"20261124a"})
+    html = with_sfx(APP_PAGE_HTML.replace("</head>", SURFACE_TAG + '<script src="/assets/reactions.js?v=1"></script><link rel="stylesheet" href="/assets/winter.css?v=winter16"><script src="/assets/winter.js?v=winter19"></script><link rel="stylesheet" href="/assets/chat.css?v=glass13"><script src="/assets/weather.js?v=fullsurface3"></script></head>', 1))
+    if STAGING_MODE:
+        label = 'Тестовая версия · пробные ответы' if STAGING_MOCK_AI else 'Тестовая версия'
+        badge = ('<div role="status" style="position:fixed;inset:auto 0 0;z-index:2147483640;'
+                 'pointer-events:none;text-align:center;background:#291841;color:#e3c9ff;'
+                 'font:11px system-ui">' + label + '</div>')
+        html = html.replace('</body>', badge + '</body>', 1)
+    headers = {'Cache-Control': 'no-store', 'X-RoleDuel-Release': BUILD_REVISION or 'unknown'}
+    return web.Response(text=html, content_type='text/html', headers=headers)
 
 # Нативная кнопка «Назад» Telegram на внутренних страницах (магазин, колесо, игры, работа, гайд) --
 # возвращает в главное приложение /app, так что всё выглядит как одно мини-приложение.
@@ -26521,10 +26573,28 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
       s.character,s.photo_pending,s.conversation,s.dialogue_actions,s.destinations,s.activity_pools,s.service,s.staff,trip.active&&trip.active.id,
       trip.deferred&&trip.deferred.id,s.pending,s.stats,s.photos,s.settings,s.purchase_offer,s.welcome_pro,s.winter,s.winter_badge,s.starter_story]);
   }
+  function previewAgreement(){
+    full('Тестовый профиль хранится отдельно. Прими документы, чтобы создать персонажа.', '🧪');
+    var panel=$('full');
+    [['/agreement','Соглашение'],['/privacy','Конфиденциальность']].forEach(function(doc){
+      var link=el('a','btn ghost',doc[1]);link.href=doc[0];link.target='_blank';link.rel='noopener';panel.appendChild(link);
+    });
+    var accept=el('button','btn','Принять и продолжить');accept.type='button';panel.appendChild(accept);
+    accept.onclick=async function(){
+      accept.disabled=true;
+      try{
+        var result=await api('/api/app/preview-agreement',{});
+        if(!result.ok)throw Error(result.error);
+        await load(false);
+      }catch(error){accept.disabled=false;toastError(error.message);}
+    };
+  }
+
   function load(quiet) {
     var requestVersion=chatMutation;
     return api("/api/app/state").then(function (res) {
       if(requestVersion!==chatMutation)return;
+      if(res.error==='preview_agreement'){previewAgreement();return;}
       if (!res.state) { if(res.error==='maintenance')maintenanceScreen(res.lang,res.message);else full(res.message || res.error || "Error", res.error === "not_ready" ? "✨" : "⚠️"); return; }
       if(maintenanceVisible){if($("full")._stopMaintenance)$("full")._stopMaintenance();$("full").style.display="none";}
       var wasOnboarding = !!(state && state.onboarding), wasDead = !!(state && state.dead);
@@ -27459,6 +27529,8 @@ async def run_webapp_server():
     app_web.router.add_get("/sfx.js", sfx_js_handler)
     app_web.router.add_get("/theme.css", theme_css_handler)
     app_web.router.add_get("/api/app/state", api_app_state_handler)
+    if STAGING_WEB_ONLY:
+        app_web.router.add_post("/api/app/preview-agreement", api_preview_agreement)
     app_web.router.add_post("/api/app/send", api_app_send_handler)
     app_web.router.add_post("/api/app/gift", api_app_gift_handler)
     app_web.router.add_post("/api/app/photo", api_app_photo_handler)
@@ -28176,6 +28248,13 @@ async def main():
             account['energy'] = min(ENERGY_MAX,account.get('energy',0)+account.pop('photo_reserved',0))
             account['app_pending'] = None
     save_data(user_data)
+
+    if STAGING_WEB_ONLY:
+        try:
+            await run_webapp_server()
+        finally:
+            await bot.session.close()
+        return
 
     # Нативное меню команд Telegram (кнопка "/" рядом с полем ввода) — всегда на русском,
     # т.к. привязано к языку клиента Telegram, а не к языку, выбранному внутри бота.

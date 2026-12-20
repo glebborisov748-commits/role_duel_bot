@@ -37,6 +37,12 @@ class StagingTests(unittest.TestCase):
   e={'BOT_TOKEN':'production:token'};self.assertFalse(deployment.configure(e));self.assertEqual(e,{'BOT_TOKEN':'production:token'})
  def test_separate_secrets_and_storage(self):
   e=self.env();self.assertTrue(deployment.configure(e));self.assertEqual(e['BOT_TOKEN'],'test:token');self.assertEqual(e['DATA_DIR'],'/tmp/rd-unit-staging')
+ def test_web_staging_reuses_token_and_keeps_separate_storage(self):
+  e=self.env();e.update(RD_DEPLOYMENT='staging-web',STAGING_BOT_TOKEN='')
+  self.assertTrue(deployment.configure(e))
+  self.assertEqual(e['BOT_TOKEN'],'production:token')
+  self.assertEqual(e['WEBAPP_URL'],'https://test.example.com')
+  self.assertEqual(e['DATA_DIR'],'/tmp/rd-unit-staging')
  def test_fail_closed_without_isolation(self):
   for key,value in [('STAGING_BOT_TOKEN',''),('STAGING_BOT_TOKEN','production:token'),('STAGING_WEBAPP_URL','https://live.example.com'),('STAGING_DATA_DIR','/tmp/rd-production')]:
    e=self.env();e[key]=value
@@ -73,6 +79,17 @@ class AdminNov23Tests(unittest.IsolatedAsyncioTestCase):
   ns={'STAGING_MODE':True};load_functions({'staging_payment_guard'},ns);send=AsyncMock(return_value='ok')
   with self.assertRaises(RuntimeError):await ns['staging_payment_guard'](send,None,SimpleNamespace(__api_method__='createInvoiceLink'))
   send.assert_not_awaited();self.assertEqual(await ns['staging_payment_guard'](send,None,SimpleNamespace(__api_method__='getMe')),'ok')
+ async def test_shared_web_bot_blocks_outbound_changes(self):
+  from types import SimpleNamespace
+  from unittest.mock import AsyncMock
+  ns={};load_functions({'shared_bot_preview_guard'},ns)
+  send=AsyncMock(return_value='bot info')
+  guard=ns['shared_bot_preview_guard']
+  for method in ('getUpdates','setChatMenuButton','sendMessage','createInvoiceLink'):
+   with self.assertRaises(RuntimeError):
+    await guard(send,None,SimpleNamespace(__api_method__=method))
+  send.assert_not_awaited()
+  self.assertEqual(await guard(send,None,SimpleNamespace(__api_method__='getMe')),'bot info')
  async def test_admin_help_is_role_specific(self):
   from types import SimpleNamespace
   from unittest.mock import AsyncMock

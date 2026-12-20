@@ -2,12 +2,11 @@
 
 Production continues running its current release while a separate deployment runs the candidate commit. A branch or a maintenance toggle alone does not create this isolation.
 
-1. Create another bot with BotFather. Keep its token in the hosting secret store, never in git or chat.
-2. Deploy the candidate branch to a second service/domain. Use a separate persistent volume named `data-staging`; never mount the production data volume or import real user data.
-3. Set the variables shown in `staging.env.example`. `STAGING_BOT_TOKEN` and `STAGING_WEBAPP_URL` are mandatory and must differ from production credentials. The same provider account may be used deliberately; AI/image requests still cost money. Telegram invoice creation is blocked.
-4. Start with `RD_ENV_FILE=/path/to/.env.staging python app.py`, or supply variables directly in the second service. Chief admin has access; add other testers via `STAGING_TESTER_IDS`.
-5. Grant test resources with chief-admin commands. Check two-player rooms with two allowed test accounts. Check the maintenance mini-game using `/tehwork preview on`; `/tehwork preview off` exits without affecting anyone else.
-6. After validation, promote that exact commit to production. Preserve and back up production storage. Keep the test service separate after promotion.
+1. Deploy the `staging` branch to a second service and HTTPS origin. Mount a separate `data-staging` volume and use `deploy/staging.env.example`.
+2. In the staging service, set the existing bot's `BOT_TOKEN` in the secret store. `staging-web` serves HTTP only. The production process continues to handle Telegram messages and menus.
+3. Set `RD_TEST_MINIAPP_URL` to the staging origin in the production service. Redeploy it from `main`. In the same bot, run `/testapp` or open the test entry from `/admin_preview`.
+4. Use `STAGING_AI=mock` for interface checks without an AI key. For real chat, set `STAGING_AI=live` and store `PROVOD_API_KEY` on the test service. Real requests are billable. The test service blocks payments and outbound Telegram messages.
+5. In the test panel, grant access and resources. Use the publishing button once the running revision has been tested. The publisher moves code only.
 
 For the current repository, pushing `main` may trigger the existing production host. To test a future candidate first, deploy its feature branch to the staging service and promote only after checking it there.
 
@@ -34,7 +33,7 @@ model's output policy, narrative quality, latency or price.
 
 ## Panel and publication
 
-Deploy the `staging` branch to the separate service and connect the new testing bot's Main Mini App in BotFather. The owner opens `/dev` or `/admin_preview` in that bot. In the team panel, use a Telegram ID to assign or revoke staff access on the test service. For a first boot, `STAGING_TESTER_IDS` can provide an initial allowlist. An explicit role removal in the test panel overrides this list for that account.
+After creating a test character, the owner opens **Profile → Team and development** in the test Mini App. Other participants open `/testapp` in the same Telegram bot. In the team panel, use a Telegram ID to assign or revoke staff access on the test service. For a first boot, `STAGING_TESTER_IDS` can provide an initial allowlist. An explicit role removal in the test panel overrides this list for that account.
 
 To enable **Опубликовать проверенную сборку**, store `RD_RELEASE_TOKEN` on the test service with repository-scoped GitHub Actions write permission. If the deployment omits `.git`, configure `RD_BUILD_SHA` from the exact checkout used for the build on every redeploy. The panel displays this revision. Leave publication disabled if the host cannot supply a reliable build SHA.
 
