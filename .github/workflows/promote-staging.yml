@@ -1,0 +1,34 @@
+name: Publish tested build
+
+on:
+  workflow_dispatch:
+    inputs:
+      revision:
+        description: Full commit SHA checked in the test Mini App
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+concurrency:
+  group: publish-production
+  cancel-in-progress: false
+
+jobs:
+  promote:
+    runs-on: ubuntu-latest
+    if: github.ref == 'refs/heads/main'
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      REVISION: ${{ inputs.revision }}
+    steps:
+      - name: Advance main to the tested revision
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$REVISION" =~ ^[0-9a-f]{40}$ ]] || { echo 'Invalid revision'; exit 1; }
+          candidate=$(gh api "repos/$GH_REPO/git/ref/heads/staging" --jq '.object.sha')
+          [[ "$candidate" == "$REVISION" ]] || { echo 'Staging has a different revision. Test its current build first.'; exit 1; }
+          gh api --method PATCH "repos/$GH_REPO/git/refs/heads/main" -f sha="$REVISION" -F force=false --jq '.object.sha'
