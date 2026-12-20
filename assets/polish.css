@@ -1167,7 +1167,7 @@ body button.streak-flame-badge { animation:none; }
 body .energy-ritual .energy-can-wrap img { filter:none!important;mask-image:linear-gradient(transparent,#000 5%,#000 93%,transparent 99%); }
 body .energy-ritual .energy-can-wrap::before { content:"";position:absolute;inset:81% 26% 0;background:radial-gradient(ellipse,#09041488,transparent 70%);pointer-events:none; }
 body .energy-ritual .energy-hint {grid-row:3;display:block!important;position:static!important;clip-path:none;width:auto;height:auto;color:#efdefa;opacity:1!important;min-height:38px;margin:0;padding:0 12px;text-align:center;font:550 15px/1.35 system-ui;max-width:280px;}
-.energy-can-wrap .soda-spray {position:absolute;pointer-events:none;width:70%;height:auto;left:12.6%;top:-19.3%;z-index:3;}
+.energy-can-wrap .soda-spray {position:absolute;pointer-events:none;width:100%;height:auto;left:0;top:-25%;z-index:3;}
 .energy-guide.visible::before {content:"";position:absolute;left:17px;top:-4px;border:1px solid #fff;width:18px;height:18px;border-radius:50%;box-shadow:0 0 14px #bd97ff;background:#c197ff55;animation:touch-pulse 1.2s ease-out infinite;}
 @keyframes touch-pulse { from{scale:.6} to{scale:2.1;opacity:0} }
 body .energy-guide .energy-guide-trail {height:3px;top:5px;filter:none;background:linear-gradient(90deg,transparent,#eacfff);}
@@ -1421,36 +1421,58 @@ body .energy-ritual .energy-can-wrap .energy-ritual-can{
  transition:filter .22s;
 }
 .energy-can-wrap .soda-lid {
+  --rivet-x:51%;--rivet-y:55%;
   position:absolute;pointer-events:none;left:37%;top:9.9%;width:26%;height:7.6%;z-index:2;
-  perspective:145px;border-radius:50%;
-  background:radial-gradient(ellipse at 32% 25%,#e0cfd6,#958a9e 37%,#53475e 72%,#ccbecb 99%);
-  box-shadow:inset 0 1px #fff9,inset 0 -2px 3px #20182d9e;
 }
 .soda-opening {
-  position:absolute;left:11%;top:34%;width:38%;height:43%;overflow:hidden;
-  border-radius:50% 44% 42% 52%;background:#130d20;box-shadow:0 1px #f4e5efb3,inset 0 2px 3px #000b;
+  position:absolute;left:14%;top:40%;width:31%;height:36%;overflow:hidden;
+  border-radius:55% 40% 42% 55% / 56% 48% 49% 53%;
+  background:linear-gradient(180deg,#100e18 20%,#2c2333);
+  box-shadow:0 1px #b8a7b5,inset 0 1px 2px #050409;
 }
 .soda-seal {
-  position:absolute;inset:1px;border-radius:inherit;background:linear-gradient(153deg,#d9cbd5,#70667e 56%,#9f93a8);
-  transform-origin:86% 48%;transform:rotateY(calc(var(--strain,0) * -19deg));
+  position:absolute;inset:1px;border-radius:inherit;
+  background:linear-gradient(180deg,#c5bac3,#77717e 64%,#a6a0ad);
+  box-shadow:inset 0 1px #eee0e5;
+  transform-origin:94% 52%;transform:scaleX(calc(1 - var(--strain,0) * .06));
 }
 .soda-rivet {
-  position:absolute;left:48%;top:47%;width:9%;height:22%;z-index:1;border-radius:50%;
-  background:radial-gradient(ellipse at 32% 25%,#ffe8f0,#aa9eb5 48%,#655971 80%);
+  position:absolute;left:var(--rivet-x);top:var(--rivet-y);width:6%;height:15%;z-index:2;
+  translate:-50% -50%;border-radius:50%;
+  background:radial-gradient(ellipse at 34% 26%,#fff4f5,#beb1c1 45%,#635969 85%);
+  box-shadow:0 1px 1px #211a2c94;
 }
 .soda-tab {
-  position:absolute;left:48%;top:27%;width:36%;height:42%;border-radius:38% 50% 50% 37%;
-  border:clamp(2px,.55vw,3px) solid #d6cbdf;border-top-color:#f6ebf0;border-bottom-color:#91829e;
-  box-shadow:0 1px 2px #191120a0,inset 1px 1px 2px #241e3690;
-  transform-origin:4% 52%;transform:rotateY(calc(var(--strain,0) * -63deg)) rotate(-6deg);
-  transition:transform .23s cubic-bezier(.2,.8,.25,1);
+  position:absolute;left:calc(var(--rivet-x) - 10%);top:calc(var(--rivet-y) - 19%);
+  width:47%;height:38%;transform-origin:21.28% 50%;
+  transform:skewY(-7deg) rotate(calc(var(--strain,0) * -27deg)) scaleX(calc(1 - var(--strain,0) * .22));
+  transition:transform .24s cubic-bezier(.2,.8,.25,1);
+}
+.soda-tab-nose {
+  position:absolute;left:0;top:19%;width:41%;height:65%;border-radius:50%;
+  background:linear-gradient(180deg,#e3d6e0,#756b7d 68%,#b1a3b2);
+  box-shadow:0 1px 1px #281e2b9e;
+}
+.soda-tab-loop {
+  position:absolute;left:29%;right:0;top:4%;bottom:4%;border:clamp(1.2px,.46vw,2.4px) solid #d5c9d8;
+  border-top-color:#eee3e9;border-bottom-color:#918596;border-radius:41% 52% 52% 41%;
+  box-shadow:0 1px 1px #211829ac,inset 0 1px #5d5062a0;
 }
 .lifting .soda-tab {transition:transform 55ms linear}
-.can-opened .soda-tab {transform:rotateY(-38deg) rotate(-8deg)}
-.can-opened .soda-seal {animation:soda-seal-snap .25s ease-out both}
-@keyframes soda-seal-snap {0%{transform:rotateY(-19deg)} 42%{transform:rotateY(-107deg);opacity:.88} to{transform:rotateY(-105deg);opacity:0}}
-body .energy-ritual .energy-can-wrap .energy-ring{top:9.25%!important;left:44.5%!important;box-shadow:none!important;background:transparent!important;border:none!important}
-@media(prefers-reduced-motion:reduce){.can-opened .soda-seal{animation:none;opacity:0}.soda-tab{transition:none}}
+.can-opened .soda-tab {animation:soda-tab-settle .36s cubic-bezier(.2,.75,.32,1) both}
+.can-opened .soda-seal {animation:soda-seal-snap .17s ease-out both}
+@keyframes soda-tab-settle {
+  from{transform:skewY(-7deg) rotate(-27deg) scaleX(.78)}
+  30%{transform:skewY(-7deg) rotate(-33deg) scaleX(.72)}
+  to{transform:skewY(-7deg) rotate(-9deg) scaleX(.95)}
+}
+@keyframes soda-seal-snap {0%{transform:scaleX(.94)} 75%{transform:scaleX(.15);opacity:.84} to{transform:scaleX(.08);opacity:0}}
+body .energy-ritual .energy-can-wrap .energy-ring{top:9.4%!important;left:47%!important;box-shadow:none!important;background:transparent!important;border:none!important}
+@media(prefers-reduced-motion:reduce){
+  .can-opened .soda-seal{animation:none;opacity:0}
+  .soda-tab{transition:none}
+  .can-opened .soda-tab{animation:none;transform:skewY(-7deg) rotate(-9deg) scaleX(.95)}
+}
 .can-bead,.can-run,.can-run::after{position:absolute;border-radius:50%;background:radial-gradient(ellipse at 28% 22%,white 6%,#eefaff66 26%,#957fc83d 58%,#e0eaffbb 85%);pointer-events:none;box-shadow:0 1px 2px #33183c69}
 .can-run{border-radius:60% 60% 30% 30%;background:linear-gradient(transparent,#dddaff40 65%,#fff9);box-shadow:none}
 .can-run::after{content:"";bottom:0;left:-32%;width:164%;height:9px}

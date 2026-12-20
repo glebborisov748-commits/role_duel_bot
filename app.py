@@ -22896,7 +22896,7 @@ async def sfx_js_handler(request):
     return web.Response(text=SFX_JS, content_type="application/javascript", headers={"Cache-Control": "public, max-age=3600"})
 
 
-SURFACE_TAG = '<link rel="stylesheet" href="/assets/surfaces.css?v=garden-album1"><link rel="stylesheet" href="/assets/product.css?v=winter6"><script src="/assets/product.js?v=dev-chat3"></script><script src="/assets/craft_jobs.js?v=balloons1"></script><link rel="stylesheet" href="/assets/polish.css?v=can-print25">'
+SURFACE_TAG = '<link rel="stylesheet" href="/assets/surfaces.css?v=garden-album1"><link rel="stylesheet" href="/assets/product.css?v=winter6"><script src="/assets/product.js?v=dev-chat3"></script><script src="/assets/craft_jobs.js?v=balloons1"></script><link rel="stylesheet" href="/assets/polish.css?v=can-lid26">'
 
 def with_sfx(html):
     if SFX_TAG not in html:
@@ -24778,7 +24778,7 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
     chip.classList.remove('energy-flash');void chip.offsetWidth;chip.classList.add('energy-flash');
     setTimeout(function(){label.remove();chip.classList.remove('energy-flash');},1000);
   }
-  function animateCanOpening(wrap){
+  function animateCanOpening(wrap, opening){
     if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;
     wrap.animate([
       {transform:'translateY(-3px)'},
@@ -24787,12 +24787,14 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
       {transform:'none'}
     ],{duration:500,easing:'ease-out'});
     var spray=el('canvas','soda-spray');
-    spray.width=560;spray.height=420;spray.setAttribute('aria-hidden','true');
+    spray.width=800;spray.height=1000;spray.setAttribute('aria-hidden','true');
     wrap.appendChild(spray);
     var c=spray.getContext('2d'),start=performance.now();
+    var lid=opening.offsetParent, unit=400/wrap.clientWidth;
+    var originX=(lid.offsetLeft+opening.offsetLeft+opening.offsetWidth/2)*unit;
+    var originY=100+(lid.offsetTop+opening.offsetTop+opening.offsetHeight/2)*unit;
     c.scale(2,2);
-    // The origin is the drinking aperture on the left of the tab.
-    c.translate(140,136);
+    c.translate(originX,originY);
     var drops=Array.from({length:74},function(){
       return {dx:Math.random()*178-89,dy:48+Math.random()*86,
         delay:Math.random()*.21,r:.55+Math.random()*1.6};
@@ -24803,8 +24805,9 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
     });
     function draw(time){
       if(!wrap.isConnected)return;
-      var t=(time-start)/1000;
-      c.clearRect(-140,-136,280,210);
+      var t=(time-start-115)/1000;
+      if(t<0){requestAnimationFrame(draw);return;}
+      c.clearRect(-originX,-originY,400,500);
       drops.forEach(function(p){
         var u=(t-p.delay)*1.32;
         if(u<0||u>1)return;
@@ -24817,13 +24820,13 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
       var fill=c.createLinearGradient(0,-h,0,6);
       fill.addColorStop(0,'#fff');fill.addColorStop(.56,'#ffeafd');fill.addColorStop(1,'#ce98c9');
       c.fillStyle=fill;
-      c.beginPath();c.ellipse(0,0,21*rise,6*rise,0,0,7);c.fill();
+      c.beginPath();c.ellipse(0,0,18*rise,4.5*rise,0,0,7);c.fill();
       bubbles.forEach(function(p){
-        var y=-p.y*h+Math.sin(t*14+p.x)*1.3;
-        c.fillStyle=fill;c.beginPath();c.arc(p.x*rise,y,p.r*rise,0,7);c.fill();
-        c.fillStyle='#ffffffa6';c.beginPath();c.arc(p.x*rise-1,y-1,p.r*.35,0,7);c.fill();
+        var x=p.x*rise*.84,y=-p.y*h+Math.sin(t*14+p.x)*1.3;
+        c.fillStyle=fill;c.beginPath();c.arc(x,y,p.r*rise,0,7);c.fill();
+        c.fillStyle='#ffffffa6';c.beginPath();c.arc(x-1,y-1,p.r*.35,0,7);c.fill();
       });
-      if(t<1.2)requestAnimationFrame(draw);
+      if(t<1.1)requestAnimationFrame(draw);
     }
     requestAnimationFrame(draw);
   }
@@ -24954,14 +24957,18 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
       if(sndOn()&&window.RDSFX){RDSFX.ctx();RDSFX.tone(2200,.055,'triangle',.055,0,1100);RDSFX.sample('soda');}
       canWrap.style.setProperty('--charge-light','0');
       canWrap.style.setProperty('--strain','1');
-      animateCanOpening(canWrap);
+      animateCanOpening(canWrap,opening);
       var before=state.stats.energy;
       later(function(){layer.classList.add('ritual-finish');api('/api/app/wake',{method:'energizer'}).then(function(res){cleanup();if(res.state)state=receiveChatState(res.state);render();if(res.ok){energyGainAnimation(state.stats.energy-before);}else toast(res.error);}).catch(function(){cleanup();toast('Network error');load(true);});},reduceMotion?220:1220);
     }
     close.type='button';close.setAttribute('aria-label',tr('Закрыть','Close','Schließen'));close.onclick=cleanup;layer.appendChild(close);canWrap.appendChild(can);
     var lid=el('div','soda-lid');
     lid.setAttribute('aria-hidden','true');
-    lid.innerHTML='<i class="soda-opening"><i class="soda-seal"></i></i><i class="soda-rivet"></i><i class="soda-tab"></i>';
+    var opening=el('span','soda-opening');
+    opening.appendChild(el('span','soda-seal'));
+    var tab=el('span','soda-tab');
+    tab.append(el('span','soda-tab-nose'),el('span','soda-tab-loop'));
+    lid.append(opening,tab,el('span','soda-rivet'));
     canWrap.appendChild(lid);canWrap.appendChild(ring);layer.appendChild(canWrap);layer.appendChild(hint);document.body.appendChild(layer);tensionFrame=requestAnimationFrame(tension);
     function allowMotion(){return DeviceMotionEvent.requestPermission().then(function(answer){if(answer==='granted'){try{localStorage.setItem('rd_motion','granted');}catch(e){}window.addEventListener('devicemotion',motion);if(enable)enable.remove();}else{try{localStorage.removeItem('rd_motion');}catch(e){}}}).catch(function(){});}
     if(navigator.maxTouchPoints>0&&window.DeviceMotionEvent&&typeof DeviceMotionEvent.requestPermission==='function'){
@@ -25076,7 +25083,8 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
     if(tg&&tg.shareMessage&&(!tg.isVersionAtLeast||tg.isVersionAtLeast('8.0'))){api('/api/app/share',{kind:'referral'}).then(function(res){if(res.ok&&res.id){try{tg.shareMessage(res.id);}catch(e){fallback();}}else fallback();}).catch(fallback);}else fallback();
   }
   var energizerBusy=false,nextEnergyCanDesign=0;
-  var energyCanDesigns=['energy_can_neon','energy_can_vigor','energy_can_bright'];
+  var energyCanDesigns=['energy_can_neon','energy_can_vigor','energy_can_bright',
+    'energy_can_full','energy_can_reply','energy_can_online'];
   function energizerButton(container){
     var count=state.stats.energizers||0;
     var button=el('button','btn ghost rd-energizer-use',tr('🥤 Напоить энергетиком','🥤 Use energizer','🥤 Energydrink geben')+' · '+count);
