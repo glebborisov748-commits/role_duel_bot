@@ -24842,7 +24842,10 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
     var layer=el('div','energy-ritual'),can=el('img','energy-ritual-can'),ring=el('button','energy-ring'),hint=el('p','energy-hint'),close=el('button','energy-close','×');
     var charge=0,lastShake=0,canX=0,canY=0,ringY=0,pulling=false,pull=0,held=0,tensionLast=0,tensionFrame=null,finished=false,timers=[],enable=null;
     var canWrap=el('div','energy-can-wrap');
-    can.draggable=false;can.ondragstart=function(e){e.preventDefault();};can.src='/assets/energy_can_neon.webp?v=printed4';can.alt=tr('Энергетик','Energy drink','Energydrink');ring.setAttribute('aria-label',tr('Потянуть кольцо вверх','Pull ring upwards','Ring nach oben ziehen'));ring.disabled=true;
+    can.draggable=false;can.ondragstart=function(e){e.preventDefault();};
+    can.src='/assets/'+energyCanDesigns[nextEnergyCanDesign]+'.webp?v=label5';
+    nextEnergyCanDesign=(nextEnergyCanDesign+1)%energyCanDesigns.length;
+    can.alt=tr('Энергетик','Energy drink','Energydrink');ring.setAttribute('aria-label',tr('Потянуть кольцо вверх','Pull ring upwards','Ring nach oben ziehen'));ring.disabled=true;
     ring.textContent='';ring.title=tr('Тяни кольцо и удерживай натяжение','Pull and keep tension','Ziehen und halten');
 
     var marks=el('div','energy-marks');marks.setAttribute('role','progressbar');marks.setAttribute('aria-label',tr('Готовность банки','Can readiness','Dose bereit'));marks.setAttribute('aria-valuemin','0');marks.setAttribute('aria-valuemax','7');marks.setAttribute('aria-valuenow','0');for(var mark=0;mark<7;mark++)marks.appendChild(el('i'));layer.appendChild(marks);
@@ -25072,7 +25075,8 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
     function fallback(){try{if(tg&&tg.openTelegramLink){tg.openTelegramLink(share);return;}}catch(e){}if(navigator.share){navigator.share({url:url,text:text||''}).catch(function(e){if(e.name!=='AbortError')location.href=share;});return;}location.href=share;}
     if(tg&&tg.shareMessage&&(!tg.isVersionAtLeast||tg.isVersionAtLeast('8.0'))){api('/api/app/share',{kind:'referral'}).then(function(res){if(res.ok&&res.id){try{tg.shareMessage(res.id);}catch(e){fallback();}}else fallback();}).catch(fallback);}else fallback();
   }
-  var energizerBusy=false;
+  var energizerBusy=false,nextEnergyCanDesign=0;
+  var energyCanDesigns=['energy_can_neon','energy_can_vigor','energy_can_bright'];
   function energizerButton(container){
     var count=state.stats.energizers||0;
     var button=el('button','btn ghost rd-energizer-use',tr('🥤 Напоить энергетиком','🥤 Use energizer','🥤 Energydrink geben')+' · '+count);
