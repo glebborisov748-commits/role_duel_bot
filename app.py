@@ -5502,8 +5502,13 @@ DEAL_DISCOUNT = 0.3
 PROMO_DISCOUNT = 0.15
 
 
+PROMOTIONS_ENABLED = False  # Pause campaigns during payment-provider review.
+
+
 def promo_of_day():
     """{(category, key): скидка} на сегодня."""
+    if not PROMOTIONS_ENABLED:
+        return {}
     rnd = random.Random(local_today().toordinal())
     gifts = sorted(GIFT_ITEMS)
     deal = gifts[local_today().toordinal() % len(gifts)]
@@ -5512,7 +5517,7 @@ def promo_of_day():
 
 
 def deal_of_day_key():
-    return next(k for (cat, k), d in promo_of_day().items() if cat == "gift" and d == DEAL_DISCOUNT)
+    return next((k for (cat, k), d in promo_of_day().items() if cat == "gift" and d == DEAL_DISCOUNT), None)
 
 
 def promo_discount(category, key):
@@ -5567,7 +5572,7 @@ ENERGIZER_SALE_OPTIONS = [0, 0, 0.05, 0.10, 0.10]
 
 
 def energizer_discount_today():
-    return _day_rng("energizer").choice(ENERGIZER_SALE_OPTIONS)
+    return _day_rng("energizer").choice(ENERGIZER_SALE_OPTIONS) if PROMOTIONS_ENABLED else 0
 
 
 def energizer_sale_active():
@@ -5595,7 +5600,7 @@ def strike(text):
 
 
 def spin_sale_active():
-    return _day_rng("spin").random() < SPIN_SALE_CHANCE
+    return PROMOTIONS_ENABLED and _day_rng("spin").random() < SPIN_SALE_CHANCE
 
 
 def spin_stars():
@@ -5612,10 +5617,12 @@ FIRST_BUY_COUPON_HOURS = 72
 
 
 def sub_sale_active():
-    return local_now().weekday() in SUB_SALE_WEEKDAYS
+    return PROMOTIONS_ENABLED and local_now().weekday() in SUB_SALE_WEEKDAYS
 
 
 def coupon_active(user):
+    if not PROMOTIONS_ENABLED:
+        return False
     coupon = (user or {}).get("coupon")
     if not coupon:
         return False
@@ -5665,7 +5672,7 @@ def price_label(payload, user=None):
         ref = ENERGIZER_LIST_STARS[payload]
     elif payload in ("spin_paid_20", "spin_paid_webapp"):
         ref = SPIN_LIST_STARS
-    if payload in PREVIOUS_STARS:
+    if PROMOTIONS_ENABLED and payload in PREVIOUS_STARS:
         ref = max(ref, PREVIOUS_STARS[payload])
     return f"{strike(ref)} {now}" if now < ref else str(now)
 
@@ -6851,6 +6858,8 @@ def new_welcome_pro_offer():
 
 
 def welcome_pro_offer(user, *, issue=False):
+    if not PROMOTIONS_ENABLED:
+        return None
     if user.get('ever_subscribed') or has_active_subscription(user):
         return None
     offer = user.get('welcome_pro_offer')
@@ -6953,6 +6962,13 @@ async def pre_checkout(query: types.PreCheckoutQuery):
     if valid and query.invoice_payload=='farm_fertilizer':
         await bot.answer_pre_checkout_query(query.id, ok=False, error_message="Удобрение снято с продажи.")
         return
+    if valid and not PROMOTIONS_ENABLED:
+        payload = query.invoice_payload
+        retail = set(SUBSCRIPTION_PRICES) | set(ENERGIZER_PACKS) | set(BUCKS_PACKS) | set(photo_wallet.PACKS)
+        retail.update(('wake_now', 'defibrillator', 'avatar_generate', 'spin_paid_20', 'spin_paid_webapp', 'spin_luck'))
+        if payload == WELCOME_PRO_PAYLOAD or (payload in retail and query.total_amount != product_stars(payload)):
+            await bot.answer_pre_checkout_query(query.id, ok=False, error_message="Открой новый счёт по текущей цене.")
+            return
     if valid and subscription_payload_level(query.invoice_payload):
         valid = not payment_blocked_reason(get_user(query.from_user.id), query.invoice_payload)
         if valid and query.invoice_payload in SUBSCRIPTION_PRICES:
@@ -7009,6 +7025,9 @@ async def payment_success(message: types.Message):
 
 async def grant_first_purchase_coupon(user, chat_id):
     user["first_purchase_done"] = True
+    if not PROMOTIONS_ENABLED:
+        save_data(user_data)
+        return
     user["coupon"] = {"discount": FIRST_BUY_COUPON,
                       "until": (datetime.now() + timedelta(hours=FIRST_BUY_COUPON_HOURS)).isoformat()}
     save_data(user_data)
@@ -7195,7 +7214,7 @@ async def activity_pool_cmd(message: types.Message):
 async def admin_help_cmd(message: types.Message):
     if message.from_user.id not in ADMIN_IDS and message.from_user.id!=MAIN_ADMIN_ID:return
     common='/admin_help — команды\n/stats — статистика\n/support_queue — очередь обращений\n/support — поддержка'
-    chief='\n/tehwork on причина | off — техработы\n/tehwork preview on | off — проверить экран только у себя\n/photos on | off причина — временно отключить фото\n/test_energizer — бесплатный энергетик себе\n/photo_prices — себестоимость фото по тарифам\n/photo_margin — маржа фотопакетов\n/giveenergizers ID количество — энергетики\n/givebucks ID количество — баксы\n/grant ID тип количество — выдать ресурс или подписку\n/grant_me bucks 5000 energizers 10 — выдать себе сразу два ресурса\n/setlevel ID уровень — сближение\n/revoke_subscription ID — снять подписку\n/test_mode on|off|reset — тестовая работа с отдельным балансом\n/maintenance partial|full|off — частичные или полные техработы\n/staff ID tester|developer|moderator|support|none — роли команды\n/work_pool on|all|off — ротация, все работы или скрыть пул\n/games_pool on|all|off — открыть все игры или скрыть пул\n/work_release on|off — прежние игры для всех / откат\n/courier_release on|off — новый курьер для всех / откат\n/ai_models — переключение моделей без перезапуска\n/ai_model chat|hot ID — точный выбор модели\n/ai_model hot same — для сцен как в переписке\n/photo_model ID — модель распознавания внешности\n/image_model — модели портретов\n/text_model — модели переписки\n/set_text_prompt — стиль речи\n/set_image_prompt — стиль кадра\n/show_prompts — модели и шаблоны\n/show_fixed_rules — правила\n/set_fixed_rules — источник правил\n/reset_prompts — сброс шаблонов\n/cancel_prompt — отмена ввода\n/models — список моделей\n/model_test — сравнить кандидатов (расчётный бюджет 15 ₽)\n/broadcast — рассылка\n/cancel_broadcast — отмена рассылки\n/giveaway_all — массовая выдача\n/reset_me — сброс своего профиля\n/reset_all — сброс всех профилей'
+    chief='\n/tehwork on причина | off — техработы\n/tehwork preview on | off — проверить экран только у себя\n/photos on | off причина — временно отключить фото\n/test_energizer — бесплатный энергетик себе\n/photo_prices — себестоимость фото по тарифам\n/photo_margin — маржа фотопакетов\n/giveenergizers ID количество — энергетики\n/givebucks ID количество — баксы\n/grant ID тип количество — выдать ресурс или подписку\n/grant_me bucks 5000 energizers 10 — выдать себе сразу два ресурса\n/setlevel ID уровень — сближение\n/revoke_subscription ID — снять подписку\n/admin_preview — открыть проверку главного администратора\n/test_mode on|off|reset — тестовая работа с отдельным балансом\n/maintenance partial|full|off — частичные или полные техработы\n/staff ID tester|developer|moderator|support|none — роли команды\n/work_pool on|all|off — ротация, все работы или скрыть пул\n/games_pool on|all|off — открыть все игры или скрыть пул\n/work_release on|off — прежние игры для всех / откат\n/courier_release on|off — новый курьер для всех / откат\n/ai_models — переключение моделей без перезапуска\n/ai_model chat|hot ID — точный выбор модели\n/ai_model hot same — для сцен как в переписке\n/photo_model ID — модель распознавания внешности\n/image_model — модели портретов\n/text_model — модели переписки\n/set_text_prompt — стиль речи\n/set_image_prompt — стиль кадра\n/show_prompts — модели и шаблоны\n/show_fixed_rules — правила\n/set_fixed_rules — источник правил\n/reset_prompts — сброс шаблонов\n/cancel_prompt — отмена ввода\n/models — список моделей\n/model_test — сравнить кандидатов (расчётный бюджет 15 ₽)\n/broadcast — рассылка\n/cancel_broadcast — отмена рассылки\n/giveaway_all — массовая выдача\n/reset_me — сброс своего профиля\n/reset_all — сброс всех профилей'
     from aiogram.types import InlineKeyboardMarkup, InlineKeyboardButton, CopyTextButton
     commands = common + (chief if message.from_user.id == MAIN_ADMIN_ID else "")
     examples = [line.split(" — ")[0] for line in commands.strip().splitlines()]
@@ -10051,7 +10070,8 @@ def payment_receipts(user):
 def checkout_products(user):
     products={}
     keys=(*SUBSCRIPTION_PRICES, *photo_wallet.PACKS, *ENERGIZER_PACKS, *BUCKS_PACKS,
-          "avatar_generate", "wake_now", "defibrillator", WELCOME_PRO_PAYLOAD)
+          "avatar_generate", "wake_now", "defibrillator",
+          *((WELCOME_PRO_PAYLOAD,) if PROMOTIONS_ENABLED else ()))
     for key in keys:
         title, description, _ = product_invoice_texts(user,key)
         tier=subscription_payload_level(key)
@@ -10206,6 +10226,7 @@ def serialize_shop_state(user):
         "promo_banner": promo_banner_text(user),
         "promo_max": promo_max_percent(user),
         "coupon_note": coupon_note(user),
+        "promotions_enabled": PROMOTIONS_ENABLED,
         "ui": ui,
     }
 
@@ -14234,7 +14255,7 @@ del,.old-price,s.old-price{display:inline-block!important;width:max-content!impo
       if (item.old_stars > item.stars) { var old = document.createElement('del');old.className='old-price';old.textContent=item.old_stars+' ⭐';starsPrice.appendChild(old); }
       starsPrice.appendChild(document.createTextNode(item.stars + '⭐'));
       priceRow.appendChild(starsPrice);
-      if (item.saving > 0) {
+      if (s.promotions_enabled && item.saving > 0) {
         var save = document.createElement("span");
         save.className = "save-badge";
         save.textContent = s.ui.pack_saving.replace("{n}", item.saving);
@@ -15220,8 +15241,9 @@ async def settle_website_payment(user, uid, item, transaction):
         }
         if first:
             user["first_purchase_done"] = True
-            user["coupon"] = {"discount": FIRST_BUY_COUPON,
-                              "until": (datetime.now() + timedelta(hours=FIRST_BUY_COUPON_HOURS)).isoformat()}
+            if PROMOTIONS_ENABLED:
+                user["coupon"] = {"discount": FIRST_BUY_COUPON,
+                                  "until": (datetime.now() + timedelta(hours=FIRST_BUY_COUPON_HOURS)).isoformat()}
         # Eligible products synchronously persist inventory and the removed order in a single save.
         await grant_product(user, item["payload"], uid, notify=False)
     except Exception:
@@ -21463,6 +21485,7 @@ def serialize_app_state(user):
         "initiative_enabled":user.get("initiative_enabled",True),"ever_subscribed":bool(user.get("ever_subscribed")),
         "has_purchased":bool(user.get("has_purchased")),
         "checkout_products":checkout_products(user),
+        "promotions_enabled": PROMOTIONS_ENABLED,
         "payment_receipts":payment_receipts(user),
         "content_settings":profile_options.state(user),"avatar_presets":[],
         "photos":photo_wallet.snapshot(user),
@@ -22686,7 +22709,7 @@ async def sfx_js_handler(request):
     return web.Response(text=SFX_JS, content_type="application/javascript", headers={"Cache-Control": "public, max-age=3600"})
 
 
-SURFACE_TAG = '<link rel="stylesheet" href="/assets/surfaces.css?v=garden-album1"><link rel="stylesheet" href="/assets/product.css?v=winter6"><script src="/assets/product.js?v=team17"></script><script src="/assets/craft_jobs.js?v=balloons1"></script><link rel="stylesheet" href="/assets/polish.css?v=review15">'
+SURFACE_TAG = '<link rel="stylesheet" href="/assets/surfaces.css?v=garden-album1"><link rel="stylesheet" href="/assets/product.css?v=winter6"><script src="/assets/product.js?v=team17"></script><script src="/assets/craft_jobs.js?v=balloons1"></script><link rel="stylesheet" href="/assets/polish.css?v=review16">'
 
 def with_sfx(html):
     if SFX_TAG not in html:
@@ -25361,33 +25384,35 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
       status.hidden=false;status.textContent=tr('Оплата пока недоступна.','Payment is temporarily unavailable.','Zahlung ist vorübergehend nicht verfügbar.');
     };
     var s=state;
-    var promo=el('div','welcome-promo');
-    var offer=state.welcome_pro;
-    if(offer){
-      var details=el('details');details.appendChild(el('summary',null,tr('Твоя скидка на первый месяц PRO','Your first-month PRO offer','Dein erster PRO-Monat')));
-      var expires=new Date(offer.until).toLocaleString(document.documentElement.lang);
-      details.append(el('code',null,offer.code),el('p','note',tr('Действует до ','Valid until ','Gültig bis ')+expires));
-      promo.appendChild(details);
+    if(state.promotions_enabled){
+      var promo=el('div','welcome-promo');
+      var offer=state.welcome_pro;
+      if(offer){
+        var details=el('details');details.appendChild(el('summary',null,tr('Твоя скидка на первый месяц PRO','Your first-month PRO offer','Dein erster PRO-Monat')));
+        var expires=new Date(offer.until).toLocaleString(document.documentElement.lang);
+        details.append(el('code',null,offer.code),el('p','note',tr('Действует до ','Valid until ','Gültig bis ')+expires));
+        promo.appendChild(details);
+      }
+      if(offer&&offer.redeemed)promo.appendChild(el('p','promo-applied',tr('Промокод применён · PRO '+offer.stars+' ⭐','Promo applied · PRO '+offer.stars+' ⭐','Aktionscode angewendet · PRO '+offer.stars+' ⭐')));
+      else {
+        var field=el('input');field.placeholder='XTUF-16UY-tuhx';field.maxLength=24;field.setAttribute('aria-label',tr('Промокод','Promo code','Aktionscode'));
+        var promoEntry=el('div','promo-entry');
+        var paste=el('button','promo-paste','');paste.type='button';paste.setAttribute('aria-label',tr('Вставить промокод из буфера обмена','Paste promo code from clipboard','Aktionscode aus der Zwischenablage einfügen'));paste.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5H6a2 2 0 0 0-2 2v13h12v-2M9 3h9a2 2 0 0 1 2 2v12H9zM12 8h5M12 12h5M12 16h3" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+        paste.onclick=function(){if(navigator.clipboard&&navigator.clipboard.readText){navigator.clipboard.readText().then(function(text){if(text&&text.trim()){field.value=text.trim();field.focus();}else{field.focus();toast(tr('Буфер обмена пуст','Clipboard is empty','Zwischenablage ist leer'));}}).catch(function(){field.focus();toast(tr('Зажми поле и выбери «Вставить»','Touch and hold the field, then choose Paste','Halte das Feld gedrückt und wähle Einfügen'));});}else{field.focus();toast(tr('Зажми поле и выбери «Вставить»','Touch and hold the field, then choose Paste','Halte das Feld gedrückt und wähle Einfügen'));}};
+        var apply=el('button','btn',tr('Применить','Apply','Anwenden'));
+        apply.onclick=function(){
+          apply.disabled=true;
+          api('/api/app/settings',{welcome_code:field.value}).then(function(res){
+            if(!res.ok){toastError(res.error);return;}
+            if(res.state)state=receiveChatState(res.state);
+            field.value='';if(res.promo_notice)toast(res.promo_notice);
+            dismiss();openCheckout(payload==='subscribe_pro'&&state.welcome_pro&&state.welcome_pro.redeemed?'subscribe_pro_welcome':payload);
+          }).catch(function(){toastError(tr('Нет связи','Connection lost','Keine Verbindung'));}).finally(function(){apply.disabled=false;});
+        };
+        promoEntry.append(field,paste);promo.append(promoEntry,apply);
+      }
+      var promoDetails=el('details','checkout-promo');promoDetails.appendChild(el('summary',null,tr('Есть промокод?','Have a promo code?','Aktionscode?')));promoDetails.appendChild(promo);panel.appendChild(promoDetails);
     }
-    if(offer&&offer.redeemed)promo.appendChild(el('p','promo-applied',tr('Промокод применён · PRO '+offer.stars+' ⭐','Promo applied · PRO '+offer.stars+' ⭐','Aktionscode angewendet · PRO '+offer.stars+' ⭐')));
-    else {
-      var field=el('input');field.placeholder='XTUF-16UY-tuhx';field.maxLength=24;field.setAttribute('aria-label',tr('Промокод','Promo code','Aktionscode'));
-      var promoEntry=el('div','promo-entry');
-      var paste=el('button','promo-paste','');paste.type='button';paste.setAttribute('aria-label',tr('Вставить промокод из буфера обмена','Paste promo code from clipboard','Aktionscode aus der Zwischenablage einfügen'));paste.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5H6a2 2 0 0 0-2 2v13h12v-2M9 3h9a2 2 0 0 1 2 2v12H9zM12 8h5M12 12h5M12 16h3" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>';
-      paste.onclick=function(){if(navigator.clipboard&&navigator.clipboard.readText){navigator.clipboard.readText().then(function(text){if(text&&text.trim()){field.value=text.trim();field.focus();}else{field.focus();toast(tr('Буфер обмена пуст','Clipboard is empty','Zwischenablage ist leer'));}}).catch(function(){field.focus();toast(tr('Зажми поле и выбери «Вставить»','Touch and hold the field, then choose Paste','Halte das Feld gedrückt und wähle Einfügen'));});}else{field.focus();toast(tr('Зажми поле и выбери «Вставить»','Touch and hold the field, then choose Paste','Halte das Feld gedrückt und wähle Einfügen'));}};
-      var apply=el('button','btn',tr('Применить','Apply','Anwenden'));
-      apply.onclick=function(){
-        apply.disabled=true;
-        api('/api/app/settings',{welcome_code:field.value}).then(function(res){
-          if(!res.ok){toastError(res.error);return;}
-          if(res.state)state=receiveChatState(res.state);
-          field.value='';if(res.promo_notice)toast(res.promo_notice);
-          dismiss();openCheckout(payload==='subscribe_pro'&&state.welcome_pro&&state.welcome_pro.redeemed?'subscribe_pro_welcome':payload);
-        }).catch(function(){toastError(tr('Нет связи','Connection lost','Keine Verbindung'));}).finally(function(){apply.disabled=false;});
-      };
-      promoEntry.append(field,paste);promo.append(promoEntry,apply);
-    }
-    var promoDetails=el('details','checkout-promo');promoDetails.appendChild(el('summary',null,tr('Есть промокод?','Have a promo code?','Aktionscode?')));promoDetails.appendChild(promo);panel.appendChild(promoDetails);
     panel.append(submit,status);overlay.appendChild(panel);document.body.appendChild(overlay);update();back.focus({preventScroll:true});
   }
   function submitStarsPayment(payload, method, button) {
@@ -26028,7 +26053,7 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
       art.appendChild(image);
       var info=el('div','credit-bundle-info');
       info.appendChild(el('b',null,o.amount*rate+tr(' фотожетонов',' photo tokens',' Fotojetons')));
-      if(o.saving>0)info.appendChild(el('small','pack-unit',tr('Выгода ','Save ','Ersparnis ')+o.saving+'%'));
+      if(s.promotions_enabled&&o.saving>0)info.appendChild(el('small','pack-unit',tr('Выгода ','Save ','Ersparnis ')+o.saving+'%'));
       info.appendChild(payRow(o.payload,{stars_label:o.stars,rub:o.rub}));
       card.append(art,info);
       photoSection.appendChild(card);
@@ -26716,6 +26741,23 @@ async def _work_request(request):
     try:body=await request.json()
     except Exception:body={}
     return uid,user,body if isinstance(body,dict) else {},None
+
+
+@dp.message(Command('admin_preview'))
+async def admin_preview_cmd(message: types.Message):
+    if message.chat.type != 'private' or message.from_user.id != MAIN_ADMIN_ID:
+        return
+    keys = InlineKeyboardMarkup(inline_keyboard=[
+        [InlineKeyboardButton(text='Открыть мини-приложение', web_app=WebAppInfo(url=f'{WEBAPP_URL}/app'))],
+        [InlineKeyboardButton(text='Проверить премиум-магазин', web_app=WebAppInfo(url=f'{WEBAPP_URL}/app?premium=1'))],
+    ])
+    await message.answer(
+        'Проверка главного администратора. В премиум-магазине есть предпросмотр анимаций.\n'
+        '/test_mode on — отдельный баланс и прогресс работы для твоего аккаунта.\n'
+        '/test_mode off — вернуться к основному профилю работы.\n'
+        '/admin_help — команды для выдачи тестовых ресурсов и настройки бота.',
+        reply_markup=keys, parse_mode=None,
+    )
 
 
 @dp.message(Command('test_mode', 'work_release', 'courier_release'))
@@ -27911,6 +27953,8 @@ async def api_app_settings_handler(request):
         save_data(user_data)
         return _app_reply(user)
     if 'welcome_code' in body:
+        if not PROMOTIONS_ENABLED:
+            return _app_reply(user, False, "Промокоды временно недоступны.")
         supplied = body['welcome_code']
         code=supplied.strip().upper() if isinstance(supplied,str) else ''
         if code=='HAPPYNEWYEAR':
