@@ -94,7 +94,7 @@
     var layer = document.getElementById('weather-layer');
     if (!layer) {
       layer = document.createElement('div'); layer.id = 'weather-layer';
-      layer.className = 'weather-layer'; layer.setAttribute('aria-hidden','true'); root.appendChild(layer);
+      layer.className = 'weather-layer'; layer.setAttribute('aria-hidden','true'); (document.getElementById('msgs')?.parentElement || host).prepend(layer);
       for (var i=0;i<96;i++) {
         var drop=document.createElement('i');
         drop.style.cssText='left:'+(Math.random()*110-5)+'%;top:-36px;--drop-time:'+(0.78+Math.random()*.55)+'s;animation-delay:-'+(Math.random()*2)+'s;opacity:'+(0.2+Math.random()*.45);

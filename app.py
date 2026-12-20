@@ -13918,12 +13918,12 @@ del,.old-price,s.old-price{display:inline-block!important;width:max-content!impo
 </style>
 <script src="/assets/photo_viewer.js"></script><script src="/assets/ui_motion.js?v=nova30"></script></head>
 <body>
-  <div id="stats"></div>
+  <div id="stats" class="shop-sticky-balance"></div>
   <div id="illness-badge"></div>
   <div id="promo-banner"></div>
   <div id="coupon-note"></div>
   <section id="exchange-feature" class="exchange-feature" hidden></section>
-  <div id="tabs"></div>
+  <div id="tabs" class="shop-category-bar"></div>
   <div id="items">Loading…</div>
   <div id="footer-hint"></div>
   <div id="full-screen-msg"></div>
@@ -14001,7 +14001,8 @@ del,.old-price,s.old-price{display:inline-block!important;width:max-content!impo
       tile.setAttribute('aria-label',label+' '+entry[2]+entry[3]);
       count.className='store-stat-value';
       if(statsValues[i]!=null)count.dataset.value=statsValues[i];
-      img.src='/assets/'+entry[1]+'.webp';img.alt='';tile.appendChild(img);
+      if(entry[0]==='mood'){var mark=document.createElement('span');mark.textContent=s.mood_emoji||'😐';mark.setAttribute('aria-hidden','true');tile.appendChild(mark);}
+      else{img.src='/assets/'+entry[1]+'.webp';img.alt='';tile.appendChild(img);}
       window.RDUI.number(count,'shop-'+i,entry[2],'');tile.appendChild(count);
       if(entry[3]){var max=document.createElement('small');max.textContent=entry[3];tile.appendChild(max);}
       holder.appendChild(tile);
@@ -16095,9 +16096,9 @@ del{position:relative;text-decoration:none!important;opacity:.8}del:after{conten
     var balances=state.reward_balances||{},value=balances[prize.kind];
     if(typeof value==='number'){
       var language=document.documentElement.lang||'ru';
-      var labels={ru:{bucks:'Баксы',photos:'Фото',intim_scenes:'Сцены',energizers:'Энергетики',extra_spin:'Дополнительные вращения'},
-        en:{bucks:'Bucks',photos:'Photos',intim_scenes:'Scenes',energizers:'Energizers',extra_spin:'Bonus spins'},
-        de:{bucks:'Bucks',photos:'Fotos',intim_scenes:'Szenen',energizers:'Energydrinks',extra_spin:'Bonusdrehungen'}};
+      var labels={ru:{bucks:'Баксы',photos:'Фотожетоны',intim_scenes:'Сцены',energizers:'Энергетики',extra_spin:'Дополнительные вращения'},
+        en:{bucks:'Bucks',photos:'Photo tokens',intim_scenes:'Scenes',energizers:'Energizers',extra_spin:'Bonus spins'},
+        de:{bucks:'Bucks',photos:'Fotojetons',intim_scenes:'Szenen',energizers:'Energydrinks',extra_spin:'Bonusdrehungen'}};
       var detail=document.createElement('span');detail.className='reward-total';
       detail.textContent=((labels[language]||labels.en)[prize.kind]||prize.kind)+' · '+new Intl.NumberFormat(language).format(value);
       copy.appendChild(detail);
@@ -22691,7 +22692,7 @@ async def sfx_js_handler(request):
     return web.Response(text=SFX_JS, content_type="application/javascript", headers={"Cache-Control": "public, max-age=3600"})
 
 
-SURFACE_TAG = '<link rel="stylesheet" href="/assets/surfaces.css?v=garden-album1"><link rel="stylesheet" href="/assets/product.css?v=winter6"><script src="/assets/product.js?v=team17"></script><script src="/assets/craft_jobs.js?v=balloons1"></script><link rel="stylesheet" href="/assets/polish.css?v=checkout14">'
+SURFACE_TAG = '<link rel="stylesheet" href="/assets/surfaces.css?v=garden-album1"><link rel="stylesheet" href="/assets/product.css?v=winter6"><script src="/assets/product.js?v=team17"></script><script src="/assets/craft_jobs.js?v=balloons1"></script><link rel="stylesheet" href="/assets/polish.css?v=review15">'
 
 def with_sfx(html):
     if SFX_TAG not in html:
@@ -23128,7 +23129,7 @@ def serialize_referral(user):
 
 
 async def app_page_handler(request):
-    return web.Response(text=with_sfx(APP_PAGE_HTML.replace("</head>", SURFACE_TAG + '<script src="/assets/reactions.js?v=1"></script><link rel="stylesheet" href="/assets/winter.css?v=winter16"><script src="/assets/winter.js?v=winter19"></script><link rel="stylesheet" href="/assets/chat.css?v=glass13"><script src="/assets/weather.js?v=fullsurface2"></script></head>', 1)), content_type="text/html",headers={"Cache-Control":"no-store","X-RoleDuel-Release":"20261124a"})
+    return web.Response(text=with_sfx(APP_PAGE_HTML.replace("</head>", SURFACE_TAG + '<script src="/assets/reactions.js?v=1"></script><link rel="stylesheet" href="/assets/winter.css?v=winter16"><script src="/assets/winter.js?v=winter19"></script><link rel="stylesheet" href="/assets/chat.css?v=glass13"><script src="/assets/weather.js?v=fullsurface3"></script></head>', 1)), content_type="text/html",headers={"Cache-Control":"no-store","X-RoleDuel-Release":"20261124a"})
 
 # Нативная кнопка «Назад» Telegram на внутренних страницах (магазин, колесо, игры, работа, гайд) --
 # возвращает в главное приложение /app, так что всё выглядит как одно мини-приложение.
@@ -23941,7 +23942,7 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
         <button id="energy-action" class="composer-action" type="button"><img src="/assets/ui_energizer.webp" alt=""><span id="energy-count"></span></button>
         <button id="inventory-action" class="composer-action" type="button" aria-label="Инвентарь" title="Инвентарь"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7V5.8A2.8 2.8 0 0 1 9.8 3h4.4A2.8 2.8 0 0 1 17 5.8V7M5 8.5A2.5 2.5 0 0 1 7.5 6h9A2.5 2.5 0 0 1 19 8.5v10a2.5 2.5 0 0 1-2.5 2.5h-9A2.5 2.5 0 0 1 5 18.5zM5 12h14M9 12v2.2a3 3 0 0 0 6 0V12" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
         <div class="input-shell"><button id="photo-action" class="composer-action" type="button" aria-label="Photo"><span id="photo-count"></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5l2-2h4l2 2h4v15H4V5z" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="12" cy="12" r="4" fill="none" stroke="currentColor" stroke-width="1.8"/></svg></button><div id="input-ghost" aria-hidden="true"></div><textarea id="input" rows="1"></textarea></div>
-        <button id="send" type="button" aria-label="send">➤</button>
+        <button id="mark-action" type="button" hidden aria-label="Добавить действие">✦</button><button id="send" type="button" aria-label="send">➤</button>
       </div>
     </div>
     <div class="view" id="view-profile"></div>
@@ -24016,10 +24017,11 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
   var banner=$('toast');
   banner.addEventListener('pointerdown',function(e){
     if(!e.isPrimary||noticeClosing||!noticeActive||e.button!==0)return;
+    if(e.target.closest('button'))return;
     swipeStart={id:e.pointerId,y:e.clientY,start:performance.now()};
     clearTimeout(toastT);
     // Keep button clicks targeted at the original element even outside its bounds.
-    e.target.setPointerCapture(e.pointerId);
+    banner.setPointerCapture(e.pointerId);
   });
   function dragNotice(e){
     if(!swipeStart||swipeStart.id!==e.pointerId)return;
@@ -24715,7 +24717,7 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
     function allowMotion(){return DeviceMotionEvent.requestPermission().then(function(answer){if(answer==='granted'){try{localStorage.setItem('rd_motion','granted');}catch(e){}window.addEventListener('devicemotion',motion);if(enable)enable.remove();}else{try{localStorage.removeItem('rd_motion');}catch(e){}}}).catch(function(){});}
     if(navigator.maxTouchPoints>0&&window.DeviceMotionEvent&&typeof DeviceMotionEvent.requestPermission==='function'){
       var remembered=false;try{remembered=localStorage.getItem('rd_motion')==='granted';}catch(e){}
-      if(remembered){window.addEventListener('devicemotion',motion);allowMotion();}
+      if(remembered){window.addEventListener('devicemotion',motion);}
       else{enable=el('button','btn ghost',tr('Включить встряхивание телефона','Enable phone motion','Bewegung aktivieren'));enable.id='energy-motion-enable';
         enable.setAttribute('aria-label',enable.textContent);enable.title=enable.textContent;
         enable.innerHTML='<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><rect x="7" y="3" width="10" height="18" rx="3" transform="rotate(12 12 12)"/><path d="M4 7Q1 10 3 14M21 10Q23 14 20 17M10 18h1"/></svg>';enable.onclick=function(){allowMotion().then(function(){if(enable&&enable.isConnected){enable.remove();toast(tr('Встряхни банку пальцем','Drag the can to shake','Dose mit dem Finger bewegen'));}});};layer.appendChild(enable);}
@@ -24840,7 +24842,7 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
     if (!s.messages.length && !s.pending) box.appendChild(el("div", "empty", s.ui.empty));
     if(!s.messages.length&&!s.pending){var discover=el('button','pd-button',tr('Начать с простого «Как прошёл твой день?»','Start with “How was your day?”','Mit „Wie war dein Tag?“ beginnen'));discover.onclick=function(){$('input').value=tr('Как прошёл твой день?','How was your day?','Wie war dein Tag?');$('input').focus();};box.appendChild(discover);}
 
-    var meeting=liveDialogue(s);
+    var meeting=liveDialogue(s);$('mark-action').hidden=!meeting;
     box.classList.toggle('meeting',meeting);
     var prev = null;
     s.messages.forEach(function (m, i) {
@@ -24908,16 +24910,17 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
     var sl = $("sleep"), comp = $("composer");
     if (s.asleep) {
       comp.style.display = "none"; sl.style.display = "block"; sl.innerHTML = "";
-      if(s.welcome_pro){
-        var offerButton=el('button','btn ghost',tr('Скидка на первый месяц PRO','First month PRO offer','Angebot für den ersten PRO-Monat'));
-        offerButton.onclick=openPurchases;sl.appendChild(offerButton);
-      }
-      sl.appendChild(el("div", "t", s.ui.asleep_title)); sl.appendChild(el("div", "s", s.ui.asleep_text));
-      var work=el('button','btn ghost',tr('На работу','Go to work','Zur Arbeit'));work.onclick=function(){setTab('work');};sl.appendChild(work);
-      var quests=el('button','btn ghost',tr('Бесплатные награды','Free rewards','Kostenlose Belohnungen'));quests.onclick=function(){setTab('profile');requestAnimationFrame(function(){var q=$('daily-quests');if(q)q.scrollIntoView({block:'start'});});};sl.appendChild(quests);
-      if (s.wake.elite) { var e1 = el("button", "btn", s.ui.wake_elite); e1.onclick = function () { wake("elite"); }; sl.appendChild(e1); }
-      if (s.wake.energizers > 0) { var e2 = el("button", "btn", s.ui.wake_energizer.replace("{n}", s.wake.energizers)); e2.onclick = useComposerEnergy; sl.appendChild(e2); }
-      var e3 = el("button", "btn ghost", s.ui.wake_now.replace("{price}", s.wake.price)); e3.onclick = function () { pay("wake_now", "stars"); }; sl.appendChild(e3);
+      var sleepHeader=el('div','sleep-header');
+      sleepHeader.append(icon('sleep_moon','', 'sleep-art'),el('strong',null,tr('Персонаж уснул','Your companion fell asleep','Dein Gegenüber ist eingeschlafen')),el('p',null,tr('Можно дать отдохнуть или восстановить энергию.','Let them rest or restore their energy.','Lass sie ausruhen oder stelle Energie wieder her.')));
+      sl.appendChild(sleepHeader);
+      var actions=el('div','sleep-actions');
+      function sleepAction(art,label,handler){var button=el('button','sleep-action');button.type='button';button.append(icon(art,'','sleep-art'),el('span',null,label));button.onclick=handler;actions.appendChild(button);}
+      if(s.wake.elite)sleepAction('sleep_moon',s.ui.wake_elite,function(){wake('elite');});
+      if(s.wake.energizers>0)sleepAction('sleep_energy',s.ui.wake_energizer.replace('{n}',s.wake.energizers),useComposerEnergy);
+      sleepAction('icon_star',s.ui.wake_now.replace('{price}',s.wake.price),function(){pay('wake_now','stars');});
+      sleepAction('sleep_work',tr('На работу','Go to work','Zur Arbeit'),function(){setTab('work');});
+      sleepAction('sleep_gift',tr('К заданиям','View tasks','Zu den Aufgaben'),function(){setTab('profile');requestAnimationFrame(function(){var q=$('daily-quests');if(q)q.scrollIntoView({block:'start'});});});
+      sl.appendChild(actions);
     } else { comp.style.display = "flex"; sl.style.display = "none"; }
     $('energy-action').disabled=energizerBusy||(s.stats.energizers>0&&s.stats.energy>=s.stats.energy_max);
     $('energy-count').textContent=s.stats.energizers;
@@ -25261,6 +25264,7 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
     state.messages.push({ role: "user", text: text }); state.pending = true; state.can_reroll = false;
     inp.value = ""; autosize();ghostComplete(); renderChat(); renderHead(); scrollBottom(true);
     animateOutgoing(origin);
+    if(!matchMedia('(prefers-reduced-motion: reduce)').matches)inp.closest('.input-shell').animate([{transform:'translateY(-5px)'},{transform:'translateY(0)'}],{duration:220,easing:'ease-out'});
     var previousStreak=state.chat_streak||{};
     api("/api/app/send", { text: text }).then(function (res) {
       if(sendVersion!==chatMutation)return;
@@ -25350,7 +25354,7 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
     var selected='stars',choices=[];
     [['sbp','СБП'],['card',tr('Банковская карта','Bank card','Bankkarte')],['stars','Telegram Stars'],['crypto',tr('Криптовалюта','Cryptocurrency','Kryptowährung')]].forEach(function(item){
       var choice=el('button','checkout-choice');choice.type='button';choice.dataset.method=item[0];
-      var image=el('img','checkout-method-icon');image.src='/assets/payment_'+item[0]+(item[0]==='crypto'?'.png':item[0]==='stars'||item[0]==='card'?'_clean.svg':'.svg');image.alt='';image.decoding='async';
+      var image=el('img','checkout-method-icon');image.src='/assets/payment_'+item[0]+(item[0]==='crypto'?'.png':item[0]==='stars'||item[0]==='card'?'_clean.svg':item[0]==='sbp'?'.svg?v=mark2':'.svg');image.alt='';image.decoding='async';
       choice.append(image,el('span','checkout-method-name',item[1]),el('strong','checkout-method-price',item[0]==='stars'?product.stars+' ⭐':product.rub+' ₽'));
       choice.onclick=function(){selected=item[0];update();};methods.appendChild(choice);choices.push(choice);
     });
@@ -25625,16 +25629,16 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
     function step(target,title,text,action,frame){return {target:target,title:title,text:text,action:action,frame:frame};}
     var steps=[
       step('#h-en',tr('Энергия для общения','Energy for chatting','Energie zum Chatten'),tr('Сообщения расходуют энергию. Чтобы пополнить её, используй энергетик: встряхни банку и потяни кольцо. Текущий запас виден сверху.','Messages use energy. Shake an energy drink and pull its tab to replenish it.','Nachrichten verbrauchen Energie. Energydrink schütteln und Lasche ziehen.')),
-      step('#energy-action',tr('Энергетик','Energy drink','Energydrink'),tr('Число рядом с банкой — твой запас. Когда энергия снизится, встряхни банку и потяни кольцо вверх.','The number shows your stock. When energy drops, shake the can and pull the tab up.','Die Zahl zeigt deinen Vorrat. Bei weniger Energie Dose schütteln und Lasche hochziehen.')),
+      step('#energy-action img',tr('Энергетик','Energy drink','Energydrink'),tr('Число рядом с банкой — твой запас. Когда энергия снизится, встряхни банку и потяни кольцо вверх.','The number shows your stock. When energy drops, shake the can and pull the tab up.','Die Zahl zeigt deinen Vorrat. Bei weniger Energie Dose schütteln und Lasche hochziehen.')),
       step('#nav [data-tab="places"]',tr('Места и встречи','Places and meetings','Orte und Treffen'),tr('Открой «Места». Здесь выбирают, куда сходить вместе.','Open Places to choose somewhere to meet.','Öffne Orte für gemeinsame Treffen.'),'click'),
       step('.pd-place-card',tr('Договоритесь о встрече','Plan a meeting','Treffen planen'),tr('Время дороги видно до поездки. Сначала предложи встречу персонажу, затем выбери подходящее время в чате.','Travel time is shown beforehand. Suggest a meeting, then agree on a time in chat.','Die Reisezeit siehst du vorher. Schlage zuerst ein Treffen vor.')),
-      step('#nav [data-tab="activities"]',tr('Занятия','Activities','Aktivitäten'),tr('Работы и игры собраны здесь. Открой раздел.','Work and games are here. Open Activities.','Arbeit und Spiele sind hier. Öffne Aktivitäten.'),'click'),
-      step('#view-activities',tr('Работы и игры дня','Daily work and games','Tägliche Arbeit und Spiele'),tr('На вкладке «Работа» выбирай мастерскую или сад. В мастерских выполняют короткие заказы за баксы. На вкладке «Игры» можно выбрать партию с персонажем или другом.','Choose a workshop or garden under Work. Games offers a match with a companion or friend.','Wähle Werkstatt oder Garten. Unter Spiele findest du gemeinsame Partien.')),
+      step('#nav [data-tab="activities"]',tr('Занятия','Activities','Aktivitäten'),tr('Открой «Развлечения», чтобы выбрать занятие.','Work and games are here. Open Activities.','Arbeit und Spiele sind hier. Öffne Aktivitäten.'),'click'),
+      step('#view-activities',tr('Работа и игры','Daily work and games','Tägliche Arbeit und Spiele'),tr('На вкладке «Работа» выбирай мастерскую или сад. В мастерских выполняют короткие заказы за баксы. На вкладке «Игры» можно выбрать партию с персонажем или другом.','Choose a workshop or garden under Work. Games offers a match with a companion or friend.','Wähle Werkstatt oder Garten. Unter Spiele findest du gemeinsame Partien.')),
       step('#nav [data-tab="shop"]',tr('Магазин и гардероб','Shop and wardrobe','Shop und Garderobe'),tr('Открой магазин. Гардероб находится в верхней панели.','Open the shop. The wardrobe is in the top bar.','Die Garderobe findest du oben im Shop.'),'click'),
       step('#section-shortcuts [data-destination="wardrobe"]',tr('Примерка и фотография','Fitting and a photo','Anprobe und Foto'),tr('Примерка купленных вещей бесплатна. Создание фото запускается отдельно — стоимость видна на кнопке.','Trying on owned clothes is free. Photo generation is separate; its cost is on the button.','Eigene Kleidung anzuprobieren ist kostenlos. Der Fotopreis steht auf der Taste.'),'click'),
       step('#section-shortcuts [data-destination="shop"]',tr('Магазин рядом','The shop is nearby','Der Shop ist nah'),tr('Открой магазин этой кнопкой.','Open the shop using this button.','Öffne den Shop mit dieser Taste.'),'click'),
       step('[data-category="gift"]',tr('Подарки','Gifts','Geschenke'),tr('Открой «Подарки». Здесь можно выбрать подарок для персонажа.','Open Gifts to choose a present.','Öffne Geschenke, um ein Geschenk auszuwählen.'),'click','shop'),
-      step('#items .card:first-child',tr('Эффект и стоимость','Effect and price','Wirkung und Preis'),tr('Смотри на эффект и цену до покупки. Обучение ничего не покупает.','Read the effect and price before buying. The tutorial makes no purchases.','Lies Wirkung und Preis. Das Tutorial kauft nichts.'),null,'shop'),
+      step('#items .card:first-child',tr('Эффект и стоимость','Effect and price','Wirkung und Preis'),tr('На карточке товара указано, что он даёт и сколько стоит.','Read the effect and price before buying. The tutorial makes no purchases.','Lies Wirkung und Preis. Das Tutorial kauft nichts.'),null,'shop'),
       step('#nav [data-tab="profile"]',tr('Профиль и настройки','Profile and settings','Profil und Einstellungen'),tr('Здесь состояние персонажа, задания, настройки и поддержка. Открой профиль.','Open Profile for status, quests, settings and support.','Öffne das Profil für Status, Aufgaben, Einstellungen und Hilfe.'),'click'),
       step('#daily-quests',tr('Задания дня','Daily quests','Tagesaufgaben'),tr('Прогресс сохраняется. Выполнив задание, забери награду его кнопкой.','Progress is saved. Claim a completed quest with its button.','Fortschritt bleibt erhalten. Hole Belohnungen per Taste ab.')),
       step('#sup-text',tr('Если нужна помощь','When you need help','Wenn du Hilfe brauchst'),tr('Опиши проблему и отправь обращение. Место в очереди видно в профиле.','Describe the issue and send a request. Queue position appears in your profile.','Beschreibe dein Problem. Deinen Warteschlangenplatz siehst du im Profil.')),
@@ -26389,6 +26393,10 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
       gen.onclick=function(){ob.generate_avatar=!ob.generate_avatar;ob.avatar=null;renderOnb();};v.appendChild(gen);
       var upload=el('button','btn ghost',ob.avatar?tr('Фото выбрано · изменить','Photo selected · change','Foto gewählt · ändern'):tr('Загрузить свою аватарку','Upload avatar','Profilbild hochladen'));upload.onclick=function(){pickImage(function(data){ob.avatar=data;ob.generate_avatar=false;renderOnb();});};v.appendChild(upload);if(ob.avatar){var ownPreview=el('img','onb-own-avatar');ownPreview.src=ob.avatar;ownPreview.alt=tr('Выбранная аватарка','Selected avatar','Gewählter Avatar');v.appendChild(ownPreview);}
     }
+    if(obStep===2){
+      v.appendChild(el('div','onb-or',tr('или','or','oder')));
+      if(!o.can_custom){var locked=el('div','onb-locked-custom');locked.append(el('span',null,tr('Создать своего персонажа','Create your own character','Eigene Figur erstellen')),el('small',null,'🔒 SUPER PRO'));v.appendChild(locked);}
+    }
     if (obStep === 2 && o.can_custom) {
       v.appendChild(el("div", "ob-q", ui.ob_custom));
       var ta = el("textarea"); ta.id = "ob-custom"; ta.placeholder = tr('Имя и вселенная, характер и история. Например: Ада Вонг из Resident Evil — сдержанная и находчивая оперативница.','Name, universe, personality and history. Example: Ada Wong from Resident Evil.','Name, Universum, Charakter und Geschichte.'); ta.value = ob.custom || "";
@@ -26524,9 +26532,31 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
     var value=inp.value,match=value.match(/(?:^|\s)([^\s]{2,})$/u),suffix='';
     var words=state&&state.settings.lang==='ru'?['привет','приветик','пожалуйста','спасибо','сегодня','сейчас','конечно','красиво','хорошо','люблю','скучаю','покажи','фотографию','увидеть','интересно','расскажи','почему','подожди','хочешь','знаешь']:state&&state.settings.lang==='de'?['hallo','danke','bitte','heute','schön','erzähle']:['hello','thanks','please','today','beautiful','interesting'];
     if(match&&inp.selectionStart===value.length){var part=match[1].toLowerCase(),word=words.find(function(w){return w.startsWith(part)&&w.length>part.length;});if(word)suffix=word.slice(part.length);}
-    var metrics=getComputedStyle(inp);var ghost=$('input-ghost');['font','lineHeight','letterSpacing','padding','textIndent','textAlign','boxSizing'].forEach(function(k){ghost.style[k]=metrics[k];});if(value.indexOf('\n')>=0||inp.scrollHeight>parseFloat(metrics.lineHeight)*1.8+parseFloat(metrics.paddingTop)+parseFloat(metrics.paddingBottom))suffix='';completion=suffix;ghost.innerHTML='';var prior=el('span','ghost-typed',value);ghost.appendChild(prior);ghost.appendChild(el('span','ghost-suffix',suffix));ghost.scrollTop=inp.scrollTop;ghost.scrollLeft=inp.scrollLeft;
+    var metrics=getComputedStyle(inp);var ghost=$('input-ghost');['font','lineHeight','letterSpacing','padding','textIndent','textAlign','boxSizing'].forEach(function(k){ghost.style[k]=metrics[k];});if(value.indexOf('\n')>=0||inp.scrollHeight>parseFloat(metrics.lineHeight)*1.8+parseFloat(metrics.paddingTop)+parseFloat(metrics.paddingBottom))suffix='';completion=suffix;
+    var formatted=state&&liveDialogue(state)&&/\*[^*\n]+\*/.test(value);
+    inp.classList.toggle('action-preview',!!formatted);
+    ghost.replaceChildren();
+    if(formatted){
+      value.split(/(\*[^*\n]+\*)/).forEach(function(part,i){ghost.appendChild(el(i%2?'em':'span',i%2?'draft-action':null,part));});
+    }else ghost.appendChild(el('span','ghost-typed',value));
+    ghost.appendChild(el('span','ghost-suffix',suffix));ghost.scrollTop=inp.scrollTop;ghost.scrollLeft=inp.scrollLeft;
   }
-  inp.addEventListener('input',function(){autosize();ghostComplete();});
+  $('mark-action').onpointerdown=function(event){event.preventDefault();};
+  $('mark-action').onclick=function(){
+    var start=inp.selectionStart,end=inp.selectionEnd;
+    var selection=inp.value.slice(start,end);
+    inp.setRangeText('*'+selection+'*',start,end,'end');
+    if(!selection)inp.setSelectionRange(start+1,start+1);
+    inp.focus({preventScroll:true});autosize();ghostComplete();
+  };
+  inp.addEventListener('input',function(){
+    autosize();ghostComplete();
+    if(inp.selectionEnd===inp.value.length){
+      requestAnimationFrame(function(){
+        if(document.activeElement===inp)inp.scrollTo({top:inp.scrollHeight,behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});
+      });
+    }
+  });
   inp.addEventListener('scroll',function(){$('input-ghost').scrollTop=inp.scrollTop;});
   $('energy-action').onclick=useComposerEnergy;$('photo-action').onclick=requestComposerPhoto;
   inp.addEventListener("keydown", function (e) {

@@ -76,6 +76,14 @@
       (b.top-safeTop+15) + 'px;--liquid:' + colors[color];
     stream.setAttribute('aria-hidden','true');
     document.body.append(flask,stream);
+    flask.querySelectorAll('.lab-layer').forEach((layer, index) => {
+      layer.animate([
+        {transform:'skewY(0)'},
+        {transform:'skewY(' + (poursRight ? -23 : 23) + 'deg)',offset:.38},
+        {transform:'skewY(' + (poursRight ? -15 : 15) + 'deg)',offset:.68},
+        {transform:'skewY(0)'}
+      ], {duration:555,delay:index*10,easing:'ease-in-out'});
+    });
     const x = mouthX-originX;
     const y = safeTop-a.top;
     const flight = flask.animate([

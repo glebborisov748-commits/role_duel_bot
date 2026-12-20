@@ -46,3 +46,9 @@
 @keyframes lab-complete {
  35%{box-shadow:0 0 23px #90ffdaad,0 0 8px #beffd5;transform:translateY(-3px)}
 }
+.lab-layer{background:linear-gradient(100deg,#181f481f,transparent 28%,#ffffff66 73%,#1022544c),color-mix(in srgb,var(--liquid) 78%,transparent);box-shadow:inset 0 -7px 10px #101e4538}
+.lab-layer:last-child::before{background:radial-gradient(ellipse at 42% 20%,#fff9,transparent 65%),var(--liquid);height:8px;transform-origin:center;animation:lab-meniscus 3.2s ease-in-out infinite}
+.lab-tube[aria-pressed=true] .lab-layer:last-child::before,.lab-received .lab-layer:last-child::before{animation:lab-settle .72s ease-out both}
+@keyframes lab-meniscus{50%{transform:skewY(4deg) scaleY(.66)}}
+@keyframes lab-settle{20%{transform:skewY(13deg)}45%{transform:skewY(-7deg)}70%{transform:skewY(4deg)}}
+@media(prefers-reduced-motion:reduce){.lab .lab-layer:last-child::before{animation:none}}
