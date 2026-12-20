@@ -392,7 +392,8 @@ TEXTS = {
         "webapp_shop_invoice_error": "Не удалось создать счёт. Попробуй ещё раз.",
         "webapp_custom_gift_placeholder": "Что подаришь?",
         "webapp_open_chat_hint": "Ответ персонажа появится в чате",
-        "webapp_character_not_ready": "Сначала создай персонажа в чате с ботом.",
+        "webapp_registration_required": "Сначала пройди регистрацию в чате с ботом. Выбери язык, подтверди возраст и прими соглашение. Затем снова открой приложение.",
+        "webapp_character_not_ready": "Сначала создай персонажа в приложении.",
         "webapp_loading": "Загрузка…",
         "webapp_spin_btn": "Крутить",
         "webapp_spin_paid_pending": "Обрабатываем оплату…",
@@ -809,7 +810,8 @@ TEXTS = {
         "webapp_shop_invoice_error": "Could not create the invoice. Please try again.",
         "webapp_custom_gift_placeholder": "What will you gift?",
         "webapp_open_chat_hint": "Your companion's reaction will appear in the chat",
-        "webapp_character_not_ready": "Create a character in the chat with the bot first.",
+        "webapp_registration_required": "Finish signing up in the bot chat. Choose a language, confirm your age, and accept the agreement. Then open the app again.",
+        "webapp_character_not_ready": "Create a character in the app first.",
         "webapp_loading": "Loading…",
         "webapp_spin_btn": "Spin",
         "webapp_spin_paid_pending": "Processing payment…",
@@ -1226,7 +1228,8 @@ TEXTS = {
         "webapp_shop_invoice_error": "Rechnung konnte nicht erstellt werden. Bitte versuche es erneut.",
         "webapp_custom_gift_placeholder": "Was schenkst du?",
         "webapp_open_chat_hint": "Die Reaktion deines Begleiters erscheint im Chat",
-        "webapp_character_not_ready": "Erstelle zuerst einen Charakter im Chat mit dem Bot.",
+        "webapp_registration_required": "Schließe die Registrierung im Chat mit dem Bot ab. Wähle eine Sprache, bestätige dein Alter und akzeptiere die Nutzungsbedingungen. Öffne dann die App erneut.",
+        "webapp_character_not_ready": "Erstelle zuerst einen Charakter in der App.",
         "webapp_loading": "Lädt…",
         "webapp_spin_btn": "Drehen",
         "webapp_spin_paid_pending": "Zahlung wird verarbeitet…",
@@ -10092,7 +10095,9 @@ def resolve_webapp_user(init_data):
     user = get_user(user_id)
     if (maintenance_mode and user_id != MAIN_ADMIN_ID) or (user_id==MAIN_ADMIN_ID and user.get('maintenance_preview')):
         return None, None, {"ok": False, "error": "maintenance", "message": get_text(user, "maintenance"), "lang":user.get("lang","ru")}
-    if not (user["verified"] and user["agreement_accepted"] and user["personality_ready"]):
+    if not (user["verified"] and user["agreement_accepted"]):
+        return None, None, {"ok": False, "error": "not_ready", "message": get_text(user, "webapp_registration_required")}
+    if not user["personality_ready"]:
         return None, None, {"ok": False, "error": "not_ready", "message": get_text(user, "webapp_character_not_ready")}
     if user.get("dead"):
         return None, None, {"ok": False, "error": "dead", "message": get_text(user, "character_died")}
@@ -21270,7 +21275,7 @@ def app_request_user(init_data):
     if not (user["verified"] and user["agreement_accepted"]):
         if STAGING_WEB_ONLY:
             return None, None, {"ok": False, "error": "preview_agreement"}
-        return None, None, {"ok": False, "error": "not_ready", "message": get_text(user, "webapp_character_not_ready")}
+        return None, None, {"ok": False, "error": "not_ready", "message": get_text(user, "webapp_registration_required")}
     return user_id, user, None
 
 
