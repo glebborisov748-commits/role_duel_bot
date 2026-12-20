@@ -1835,14 +1835,10 @@ body[data-catalog] {overflow-x:clip!important;overflow-y:visible!important}
 }
 .mood-badge .mood-label {overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .mood-face {
-  display:block;flex:0 0 17px;width:17px;height:17px;border-radius:50%;overflow:hidden;
-  background:#4f3b8c url('/assets/mood_faces.webp') no-repeat;
-  background-size:375% 250%;background-position:var(--mood-x,50%) var(--mood-y,15%);
+  display:inline-grid;place-items:center;flex:0 0 16px;width:16px;height:16px;
+  font:normal 13px/1 "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif;
 }
-.mood-badge[data-mood="joyful"] {--mood-x:6%;color:#ffe0a5}
-.mood-badge[data-mood="calm"] {--mood-x:94%}
-.mood-badge:is([data-mood="annoyed"],[data-mood="sad"],[data-mood="hurt"]) {--mood-y:89%}
-.mood-badge[data-mood="annoyed"] {--mood-x:6%;color:#ffcba8}
-.mood-badge[data-mood="hurt"] {--mood-x:94%}
+.mood-badge[data-mood="joyful"] {color:#ffe0a5}
+.mood-badge[data-mood="annoyed"] {color:#ffcba8}
 .profile-mood:not([hidden]) {margin:2px 0 5px;padding-right:7px;font-size:12px}
-.profile-mood .mood-face {flex-basis:22px;width:22px;height:22px}
+.profile-mood .mood-face {flex-basis:19px;width:19px;height:19px;font-size:16px}

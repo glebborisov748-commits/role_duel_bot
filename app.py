@@ -22863,7 +22863,7 @@ async def sfx_js_handler(request):
     return web.Response(text=SFX_JS, content_type="application/javascript", headers={"Cache-Control": "public, max-age=3600"})
 
 
-SURFACE_TAG = '<link rel="stylesheet" href="/assets/surfaces.css?v=garden-album1"><link rel="stylesheet" href="/assets/product.css?v=winter6"><script src="/assets/product.js?v=catalog-nav2"></script><script src="/assets/craft_jobs.js?v=balloons1"></script><link rel="stylesheet" href="/assets/polish.css?v=compact-composer21">'
+SURFACE_TAG = '<link rel="stylesheet" href="/assets/surfaces.css?v=garden-album1"><link rel="stylesheet" href="/assets/product.css?v=winter6"><script src="/assets/product.js?v=catalog-nav2"></script><script src="/assets/craft_jobs.js?v=balloons1"></script><link rel="stylesheet" href="/assets/polish.css?v=native-mood22">'
 
 def with_sfx(html):
     if SFX_TAG not in html:
@@ -25206,7 +25206,7 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
     badge.hidden=!mood;
     if(!mood||(badge.dataset.mood===mood.key&&badge.title===mood.label))return;
     badge.dataset.mood=mood.key;badge.title=mood.label;
-    var face=el('span','mood-face');face.setAttribute('aria-hidden','true');
+    var face=el('span','mood-face',mood.emoji||'');face.setAttribute('aria-hidden','true');
     badge.replaceChildren(face,el('span','mood-label',mood.label));
   }
   function updatePresence(){
@@ -26959,11 +26959,15 @@ def work_v2(user):
     return work_preview.version_two(user, user_data.get('__settings__', {}))
 
 
+def work_request_scope(user):
+    return 'sandbox' if user.get('_work_sandbox') else 'live'
+
+
 def resolve_workapp_user(init_data, request=None):
     uid, user, error = resolve_webapp_user(init_data)
     if error:return uid,user,error
     user=work_profile(user)
-    expected='sandbox' if user.get('_work_sandbox') else 'live'
+    expected=work_request_scope(user)
     if request is not None and request.method!='GET':
         supplied=request.headers.get('X-Work-Mode','live')
         if supplied!=expected:
@@ -27141,18 +27145,25 @@ async def api_work_casual_handler(request):
 
 
 async def api_scientist_handler(request):
-    _, user, error = resolve_workapp_user(request.headers.get('X-Telegram-Init-Data', ''), request)
+    _, user, error = resolve_workapp_user(request.headers.get('X-Telegram-Init-Data', ''))
     if error:
         return web.json_response(error, status=401 if error['error'] == 'auth' else 200)
-    body = await request.json()
+    try:
+        body = await request.json()
+    except (ValueError, TypeError):
+        body = None
     if not isinstance(body, dict):
         return web.json_response({'ok':False, 'error':'invalid'})
     command = body.get('action')
     awarded = 0
     failure = None
-    if command != 'state':
-        if not work_is_open('scientist',user):
-            return work_closed_reply(user)
+    scope = work_request_scope(user)
+    available = work_is_open('scientist', user)
+    if command != 'state' and request.headers.get('X-Work-Mode', 'live') != scope:
+        failure = 'work_scope_changed'
+    elif not available:
+        failure = 'work_closed'
+    elif command != 'state':
         old = {key: copy.deepcopy(user[key]) for key in ('scientist_run','scientist_completed','bucks')
                if key in user}
         try:
@@ -27172,7 +27183,8 @@ async def api_scientist_handler(request):
             awarded = 0
             logging.exception('Could not save laboratory progress')
     return web.json_response({'ok':not failure,'error':failure,'state':scientist.snapshot(user),
-                              'lang':user.get('lang','ru'),'bucks':user.get('bucks',0),'awarded':awarded})
+                              'lang':user.get('lang','ru'),'bucks':user.get('bucks',0),'awarded':awarded,
+                              'scope':scope,'available':available})
 
 
 async def work_page_handler(request):

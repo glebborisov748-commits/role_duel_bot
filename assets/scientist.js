@@ -12,6 +12,12 @@
       sediment: 'Серый осадок остаётся на дне. Над ним можно собрать жидкость одного цвета.',
       lock: 'Замок откроется после указанного числа переливаний.',
       locked: n => `закрыта, осталось переливаний: ${n}`,
+      saving: 'Сохраняю ход…', refresh: 'Обновить поле', connection: 'Связь прервалась. Обнови поле.',
+      work_scope_changed: 'Режим работы изменился. Поле обновлено.',
+      work_closed: 'Лаборатория временно закрыта.',
+      stale: 'Поле обновлено. Повтори ход.',
+      save_failed: 'Ход не сохранён. Повтори его.',
+      auth: 'Открой лабораторию снова через бота.',
       color: ['фиолетовый','голубой','янтарный','зелёный','розовый','синий','жёлтый','бирюзовый','серый осадок']
     },
     en: {
@@ -19,6 +25,12 @@
       sediment: 'Gray sediment stays at the bottom. Sort one color above it.',
       lock: 'A lock opens after the indicated number of pours.',
       locked: n => `locked for ${n} more pours`,
+      saving: 'Saving your move…', refresh: 'Refresh board', connection: 'Connection lost. Refresh the board.',
+      work_scope_changed: 'Work mode changed. The board was refreshed.',
+      work_closed: 'The laboratory is temporarily closed.',
+      stale: 'The board was refreshed. Try the move again.',
+      save_failed: 'The move was not saved. Try again.',
+      auth: 'Reopen the laboratory from the bot.',
       color: ['purple','light blue','amber','green','pink','blue','yellow','teal','gray sediment']
     },
     de: {
@@ -26,11 +38,19 @@
       sediment: 'Grauer Bodensatz bleibt unten. Darüber sammelst du eine Farbe.',
       lock: 'Das Schloss öffnet sich nach der angezeigten Zahl an Zügen.',
       locked: n => `noch ${n} Züge gesperrt`,
+      saving: 'Zug wird gespeichert…', refresh: 'Spielfeld aktualisieren', connection: 'Verbindung unterbrochen. Aktualisiere das Spielfeld.',
+      work_scope_changed: 'Der Arbeitsmodus hat sich geändert. Das Spielfeld wurde aktualisiert.',
+      work_closed: 'Das Labor ist vorübergehend geschlossen.',
+      stale: 'Spielfeld aktualisiert. Versuche den Zug erneut.',
+      save_failed: 'Der Zug wurde nicht gespeichert. Versuche es erneut.',
+      auth: 'Öffne das Labor erneut über den Bot.',
       color: ['violett','hellblau','bernsteinfarben','grün','rosa','blau','gelb','türkis','grauer Bodensatz']
     }
   };
-  let lang = 'ru', state, selected = null, busy = false, booted = false;
-  const word = (index) => (labels[lang] || labels.en)[index];
+  let lang = 'ru', state, bucks = 0, scope = 'live', available = true, needsRefresh = false;
+  let selected = null, busy = false, booted = false, renderedBoard = '';
+  const word = index => (labels[lang] || labels.en)[index];
+  const localized = () => details[lang] || details.en;
   function button(text, callback) {
     const node = document.createElement('button');
     node.type = 'button';
@@ -39,119 +59,139 @@
     return node;
   }
   function feedback(kind) {
-    if (window.RDSFX) window.RDSFX.feedback(kind);
+    try { window.RDSFX?.feedback?.(kind); } catch (_) {}
   }
   function show(message) { byId('status').textContent = message; }
-  async function send(action, fields = {}, animation) {
-    if (busy) return;
-    busy = true;
-    show('');
+  function validBoard(data) {
+    return Number.isInteger(data?.state?.revision) && Number.isInteger(data.state.level) &&
+      Array.isArray(data.state.board) && data.state.board.every(Array.isArray);
+  }
+  async function request(action, fields = {}) {
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 5000);
     try {
       const response = await fetch('/api/work/scientist', {
         method: 'POST',
-        headers: {'Content-Type':'application/json',
-                  'X-Telegram-Init-Data':window.Telegram?.WebApp?.initData || ''},
-        body: JSON.stringify({action, revision:state?.revision, ...fields})
+        headers: {
+          'Content-Type': 'application/json',
+          'X-Telegram-Init-Data': window.Telegram?.WebApp?.initData || '',
+          'X-Work-Mode': scope
+        },
+        signal: controller.signal,
+        body: JSON.stringify({action, revision: state?.revision, ...fields})
       });
-      const data = await response.json();
-      if (animation) await animation;
-      if (!data.state) {
-        show(data.message || data.error || word(11));
+      if (response.status >= 500) throw new Error('Lab request failed');
+      return await response.json();
+    } finally {
+      clearTimeout(timeout);
+    }
+  }
+  function receive(data) {
+    if (!validBoard(data)) return false;
+    lang = data.lang || lang;
+    scope = data.scope === 'sandbox' ? 'sandbox' : 'live';
+    available = data.available !== false;
+    needsRefresh = false;
+    if (Number.isFinite(data.bucks)) bucks = data.bucks;
+    state = data.state;
+    selected = null;
+    render(state);
+    return true;
+  }
+  function showRefresh() {
+    needsRefresh = true;
+    if (state) render(state);
+    const wording = localized();
+    show(wording.connection + ' ');
+    byId('status').appendChild(button(wording.refresh, () => send('state')));
+  }
+  async function send(action, fields = {}, preview) {
+    if (busy || (needsRefresh && action !== 'state')) return;
+    busy = true;
+    show('');
+    const previousRevision = state?.revision;
+    const previousScope = scope;
+    const saving = setTimeout(() => show(localized().saving), 350);
+    try {
+      if (preview) render(preview.view, preview);
+      const data = await request(action, fields);
+      clearTimeout(saving);
+      show('');
+      if (!receive(data)) {
+        if (!data.error) throw new Error('Missing lab board');
+        if (state) render(state);
+        show(localized()[data.error] || data.message || word(11));
         return;
       }
-      lang = data.lang;
-      const justCompleted = action === 'pour' && data.ok && data.state.done;
-      state = data.state;
-      selected = null;
-      render(data.bucks);
-      if (!data.ok && data.error !== 'blocked') {
-        show(data.message || word(11));
-      } else if (justCompleted) {
+      if (!data.ok) {
+        if (data.error !== 'blocked') show(localized()[data.error] || data.message || word(11));
+        return;
+      }
+      if (action === 'pour' && state.done) {
         byId('result').focus({preventScroll: true});
         if (data.awarded) feedback('reward');
       } else if (action === 'pour' || action === 'undo') {
         feedback('select');
       }
-    } catch (error) {
-      byId('status').replaceChildren(button(word(11), () => send('state')));
+    } catch (_) {
+      clearTimeout(saving);
+      // A connection can drop after the server has already saved the move.
+      // Reload the board without replaying that move or paying the reward again.
+      if (action !== 'state') {
+        show(localized().saving);
+        const refreshed = await request('state').catch(() => null);
+        if (receive(refreshed)) {
+          if (!refreshed.ok) show(localized()[refreshed.error] || refreshed.message || word(11));
+          else if (scope !== previousScope) show(localized().work_scope_changed);
+          else show(state.revision === previousRevision ? localized().save_failed : '');
+          return;
+        }
+      }
+      showRefresh();
     } finally {
-      if (animation) await animation;
       busy = false;
     }
   }
 
-  async function animatePour(source, target, color) {
-    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-    const a = source.getBoundingClientRect();
-    const b = target.getBoundingClientRect();
-    const flask = source.cloneNode(true);
-    const poursRight = b.left >= a.left;
-    const originX = a.left + a.width/2;
-    const mouthX = b.left + b.width/2;
-    const safeTop = Math.max(18, b.top-46);
-    const tilt = poursRight ? 103 : -103;
-    flask.classList.add('lab-in-flight');
-    flask.setAttribute('aria-hidden','true');
-    flask.setAttribute('aria-pressed','false');
-    flask.tabIndex = -1;
-    flask.style.cssText = 'left:' + a.left + 'px;top:' + a.top + 'px;width:' + a.width + 'px;height:' + a.height + 'px';
-    source.classList.add('lab-source-pouring');
-    const stream = document.createElement('span');
-    stream.className = 'lab-stream';
-    stream.style.cssText = 'left:' + mouthX + 'px;top:' + safeTop + 'px;height:' +
-      (b.top-safeTop+15) + 'px;--liquid:' + colors[color];
-    stream.setAttribute('aria-hidden','true');
-    document.body.append(flask,stream);
-    flask.querySelectorAll('.lab-layer').forEach((layer, index) => {
-      layer.animate([
-        {transform:'skewY(0)'},
-        {transform:'skewY(' + (poursRight ? -23 : 23) + 'deg)',offset:.38},
-        {transform:'skewY(' + (poursRight ? -15 : 15) + 'deg)',offset:.68},
-        {transform:'skewY(0)'}
-      ], {duration:275,delay:index*10,easing:'ease-in-out'});
-    });
-    const x = mouthX-originX;
-    const y = safeTop-a.top;
-    const flight = flask.animate([
-      {transform:'none'},
-      {transform:'translate(' + x + 'px,' + y + 'px) rotate(' + tilt + 'deg)',offset:.36},
-      {transform:'translate(' + x + 'px,' + y + 'px) rotate(' + (tilt*1.04) + 'deg)',offset:.68},
-      {transform:'none'}
-    ],{duration:275,easing:'ease-in-out'});
-    stream.animate([{opacity:0,transform:'scaleY(.1)'},{opacity:1,transform:'scaleY(1)',offset:.32},
-                    {opacity:1,offset:.73},{opacity:0}],{delay:76,duration:150,fill:'both'});
-    try { await flight.finished; }
-    finally {
-      flask.remove();
-      stream.remove();
-      source.classList.remove('lab-source-pouring');
-    }
+  function predictPour(source, target) {
+    const from = state.board[source], to = state.board[target], color = from[from.length - 1];
+    let count = 0;
+    while (count < 4 - to.length && count < from.length && from[from.length - count - 1] === color) count++;
+    const board = state.board.slice();
+    board[source] = from.slice(0, -count);
+    board[target] = to.concat(from.slice(-count));
+    const moves = state.moves + 1;
+    const locks = Object.fromEntries(Object.entries(state.locks || {})
+      .filter(([, left]) => left > 1).map(([index, left]) => [index, left - 1]));
+    return {source,target,count,view:{...state,board,moves,locks,last:[source,target]}};
   }
 
-  function render(bucks) {
+  function render(view, preview) {
     document.documentElement.lang = lang;
     byId('back').textContent = {ru:'‹ Развлечения',en:'‹ Activities',de:'‹ Aktivitäten'}[lang] || '‹ Activities';
     byId('title').textContent = word(0);
     byId('kicker').textContent = word(1);
     byId('help').textContent = word(2);
     const text = details[lang] || details.en;
-    byId('play').hidden = state.done;
-    byId('finish').hidden = !state.done;
-    byId('result').textContent = state.done ? text.complete(state.level + 1) : '';
+    byId('play').hidden = view.done;
+    byId('finish').hidden = !view.done;
+    byId('result').textContent = view.done ? text.complete(view.level + 1) : '';
     byId('next').textContent = word(9);
-    byId('next').hidden = !state.done || state.level + 1 >= state.total;
-    if (state.done) return;
+    byId('next').hidden = !view.done || view.level + 1 >= view.total;
+    byId('next').disabled = !available || needsRefresh;
+    if (view.done) return;
 
-    byId('level').textContent = word(15) + ' ' + (state.level + 1);
-    byId('moves').textContent = word(3) + ' · ' + state.moves;
+    byId('level').textContent = word(15) + ' ' + (view.level + 1);
+    byId('moves').textContent = word(3) + ' · ' + view.moves;
     byId('wallet').textContent = bucks + ' ' + word(4);
     byId('undo').textContent = word(7);
-    byId('undo').disabled = !state.can_undo;
+    byId('undo').disabled = !view.can_undo || !available || needsRefresh;
     byId('reset').textContent = word(8);
-    const locks = state.locks || {};
-    const sediment = state.sediment ?? 8;
+    byId('reset').disabled = !available || needsRefresh;
+    const locks = view.locks || {};
+    const sediment = view.sediment ?? 8;
     const help = [
-      state.board.some(tube => tube[0] === sediment) && text.sediment,
+      view.board.some(tube => tube[0] === sediment) && text.sediment,
       Object.keys(locks).length > 0 && text.lock
     ].filter(Boolean).join(' ');
     byId('mechanic').textContent = help;
@@ -159,16 +199,22 @@
 
     const board = byId('board');
     board.setAttribute('aria-label', word(12));
+    const signature = JSON.stringify([lang,view.board,locks]);
+    if (signature === renderedBoard) {
+      for (const node of board.children) node.setAttribute('aria-pressed', 'false');
+      return;
+    }
+    renderedBoard = signature;
     board.replaceChildren();
     function selectFlask(index) {
       selected = index;
       [...board.children].forEach((item, i) => item.setAttribute('aria-pressed', String(i === selected)));
     }
-    state.board.forEach((tube, index) => {
+    view.board.forEach((tube, index) => {
       const top = tube[tube.length - 1];
       const lockedFor = locks[index] || 0;
       const node = button('', () => {
-        if (busy || state.done) return;
+        if (busy || state.done || !available || needsRefresh) return;
         if (selected === null) {
           if (!lockedFor && tube.length && top !== sediment) {
             selectFlask(index);
@@ -183,25 +229,28 @@
         if (source === index || lockedFor || tube.length === 4 ||
             (tube.length && top !== sediment && top !== color)) return;
 
-        const animation = animatePour(board.children[source], node, color).catch(() => {});
-        send('pour', {source, target: index}, animation);
+        send('pour', {source, target: index}, predictPour(source, index));
       });
       node.className = 'lab-tube';
       node.setAttribute('aria-pressed', 'false');
       const pure = tube.length === 4 && tube.slice(tube[0] === sediment ? 1 : 0).every(color => color === top);
       node.classList.toggle('lab-pure', pure);
       node.classList.toggle('lab-locked', !!lockedFor);
-      node.classList.toggle('lab-received', index === state.last?.[1]);
+      node.classList.toggle('lab-received', index === preview?.target);
+      node.classList.toggle('lab-poured', index === preview?.source);
       const contents = tube.map(color => text.color[color]).join(', ') || word(13);
       node.setAttribute('aria-label', word(12) + ' ' + (index + 1) + ', ' + contents +
         (lockedFor ? ', ' + text.locked(lockedFor) : ''));
-      for (const color of tube) {
+      tube.forEach((color, layerIndex) => {
         const layer = document.createElement('span');
         layer.className = color === sediment ? 'lab-layer lab-sediment' : 'lab-layer';
         layer.style.setProperty('--liquid', color === sediment ? '#768093' : colors[color]);
+        if (index === preview?.target && layerIndex >= tube.length - preview.count) {
+          layer.classList.add('lab-layer-arrival');
+        }
         layer.setAttribute('aria-hidden','true');
         node.append(layer);
-      }
+      });
       if (lockedFor) {
         const lock = document.createElement('span');
         lock.className = 'lab-lock';

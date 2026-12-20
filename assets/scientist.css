@@ -33,6 +33,7 @@
 .lab button.lab-tube:focus-visible {outline:2px dashed #bcefff;outline-offset:4px}
 .lab button.lab-tube.lab-pure {box-shadow:0 2px 12px #96d9fc44,inset 1px -2px 2px #d3ebf0}
 .lab button.lab-tube.lab-received {animation:lab-received .35s ease-out}
+.lab button.lab-tube.lab-poured {animation:lab-poured .18s ease-out}
 .lab button.lab-tube.lab-locked {background:linear-gradient(90deg,#b5c7dc68,#24314580 22%,#94a7c145)}
 .lab-lock {position:absolute;z-index:3;top:42%;left:50%;transform:translateX(-50%);padding:3px 5px;border:1px solid #d8ba744a;border-radius:7px;background:#23283f;color:#ffe4a6;font-size:11px;white-space:nowrap}
 
@@ -42,9 +43,7 @@
 .lab-layer.lab-sediment {background:radial-gradient(circle at 25% 35%,#b4c1d454 0 1px,transparent 2px),radial-gradient(circle at 74% 60%,#c7d6e522 0 1px,transparent 2px),linear-gradient(#7e889b,#4c5668);background-size:9px 7px,11px 9px,100% 100%}
 .lab-layer.lab-sediment::before {animation:none;background:#8791a4}
 .lab-tube[aria-pressed=true] .lab-layer:last-child::before,.lab-received .lab-layer:last-child::before {animation:lab-settle .45s ease-out both}
-.lab button.lab-in-flight {position:fixed;z-index:8;pointer-events:none;transform-origin:50% 0;transition:none}
-.lab-source-pouring {opacity:0!important}
-.lab-stream {position:fixed;z-index:6;width:4px;margin-left:-2px;border-radius:45%;transform-origin:top;background:linear-gradient(90deg,#fff8,transparent),var(--liquid);opacity:0;pointer-events:none}
+.lab-layer.lab-layer-arrival {animation:lab-layer-arrival .16s ease-out both;transform-origin:center bottom}
 
 .lab-finish {display:grid;justify-items:center;gap:13px;margin-top:14px;padding:25px 12px 22px;text-align:center;border:1px solid #98dce15e;border-radius:19px;background:radial-gradient(ellipse at 50% 0,#2e5667,#1a263d 75%)}
 .lab-finish h2 {margin:0;font-size:21px;outline:none}
@@ -53,5 +52,7 @@
 @keyframes lab-meniscus {50%{transform:skewY(3deg) scaleY(.74)}}
 @keyframes lab-settle {25%{transform:skewY(11deg)}55%{transform:skewY(-6deg)}}
 @keyframes lab-received {from {filter:drop-shadow(0 0 5px #9dddfbac)} to {filter:none}}
+@keyframes lab-layer-arrival {from {transform:scaleY(.28);opacity:.7} to {transform:scaleY(1);opacity:1}}
+@keyframes lab-poured {50% {transform:translateY(-3px) rotate(-3deg)}}
 @media(max-width:360px) {.lab-board {gap:19px 8px}.lab button.lab-tube{height:106px}.lab-header img{width:60px}}
-@media(prefers-reduced-motion:reduce){.lab .lab-tube,.lab .lab-layer:last-child::before{animation:none!important;transition:none!important}}
+@media(prefers-reduced-motion:reduce){.lab .lab-tube,.lab .lab-layer,.lab .lab-layer:last-child::before{animation:none!important;transition:none!important}}
