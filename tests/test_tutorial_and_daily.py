@@ -58,13 +58,15 @@ class Rewards(TestCase):
         user={}
         self.assertEqual(model_routing.tier_model({},'elite'),'grok-4.5')
         self.assertEqual(model_routing.tier_model({},'standard'),model_routing.tier_model({},None))
-        self.assertEqual([plan_economy.reserve_premium_turn(user,'super_pro','day') for _ in range(11)],
-                         [True]*10+[False])
+        self.assertEqual([plan_economy.reserve_premium_turn(user,'super_pro','day') for _ in range(9)],
+                         [True]*8+[False])
+        self.assertEqual([plan_economy.reserve_premium_turn(user,'elite','day') for _ in range(3)],
+                         [True, True, False])
+        self.assertFalse(plan_economy.reserve_premium_turn(user,'super_pro','day'))
         self.assertTrue(plan_economy.reserve_premium_turn(user,'super_pro','tomorrow'))
         elite={}
-        self.assertEqual([plan_economy.reserve_premium_turn(elite,'elite','day') for _ in range(9)],[True]*8+[False])
-        self.assertTrue(plan_economy.reserve_premium_turn(elite,'super_pro','day'))
-        self.assertFalse(plan_economy.reserve_premium_turn(elite,'elite','day'))
+        self.assertEqual([plan_economy.reserve_premium_turn(elite,'elite','day') for _ in range(11)],
+                         [True]*10+[False])
 
     def test_tier_routes_with_legacy_main(self):
         settings={model_routing.KEY: {'ai':'deepseek-v4-pro'}}

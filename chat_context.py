@@ -9,6 +9,7 @@ ACQUAINTANCES.update({
 })
 ONBOARDING_ACQUAINTANCES = ('strangers', 'new', 'friends', 'online')
 LOCATIONS={k:v[0] for k,v in journeys.DESTINATIONS.items()}
+LOCATION_PRIVACY = {'visit': 'private', 'restaurant': 'semi_private', 'rooftop': 'semi_private'}
 def snapshot(user):
  location=user.get('chat_location') if not (user.get('journey') or user.get('illness')) else None;lang={'ru':0,'en':1,'de':2}.get(user.get('lang'),0)
  meeting=location in LOCATIONS and not user.get('journey')
@@ -52,6 +53,21 @@ def instruction(user):
 
 def live_dialogue(user):
     return bool(user.get('journey')) or snapshot(user)['mode'] == 'meeting'
+
+
+def generation_scene(user):
+    """Describe the current setting using server state and the location catalog."""
+    state = snapshot(user)
+    if user.get('illness'):
+        return dict(privacy='public', location=None, scene='phone', meeting_until=None)
+
+    location = state['location'] if state['mode'] == 'meeting' else None
+    deadline = user.get('meeting_until') if location else None
+    if type(deadline) not in (int, float) or not 0 < deadline < float('inf'):
+        deadline = None
+    return dict(privacy=LOCATION_PRIVACY.get(location, 'public'), location=location,
+                scene='live' if location or user.get('journey') else 'phone',
+                meeting_until=deadline)
 
 
 def reply_context(user):

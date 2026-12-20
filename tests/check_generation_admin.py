@@ -53,8 +53,9 @@ async def run():
     await send('/text_model off')
     await send('/image_model invalid')
     assert saved()==before==dict(text_model='text-1',image_model='animake-v1.1')
-    text='  Тон {style}\n{char_name} — {char_desc}. {user_name}\n{memory}\n{history}\n{raw_prompt}  '
-    image='  Мягкий свет.\n{raw_prompt}  '
+    slots = '{level}|{privacy}|{location}|{scene}'
+    text='  Тон {style}\n{char_name} — {char_desc}. {user_name}\n{memory}\n{history}\n'+slots+'\n{raw_prompt}  '
+    image='  Мягкий свет.\n'+slots+'\n{raw_prompt}  '
     await send('/set_text_prompt')
     await send(text)
     await send('/set_image_prompt',reply=image)
@@ -83,21 +84,37 @@ async def run():
         return SimpleNamespace(choices=[SimpleNamespace(message=SimpleNamespace(content=value))])
     app.call_ai=provider
     user=app.get_user(901)
+    deadline = int(time.time()) + 600
     user.update(personality_ready=True,gender='female',world='anime',char_name='Аля',player_name='Саша',
-                lang='ru',style='warm',history=[dict(role='user',content='Привет, как дела?')])
+                lang='ru',style='warm',history=[dict(role='user',content='Привет, как дела?')],
+                xp=app.LEVEL_XP_THRESHOLD[4],chat_location='restaurant',meeting_until=deadline)
     await app.ai_chat_answer(user)
     assert calls[-1]['chat_plan_model']=='text-1'
     system=calls[-1]['messages'][0]['content']
     assert 'Не имитируй заикание' not in system and 'не ставь многоточия' not in system
+    expected = dict(privacy='semi_private', location='restaurant', scene='live', meeting_until=deadline)
+    context = json.loads(system.split('Текущий контекст сцены: ', 1)[1].splitlines()[0])
+    assert context == {'level': 4, **expected}
+    assert app.chat_context.generation_scene(dict(user, chat_location='visit'))['privacy'] == 'private'
+    assert app.chat_context.generation_scene(dict(user, chat_location='park'))['privacy'] == 'public'
+    assert app.chat_context.generation_scene(dict(user, illness='cold')) == {
+        'scene': 'phone', 'location': None, 'privacy': 'public', 'meeting_until': None}
+    assert app.chat_context.generation_scene(dict(user, journey={'destination':'visit'})) == {
+        'scene': 'live', 'location': None, 'privacy': 'public', 'meeting_until': None}
     assert user['history'][-1]['content']=='Эм… я… ну… привет'
     last=calls[-1]['messages'][-1]
     assert last['role']=='user' and 'Тон warm' not in system
     assert 'Тон warm\nАля' in last['content'] and 'Саша' in last['content'] and 'Привет, как дела?' in last['content']
+    assert '4|semi_private|restaurant|live' in last['content']
     app.photo_generation.generate=AsyncMock(return_value=(b'fake','jpg'))
     app.photo_generation.token=lambda:'mock'
     app.photo_wallet.grant(user,2)
     await app.app_photo_generate(901,user,'Портрет')
-    assert calls[-1]['messages'][-1]['content'].endswith('Мягкий свет.\nПортрет  ')
+    frame = calls[-1]['messages'][-1]['content']
+    payload = json.loads(frame.splitlines()[0])
+    assert payload == {'conversation': app.photo_context.recent(user), 'request': 'Портрет',
+                       'character_level': 4, **expected}
+    assert frame.endswith('Мягкий свет.\n4|semi_private|restaurant|live\nПортрет  ')
     assert app.photo_generation.generate.call_args.kwargs['model_id']=='animake-v1.1'
     image_prompt = app.photo_generation.generate.call_args.args[0]
     assert 'Мягкий свет.' not in image_prompt
@@ -107,7 +124,7 @@ async def run():
     user['avatar_job']={'id':'test'}
     await app.generate_profile_avatar(user,'test')
     assert app.photo_generation.generate.await_count==2
-    assert calls[-1]['messages'][-1]['content'].endswith('Мягкий свет.\nProfile portrait  ')
+    assert calls[-1]['messages'][-1]['content'].endswith('Мягкий свет.\n4|semi_private|restaurant|live\nProfile portrait  ')
     assert app.photo_generation.generate.call_args.kwargs['model_id']=='animake-v1.1'
     await send('/reset_prompts')
     assert saved()==before
@@ -126,7 +143,12 @@ async def run():
     report=await send('/show_prompts')
     for key in ('text','image'):
         assert gs.MANDATORY_BASE[key] in report and gs.FIXED_RULES[key] in report
-    assert '8 в день' in report and 'openai-gpt-image-2-generate' in report
+    assert 'grok-4.5 · 8 в день, затем deepseek-v4.1-flash' in report
+    assert 'grok-4.5 · 10 в день, затем deepseek-v4-pro' in report
+    offers = {item['payload']: item['perks'] for item in app.app_sub_offers(user)}
+    assert any('до 8 запросов в день' in perk for perk in offers['subscribe_super'])
+    assert any('до 10 запросов в день' in perk for perk in offers['subscribe_elite'])
+    assert 'openai-gpt-image-2-generate' in report
     for kind in ('text', 'image'):
         assert gs.assemble(kind,'base',None,{},[],'').count(gs.FIXED_RULES[kind]) == 1
     assert gs.FIXED_RULES['text'] in last['content']

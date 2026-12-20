@@ -10,7 +10,8 @@ DEFAULTS = {
     'text': 'По умолчанию · ' + DEFAULT_SPEECH.rstrip(),
     'image': 'По умолчанию · план кадра по текущему контексту без дополнительных указаний.',
 }
-SLOTS = ('char_name', 'char_desc', 'user_name', 'memory', 'style', 'raw_prompt', 'history')
+SLOTS = ('char_name', 'char_desc', 'user_name', 'memory', 'style', 'raw_prompt', 'history',
+         'level', 'privacy', 'location', 'scene')
 _SLOT = re.compile(r'\{(' + '|'.join(SLOTS) + r')\}')
 # The existing dynamic prompt still owns character, language, interaction and safety.
 # Fixed rules apply even when no editable template is set.
@@ -61,15 +62,18 @@ def render(template, values):
     return _SLOT.sub(lambda m: str(values.get(m[1]) or ''), template)
 
 
-def assemble(kind, base, template, user, history, raw_prompt, *, description='', style=''):
+def assemble(kind, base, template, user, history, raw_prompt, *, description='', style='',
+             level=None, scene_context=None):
     template = template or ''
     rows = [f"{m['role']}: {m.get('content', m.get('text', ''))}" for m in history
             if m.get('role') in ('user', 'assistant') and not m.get('card') and not m.get('photo')]
+    scene_context = scene_context or {}
     values = dict(char_name=user.get('char_name'), user_name=user.get('player_name'),
                   char_desc=user.get('custom_character') or user.get('char_desc') or description,
                   memory=user.get('memory') or user.get('meeting_background') or '\n'.join(rows[:-1]),
                   style=style or user.get('style'), raw_prompt=raw_prompt,
-                  history='\n'.join(rows))
+                  history='\n'.join(rows), level=level, privacy=scene_context.get('privacy'),
+                  location=scene_context.get('location'), scene=scene_context.get('scene'))
     return base + '\n' + MANDATORY_BASE[kind] + '\n' + fixed_rules(kind) + '\n' + render(template, values)
 
 
