@@ -10,11 +10,19 @@ def configure(environ=None):
  if mode == 'production':
   return False
  shared_bot = mode == 'staging-web'
- token=env.get('BOT_TOKEN' if shared_bot else 'STAGING_BOT_TOKEN','').strip()
+ host_token = env.get('BOT_TOKEN', '').strip()
+ expected_bot_id = '' if shared_bot else env.get('STAGING_BOT_ID', '').strip()
+ token = host_token if shared_bot else env.get('STAGING_BOT_TOKEN', '').strip()
+ if expected_bot_id:
+  # BotHost injects BOT_TOKEN as a read-only variable. Verify the configured test bot before polling.
+  token = token or host_token
+  bot_id, separator, secret = token.partition(':')
+  if not expected_bot_id.isdecimal() or bot_id != expected_bot_id or not separator or not secret:
+   raise ValueError('The Telegram token must match STAGING_BOT_ID')
  url=env.get('STAGING_WEBAPP_URL','').strip().rstrip('/')
  directory=Path(env.get('STAGING_DATA_DIR','data-staging')).resolve()
  if not token:raise ValueError('Set BOT_TOKEN for staging-web or STAGING_BOT_TOKEN for staging')
- if not shared_bot and token==env.get('BOT_TOKEN'):raise ValueError('Polling staging requires its own token')
+ if not shared_bot and not expected_bot_id and token == host_token:raise ValueError('Polling staging requires its own token')
  if shared_bot and env.get('STAGING_AI', 'mock') not in ('mock', 'live'):
   raise ValueError('STAGING_AI must be mock or live')
  if not url.startswith('https://'):raise ValueError('Staging requires a separate HTTPS STAGING_WEBAPP_URL')
