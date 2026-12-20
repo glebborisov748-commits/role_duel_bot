@@ -26743,6 +26743,27 @@ async def _work_request(request):
     return uid,user,body if isinstance(body,dict) else {},None
 
 
+def test_miniapp_button():
+    url = os.getenv('RD_TEST_MINIAPP_URL', '').strip().rstrip('/')
+    parsed = urlparse(url)
+    if (parsed.scheme != 'https' or not parsed.hostname or parsed.username or parsed.password
+            or parsed.path or parsed.query or parsed.fragment or url == WEBAPP_URL):
+        return None
+    return InlineKeyboardButton(text='Открыть тестовый Mini App', web_app=WebAppInfo(url=f'{url}/app'))
+
+
+@dp.message(Command('testapp'))
+async def test_miniapp_cmd(message: types.Message):
+    if message.chat.type != 'private':
+        return
+    button = test_miniapp_button()
+    if button is None:
+        await message.answer('Тестовый Mini App ещё не подключён.')
+        return
+    await message.answer('Тестовая версия Role Duel. Вход доступен участникам проверки.',
+                         reply_markup=InlineKeyboardMarkup(inline_keyboard=[[button]]))
+
+
 @dp.message(Command('admin_preview'))
 async def admin_preview_cmd(message: types.Message):
     if message.chat.type != 'private' or message.from_user.id != MAIN_ADMIN_ID:
@@ -26751,6 +26772,9 @@ async def admin_preview_cmd(message: types.Message):
         [InlineKeyboardButton(text='Открыть мини-приложение', web_app=WebAppInfo(url=f'{WEBAPP_URL}/app'))],
         [InlineKeyboardButton(text='Проверить премиум-магазин', web_app=WebAppInfo(url=f'{WEBAPP_URL}/app?premium=1'))],
     ])
+    test_button = test_miniapp_button()
+    if test_button:
+        keys.inline_keyboard.append([test_button])
     await message.answer(
         'Проверка главного администратора. В премиум-магазине есть предпросмотр анимаций.\n'
         '/test_mode on — отдельный баланс и прогресс работы для твоего аккаунта.\n'
