@@ -1,4 +1,5 @@
 import staff_access
+import character_mood
 import release_identity
 import activity_pools
 import craft_jobs
@@ -2800,19 +2801,7 @@ def mood_emoji(mood):
 
 
 def build_mood_rule(user):
-    """Единое описание настроения — раньше один и тот же диапазон описывался дважды (тут и в
-    build_intimacy_rule), вразнобой по порогам, теперь один источник правды."""
-    mood = user.get("mood", 0)
-    if mood <= -70:
-        return "Ты в подавленном настроении — можешь быть резкой, раздражённой, отвечать холоднее обычного."
-    elif mood <= -30:
-        return "Ты немного не в духе — отвечай чуть суше, без обычной теплоты, но без грубости."
-    elif mood < 30:
-        return "Твоё настроение ровное, нейтральное."
-    elif mood < 70:
-        return "У тебя хорошее настроение — отвечай теплее и живее обычного."
-    else:
-        return "Ты в прекрасном, приподнятом настроении — полна нежности, игривости и тепла."
+    return character_mood.dialogue_rule(user, get_display_style(user))
 
 
 def get_time_of_day(user):
@@ -2889,15 +2878,8 @@ def apply_passive_satiety_decay(user):
     user.update(satiety=SATIETY_MAX, water=WATER_MAX, water_zero_since=None)
 
 
-MOOD_INACTIVITY_DECAY_PER_DAY = 5  # настроение теперь поднимают только подарки (см.
-                                    # apply_shop_item_effects) — само по себе оно может только
-                                    # падать: от долгого молчания (тут) и от негатива/оскорблений
-                                    # в переписке (см. handle_message, mood_change)
-
-
 def apply_mood_inactivity_decay(user):
-    """Тикает от last_mood_tick так же, как энергия/сытость — от last_stat_tick, иначе один и
-    тот же промежуток молчания списывался бы заново при каждом обращении к get_user()."""
+    """Time softens positive and negative moods toward neutral."""
     now = datetime.now()
     last = user.get("last_mood_tick")
     if last:
@@ -2906,8 +2888,7 @@ def apply_mood_inactivity_decay(user):
         except (ValueError, TypeError):
             elapsed_days = 0
         if elapsed_days > 0:
-            decay = elapsed_days * MOOD_INACTIVITY_DECAY_PER_DAY
-            user["mood"] = max(-MOOD_MAX, user.get("mood", 0) - decay)
+            user["mood"] = character_mood.ease_to_neutral(user.get("mood", 0), elapsed_days)
     user["last_mood_tick"] = now.isoformat()
 
 
@@ -3838,11 +3819,7 @@ def build_prompt(user, *, default_speech=True):
             + ". Иногда можно упомянуть шоколадки, пиццу, суши или попкорн как угощение. "
             "Не проси сделать покупку, не называй цену и не считай предложение уже выполненным."
         )
-    mood_rule = build_mood_rule(user) + (
-        " Передавай настроение короткими репликами, темпом речи и реакцией на текущую сцену. "
-        "Сохраняй характер персонажа: один говорит прямо, другой замолкает или просит немного времени. "
-        "После паузы в общении можно порадоваться новой встрече, не упрекая собеседника и не требуя подарков."
-    )
+    mood_rule = build_mood_rule(user)
     energy_rule = build_energy_rule(user)
     tipsy_rule = build_tipsy_rule(user)
     illness_rule = build_illness_rule(user) + build_illness_extra(user)
@@ -8363,6 +8340,7 @@ def apply_user_text(user, text):
     else:
         xp_change = int(3 * multiplier + 0.5)
         user["negative_count"] = max(0, user.get("negative_count", 0) - 1)
+        character_mood.apply_kind_words(user, text, time.time())
 
     user["xp"] = max(0, user.get("xp", 0) + xp_change)
 
@@ -21628,7 +21606,9 @@ def serialize_app_state(user):
         "stats": {
             "energy": int(round(user.get("energy", ENERGY_MAX))), "energy_max": ENERGY_MAX, "energizer_restore": ENERGIZER_RESTORE_AMOUNT,
             "satiety": int(round(user.get("satiety", SATIETY_MAX))), "water": int(round(user.get("water", WATER_MAX))),
-            "mood": int(round(user.get("mood", 0))), "mood_emoji": mood_emoji(user.get("mood", 0)),
+            "mood": int(round(user.get("mood", 0))),
+            "mood_emoji": mood_emoji(user.get("mood", 0)),
+            "mood_display": character_mood.display(user, get_display_style(user)),
             "bucks": user.get("bucks", 0), "energizers": user.get("energizers", 0),
             "scenes": intim_scenes_available(user),
             "level": level, "xp": get_xp_progress(user), "xp_cost": get_xp_cost(level),
@@ -22883,7 +22863,7 @@ async def sfx_js_handler(request):
     return web.Response(text=SFX_JS, content_type="application/javascript", headers={"Cache-Control": "public, max-age=3600"})
 
 
-SURFACE_TAG = '<link rel="stylesheet" href="/assets/surfaces.css?v=garden-album1"><link rel="stylesheet" href="/assets/product.css?v=winter6"><script src="/assets/product.js?v=catalog-nav2"></script><script src="/assets/craft_jobs.js?v=balloons1"></script><link rel="stylesheet" href="/assets/polish.css?v=catalog-compact20">'
+SURFACE_TAG = '<link rel="stylesheet" href="/assets/surfaces.css?v=garden-album1"><link rel="stylesheet" href="/assets/product.css?v=winter6"><script src="/assets/product.js?v=catalog-nav2"></script><script src="/assets/craft_jobs.js?v=balloons1"></script><link rel="stylesheet" href="/assets/polish.css?v=compact-composer21">'
 
 def with_sfx(html):
     if SFX_TAG not in html:
@@ -24126,7 +24106,7 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
 <div id="root">
   <div id="head">
     <div class="ava" id="h-ava"><span id="h-ava-e">💬</span><i class="dot"></i></div>
-    <div class="who"><div class="name"><span id="h-name">…</span></div><div id="h-closeness" class="header-closeness"><span class="closeness-heart" aria-hidden="true">♥</span><span class="closeness-line" aria-hidden="true"></span><small id="h-level"></small><small id="h-xp-multiplier" hidden></small></div><div class="status"><span id="h-status"></span></div></div>
+    <div class="who"><div class="name"><span id="h-name">…</span></div><div id="h-closeness" class="header-closeness"><span class="closeness-heart" aria-hidden="true">♥</span><span class="closeness-line" aria-hidden="true"></span><small id="h-level"></small><small id="h-xp-multiplier" hidden></small></div><div class="status"><span id="h-status"></span><span id="h-mood" class="mood-badge" hidden></span></div></div>
     <div class="chips"><button type="button" class="chip hot" id="h-hot"></button><button type="button" class="chip" id="h-bucks">💵 0</button><span class="chip" id="h-en">⚡ 0</span></div>
   </div>
 
@@ -24141,8 +24121,13 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
       <div id="composer" class="compact-composer"><button id="hide-keyboard" type="button" aria-label="Свернуть клавиатуру" hidden>⌄</button>
         <button id="energy-action" class="composer-action" type="button"><img src="/assets/ui_energizer.webp" alt=""><span id="energy-count"></span></button>
         <button id="inventory-action" class="composer-action" type="button" aria-label="Инвентарь" title="Инвентарь"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7V5.8A2.8 2.8 0 0 1 9.8 3h4.4A2.8 2.8 0 0 1 17 5.8V7M5 8.5A2.5 2.5 0 0 1 7.5 6h9A2.5 2.5 0 0 1 19 8.5v10a2.5 2.5 0 0 1-2.5 2.5h-9A2.5 2.5 0 0 1 5 18.5zM5 12h14M9 12v2.2a3 3 0 0 0 6 0V12" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
-        <div class="input-shell"><button id="photo-action" class="composer-action" type="button" aria-label="Photo"><span id="photo-count"></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5l2-2h4l2 2h4v15H4V5z" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="12" cy="12" r="4" fill="none" stroke="currentColor" stroke-width="1.8"/></svg></button><div id="input-ghost" aria-hidden="true"></div><textarea id="input" rows="1"></textarea></div>
-        <button id="mark-action" type="button" hidden aria-label="Добавить действие">✦</button><button id="send" type="button" aria-label="send">➤</button>
+        <div class="input-shell"><div id="input-ghost" aria-hidden="true"></div><textarea id="input" rows="1"></textarea></div>
+        <button id="mark-action" type="button" hidden aria-label="Добавить действие">✦</button>
+        <button id="photo-action" class="composer-action" type="button" aria-label="Photo"><span id="photo-count"></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5l2-2h4l2 2h4v15H4V5z" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="12" cy="12" r="4" fill="none" stroke="currentColor" stroke-width="1.8"/></svg></button>
+        <div class="composer-end">
+          <button id="voice-action" class="composer-action" type="button" aria-label="Голосовое сообщение"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="12" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3m-3 0h6"/></svg></button>
+          <button id="send" type="button" aria-label="send">➤</button>
+        </div>
       </div>
     </div>
     <div class="view" id="view-profile"></div>
@@ -24695,7 +24680,21 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
   var premiumFromLink=new URLSearchParams(location.search).has('premium');
   // ---- чат ----
   function nearBottom() { var m = $("msgs"); return m.scrollHeight - m.scrollTop - m.clientHeight < 140; }
-  function updateChatControls(){var vv=window.visualViewport;$('composer').classList.toggle('composing',document.activeElement===$('input')||!!$('input').value.trim());$('view-chat').style.setProperty('--composer-height',$('composer').offsetHeight+'px');$('jump-latest').hidden=nearBottom();$('hide-keyboard').hidden=document.activeElement!==$('input');$('jump-latest').style.bottom=($('composer').offsetHeight+42)+'px';}
+  function syncComposerMode(){
+    var input=$('input'),composer=$('composer');
+    var expanded=document.activeElement===input||!!input.value.trim();
+    var changed=expanded!==composer.classList.contains('composing');
+    composer.classList.toggle('composing',expanded);
+    return changed;
+  }
+  function updateChatControls(){
+    var height=$('composer').offsetHeight;
+    if(syncComposerMode())requestAnimationFrame(autosize);
+    $('view-chat').style.setProperty('--composer-height',height+'px');
+    $('jump-latest').hidden=nearBottom();
+    $('hide-keyboard').hidden=document.activeElement!==$('input');
+    $('jump-latest').style.bottom=(height+42)+'px';
+  }
   var keyboardClose=el('button','keyboard-dismiss');keyboardClose.type='button';keyboardClose.setAttribute('aria-label','Свернуть клавиатуру');keyboardClose.innerHTML='<span aria-hidden="true">⌄</span>';$('nav').insertAdjacentElement('afterend',keyboardClose);keyboardClose.onclick=function(){$('input').blur();if(tg&&tg.hideKeyboard)tg.hideKeyboard();};
   function keyboardVisual(){var on=document.activeElement===$('input');document.body.classList.toggle('keyboard-open',on);keyboardClose.hidden=!on;}
   var historyTouchY=null;$('msgs').addEventListener('touchstart',function(e){historyTouchY=document.activeElement===$('input')&&e.touches.length===1?e.touches[0].clientY:null;},{passive:true});$('msgs').addEventListener('touchmove',function(e){if(historyTouchY!==null&&e.touches.length===1&&e.touches[0].clientY-historyTouchY>18){keyboardClose.click();historyTouchY=null;}},{passive:true});
@@ -25127,7 +25126,10 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
     $('energy-action').title=tr('Энергетик','Energizer','Energydrink')+' · '+s.stats.energizers;
     $('energy-action').setAttribute('aria-label',$('energy-action').title);
     $('photo-action').disabled=s.pending||s.asleep||!!(s.photo_service&&s.photo_service.available===false);$('photo-count').textContent=(s.photos||{}).credits||0;
-    $('photo-action').title=s.photo_service&&s.photo_service.available===false?s.photo_service.message:tr('Попросить фото','Request a photo','Foto anfragen');
+    var photoLabel=tr('Попросить фото','Request a photo','Foto anfragen');
+    $('photo-action').title=s.photo_service&&s.photo_service.available===false?s.photo_service.message:photoLabel;
+    $('photo-action').setAttribute('aria-label',photoLabel);
+    $('voice-action').setAttribute('aria-label',tr('Голосовое сообщение','Voice message','Sprachnachricht'));
     $('reply-choices').hidden=true;
     ghostComplete();
     $("send").disabled = s.pending || sending;
@@ -25200,19 +25202,21 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
     if(state.photo_pending||(state.character&&state.character.avatar_pending))return true;
     return Date.now()-chatActivity<CHAT_IDLE_MS;
   }
-  function moodLabel(stats){
-    var mood=Number((stats||{}).mood)||0;
-    var label=mood<=-70?tr('Грустит','Sad','Traurig'):mood<=-30?tr('Не в духе','Irritable','Gereizt'):mood<30?tr('Спокойствие','Calm','Ruhig'):mood<70?tr('Хорошее настроение','Good mood','Gut gelaunt'):tr('Радость','Joyful','Fröhlich');
-    return ((stats||{}).mood_emoji||'😐')+' '+label;
+  function fillMoodBadge(badge,mood){
+    badge.hidden=!mood;
+    if(!mood||(badge.dataset.mood===mood.key&&badge.title===mood.label))return;
+    badge.dataset.mood=mood.key;badge.title=mood.label;
+    var face=el('span','mood-face');face.setAttribute('aria-hidden','true');
+    badge.replaceChildren(face,el('span','mood-label',mood.label));
   }
   function updatePresence(){
     if(!state||state.onboarding||!state.character)return;
     var s=state,c=s.character,online=characterOnline(),phase=s.pending?(online?(readElapsed()>=CHAT_TYPE_MS?'typing':readElapsed()>=CHAT_READ_MS?'reading':'online'):'offline'):(online?'online':'offline');
     var away=online&&!s.pending&&!s.photo_pending&&!c.avatar_pending&&Date.now()-chatActivity>=15000;var ava=$('h-ava'),status=$('h-status');ava.classList.toggle('away',away);ava.classList.toggle('offline',!online);ava.dataset.presence=away?'away':online?'online':'offline';status.dataset.phase=phase;status.className='status'+(phase==='typing'?' typing':'');
+    fillMoodBadge($('h-mood'),s.stats&&s.stats.mood_display);
     if(s.journey&&s.journey.active){ava.classList.add('in-person');status.textContent=tr('В дороге','On our way','Unterwegs');return;}
-    if(s.conversation&&s.conversation.mode==='meeting'){ava.classList.add('in-person');status.textContent=s.conversation.label+' · '+moodLabel(s.stats);return;}ava.classList.remove('in-person');
+    if(s.conversation&&s.conversation.mode==='meeting'){ava.classList.add('in-person');status.textContent=s.conversation.label;return;}ava.classList.remove('in-person');
     var text=c.avatar_pending?tr('создаёт аватарку…','creating avatar…','Avatar entsteht…'):s.photo_pending?tr('отправляет фото…','sending a photo…','sendet ein Foto…'):s.asleep?s.ui.asleep:!online?tr('не в сети','offline','offline'):phase==='typing'?s.ui.typing:away?tr('отошёл','away','kurz weg').replace('отошёл',c.gender==='female'?'отошла':'отошёл'):(s.illness&&!s.pending?s.illness+' · '+s.ui.sick:s.ui.online);
-    if(s.stats&&!s.asleep&&!s.illness&&phase!=='typing'&&!c.avatar_pending&&!s.photo_pending)text+=' · '+moodLabel(s.stats);
     if(status.textContent!==text)status.textContent=text;
   }
   function cancelChatTurn(){chatTurn=null;}
@@ -26080,7 +26084,12 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
 
     var sc = el("div", "card"); sc.appendChild(el("h4", null, ui.stats_title));
     sc.appendChild(statRow(ui.energy, st.energy, st.energy_max, "linear-gradient(90deg,#22c55e,#a3e635)", " / " + st.energy_max, ["icon_energy", "⚡"]));
-    sc.appendChild(statRow(ui.mood, Math.round((st.mood+100)/2), 100, "var(--grad)", "", ["icon_heart", "❤️"]));
+    var moodRow=statRow(ui.mood, Math.round((st.mood+100)/2), 100, "var(--grad)", "", ["icon_heart", "❤️"]);
+    if(st.mood_display){
+      var badge=el('span','mood-badge profile-mood');fillMoodBadge(badge,st.mood_display);
+      moodRow.prepend(badge);
+    }
+    sc.appendChild(moodRow);
     var g = el("div", "grid3");
     [[st.bucks, ui.bucks, "icon_bucks", "💵"], [st.energizers, ui.energizers, "icon_energy", "⚡"], [st.scenes, ui.scenes, "icon_hot", "🔥"]].forEach(function (x) {
       var m = el("div", "mini"), big = icon(x[2], x[3]); big.style.cssText = "width:30px;height:30px;display:block;margin:0 auto 4px";
@@ -26758,7 +26767,16 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
   var inputSizer=null;
   function autosize(){
     if(!inputSizer){inputSizer=document.createElement('textarea');inputSizer.tabIndex=-1;inputSizer.setAttribute('aria-hidden','true');inputSizer.style.cssText='position:fixed;left:-10000px;top:0;height:0;min-height:0;max-height:none;visibility:hidden;pointer-events:none;overflow:hidden;resize:none';document.body.appendChild(inputSizer);}
-    var style=getComputedStyle(inp);['font','lineHeight','letterSpacing','padding','border','boxSizing','wordBreak','whiteSpace'].forEach(function(k){inputSizer.style[k]=style[k];});inputSizer.style.width=inp.getBoundingClientRect().width+'px';inputSizer.value=inp.value||' ';var height=Math.min(Math.max(96,Math.min(160,(window.visualViewport?visualViewport.height:innerHeight)*.28)),inputSizer.scrollHeight);if(Math.abs(inp.getBoundingClientRect().height-height)>1)inp.style.height=height+'px';
+    syncComposerMode();
+    var width=inp.getBoundingClientRect().width;
+    if(!width)return;
+    var style=getComputedStyle(inp);
+    ['font','lineHeight','letterSpacing','padding','border','boxSizing','wordBreak','whiteSpace'].forEach(function(k){inputSizer.style[k]=style[k];});
+    inputSizer.style.width=width+'px';inputSizer.value=inp.value||' ';
+    var minHeight=parseFloat(style.minHeight)||0;
+    var maxHeight=Math.min(parseFloat(style.maxHeight)||160,Math.max(96,(window.visualViewport?visualViewport.height:innerHeight)*.28));
+    var height=Math.min(maxHeight,Math.max(minHeight,inputSizer.scrollHeight))+'px';
+    if(inp.style.height!==height)inp.style.height=height;
   }
   var completion='';
   function ghostComplete(){
@@ -26792,6 +26810,10 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
   });
   inp.addEventListener('scroll',function(){$('input-ghost').scrollTop=inp.scrollTop;});
   $('energy-action').onclick=useComposerEnergy;$('photo-action').onclick=requestComposerPhoto;
+  $('voice-action').onclick=function(){toast(tr('Голосовые пока недоступны','Voice messages are unavailable for now','Sprachnachrichten sind noch nicht verfügbar'));};
+  inp.closest('.input-shell').addEventListener('transitionend',function(event){
+    if(event.target===this&&event.propertyName==='margin-right'){autosize();ghostComplete();}
+  });
   inp.addEventListener("keydown", function (e) {
     if(e.key==='Tab'&&completion){e.preventDefault();inp.value+=completion;autosize();ghostComplete();return;}
     if (e.key === "Enter" && !e.shiftKey && !("ontouchstart" in window)) { e.preventDefault(); send(); }
