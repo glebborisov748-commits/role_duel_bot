@@ -1694,3 +1694,11 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 #message-menu-box{background:#211b2bea;backdrop-filter:blur(14px);animation:review-panel-in .18s ease-out both}
 #message-menu-box .reaction-row{display:flex;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}
 @media(prefers-reduced-motion:reduce){#message-menu-box{animation:none}}
+.staff-console-hero{display:grid;align-content:end;gap:6px;min-height:120px;padding:14px;border:1px solid #b69af558;border-radius:20px;background:linear-gradient(90deg,#181124f0,#18112444),url('/assets/staff_console.webp') center/cover,#211932;color:#f5edff}
+.staff-console-title{font-size:21px}
+.staff-console-hero .pd-caption{margin:0;color:#e5d6f7}
+.staff-environment{width:max-content;padding:4px 8px;border:1px solid #ab93e777;border-radius:999px;background:#1a1025ba;color:#e5d6ff;font-size:12px}
+.staff-tool-nav{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+.staff-tool-tab{min-height:42px;padding:7px;border-radius:12px;text-align:center}
+.staff-tool-tab[aria-pressed=true]{background:#573b7c;color:#fff}
+.staff-publish{background:linear-gradient(125deg,#a8d1ff,#d6b5ff);color:#251831}

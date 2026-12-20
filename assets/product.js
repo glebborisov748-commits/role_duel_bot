@@ -514,7 +514,11 @@
       );
       message.setAttribute("role", "status");
       message.setAttribute("aria-live", "polite");
-      body.appendChild(message);
+      var hero = node("header", "staff-console-hero");
+      var environment = data.environment === "staging" ? "Тестовая версия" : "Рабочий бот";
+      hero.append(node("span", "staff-environment", environment),
+        node("strong", "staff-console-title", "Управление Role Duel"), message);
+      body.appendChild(hero);
       var service = node(
         "div",
         "pd-service-state",
@@ -526,6 +530,33 @@
       );
       body.appendChild(service);
       sections=[];toolNav=node("nav","staff-tool-nav");toolNav.setAttribute("aria-label","Инструменты");body.appendChild(toolNav);
+      if (data.role === "chief" && data.environment === "staging") {
+        var release = group("Публикация");
+        release.appendChild(node("p", "pd-caption",
+          "Проверь чат, магазин и игры в тестовом боте. Публикация отправит в main сборку " + data.release + "."));
+        var publish = button("Опубликовать проверенную сборку", async function () {
+          publish.disabled = true;
+          try {
+            await request({action: "publish", revision: data.publish.revision});
+            message.textContent = "Запрос принят GitHub. Результат смотри в журнале публикаций.";
+          } catch (error) {
+            message.textContent = error.message;
+            publish.disabled = false;
+          }
+        }, "pd-button staff-publish");
+        publish.disabled = !data.publish?.ready;
+        release.appendChild(publish);
+        if (publish.disabled) {
+          release.appendChild(node("p", "pd-caption", "Публикация пока не настроена на тестовом хостинге."));
+        }
+        if (data.publish?.log_url) {
+          var logs = node("a", "pd-button secondary", "Журнал публикаций");
+          logs.href = data.publish.log_url;
+          logs.target = "_blank";
+          logs.rel = "noopener noreferrer";
+          release.appendChild(logs);
+        }
+      }
       if (["chief","developer"].includes(data.role)) {
         var sandbox=group("Проверка");
         sandbox.appendChild(button("Показать экран восстановления",function(){
@@ -540,6 +571,9 @@
         },"pd-button secondary");
         sandbox.appendChild(sleep);
         if(data.role==="chief"){
+          submit(sandbox, data.work_sandbox ? "Вернуться к основному профилю работы" : "Включить отдельный профиль работы", function () {
+            return {action:"work_sandbox", enabled:!data.work_sandbox};
+          });
           var days=input(sandbox,"Дней в серии","7","number");
           sandbox.appendChild(button("Посмотреть огонёк",function(){
             d.close();ctx.streak(Math.max(1,Math.min(9999,parseInt(days.value,10)||1)));
@@ -694,7 +728,7 @@
         var resource = select(grants, "Что выдать", [
           ["bucks","Баксы"], ["photos","Фото"], ["intim_scenes","Сцены"],
           ["energizers","Энергетики"], ["energy","Энергия"], ["gift","Подарок"],
-          ["welcome_pro","Промокод PRO на 48 часов"],
+          ...(data.promotions_enabled ? [["welcome_pro","Промокод PRO на 48 часов"]] : []),
           ["standard","STANDARD · дни"], ["pro","PRO · дни"],
           ["super_pro","SUPER PRO · дни"], ["elite","ELITE · дни"]
         ], "bucks");

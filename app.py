@@ -1362,8 +1362,20 @@ def is_button(text, key):
 # ============================================================
 load_dotenv(os.getenv('RD_ENV_FILE') or None)
 import deployment
+import release_control
 STAGING_MODE=deployment.configure()
-STAGING_TESTER_IDS={7287815074}|{int(v.strip()) for v in os.getenv('STAGING_TESTER_IDS','').split(',') if v.strip()}
+BUILD_REVISION = release_control.build_revision()
+STAGING_TESTER_IDS = {int(v.strip()) for v in os.getenv('STAGING_TESTER_IDS', '').split(',') if v.strip()}
+
+
+def staging_allowed(uid):
+    if not STAGING_MODE or uid == MAIN_ADMIN_ID:
+        return True
+    roles = staff_settings().get('staff_roles', {})
+    if str(uid) in roles:
+        return bool(roles[str(uid)].get('role'))
+    return uid in STAGING_TESTER_IDS
+
 BOT_TOKEN = os.getenv("BOT_TOKEN")
 PROVOD_API_KEY = os.getenv("PROVOD_API_KEY")
 
@@ -1401,7 +1413,7 @@ async def remember_username_middleware(handler, event, data):
         or getattr(getattr(event, "callback_query", None), "from_user", None)
         or getattr(getattr(event, "edited_message", None), "from_user", None)
     )
-    if STAGING_MODE and from_user and from_user.id not in STAGING_TESTER_IDS:return
+    if from_user and not staging_allowed(from_user.id):return
     if from_user and from_user.username:
         user = get_user(from_user.id)
         if user.get("username") != from_user.username:
@@ -6294,6 +6306,8 @@ ENERGIZER_PACKS = {
 
 
 def is_method_enabled(method):
+    if STAGING_MODE:
+        return False
     if method == "stars":
         return True
     if method == "crypto":
@@ -10045,7 +10059,7 @@ def resolve_webapp_user(init_data):
     if not user_id:
         return None, None, {"ok": False, "error": "auth", "message": "Missing user id"}
     user_id = int(user_id)
-    if STAGING_MODE and user_id not in STAGING_TESTER_IDS:return None,None,{'ok':False,'error':'staging','message':'Тестовая версия доступна только участникам проверки'}
+    if not staging_allowed(user_id):return None,None,{'ok':False,'error':'staging','message':'Тестовая версия доступна только участникам проверки'}
     user = get_user(user_id)
     if (maintenance_mode and user_id != MAIN_ADMIN_ID) or (user_id==MAIN_ADMIN_ID and user.get('maintenance_preview')):
         return None, None, {"ok": False, "error": "maintenance", "message": get_text(user, "maintenance"), "lang":user.get("lang","ru")}
@@ -21220,7 +21234,7 @@ def app_request_user(init_data):
     if not parsed or not (parsed.get("user") or {}).get("id"):
         return None, None, {"ok": False, "error": "auth", "message": "Invalid Telegram signature"}
     user_id = int(parsed["user"]["id"])
-    if STAGING_MODE and user_id not in STAGING_TESTER_IDS:return None,None,{'ok':False,'error':'staging','message':'Тестовая версия доступна только участникам проверки'}
+    if not staging_allowed(user_id):return None,None,{'ok':False,'error':'staging','message':'Тестовая версия доступна только участникам проверки'}
     user = get_user(user_id)
     if (maintenance_mode and user_id != MAIN_ADMIN_ID) or (user_id==MAIN_ADMIN_ID and user.get('maintenance_preview')):
         return None, None, {"ok": False, "error": "maintenance", "message": get_text(user, "maintenance"), "lang":user.get("lang","ru")}
@@ -22709,7 +22723,7 @@ async def sfx_js_handler(request):
     return web.Response(text=SFX_JS, content_type="application/javascript", headers={"Cache-Control": "public, max-age=3600"})
 
 
-SURFACE_TAG = '<link rel="stylesheet" href="/assets/surfaces.css?v=garden-album1"><link rel="stylesheet" href="/assets/product.css?v=winter6"><script src="/assets/product.js?v=team17"></script><script src="/assets/craft_jobs.js?v=balloons1"></script><link rel="stylesheet" href="/assets/polish.css?v=review16">'
+SURFACE_TAG = '<link rel="stylesheet" href="/assets/surfaces.css?v=garden-album1"><link rel="stylesheet" href="/assets/product.css?v=winter6"><script src="/assets/product.js?v=team18"></script><script src="/assets/craft_jobs.js?v=balloons1"></script><link rel="stylesheet" href="/assets/polish.css?v=review17">'
 
 def with_sfx(html):
     if SFX_TAG not in html:
@@ -26748,7 +26762,7 @@ async def admin_preview_cmd(message: types.Message):
     if message.chat.type != 'private' or message.from_user.id != MAIN_ADMIN_ID:
         return
     keys = InlineKeyboardMarkup(inline_keyboard=[
-        [InlineKeyboardButton(text='Открыть мини-приложение', web_app=WebAppInfo(url=f'{WEBAPP_URL}/app'))],
+        [InlineKeyboardButton(text='Панель управления', web_app=WebAppInfo(url=f'{WEBAPP_URL}/app?tab=profile&staff=1'))],
         [InlineKeyboardButton(text='Проверить премиум-магазин', web_app=WebAppInfo(url=f'{WEBAPP_URL}/app?premium=1'))],
     ])
     await message.answer(
@@ -27137,10 +27151,18 @@ async def api_work_fertilizer_handler(request):
 
 def staff_panel_snapshot(uid):
     result = staff_access.snapshot(staff_settings(),uid,MAIN_ADMIN_ID)
-    result.update(service=staff_access.service(staff_settings(),maintenance_mode), release='district-v3',
+    result.update(service=staff_access.service(staff_settings(),maintenance_mode), release=(BUILD_REVISION or 'unknown')[:8],
+                  environment='staging' if STAGING_MODE else 'production',
                   pools={'work':activity_pools.mode(staff_settings(),'work'),'games':activity_pools.mode(staff_settings(),'games')})
     if uid == MAIN_ADMIN_ID:
         result['self_id'] = uid
+        result['promotions_enabled'] = PROMOTIONS_ENABLED
+        result['work_sandbox'] = bool(get_user(uid).get('work_preview_enabled'))
+        result['publish'] = {
+            'ready': bool(STAGING_MODE and BUILD_REVISION and os.getenv('RD_RELEASE_TOKEN', '').strip()),
+            'revision': BUILD_REVISION,
+            'log_url': release_control.WORKFLOW_URL,
+        }
         result['gifts'] = [{'key':key,'name':item['ru']} for key,item in GIFT_ITEMS.items() if key not in LEGACY_OUTING_GIFTS]
         result['members'] = [{'id':key,**value} for key,value in staff_settings().get('staff_roles',{}).items() if value.get('role')]
         result['audit'] = list(reversed(staff_settings().get('staff_audit',[])[-20:]))
@@ -27235,7 +27257,21 @@ async def api_staff_handler(request):
         return web.json_response({'ok':False,'error':'Нет доступа к служебному разделу'},status=403)
     kind = body.get('action','state')
     try:
-        if kind == 'account':
+        if kind == 'publish':
+            if uid != MAIN_ADMIN_ID or not STAGING_MODE:
+                raise PermissionError('Публикация доступна главному администратору в тестовом боте.')
+            if body.get('revision') != BUILD_REVISION:
+                raise ValueError('Сборка изменилась. Открой панель заново и проверь новую версию.')
+            await release_control.request_release(staging=STAGING_MODE, actor=uid, chief=MAIN_ADMIN_ID, revision=BUILD_REVISION)
+            staff_access.audit(staff_settings(), uid, 'publish_requested', BUILD_REVISION)
+        elif kind == 'work_sandbox':
+            if uid != MAIN_ADMIN_ID:
+                raise PermissionError('Режим работы доступен главному администратору.')
+            enabled = body.get('enabled')
+            if type(enabled) is not bool:
+                raise ValueError('Некорректный режим работы.')
+            user.update(work_preview_enabled=enabled, work_preview_explicit=enabled)
+        elif kind == 'account':
             staff_account_action(uid, body)
             save_data(user_data)
             return web.json_response({'ok':True,'staff':staff_panel_snapshot(uid),
@@ -27273,6 +27309,8 @@ async def api_staff_handler(request):
                     grant_subscription_days(account,resource,amount)
                     account['last_daily_reset']=None;_reset_daily_quota_if_needed(account)
                 elif resource == 'welcome_pro':
+                    if not PROMOTIONS_ENABLED:
+                        raise ValueError('Промокоды временно недоступны.')
                     if amount!=1 or account.get('ever_subscribed') or has_active_subscription(account):
                         raise ValueError('Код доступен только для первой подписки. Укажи количество 1.')
                     if not welcome_pro_offer(account):

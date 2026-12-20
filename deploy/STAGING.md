@@ -31,3 +31,11 @@ In-flight responses and their repair/retry requests stay on the original model.
 A missing model fails through the existing error handling instead of silently
 switching to another model/provider. The menu does not make guarantees about a
 model's output policy, narrative quality, latency or price.
+
+## Panel and publication
+
+Deploy the `staging` branch to the separate service and connect the new testing bot's Main Mini App in BotFather. The owner opens `/dev` or `/admin_preview` in that bot. In the team panel, use a Telegram ID to assign or revoke staff access on the test service. For a first boot, `STAGING_TESTER_IDS` can provide an initial allowlist. An explicit role removal in the test panel overrides this list for that account.
+
+To enable **Опубликовать проверенную сборку**, store `RD_RELEASE_TOKEN` on the test service with repository-scoped GitHub Actions write permission. If the deployment omits `.git`, configure `RD_BUILD_SHA` from the exact checkout used for the build on every redeploy. The panel displays this revision. Leave publication disabled if the host cannot supply a reliable build SHA.
+
+The button requests `promote-staging.yml` on `main`. The workflow updates `main` only when the running revision matches the `staging` branch tip and GitHub accepts a fast-forward. Check its result from **Журнал публикаций**. Configure the production host to deploy changes to `main` for automatic publication after the workflow finishes. A queued workflow does not confirm deployment. If the host uses manual deployment, rebuild it after the workflow succeeds. User data is never copied between services by this workflow.
