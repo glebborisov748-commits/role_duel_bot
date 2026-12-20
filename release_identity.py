@@ -50,7 +50,9 @@ _VERSION_BAR_CSS = '''
 
 
 def add_version_bar(html, *, staging=False, mock_ai=False):
-    environment = 'staging' if staging else 'production'
+    if not staging:
+        return html
+    environment = 'staging'
     caption = f'{label(staging)} {version(staging)}'
     if mock_ai:
         caption += ' · пробные ответы'

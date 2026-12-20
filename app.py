@@ -23308,9 +23308,10 @@ async def app_page_handler(request):
     headers = {
         'Cache-Control': 'no-store',
         'X-RoleDuel-Release': BUILD_REVISION or 'unknown',
-        'X-RoleDuel-Version': release_identity.version(STAGING_MODE),
-        'X-RoleDuel-Build': release_identity.build_id(),
     }
+    if STAGING_MODE:
+        headers.update({'X-RoleDuel-Version': release_identity.version(True),
+                        'X-RoleDuel-Build': release_identity.build_id()})
     return web.Response(text=html, content_type='text/html', headers=headers)
 
 # Нативная кнопка «Назад» Telegram на внутренних страницах (магазин, колесо, игры, работа, гайд) --
