@@ -33,28 +33,3 @@ def build_id():
 
 def startup_line(staging=False):
     return f'RoleDuel | {label(staging)} {version(staging)} | сборка {build_id()}'
-
-
-_VERSION_BAR_CSS = '''
-<style>
-.rd-version-bar {display:flex;align-items:center;justify-content:center;flex:none;position:relative;z-index:6;
-  height:24px;box-sizing:border-box;font:600 11px/1 system-ui,sans-serif;letter-spacing:.04em;
-  color:#e2d8f1;background:#16121f;border-bottom:1px solid #ad92cb36}
-.rd-version-bar[data-environment="staging"] {color:#ffe776;border-bottom:0;
-  background:repeating-linear-gradient(135deg,#f9cc3d 0 8px,#18150e 8px 16px)}
-.rd-version-bar[data-environment="staging"] span {display:flex;align-items:center;height:100%;
-  padding:0 16px;background:#18150e;white-space:nowrap}
-#full {top:calc(var(--chrome-top,0px) + 24px)}
-</style>
-'''
-
-
-def add_version_bar(html, *, staging=False, mock_ai=False):
-    environment = 'staging' if staging else 'production'
-    caption = f'{label(staging)} {version(staging)}'
-    if mock_ai:
-        caption += ' · пробные ответы'
-    bar = (f'<div class="rd-version-bar" data-environment="{environment}">'
-           f'<span>{caption}</span></div>')
-    html = html.replace('</head>', _VERSION_BAR_CSS + '</head>', 1)
-    return html.replace('<div id="root">', '<div id="root">' + bar, 1)
