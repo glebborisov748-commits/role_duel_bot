@@ -99,7 +99,9 @@ async def run():
     await app.app_photo_generate(901,user,'Портрет')
     assert calls[-1]['messages'][-1]['content'].endswith('Мягкий свет.\nПортрет  ')
     assert app.photo_generation.generate.call_args.kwargs['model_id']=='animake-v1.1'
-    assert 'Мягкий свет.' not in app.photo_generation.generate.call_args.args[0]
+    image_prompt = app.photo_generation.generate.call_args.args[0]
+    assert 'Мягкий свет.' not in image_prompt
+    assert image_prompt.endswith(gs.FIXED_RULES['image'])
     payload=app.photo_generation.image_payload('shirt', world='realism',model_id='animake-v1.1')
     assert payload['modelId']=='animake-v1.1' and payload['imageCount']==1
     user['avatar_job']={'id':'test'}
@@ -114,17 +116,21 @@ async def run():
     await send('/text_model reset')
     assert saved()=={}
     fixed = '  Допускается мягкий свет.\nБез резкого бокового света.  '
-    await send('/set_fixed_rules image',reply=fixed)
-    assert saved()['fixed_image']==fixed
-    assert fixed in await send('/show_fixed_rules')
-    assert fixed in await send('/show_prompts')
+    assert 'config/fixed_rules.json' in await send('/set_fixed_rules image',reply=fixed)
+    assert 'fixed_image' not in saved()
+    display = await send('/show_fixed_rules')
+    for rule in gs.FIXED_RULES.values():
+        assert rule in display
     await send('/reset_prompts')
     assert 'fixed_image' not in saved()
     report=await send('/show_prompts')
     for key in ('text','image'):
         assert gs.MANDATORY_BASE[key] in report and gs.FIXED_RULES[key] in report
     assert '8 в день' in report and 'openai-gpt-image-2-generate' in report
-    assert gs.assemble('text','unchanged',None,{},[],'')=='unchanged'
+    for kind in ('text', 'image'):
+        assert gs.assemble(kind,'base',None,{},[],'').count(gs.FIXED_RULES[kind]) == 1
+    assert gs.FIXED_RULES['text'] in last['content']
+    assert gs.FIXED_RULES['image'] in calls[-1]['messages'][-1]['content']
     print('Private owner commands, JSON persistence, chat and portrait routing passed')
 
 

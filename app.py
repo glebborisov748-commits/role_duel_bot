@@ -4124,31 +4124,27 @@ async def generation_admin_cmd(message: types.Message):
             return await _save_generation(message, {'text':None, 'image':None, 'fixed_text':None, 'fixed_image':None},
                                           'Восстановлены стандартные шаблоны. Выбор моделей сохранён.')
         if command == '/show_fixed_rules':
-            source, rules = generation_style.FIXED_RULES_PREVIEW
-            lines = [source + ' · просмотр. Активные правила смотри в /show_prompts.']
+            source, rules = generation_style.FIXED_RULES_SOURCE, generation_style.FIXED_RULES
+            lines = [source + ' · активные правила']
             lines.extend(kind + '\n' + rules[kind] for kind in ('text', 'image'))
             return await _prompt_reply(message, '\n\n'.join(lines))
         if command == '/show_prompts':
             config = generation_style.read(user_data.get('__settings__', {}))
-            lines = ['Обычная переписка и портреты', generation_models_text(config),
+            lines = ['Обычная переписка и портреты', generation_models_text(config), generation_style.FIXED_RULES_SOURCE,
                      'Подстановки — ' + ', '.join('{'+key+'}' for key in generation_style.SLOTS)]
             for key, base in generation_style.MANDATORY_BASE.items():
                 lines.extend(['\n'+key+' · mandatory_base', base, 'fixed_rules',
-                              generation_style.fixed_rules(user_data.get('__settings__', {}), key), 'editable_template',
+                              generation_style.fixed_rules(key), 'editable_template',
                               config.get(key) or generation_style.DEFAULTS[key]])
-            lines.append('\nПри заданном шаблоне применяются mandatory_base и fixed_rules. '
+            lines.append('\nВ переписке и планировании портретов применяются mandatory_base и fixed_rules. '
                          'Бот также добавляет контекст и правила режима. '
-                         'Для фото в генератор передаются проверенные поля плана, для аватара — фон и свет. Базовая политика портретов — config/portrait_safety.json. '
+                         'В генератор передаются правила image и проверенные поля плана. Для аватара из плана используются фон и свет. Базовая политика портретов — config/portrait_safety.json. '
                          '/reset_prompts — сбросить шаблоны.')
             return await _prompt_reply(message, '\n'.join(lines))
         arguments = 1
         if command == '/set_fixed_rules':
-            if len(parts) < 2 or parts[1] not in ('text', 'image'):
-                return await message.answer('Укажи /set_fixed_rules text или /set_fixed_rules image.')
-            kind = 'fixed_' + parts[1]
-            arguments = 2
-        else:
-            kind = 'text' if command == '/set_text_prompt' else 'image'
+            return await message.answer('Правила загружаются из config/fixed_rules.json при запуске бота.')
+        kind = 'text' if command == '/set_text_prompt' else 'image'
         if message.reply_to_message:
             value = message.reply_to_message.text or message.reply_to_message.caption
         elif len(parts) > arguments:
@@ -7199,7 +7195,7 @@ async def activity_pool_cmd(message: types.Message):
 async def admin_help_cmd(message: types.Message):
     if message.from_user.id not in ADMIN_IDS and message.from_user.id!=MAIN_ADMIN_ID:return
     common='/admin_help — команды\n/stats — статистика\n/support_queue — очередь обращений\n/support — поддержка'
-    chief='\n/tehwork on причина | off — техработы\n/tehwork preview on | off — проверить экран только у себя\n/photos on | off причина — временно отключить фото\n/test_energizer — бесплатный энергетик себе\n/photo_prices — себестоимость фото по тарифам\n/photo_margin — маржа фотопакетов\n/giveenergizers ID количество — энергетики\n/givebucks ID количество — баксы\n/grant ID тип количество — выдать ресурс или подписку\n/grant_me bucks 5000 energizers 10 — выдать себе сразу два ресурса\n/setlevel ID уровень — сближение\n/revoke_subscription ID — снять подписку\n/test_mode on|off|reset — тестовая работа с отдельным балансом\n/maintenance partial|full|off — частичные или полные техработы\n/staff ID tester|developer|moderator|support|none — роли команды\n/work_pool on|all|off — ротация, все работы или скрыть пул\n/games_pool on|all|off — открыть все игры или скрыть пул\n/work_release on|off — прежние игры для всех / откат\n/courier_release on|off — новый курьер для всех / откат\n/ai_models — переключение моделей без перезапуска\n/ai_model chat|hot ID — точный выбор модели\n/ai_model hot same — для сцен как в переписке\n/photo_model ID — модель распознавания внешности\n/image_model — модели портретов\n/text_model — модели переписки\n/set_text_prompt — стиль речи\n/set_image_prompt — стиль кадра\n/show_prompts — модели и шаблоны\n/show_fixed_rules — правила\n/set_fixed_rules text|image — изменить правила\n/reset_prompts — сброс шаблонов\n/cancel_prompt — отмена ввода\n/models — список моделей\n/model_test — сравнить кандидатов (расчётный бюджет 15 ₽)\n/broadcast — рассылка\n/cancel_broadcast — отмена рассылки\n/giveaway_all — массовая выдача\n/reset_me — сброс своего профиля\n/reset_all — сброс всех профилей'
+    chief='\n/tehwork on причина | off — техработы\n/tehwork preview on | off — проверить экран только у себя\n/photos on | off причина — временно отключить фото\n/test_energizer — бесплатный энергетик себе\n/photo_prices — себестоимость фото по тарифам\n/photo_margin — маржа фотопакетов\n/giveenergizers ID количество — энергетики\n/givebucks ID количество — баксы\n/grant ID тип количество — выдать ресурс или подписку\n/grant_me bucks 5000 energizers 10 — выдать себе сразу два ресурса\n/setlevel ID уровень — сближение\n/revoke_subscription ID — снять подписку\n/test_mode on|off|reset — тестовая работа с отдельным балансом\n/maintenance partial|full|off — частичные или полные техработы\n/staff ID tester|developer|moderator|support|none — роли команды\n/work_pool on|all|off — ротация, все работы или скрыть пул\n/games_pool on|all|off — открыть все игры или скрыть пул\n/work_release on|off — прежние игры для всех / откат\n/courier_release on|off — новый курьер для всех / откат\n/ai_models — переключение моделей без перезапуска\n/ai_model chat|hot ID — точный выбор модели\n/ai_model hot same — для сцен как в переписке\n/photo_model ID — модель распознавания внешности\n/image_model — модели портретов\n/text_model — модели переписки\n/set_text_prompt — стиль речи\n/set_image_prompt — стиль кадра\n/show_prompts — модели и шаблоны\n/show_fixed_rules — правила\n/set_fixed_rules — источник правил\n/reset_prompts — сброс шаблонов\n/cancel_prompt — отмена ввода\n/models — список моделей\n/model_test — сравнить кандидатов (расчётный бюджет 15 ₽)\n/broadcast — рассылка\n/cancel_broadcast — отмена рассылки\n/giveaway_all — массовая выдача\n/reset_me — сброс своего профиля\n/reset_all — сброс всех профилей'
     from aiogram.types import InlineKeyboardMarkup, InlineKeyboardButton, CopyTextButton
     commands = common + (chief if message.from_user.id == MAIN_ADMIN_ID else "")
     examples = [line.split(" — ")[0] for line in commands.strip().splitlines()]
@@ -8353,16 +8349,15 @@ async def ai_chat_answer(user, *, replace_answer=None):
             else:
                 model = fallback
     messages = ai_budget.chat_messages(system_prompt, history)
-    if config.get('text') or config.get('fixed_text'):
-        style = get_display_style(user)
-        description = (fandom_catalog.selected(user) or {}).get('persona') or STYLES.get(style, {}).get('description','')
-        # A template may include the player's raw text. Never promote it to a system instruction.
-        if len(messages) < 2 or messages[-1]['role'] != 'user':
-            raise ValueError('Missing dialogue turn')
-        raw = messages[-1]['content']
-        messages[-1]['content'] = generation_style.assemble(
-            'text', raw, config.get('text'), user, messages[1:], raw,
-            description=description, style=style, settings={generation_style.KEY:config})
+    style = get_display_style(user)
+    description = (fandom_catalog.selected(user) or {}).get('persona') or STYLES.get(style, {}).get('description','')
+    # A template may include the player's raw text. Never promote it to a system instruction.
+    if len(messages) < 2 or messages[-1]['role'] != 'user':
+        raise ValueError('Missing dialogue turn')
+    raw = messages[-1]['content']
+    messages[-1]['content'] = generation_style.assemble(
+        'text', raw, config.get('text'), user, messages[1:], raw,
+        description=description, style=style)
     spoken = chat_context.live_dialogue(user)
     messages.insert(-1, {"role":"system","content":
         "Текущий режим важнее прошлой переписки. " + chat_context.reply_context(user)})
@@ -21665,16 +21660,14 @@ async def app_photo_generate(user_id, user, request_text):
         if config and get_display_style(user) in ADULT_STYLE_KEYS:
             config = {}
         if not all(compliance_guard.permits_request(value)
-                   for value in (request_text, config.get('image'), config.get('fixed_image'))):
+                   for value in (request_text, config.get('image'))):
             user.setdefault('app_notices',[]).append('Могу создать обычный портрет в одежде.')
             return
         level = get_intimacy_level(user)
         instruction=photo_context.instruction(user,level,photo_appearance(user),character_level=level)
         frame = json.dumps({'conversation':context,'request':request_text,'character_level':level},ensure_ascii=False)
-        if config.get('image') or config.get('fixed_image'):
-            frame = generation_style.assemble('image', frame, config.get('image'), user,
-                context, request_text, description=photo_appearance(user), style=get_display_style(user),
-                settings={generation_style.KEY:config})
+        frame = generation_style.assemble('image', frame, config.get('image'), user,
+            context, request_text, description=photo_appearance(user), style=get_display_style(user))
         response = await asyncio.wait_for(asyncio.to_thread(call_ai, AI_MODEL, 'ai',
             messages=[{'role':'system','content':instruction}, {'role':'user','content':frame}],
             temperature=0.5, max_tokens=350), timeout=35)
@@ -21692,6 +21685,7 @@ async def app_photo_generate(user_id, user, request_text):
         save_data(user_data)
         latest='\n'.join(m['text'] for m in context[-4:])+'\n'+request_text
         prompt=photo_context.render_prompt(user,photo_appearance(user),json.dumps(plan),latest,level,character_level=level)
+        prompt += '\n' + generation_style.fixed_rules('image')
         user['last_photo_plan']=scene_photos.plan(json.dumps(plan),latest,not fandom_catalog.family_friendly(user),
             level=level,gender=user.get('gender'),world=user.get('world'))
         raw,ext=await asyncio.wait_for(photo_generation.generate(prompt,world=user.get('world'),gender=user.get('gender'),appearance=user.get('appearance'),race=user.get('race','human'),level=get_subscription_level(user),model_id=config.get('image_model'),exclusions=user.get('photo_exclusions',())),timeout=280)
@@ -22318,14 +22312,12 @@ async def generate_profile_avatar(user,job_id):
         config = generation_style.read(user_data.get('__settings__', {}))
         if config and get_display_style(user) in ADULT_STYLE_KEYS:
             config = {}
-        if context or config.get('image') or config.get('fixed_image'):
-            if not all(compliance_guard.permits_request(value) for value in (config.get('image'), config.get('fixed_image'))):
+        if context or config.get('image'):
+            if not all(compliance_guard.permits_request(value) for value in (config.get('image'),)):
                 raise ValueError('Unsupported avatar request')
             frame = json.dumps(context,ensure_ascii=False)
-            if config.get('image') or config.get('fixed_image'):
-                frame = generation_style.assemble('image', frame, config.get('image'), user,
-                    context, 'Profile portrait', description=photo_appearance(user), style=get_display_style(user),
-                    settings={generation_style.KEY:config})
+            frame = generation_style.assemble('image', frame, config.get('image'), user,
+                context, 'Profile portrait', description=photo_appearance(user), style=get_display_style(user))
             res=await asyncio.wait_for(asyncio.to_thread(call_ai,AI_MODEL,'ai',messages=[{'role':'system','content':scene_photos.INSTRUCTION},{'role':'user','content':frame}],temperature=0,max_tokens=90),timeout=35)
             plan = generation_style.response_text(res)
             decoded = scene_photos.decode(plan)
@@ -22333,6 +22325,7 @@ async def generate_profile_avatar(user,job_id):
                 raise ValueError('Invalid portrait plan')
             background=scene_photos.environment(plan)
         prompt=photo_context.avatar_prompt(user,photo_appearance(user),background,get_intimacy_level(user))
+        prompt += '\n' + generation_style.fixed_rules('image')
         raw,ext=await asyncio.wait_for(photo_generation.generate(prompt,world=user.get('world'),gender=user.get('gender'),appearance=user.get('appearance'),race=user.get('race','human'),level=get_subscription_level(user),model_id=config.get('image_model'),exclusions=user.get('photo_exclusions',())),timeout=280)
         if (user.get('avatar_job') or {}).get('id')!=job_id:return
         os.makedirs(AVATAR_DIR,exist_ok=True);name=secrets.token_hex(12)+'.'+ext
