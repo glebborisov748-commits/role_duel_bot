@@ -22121,32 +22121,63 @@ AVATAR_DIR = os.path.join(DATA_DIR, "avatars")
 
 CHARACTER_NAMES = {
     "ru": {
-        "female": ("Мира", "Алиса", "Лея", "Соня", "Лина", "Лада", "Ника", "Ирис"),
-        "male": ("Марк", "Лев", "Алекс", "Тим", "Макс", "Ян", "Ник", "Рен"),
+        "female": (
+            "Мира", "Алиса", "Лея", "Соня", "Лина", "Лада", "Ника", "Ирис", "Кира", "Ева", "Майя", "Арина",
+            "Инга", "Тая", "Вера", "Катя", "Женя", "Маша", "Аня", "Настя", "Даша", "Лиза", "Полина", "Саша",
+            "Вика", "Юля", "Варя", "Мила", "Лера", "Ира", "Оля", "Наташа", "Света", "Ульяна", "Милана", "Алёна",
+            "Ксюша", "Таня", "Марина", "Кейт", "Эмма", "Оливия", "Амелия", "Эмили", "Хлоя", "Зои", "Люси", "Эйва",
+            "Мия", "Грейс", "Скарлетт", "Райли", "Эйвери", "Мэдисон", "Ханна", "Элла", "Харпер", "Лили", "Белла",
+            "Нора", "Стелла", "Руби", "Саманта", "Джулия",
+        ),
+        "male": (
+            "Марк", "Лев", "Алекс", "Тим", "Макс", "Ян", "Ник", "Рен", "Никита", "Роман", "Артур", "Мирон",
+            "Феликс", "Даниил", "Матвей", "Женя", "Саша", "Миша", "Дима", "Кирилл", "Артём", "Ваня", "Паша", "Костя",
+            "Илья", "Егор", "Глеб", "Влад", "Стас", "Марат", "Фёдор", "Семён", "Андрей", "Серёжа", "Антон", "Юра",
+            "Витя", "Денис", "Олег", "Джек", "Лиам", "Ноа", "Оливер", "Джеймс", "Лукас", "Итан", "Мейсон", "Логан",
+            "Джейк", "Райан", "Дилан", "Адам", "Чарли", "Люк", "Тео", "Бен", "Эйден", "Генри", "Лео", "Кэмерон",
+            "Оуэн", "Тайлер", "Джордан", "Сэм",
+        ),
     },
     "en": {
-        "female": ("Mira", "Alice", "Leah", "Sophie", "Lina", "Iris", "Nora", "Jade"),
-        "male": ("Mark", "Leo", "Alex", "Tim", "Max", "Ian", "Nick", "Ren"),
+        "female": (
+            "Mira", "Alice", "Leah", "Sophie", "Lina", "Iris", "Nora", "Jade", "Ivy", "Hazel", "Nova", "Avery",
+            "Ada", "Vera", "Skye", "Kate", "Katie", "Emma", "Olivia", "Amelia", "Emily", "Chloe", "Zoe", "Lucy",
+            "Ava", "Mia", "Grace", "Scarlett", "Riley", "Madison", "Hannah", "Ella", "Harper", "Lily", "Bella", "Stella",
+            "Ruby", "Samantha", "Julia", "Abigail", "Isabella", "Charlotte", "Evelyn", "Aria", "Willow", "Savannah",
+            "Maya", "Audrey", "Ellie", "Layla", "Penelope", "Brooke", "Addison", "Nina", "Anya", "Katya", "Sasha",
+            "Zhenya", "Dasha", "Masha", "Alina", "Polina", "Sonya", "Natalia",
+        ),
+        "male": (
+            "Mark", "Leo", "Alex", "Tim", "Max", "Ian", "Nick", "Ren", "Elliot", "Finn", "Felix", "Ezra", "Jasper",
+            "Miles", "Hugo", "Milo", "Jack", "Liam", "Noah", "Oliver", "James", "Lucas", "Ethan", "Mason", "Logan",
+            "Jake", "Ryan", "Dylan", "Adam", "Charlie", "Luke", "Theo", "Ben", "Aiden", "Henry", "Cameron", "Owen",
+            "Tyler", "Jordan", "Sam", "Wyatt", "Sebastian", "William", "Elijah", "Elvin", "Jackson", "Caleb", "Gavin",
+            "Connor", "Austin", "Derek", "Wesley", "Teddy", "Nolan", "Sasha", "Zhenya", "Misha", "Dima", "Nikita",
+            "Ivan", "Roman", "Anton", "Kirill", "Vlad",
+        ),
     },
     "de": {
-        "female": ("Mira", "Alina", "Lea", "Sofia", "Lina", "Ida", "Nora", "Leni"),
-        "male": ("Mark", "Leo", "Alex", "Tim", "Max", "Jan", "Nico", "Emil"),
+        "female": (
+            "Mira", "Alina", "Lea", "Sofia", "Lina", "Ida", "Nora", "Leni", "Maja", "Frieda", "Tessa", "Greta", "Jana",
+            "Marie", "Jule", "Emma", "Emilia", "Hannah", "Clara", "Mila", "Lena", "Johanna", "Lotta", "Mathilda", "Marlene",
+            "Luisa", "Antonia", "Paula", "Helena", "Lilly", "Ella", "Lara", "Leonie", "Annika", "Franziska", "Amelie", "Klara",
+            "Charlotte", "Merle", "Selma", "Kate", "Emily", "Olivia", "Grace", "Chloe", "Zoe", "Ruby", "Avery", "Scarlett",
+            "Mia", "Alice", "Lucy", "Katja", "Anja", "Sascha", "Schenja", "Mascha", "Dascha", "Nina", "Sonja", "Vera",
+            "Alisa", "Polina", "Natalia",
+        ),
+        "male": (
+            "Mark", "Leo", "Alex", "Tim", "Max", "Jan", "Nico", "Emil", "Oskar", "Finn", "Theo", "Nils", "Elias", "Felix", "Levi",
+            "Paul", "Lukas", "Leon", "Luca", "Jonas", "Louis", "Anton", "Ben", "Henry", "Karl", "Moritz", "Linus", "Jakob",
+            "Julius", "Matteo", "Tobias", "Florian", "Fabian", "Julian", "David", "Samuel", "Benedikt", "Fritz", "Henri", "Kilian",
+            "Jack", "Liam", "Noah", "Oliver", "James", "Ethan", "Logan", "Dylan", "Ryan", "Sam", "Jake", "Charlie", "Sascha",
+            "Schenja", "Mischa", "Dima", "Nikita", "Ivan", "Roman", "Pavel", "Kirill", "Artur", "Ilja", "Wlad",
+        ),
     },
 }
 
 
 def character_name_options(user):
-    lang = user.get("lang", "ru")
-    base = CHARACTER_NAMES.get(lang, CHARACTER_NAMES["en"])
-    extras = {
-        "ru": {"female": ("Ника", "Кира", "Ева", "Майя", "Арина", "Инга", "Тая", "Вера"),
-               "male": ("Никита", "Роман", "Артур", "Мирон", "Феликс", "Ян", "Даниил", "Матвей")},
-        "en": {"female": ("Ivy", "Hazel", "Nova", "Avery", "Ada", "Vera", "Skye", "Nora"),
-               "male": ("Elliot", "Finn", "Felix", "Ezra", "Jasper", "Miles", "Hugo", "Milo")},
-        "de": {"female": ("Maja", "Frieda", "Tessa", "Greta", "Jana", "Lina", "Marie", "Jule"),
-               "male": ("Emil", "Oskar", "Finn", "Theo", "Nils", "Elias", "Felix", "Levi")},
-    }.get(lang, {})
-    return {gender: tuple(dict.fromkeys(names + extras.get(gender, ()))) for gender, names in base.items()}
+    return CHARACTER_NAMES.get(user.get("lang", "ru"), CHARACTER_NAMES["en"])
 
 
 def clean_char_name(raw):
