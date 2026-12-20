@@ -211,7 +211,7 @@
           el(
             "p",
             null,
-            gift.day === 30
+            gift.final
               ? tr(
                   "В финальной коробке — эксклюзивная награда",
                   "The last box holds an exclusive reward",
@@ -262,7 +262,7 @@
       var tile = el("button", "winter-day winter-" + gift.status);
       tile.type = "button";
       tile.dataset.day = gift.day;
-      if (gift.day === 30) tile.classList.add("winter-finale");
+      if (gift.final) tile.classList.add("winter-finale");
       if (gift.day === event.delivery_day) tile.classList.add("winter-today");
       tile.setAttribute(
         "aria-label",
@@ -282,7 +282,7 @@
           null,
           gift.status === "claimed"
             ? "✓"
-            : gift.day === 30
+            : gift.final
               ? "✦"
               : gift.status === "ready"
                 ? "•"

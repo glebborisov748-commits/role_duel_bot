@@ -936,9 +936,13 @@ body #promo-banner .promo-list { font-size:12px; }
   background-size:100% 100%,320px 100%;opacity:.52;animation:plan-lines 14s linear infinite alternate;
 }
 @keyframes plan-lines { to{background-position:0 0,320px 0} }
-.pd-product #sheet #sheet-box .tier .rd-sub-terms button.monthly-best.btn {
-  background:linear-gradient(140deg,var(--tone),#242036)!important;border:1px solid var(--accent)!important;
-  box-shadow:inset 0 1px 1px #fff6,0 3px 0 #110e1b,0 0 14px color-mix(in srgb,var(--accent) 32%,transparent)!important;
+.pd-product #sheet #sheet-box .tier .rd-sub-terms button.btn {
+  background:linear-gradient(175deg,#383b43,#282b31 62%,#1d1f24)!important;
+  border:1px solid #737780!important;color:#f5f5f6!important;
+  box-shadow:inset 0 1px 0 #fff2,0 3px 0 #101114,0 6px 12px #0004!important;
+}
+.pd-product #sheet #sheet-box .tier .rd-sub-terms button.btn:disabled {
+  background:#25272c!important;color:#ccced1!important;border-color:#50535b!important;box-shadow:none!important;
 }
 @media(prefers-reduced-motion:reduce){
   #profile-stars i,.subscription-celebration-card .subscription-perk.shown,.pd-product #sheet .tier[data-plan]::before,.pd-product #sheet .tier[data-plan]::after,#h-closeness.rainbow .closeness-line,#h-closeness.rainbow .closeness-line::after { animation:none; }
@@ -1842,3 +1846,16 @@ body[data-catalog] {overflow-x:clip!important;overflow-y:visible!important}
 .mood-badge[data-mood="annoyed"] {color:#ffcba8}
 .profile-mood:not([hidden]) {margin:2px 0 5px;padding-right:7px;font-size:12px}
 .profile-mood .mood-face {flex-basis:19px;width:19px;height:19px;font-size:16px}
+
+.checkout-overlay .checkout-heading {grid-template-columns:40px minmax(0,1fr) 40px;padding-right:0}
+.checkout-overlay .checkout-heading h3 {text-align:center;min-width:0}
+#head .who .status {flex-wrap:nowrap}
+#head .who .status #h-status {flex:0 1 auto;min-width:0;text-overflow:ellipsis}
+#head .who .status #h-mood {flex:0 0 auto;max-width:min(112px,68%);margin:0}
+#view-profile button.avatar-pencil {display:grid;place-items:center;padding:0!important;line-height:1!important}
+#view-profile button.avatar-pencil svg {display:block;width:60%;height:60%;flex:none}
+.streak-flame-badge.not-lit {animation:none!important}
+.streak-flame-badge.not-lit .inactive-streak-icon {width:22px;height:24px;filter:grayscale(1);opacity:.75;animation:none!important}
+.streak-flame-badge.not-lit .streak-flame-count {color:#b6b5c3}
+.energy-can-wrap .energy-brand-bolt {position:absolute;left:50%;top:57%;width:11%;height:15%;translate:-50% -50%;pointer-events:none;filter:drop-shadow(0 0 7px #46baff) drop-shadow(0 0 12px #6360ed);z-index:1}
+.energy-brand-bolt::before {content:"";position:absolute;inset:0;background:linear-gradient(145deg,#f5fcff,#78e6ff 55%,#5f91ff);clip-path:polygon(66% 0,17% 56%,51% 56%,30% 100%,86% 41%,52% 41%)}

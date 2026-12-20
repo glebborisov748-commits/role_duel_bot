@@ -45,6 +45,13 @@ def _load_fixed_rules():
 
 FIXED_RULES_SOURCE, FIXED_RULES = _load_fixed_rules()
 
+
+class ReplyError(ValueError):
+    def __init__(self, reason, message, finish_reason=None):
+        super().__init__(message)
+        self.reason = reason
+        self.finish_reason = finish_reason if finish_reason in ('stop', 'length', 'content_filter', 'tool_calls') else None
+
 def fixed_rules(kind):
     return FIXED_RULES[kind]
 
@@ -87,8 +94,10 @@ def update(data, changes, save):
 
 def response_text(response):
     choices = getattr(response, 'choices', None)
+    finish_reason = None
     if choices and isinstance(choices, (list, tuple)):
+        finish_reason = getattr(choices[0], 'finish_reason', None)
         text = getattr(getattr(choices[0], 'message', None), 'content', None)
         if isinstance(text, str) and text.strip():
             return text
-    raise ValueError('Empty or invalid model response')
+    raise ReplyError('empty_provider_response', 'Empty or invalid model response', finish_reason)

@@ -4168,12 +4168,14 @@ async def generation_admin_cmd(message: types.Message):
                                           'Восстановлены стандартные шаблоны. Выбор моделей сохранён.')
         if command == '/show_fixed_rules':
             source, rules = generation_style.FIXED_RULES_SOURCE, generation_style.FIXED_RULES
-            lines = [source + ' · активные правила']
+            mode = 'staging' if STAGING_MODE else 'production'
+            lines = [mode + ' · ' + source + ' · активные правила']
             lines.extend(kind + '\n' + rules[kind] for kind in ('text', 'image'))
             return await _prompt_reply(message, '\n\n'.join(lines))
         if command == '/show_prompts':
             config = generation_style.read(user_data.get('__settings__', {}))
-            lines = ['Обычная переписка и портреты', generation_models_text(config), generation_style.FIXED_RULES_SOURCE,
+            mode = 'staging' if STAGING_MODE else 'production'
+            lines = ['Обычная переписка и портреты · ' + mode, generation_models_text(config), generation_style.FIXED_RULES_SOURCE,
                      'Подстановки — ' + ', '.join('{'+key+'}' for key in generation_style.SLOTS)]
             for key, base in generation_style.MANDATORY_BASE.items():
                 lines.extend(['\n'+key+' · mandatory_base', base, 'fixed_rules',
@@ -5467,6 +5469,7 @@ def apply_shop_item_effects(user, item):
         user["tipsy_level"] = item.get("tipsy_level", "light")
 
 
+SHOP_TREAT_KEYS = ("snack", "breakfast", "meal", "sushi", "pizza", "popcorn")
 SHOP_CATEGORY_ORDER = ["gift", "date"]
 SHOP_CATEGORY_TEXT_KEY = {"food": "shop_category_food", "gift": "shop_category_gift", "date": "shop_category_date"}
 # These historical gifts are now represented by actual journey tickets in the new catalogue.
@@ -8418,7 +8421,7 @@ async def ai_chat_answer(user, *, replace_answer=None):
     description = (fandom_catalog.selected(user) or {}).get('persona') or STYLES.get(style, {}).get('description','')
     # A template may include the player's raw text. Never promote it to a system instruction.
     if len(messages) < 2 or messages[-1]['role'] != 'user':
-        raise ValueError('Missing dialogue turn')
+        raise generation_style.ReplyError('missing_turn', 'Missing dialogue turn')
     raw = messages[-1]['content']
     messages[-1]['content'] = generation_style.assemble(
         'text', raw, config.get('text'), user, messages[1:], raw,
@@ -8439,12 +8442,12 @@ async def ai_chat_answer(user, *, replace_answer=None):
     answer = generation_style.response_text(response)
     reaction, clean_answer = extract_reaction_from_answer(answer)
     if not (clean_answer or "").strip():
-        raise ValueError("Empty companion response")
+        raise generation_style.ReplyError('empty_after_reaction', 'Empty companion response')
     clean_answer = clean_chat_reply(clean_answer.strip(), user, history, preserve_pauses=custom_speech)
     if spoken or chat_context.live_dialogue(user):
         reaction=None
     if not clean_answer.strip() or clean_answer.strip()=='…':
-        raise ValueError("Empty companion response after cleanup")
+        raise generation_style.ReplyError('empty_after_cleanup', 'Empty companion response after cleanup')
     if reaction and random.random() > 0.2:
         reaction = None
     if reaction and history and history[-1].get("role") == "user":
@@ -10170,11 +10173,10 @@ def serialize_shop_state(user):
         if items:
             categories.append({"key": shop_category, "name": get_text(user, SHOP_CATEGORY_TEXT_KEY[shop_category]), "items": items})
 
-    treats = ('snack', 'breakfast', 'meal', 'sushi', 'pizza', 'popcorn')
     categories.append({
         "key": "food",
         "name": {"ru": "Угощения", "de": "Snacks"}.get(lang, "Treats"),
-        "items": [serialize_item(FOOD_ITEMS, key, False) for key in treats],
+        "items": [serialize_item(FOOD_ITEMS, key, False) for key in SHOP_TREAT_KEYS],
     })
 
     inventory=user.get('inventory') or {}
@@ -10323,9 +10325,9 @@ async def perform_webapp_purchase(user, user_id, category, key, note=None):
         if not ok:
             return {"ok": False, "error": error}
         return {"ok": True, "toast": gt(user, "ex_done", name=exchange_name(user, key))}
-    if category in ('food', 'drinks'):
-        return {'ok': False, 'error': 'Еда и вода больше не продаются.'}
-    catalog = {"gift": GIFT_ITEMS, "medicine": MEDICINE_ITEMS}.get(category)
+    if category in ('food', 'drinks') and (category != 'food' or key not in SHOP_TREAT_KEYS):
+        return {'ok': False, 'error': 'Этот товар недоступен.'}
+    catalog = {"gift": GIFT_ITEMS, "medicine": MEDICINE_ITEMS, "food": FOOD_ITEMS}.get(category)
     item = catalog.get(key) if catalog else None
     if not item:
         return {"ok": False, "error": "Not found"}
@@ -17934,7 +17936,7 @@ WORK_PAGE_HTML = r"""<!doctype html>
     renderHackerCode();
     document.getElementById('hacker-code').classList.toggle('inverted-code',hackerVariant==='inverted');
     document.getElementById('hacker-mode').textContent=hackerVariant==='reverse'
-      ?courierWords('Введи справа налево','Enter right to left','Von rechts nach links')
+      ?courierWords('Начни справа ←','Start on the right ←','Rechts anfangen ←')
       :hackerVariant==='inverted'
         ?courierWords('Перевёрнутый дисплей · слева направо','Inverted display · left to right','Umgedrehte Anzeige · von links nach rechts')
         :state.ui.hack_mode_code;
@@ -18120,7 +18122,7 @@ WORK_PAGE_HTML = r"""<!doctype html>
       board.appendChild(node);return node;
     }
     function title(){
-      heading.textContent=courierWords('Ур. ','Lv. ','St. ')+cableLevel+' · '+courierWords('Соедини номера без пересечений','Match numbers without crossing','Verbinde Zahlen ohne Kreuzung')+' · '+done+'/'+count;
+      heading.textContent=courierWords('Ур. ','Lv. ','St. ')+cableLevel+' · '+courierWords('Веди от любой цифры к такой же','Draw from either matching number','Ziehe von einer Zahl zur gleichen Zahl')+' · '+done+'/'+count;
     }
     title();
     // Terminals sit inside the board, leaving a rim for routing around contacts.
@@ -18156,7 +18158,7 @@ WORK_PAGE_HTML = r"""<!doctype html>
       return {x:x,y:y};
     }
     var pairs=order.map(function(dest,i){
-      var reverse=(cableLevel+i)%3===0;return {start:pin(reverse?278:22,lane*(i+.4+Math.random()*.2),i),end:pin(reverse?22:278,lane*(dest+.4+Math.random()*.2),i),color:colors[i]};
+      return {first:pin(22,lane*(i+.4+Math.random()*.2),i),last:pin(278,lane*(dest+.4+Math.random()*.2),i),color:colors[i]};
     });
     function point(e){
       var rect=board.getBoundingClientRect();
@@ -18169,19 +18171,20 @@ WORK_PAGE_HTML = r"""<!doctype html>
     }
     board.onpointerdown=function(e){
       if(drag||done===count)return;
-      var p=point(e),pair=pairs.find(function(pair){return near(p,pair.start);});
+      var p=point(e),pair=pairs.find(function(pair){return near(p,pair.first)||near(p,pair.last);});
       if(!pair)return;
+      var fromLeft=near(p,pair.first),start=fromLeft?pair.first:pair.last,end=fromLeft?pair.last:pair.first;
       board.setPointerCapture(e.pointerId);
       if(pair.done){pair.line.remove();pair.done=false;done--;title();}
       pair.ink=new Uint8Array(301*301);
-      drag={id:e.pointerId,pair:pair,last:pair.start,path:'M'+pair.start.x+' '+pair.start.y,
+      drag={id:e.pointerId,pair:pair,last:start,end:end,path:'M'+start.x+' '+start.y,
         line:shape('path',{fill:'none',stroke:pair.color,'stroke-width':4,'stroke-linecap':'round','stroke-linejoin':'round'})};
       haptic('select');
     };
     board.onpointermove=function(e){
       if(!drag||drag.id!==e.pointerId)return;
       var p=point(e),a=drag.last;
-      if(near(p,drag.pair.end))p=drag.pair.end;
+      if(near(p,drag.end))p=drag.end;
       var n=Math.ceil(Math.hypot(p.x-a.x,p.y-a.y)/1.5);
       // Sample the entire segment so a fast swipe cannot jump a barrier.
       for(var i=1;i<=n;i++){
@@ -18195,8 +18198,8 @@ WORK_PAGE_HTML = r"""<!doctype html>
       if(!n)return;
       drag.last=p;drag.path+=' L'+Math.round(p.x)+' '+Math.round(p.y);
       drag.line.setAttribute('d',drag.path);
-      if(near(p,drag.pair.end)){
-        drag.line.setAttribute('d',drag.path+' L'+drag.pair.end.x+' '+drag.pair.end.y);
+      if(near(p,drag.end)){
+        drag.line.setAttribute('d',drag.path+' L'+drag.end.x+' '+drag.end.y);
         drag.line.setAttribute('opacity','.78');drag.pair.line=drag.line;drag.pair.done=true;drag=null;
         done++;title();fx('wire');haptic('success');
         if(done===count)cableWin();
@@ -21373,25 +21376,20 @@ def app_sub_offers(user):
             "elite": text('Бирюзовый перелив и усиленный след при отправке', 'Teal shimmer and a brighter trail when sending', 'Türkises Schimmern und hellere Lichtspur beim Senden'),
         }
         cost = ENERGY_COST_MESSAGE * STAT_DECAY_MULTIPLIER[tier] * get_level_decay_multiplier(user)
-        cost *= ILLNESS_STAT_COST_MULTIPLIER.get(user.get("illness"), 1.0)
+        cost *= ILLNESS_STAT_COST_MULTIPLIER.get(user.get('illness'), 1.0)
         drinks = ENERGIZERS_DAILY_STIPEND[tier]
-        daily_replies = math.floor(drinks * ENERGIZER_RESTORE_AMOUNT / cost)
-        benefits[2] = text(
-            f'Энергетики в день: {drinks} (≈ {daily_replies} ответов, включая повторы)',
-            f'Daily energizers: {drinks} (about {daily_replies} replies, including retries)',
-            f'Energydrinks pro Tag: {drinks} (ca. {daily_replies} Antworten inkl. Wiederholungen)',
-        )
+        benefits[2] = text(f'Энергетики в день: {drinks}', f'Daily energizers: {drinks}', f'Energydrinks pro Tag: {drinks}')
         overrides = generation_style.read(user_data.get('__settings__', {}))
         model = overrides.get('text_model') or subscription_chat_model(tier)
         label = model_routing.MODEL_LABELS.get(model, model)
-        if (tier == 'elite' and not overrides.get('text_model')
-                and model != subscription_chat_model('pro')):
+        fallback_model = 'deepseek-v4-pro' if tier == 'elite' else subscription_chat_model('pro')
+        if tier in plan_economy.PREMIUM_TURNS and not overrides.get('text_model') and model != fallback_model:
             turns = plan_economy.PREMIUM_TURNS[tier]
-            fallback_label = 'DeepSeek V4 Pro' if tier == 'elite' else model_routing.MODEL_LABELS.get(subscription_chat_model('pro'), subscription_chat_model('pro'))
+            fallback_label = model_routing.MODEL_LABELS.get(fallback_model, fallback_model)
             benefits.append(text(f"{label}: до {turns} запросов в день, затем {fallback_label}",
                                  f"{label}: up to {turns} requests a day, then {fallback_label}",
                                  f"{label}: bis zu {turns} Anfragen täglich, danach {fallback_label}"))
-        elif tier == 'elite':
+        elif tier in plan_economy.PREMIUM_TURNS:
             benefits.append(text(f"Модель чата: {label}", f"Chat model: {label}", f"Chat-Modell: {label}"))
         if tier in photo_generation.PORTRAIT_MODELS:
             benefits.append(text("Портреты в реалистичном стиле и аниме",
@@ -21617,7 +21615,7 @@ def serialize_app_state(user):
         "recovery": {"stock":user.get("defib_stock",0),"stars":product_stars("defibrillator",user)},
         "asleep": is_asleep(user),
         "wake": {"energizers": user.get("energizers", 0), "elite": elite_free_wake_available(user),
-                 "price": product_stars("wake_now", user)},
+                 "price": product_stars("wake_now", user), "rub": product_rub("wake_now", user)},
         "illness": f"{ILLNESSES[illness]['emoji']} {ILLNESSES[illness].get(lang, ILLNESSES[illness]['ru'])}" if illness else None,
         "subscription": {"level": sub_level, "xp_multiplier": XP_MULTIPLIER.get(sub_level, 1),
                          "title": {"standard": "STANDARD", "pro": "🔥 PRO", "super_pro": "✨ SUPER PRO", "elite": "💎 ELITE"}.get(sub_level),
@@ -21739,9 +21737,19 @@ async def app_generate(user_id, user, *, replace_answer=None):
         await ai_chat_answer(user, replace_answer=replace_answer)
     except Exception as e:
         if user.get("app_pending") == pending:
-            logging.warning("App companion reply failed (%s)",type(e).__name__)
-            user["app_reply_error"] = type(e).__name__
-            user.setdefault("app_notices", []).append(at(user, "gen_error")+' Код: '+type(e).__name__)
+            if isinstance(e, generation_style.ReplyError):
+                logging.warning('App companion reply failed: %s, finish_reason=%s', e.reason, e.finish_reason or 'unknown')
+                user['app_reply_error'] = e.reason
+                notice = (at(user, 'gen_error') if e.reason == 'missing_turn' else {
+                    'ru': 'Модель вернула пустой ответ. Нажми «Повторить ответ».',
+                    'en': 'The model returned an empty reply. Tap Retry reply.',
+                    'de': 'Die Antwort war leer. Tippe auf „Antwort erneut versuchen“.',
+                }.get(user.get('lang'), at(user, 'gen_error')))
+            else:
+                logging.warning('App companion reply failed (%s)', type(e).__name__)
+                user['app_reply_error'] = type(e).__name__
+                notice = at(user, 'gen_error')
+            user.setdefault('app_notices', []).append(notice)
     finally:
         if user.get("app_pending") == pending:
             user["app_pending"] = None
@@ -22863,7 +22871,7 @@ async def sfx_js_handler(request):
     return web.Response(text=SFX_JS, content_type="application/javascript", headers={"Cache-Control": "public, max-age=3600"})
 
 
-SURFACE_TAG = '<link rel="stylesheet" href="/assets/surfaces.css?v=garden-album1"><link rel="stylesheet" href="/assets/product.css?v=winter6"><script src="/assets/product.js?v=catalog-nav2"></script><script src="/assets/craft_jobs.js?v=balloons1"></script><link rel="stylesheet" href="/assets/polish.css?v=native-mood22">'
+SURFACE_TAG = '<link rel="stylesheet" href="/assets/surfaces.css?v=garden-album1"><link rel="stylesheet" href="/assets/product.css?v=winter6"><script src="/assets/product.js?v=catalog-nav2"></script><script src="/assets/craft_jobs.js?v=balloons1"></script><link rel="stylesheet" href="/assets/polish.css?v=ritual-shop23">'
 
 def with_sfx(html):
     if SFX_TAG not in html:
@@ -23300,7 +23308,7 @@ def serialize_referral(user):
 
 
 async def app_page_handler(request):
-    html = with_sfx(APP_PAGE_HTML.replace("</head>", SURFACE_TAG + '<script src="/assets/reactions.js?v=1"></script><link rel="stylesheet" href="/assets/winter.css?v=winter16"><script src="/assets/winter.js?v=winter19"></script><link rel="stylesheet" href="/assets/chat.css?v=glass13"><script src="/assets/weather.js?v=scene-weather4"></script></head>', 1))
+    html = with_sfx(APP_PAGE_HTML.replace("</head>", SURFACE_TAG + '<script src="/assets/reactions.js?v=1"></script><link rel="stylesheet" href="/assets/winter.css?v=winter16"><script src="/assets/winter.js?v=calendar20"></script><link rel="stylesheet" href="/assets/chat.css?v=glass13"><script src="/assets/weather.js?v=scene-weather4"></script></head>', 1))
     html = release_identity.add_version_bar(html, staging=STAGING_MODE, mock_ai=STAGING_MOCK_AI)
     headers = {
         'Cache-Control': 'no-store',
@@ -24805,7 +24813,8 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
     var marks=el('div','energy-marks');marks.setAttribute('role','progressbar');marks.setAttribute('aria-label',tr('Готовность банки','Can readiness','Dose bereit'));marks.setAttribute('aria-valuemin','0');marks.setAttribute('aria-valuemax','7');marks.setAttribute('aria-valuenow','0');for(var mark=0;mark<7;mark++)marks.appendChild(el('i'));layer.appendChild(marks);
 
     var shakeCaption=el('div','energy-shake-caption',tr('Встряхни банку','Shake the can','Schüttle die Dose'));hint.setAttribute('aria-live','polite');var guide=el('div','energy-guide'),gesture=el('img','energy-gesture'),trail=el('i','energy-guide-trail');gesture.src='/assets/gesture_touch.webp';gesture.alt='';guide.appendChild(trail);guide.appendChild(gesture);layer.appendChild(guide);
-    var guideLast=Date.now(),guideFrame=0,guideBeat=-1,hintAnimation=null,interacting=false,reduceMotion=window.matchMedia('(prefers-reduced-motion: reduce)').matches;hint.textContent=tr('Встряхни банку','Shake the can','Schüttle die Dose');
+    var coachWait=3600,coachPeriod=8500;
+    var guideLast=Date.now(),guideFrame=0,guideBeat=-1,hintAnimation=null,interacting=false,reduceMotion=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     function later(fn,ms){timers.push(setTimeout(fn,ms));}
     function cleanup(){cancelAnimationFrame(guideFrame);if(hintAnimation)hintAnimation.cancel();timers.forEach(clearTimeout);if(tensionFrame)cancelAnimationFrame(tensionFrame);window.removeEventListener('devicemotion',motion);layer.remove();energizerBusy=false;}
     function activeGesture(){guideLast=Date.now();guideBeat=-1;guide.classList.remove('visible');shakeCaption.classList.remove('visible');if(hintAnimation){hintAnimation.cancel();hintAnimation=null;}canWrap.dataset.coach='idle';}
@@ -24828,13 +24837,14 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
     }
     function coach(){
       if(finished)return;
-      var idle=Date.now()-guideLast,ready=charge>=7,cycle=Math.floor((idle-850)/8000),phase=(idle-850)%8000;
-      var available=idle>=850&&!pulling&&!interacting;
+      var idle=Date.now()-guideLast,ready=charge>=7,cycle=Math.floor((idle-coachWait)/coachPeriod),phase=(idle-coachWait)%coachPeriod;
+      var available=idle>=coachWait&&!pulling&&!interacting;
       if(available&&!ready&&phase<850&&guideBeat!==cycle){
         guideBeat=cycle;
         hintAnimation=rock(1,19,800);
       }
-      var show=available&&(ready?phase<2400:phase>=1400&&phase<3800);
+      var show=available&&(ready?phase<2400:phase<3200);
+      if(!ready){var shakeHint=show?tr('Встряхни банку','Shake the can','Schüttle die Dose'):'';if(hint.textContent!==shakeHint)hint.textContent=shakeHint;}
       canWrap.dataset.coach=show?(ready?'pull':'swipe'):'idle';
       if(show){
         var r=(ready?ring:can).getBoundingClientRect();
@@ -24893,7 +24903,7 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
     function motion(e){var v=e.acceleration||e.accelerationIncludingGravity;if(v&&Math.abs(v.x||0)+Math.abs(v.y||0)+Math.abs(v.z||0)>24)shake(v.x||0,v.y||v.z||0);}
     can.onpointerdown=function(e){interacting=true;activeGesture();canX=e.clientX;canY=e.clientY;can.setPointerCapture(e.pointerId);};
     can.onpointermove=function(e){if(e.buttons&&(Math.abs(e.clientX-canX)>24||Math.abs(e.clientY-canY)>24)){shake(e.clientX-canX,e.clientY-canY);canX=e.clientX;canY=e.clientY;}};
-    can.onpointerup=can.onpointercancel=function(){interacting=false;activeGesture();};
+    can.onpointerup=can.onpointercancel=can.onlostpointercapture=function(){interacting=false;activeGesture();};
     ring.onpointerdown=function(e){if(ring.disabled||finished)return;activeGesture();pulling=true;ringY=e.clientY;pull=0;held=0;ring.classList.add('pulling');canWrap.classList.add('lifting');ring.setPointerCapture(e.pointerId);};
     ring.onpointermove=function(e){if(!pulling)return;pull=Math.max(0,ringY-e.clientY);canWrap.style.setProperty('--strain',Math.min(1,pull/45));};
     function tension(now){var dt=tensionLast?Math.min(.05,(now-tensionLast)/1000):0;tensionLast=now;
@@ -24910,7 +24920,9 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
       var before=state.stats.energy;
       later(function(){layer.classList.add('ritual-finish');api('/api/app/wake',{method:'energizer'}).then(function(res){cleanup();if(res.state)state=receiveChatState(res.state);render();if(res.ok){energyGainAnimation(state.stats.energy-before);}else toast(res.error);}).catch(function(){cleanup();toast('Network error');load(true);});},reduceMotion?220:1220);
     }
-    close.type='button';close.setAttribute('aria-label',tr('Закрыть','Close','Schließen'));close.onclick=cleanup;layer.appendChild(close);canWrap.appendChild(can);var lid=el('div','soda-lid');
+    close.type='button';close.setAttribute('aria-label',tr('Закрыть','Close','Schließen'));close.onclick=cleanup;layer.appendChild(close);canWrap.appendChild(can);
+    var bolt=el('span','energy-brand-bolt');bolt.setAttribute('aria-hidden','true');canWrap.appendChild(bolt);
+    var lid=el('div','soda-lid');
     lid.innerHTML='<i class="soda-hole"></i><svg class="soda-tab" viewBox="0 0 44 72" aria-hidden="true"><defs><linearGradient id="tabMetal" x2="100%" y2="75%"><stop stop-color="#58708d"/><stop offset=".24" stop-color="#f4f9ff"/><stop offset=".47" stop-color="#879fbb"/><stop offset=".7" stop-color="#e9faff"/><stop offset="1" stop-color="#41556c"/></linearGradient></defs><path fill-rule="evenodd" fill="url(#tabMetal)" stroke="#344962" stroke-width="1.3" d="M3 17 Q3 2 22 2 T41 17 L38 51 Q37 69 22 69 T6 51Z M10 19 Q9 9 22 9 T34 19 L33 28 Q33 34 22 34 T11 28Z M12 46 Q22 37 32 46 L31 54 Q22 60 13 54Z"/><circle cx="22" cy="61" r="4" fill="#dbeaff" stroke="#647a99"/></svg>';
     canWrap.appendChild(lid);canWrap.appendChild(ring);layer.appendChild(canWrap);layer.appendChild(hint);document.body.appendChild(layer);tensionFrame=requestAnimationFrame(tension);
     function allowMotion(){return DeviceMotionEvent.requestPermission().then(function(answer){if(answer==='granted'){try{localStorage.setItem('rd_motion','granted');}catch(e){}window.addEventListener('devicemotion',motion);if(enable)enable.remove();}else{try{localStorage.removeItem('rd_motion');}catch(e){}}}).catch(function(){});}
@@ -25116,8 +25128,12 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
       function sleepAction(art,label,handler){var button=el('button','sleep-action');button.type='button';button.append(icon(art,'','sleep-art'),el('span',null,label));button.onclick=handler;actions.appendChild(button);}
       if(s.wake.elite)sleepAction('sleep_moon',s.ui.wake_elite,function(){wake('elite');});
       if(s.wake.energizers>0)sleepAction('sleep_energy',s.ui.wake_energizer.replace('{n}',s.wake.energizers),useComposerEnergy);
-      sleepAction('icon_star',s.ui.wake_now.replace('{price}',s.wake.price),function(){pay('wake_now','stars');});
-      sleepAction('sleep_work',tr('На работу','Go to work','Zur Arbeit'),function(){setTab('work');});
+      var wakePrice=s.ui.wake_now.replace(/^[⭐🌟]\s*/u,'').replace('{price}',s.wake.price);
+      if(s.wake.rub)wakePrice+=' / '+s.wake.rub+' ₽';
+      sleepAction('icon_star',wakePrice,function(){pay('wake_now','stars');});
+      sleepAction('sleep_work',tr('На работу','Go to work','Zur Arbeit'),function(){
+        var activities=$('view-activities');clearTimeout(activities._poolTimer);activities.dataset.pool='work';setTab('activities');
+      });
       sleepAction('sleep_gift',tr('К заданиям','View tasks','Zu den Aufgaben'),function(){setTab('profile');requestAnimationFrame(function(){var q=$('daily-quests');if(q)q.scrollIntoView({block:'start'});});});
       sl.appendChild(actions);
     } else { comp.style.display = "flex"; sl.style.display = "none"; }
@@ -26064,7 +26080,9 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
         if (res.state) state = receiveChatState(res.state); if (res.ok) { toast(ui.avatar_done); haptic("success"); } else toast(res.error || "Error"); render(); }); });
     };
     av.textContent=tr('Поставить своё фото · бесплатно','Upload photo · free','Foto hochladen · kostenlos');
-    var pencil=el('button','avatar-pencil','✎');pencil.setAttribute('aria-label',tr('Изменить аватарку','Edit avatar','Avatar ändern'));ava.style.position='relative';ava.appendChild(pencil);
+    var pencil=el('button','avatar-pencil');
+    pencil.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 15 9-9 3 3-9 9H6v-3Zm7-7 3 3"/></svg>';
+    pencil.setAttribute('aria-label',tr('Изменить аватарку','Edit avatar','Avatar ändern'));ava.style.position='relative';ava.appendChild(pencil);
     pencil.onclick=function(){var box=$('sheet-box');box.innerHTML='';box.appendChild(el('h3',null,tr('Аватар персонажа','Character avatar','Avatar')));av.className='btn ghost';box.appendChild(av);var generate=el('button','btn',s.character.avatar_pending?tr('Создаю…','Creating…','Erstellen…'):s.character.avatar_credits>0?tr('Использовать оплаченную генерацию','Use paid generation','Bezahlte Erstellung nutzen'):((s.photos||{}).available_credits>=(s.photos||{}).price)?((s.photos||{}).price+tr(' фотожет. за аватарку',' photo tokens for the avatar',' Fotojetons für den Avatar')):tr('Сгенерировать · ','Generate · ','Erstellen · ')+s.avatar_price_stars+' ⭐');generate.id='generate-avatar';generate.disabled=s.character.avatar_pending;generate.onclick=function(){$('sheet').classList.remove('on');requestProfileAvatar();};box.appendChild(generate);if(s.character.custom_photo){var rm=el('button','btn ghost',ui.avatar_remove);rm.onclick=function(){api('/api/app/avatar',{remove:true}).then(function(res){if(res.state)state=receiveChatState(res.state);$('sheet').classList.remove('on');render();});};box.appendChild(rm);}if(s.character.avatar_error)box.appendChild(el('p','note',tr('Не получилось. Оплаченная попытка сохранена.','Failed. Your paid attempt is preserved.','Bezahlter Versuch bleibt erhalten.')));$('sheet').classList.add('on');};
     hero.appendChild(hb2);if(s.character.portrait_pending)hero.appendChild(el('p','note',tr('Создаю персональный портрет…','Creating your portrait…','Dein Porträt entsteht…')));
     if(s.character.portrait_error){var retry=el('button','btn ghost',tr('Портрет не получился · повторить','Portrait failed · retry','Porträt fehlgeschlagen · erneut'));retry.onclick=function(){api('/api/app/appearance',{appearance:s.character.appearance}).then(function(res){if(res.state)state=receiveChatState(res.state);render();schedulePoll();});};hero.appendChild(retry);}
@@ -26075,10 +26093,14 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
     var flame=el('button','streak-flame-badge');
     flame.type='button';
     flame.setAttribute('aria-label',tr('Серия и награды','Streak rewards','Serienbelohnungen')+' · '+(streak.current||0));
-    if(streak.current>1)decorateFire(flame,streak.current);
-    else flame.classList.add('not-lit');
-    flame.appendChild(el('b','streak-flame-count',streak.current>1?String(streak.current):'＋'));
-    flame.onclick=function(){openFireCalendar(streak);};
+    var streakDays=streak.current||0;
+    if(streakDays>0)decorateFire(flame,streakDays);
+    else {
+      flame.classList.add('not-lit');
+      var idleFlame=el('img','inactive-streak-icon');idleFlame.src='/assets/streak_live.svg';idleFlame.alt='';flame.appendChild(idleFlame);
+    }
+    flame.appendChild(el('b','streak-flame-count',String(streakDays)));
+    flame.onclick=function(){if(streakDays)openFireCalendar(streak);else toast(tr('Зайди завтра, чтобы продолжить серию и получить приз.','Come back tomorrow to build your streak and earn a reward.','Komm morgen wieder, um deine Serie und Belohnung zu sichern.'));};
     hero.appendChild(flame);
     v.appendChild(hero);
 
