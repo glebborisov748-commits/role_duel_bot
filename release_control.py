@@ -19,8 +19,12 @@ def build_revision():
             text=True, stderr=subprocess.DEVNULL, timeout=2,
         ).strip()
     except (OSError, subprocess.SubprocessError):
-        value = os.getenv('RD_BUILD_SHA', '').strip()
-    return value if re.fullmatch(r'[0-9a-f]{40}', value) else None
+        value = ''
+    # git archive substitutes the exact commit via .gitattributes.
+    for candidate in (value, '$Format:%H$', os.getenv('RD_BUILD_SHA', ''), os.getenv('SOURCE_COMMIT', '')):
+        if re.fullmatch(r'[0-9a-f]{40}', candidate.strip()):
+            return candidate.strip()
+    return None
 
 
 async def request_release(*, staging, actor, chief, revision):

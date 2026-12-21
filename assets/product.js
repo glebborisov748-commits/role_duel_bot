@@ -651,7 +651,8 @@
         publish.disabled = !data.publish?.ready;
         release.appendChild(publish);
         if (publish.disabled) {
-          release.appendChild(node("p", "pd-caption", "Публикация пока не настроена на тестовом хостинге."));
+          if (!data.publish?.revision) release.appendChild(node("p", "pd-caption", "Не определена сборка. Передай в RD_BUILD_SHA полный SHA коммита, из которого собран тестовый бот."));
+          if (!data.publish?.token_configured) release.appendChild(node("p", "pd-caption", "На тестовом хостинге нужен RD_RELEASE_TOKEN с правом Actions: write для этого репозитория."));
         }
         if (data.publish?.log_url) {
           var logs = node("a", "pd-button secondary", "Журнал публикаций");

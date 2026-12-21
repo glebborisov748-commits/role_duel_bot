@@ -135,6 +135,22 @@ async def run():
             assert len(receipt)==1 and receipt[0]["product"]==product
             assert receipt[0]["channel"]=="platega" and receipt[0]["confirmed_epoch"]>0
 
+            expiry = (app.datetime.now()+app.timedelta(days=15)).isoformat()
+            user['subscription'] = dict(level='super_pro',active=True,expires_at=expiry,term_days=30)
+            app.save_data(app.user_data)
+            plans = await (await submit(dict(login=login,action='plans'))).json()
+            upgrade = plans['upgrade']
+            assert upgrade['rub'] == 250 and upgrade['stars'] == 200
+            assert app.checkout_products(user)['upgrade_to_elite']['rub'] == 250
+            assert (await submit({**order,'product':'subscribe_super','amount':app.product_rub('subscribe_super')})).status == 409
+            upgrade_order = {**order,'product':upgrade['payload'],'amount':upgrade['rub']}
+            assert (await submit({**upgrade_order,'amount':1})).status == 409
+            assert (await submit(upgrade_order)).ok
+            invoices['transaction-3']['status'] = 'CONFIRMED'
+            assert (await callback('transaction-3')).ok
+            assert user['subscription']['level']=='elite' and user['subscription']['expires_at']==expiry
+            assert not (await submit(upgrade_order)).ok
+
     print("Website checkout passed: signed login, price checks, card and SBP, pending reuse, verified callback, exactly-once grants.")
 
 

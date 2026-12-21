@@ -11,15 +11,15 @@ class SubscriptionGrantTests(unittest.IsolatedAsyncioTestCase):
   load_functions({'grant_subscription_days'},ns)
   user={'subscription':{}}
   ns['grant_subscription_days'](user,'pro',7)
-  self.assertEqual(photo_wallet.balance(user),11)
+  self.assertEqual(photo_wallet.balance(user),photo_wallet.TRIAL_PHOTO_UNITS+photo_wallet.WEEKLY['pro'])
   expiry=user['subscription']['expires_at']
-  self.assertEqual(photo_wallet.balance(user),11)
+  self.assertEqual(photo_wallet.balance(user),photo_wallet.TRIAL_PHOTO_UNITS+photo_wallet.WEEKLY['pro'])
   ns['grant_subscription_days'](user,'elite',30)
-  self.assertEqual(photo_wallet.balance(user),211)
+  self.assertEqual(photo_wallet.balance(user),photo_wallet.TRIAL_PHOTO_UNITS+photo_wallet.WEEKLY['pro']+photo_wallet.MONTHLY['elite'])
   self.assertGreater(user['subscription']['expires_at'],expiry)
  def test_old_admin_grant_repaired_once_without_replenishing_spent_quota(self):
   user={'photo_wallet_version':1,'photo_credits':0,'granted_sub_at':datetime.now().isoformat(),'subscription':{'active':True,'level':'super_pro','expires_at':(datetime.now()+timedelta(days=15,seconds=1)).isoformat()}}
-  self.assertEqual(photo_wallet.balance(user),45)
+  self.assertEqual(photo_wallet.balance(user),photo_wallet.MONTHLY['super_pro']//2)
   user['photo_grants']=[]
   self.assertEqual(photo_wallet.balance(user),0)
   self.assertEqual(photo_wallet.balance(user),0)

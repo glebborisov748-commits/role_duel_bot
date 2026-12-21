@@ -5336,9 +5336,11 @@ async def profile_subs(call: types.CallbackQuery):
         return
     offers = [offer for offer in app_sub_offers(user) if not offer['payload'].endswith('_week')]
     rows = [[InlineKeyboardButton(text=offer['title']+' · '+price_label(offer['payload'],user),callback_data='buy:'+offer['payload'],style='success')] for offer in offers]
+    if get_subscription_level(user):
+        rows = []
     quote = premium_rules.upgrade(user)
     if quote:
-        rows.append([InlineKeyboardButton(text=quote['target'].replace('_',' ').upper()+' · '+price_label(quote['payload'],user),callback_data='buy:'+quote['payload'],style='success')])
+        rows.append([InlineKeyboardButton(text=quote['target'].replace('_',' ').upper()+' · '+price_label(quote['payload'],user)+f" / {quote['rub']} ₽",callback_data='buy:'+quote['payload'],style='success')])
     rows.append([InlineKeyboardButton(text=get_text(user,'back_to_profile'),callback_data='back_to_profile',style='danger')])
     keyboard = InlineKeyboardMarkup(inline_keyboard=rows)
     text = get_text(user,'subs_title')+'\n\n'+'\n\n'.join(offer['title']+' · 30 '+('дней' if user.get('lang')=='ru' else 'days')+' · '+str(offer['photos'])+(' фото' if user.get('lang')=='ru' else ' photos')+'\n'+'\n'.join(offer['perks'][1:4]) for offer in offers)
@@ -6519,6 +6521,10 @@ async def check_lava_invoice(order_id):
 # ---------- Platega ----------
 def product_rub(payload, user=None):
     """Price the shared catalogue with the same actual Stars discount and rounding."""
+    if user and payload.startswith('upgrade_to_'):
+        quote = premium_rules.upgrade(user)
+        if quote and quote['payload'] == payload:
+            return quote['rub']
     if payload in SUBSCRIPTION_PRICES:
         base = SUBSCRIPTION_PRICES[payload][1]
         if payload in SUB_SALE_PRODUCTS and sub_sale_active():
@@ -6950,11 +6956,13 @@ def payment_blocked_reason(user, payload):
             return 'Персональный промокод недоступен или истёк.'
     tier = subscription_payload_level(payload)
     current = get_subscription_level(user) if tier else None
+    if current and current == tier:
+        return {"ru":"Этот тариф уже активен.", "de":"Dein Abo ist bereits aktiv."}.get(user.get("lang"), "This plan is already active.")
     if current and current != tier:
         return {
-            "ru": "Пока тариф действует, можно продлить его или выбрать доступное улучшение.",
-            "de": "Du kannst den laufenden Tarif verlängern oder ein verfügbares Upgrade wählen.",
-        }.get(user.get("lang"), "Renew your current plan or choose an available upgrade.")
+            "ru": "Пока тариф действует, доступно только повышение уровня.",
+            "de": "Wähle ein verfügbares Upgrade.",
+        }.get(user.get("lang"), "Choose an available upgrade.")
     if payload in ('upgrade_to_pro','upgrade_to_super','upgrade_to_elite'):
         quote=premium_rules.upgrade(user)
         if not quote or quote['payload']!=payload:return 'Это улучшение сейчас недоступно. Обнови раздел покупок.'
@@ -10127,9 +10135,12 @@ def payment_receipts(user):
 
 def checkout_products(user):
     products={}
+    upgrade = premium_rules.upgrade(user)
     keys=(*SUBSCRIPTION_PRICES, *photo_wallet.PACKS, *ENERGIZER_PACKS, *BUCKS_PACKS,
           "avatar_generate", "wake_now", "defibrillator",
           *((WELCOME_PRO_PAYLOAD,) if PROMOTIONS_ENABLED else ()))
+    if upgrade:
+        keys += (upgrade['payload'],)
     for key in keys:
         title, description, _ = product_invoice_texts(user,key)
         tier=subscription_payload_level(key)
@@ -13998,7 +14009,7 @@ del,.old-price,s.old-price{display:inline-block!important;width:max-content!impo
 .collection-favorite{font-size:11px!important;width:100%}.card-footer:has(.collection-favorite){flex-wrap:wrap}
 .wardrobe-photo{width:100%;min-width:0;box-sizing:border-box;padding:14px;border:1px solid #59466a;border-radius:18px;margin:14px 0;background:#161524}.wardrobe-photo h3{margin:0 0 12px}.wardrobe-photo .wardrobe-result{display:block;width:100%;height:auto;max-height:420px;object-fit:contain;margin:0 auto 12px;border-radius:14px;cursor:zoom-in}.wardrobe-photo button{position:static!important;width:100%!important;max-width:100%;min-width:0;white-space:normal!important;overflow-wrap:anywhere;box-sizing:border-box}.card-footer{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:auto;min-width:0}.card-footer .buy-btn{min-width:0;max-width:100%;flex:1 1 92px;white-space:normal;overflow-wrap:anywhere}.card-footer .price{white-space:nowrap;flex:0 0 auto}.card{min-width:0}.card-name{overflow-wrap:anywhere}.card-effects{min-width:0}
 </style>
-<script src="/assets/photo_viewer.js"></script><script src="/assets/ui_motion.js?v=reward-flight32"></script></head>
+<script src="/assets/photo_viewer.js"></script><script src="/assets/ui_motion.js?v=mobile-34"></script></head>
 <body>
   <div id="stats" class="shop-sticky-balance"></div>
   <nav id="tabs" class="shop-category-bar" aria-label="Shop categories"></nav>
@@ -14080,8 +14091,8 @@ del,.old-price,s.old-price{display:inline-block!important;width:max-content!impo
       tile.className='store-stat';tile.dataset.stat=entry[0];tile.title=label;
       tile.setAttribute('aria-label',label+' '+entry[2]+entry[3]);
       count.className='store-stat-value';
-      var caption=document.createElement('span');caption.className='store-balance-label';caption.textContent=label;
-      img.src='/assets/'+entry[1]+'.webp';img.alt='';tile.append(caption,img);
+
+      img.src='/assets/'+entry[1]+'.webp';img.alt='';tile.append(img);
       tile.appendChild(count);
       if(entry[3]){var max=document.createElement('small');max.textContent=entry[3];tile.appendChild(max);}
       holder.appendChild(tile);
@@ -15204,7 +15215,7 @@ async def website_checkout_page(request):
             #website-pay .btn:disabled {opacity:.55;cursor:default}
           </style>
           <script defer src="https://telegram.org/js/telegram-login.js?6"></script>
-        ''' + (f'<script defer src="/assets/website_pay.js?v=1" id="website-pay-script" '
+        ''' + (f'<script defer src="/assets/website_pay.js?v=plans2-1" id="website-pay-script" '
                f'data-client-id="{client_id}" data-nonce="{nonce}"></script>')
     response = web.Response(text=render_site_page("Оплата", page), content_type="text/html",
                             headers={"Cache-Control": "no-store", "Referrer-Policy": "strict-origin-when-cross-origin",
@@ -15240,10 +15251,16 @@ async def website_checkout_invoice(request):
     user = user_data.get(str(uid))
     if not user or not user.get("personality_ready") or not user.get("agreement_accepted"):
         return error("Сначала закончи настройку персонажа в боте.", 400)
+    upgrade = premium_rules.upgrade(user)
+    if upgrade and (upgrade['payload'] in platega_restricted_products() or upgrade['rub'] > 10000):
+        upgrade = None
+    if body.get('action') == 'plans':
+        return web.json_response({'ok':True, 'active':get_subscription_level(user), 'upgrade':upgrade})
     payload, method = body.get("product"), body.get("method")
-    if payload not in website_payment_catalog() or not isinstance(method, str) or method not in PLATEGA_METHODS:
+    is_upgrade = bool(upgrade and payload == upgrade['payload'])
+    if (not is_upgrade and payload not in website_payment_catalog()) or not isinstance(method, str) or method not in PLATEGA_METHODS:
         return error("Выбери товар и способ оплаты.", 400)
-    amount = product_rub(payload)
+    amount = upgrade['rub'] if is_upgrade else product_rub(payload)
     if amount > 10000:
         return error("Сумма одной операции не может превышать 10 000 ₽.", 400)
     if body.get("amount") != amount:
@@ -15256,6 +15273,7 @@ async def website_checkout_invoice(request):
     now = datetime.now()
     for item in reversed(user.get("pending_payments") or []):
         if (item.get("website") and item.get("payload") == payload and item.get("method") == method
+                and (not is_upgrade or item.get('upgrade_expiry') == upgrade['expires_at'])
                 and item.get("amount") == amount and now.isoformat() < item.get("reuse_until", "")):
             return web.json_response({"ok": True, "url": item["url"]})
     _WEBSITE_PAYMENT_IN_FLIGHT.add(uid)
@@ -15268,6 +15286,8 @@ async def website_checkout_invoice(request):
             "method": method, "amount": amount, "url": url, "created_at": now.isoformat(),
             "reuse_until": (now + timedelta(minutes=5)).isoformat(),
         }
+        if is_upgrade:
+            order['upgrade_expiry'] = upgrade['expires_at']
         pending = user.setdefault("pending_payments", [])
         pending.append(order)
         try:
@@ -15303,6 +15323,11 @@ async def settle_website_payment(user, uid, item, transaction):
             or transaction.get("payload") != f"{uid}:{item['payload']}"):
         logging.error("Platega order %s does not match the stored order", item["invoice_id"])
         return
+    if item.get('upgrade_expiry'):
+        quote = premium_rules.upgrade(user)
+        if not quote or quote['payload'] != item['payload'] or quote['expires_at'] != item['upgrade_expiry']:
+            logging.error("Paid upgrade %s needs review after subscription changed", item['invoice_id'])
+            return
     from copy import deepcopy
     previous = deepcopy(user)
     first = not user.get("first_purchase_done")
@@ -15746,7 +15771,7 @@ del{position:relative;text-decoration:none!important;opacity:.8}del:after{conten
 #wheel-wrap:before{content:'';position:absolute;inset:-12px;border-radius:50%;pointer-events:none;opacity:0;border:1px solid #cfb5f044;background:conic-gradient(transparent 0deg,#bba3e529 50deg,transparent 90deg,transparent 180deg,#bba3e529 230deg,transparent 270deg);filter:blur(3px);transition:opacity .3s}#wheel-wrap.wheel-moving:before{opacity:1;animation:wheel-air 1.8s linear infinite}.action-btn{background-size:180% 100%!important;transition:filter .2s,transform .2s}.action-btn:not(:disabled):hover{filter:brightness(1.08)}@keyframes wheel-air{to{transform:rotate(360deg)}}@media(prefers-reduced-motion:reduce){#wheel-wrap.wheel-moving:before{animation:none}}
 .action-btn:not(.secondary):not(:disabled){position:relative;overflow:hidden}.action-btn:not(.secondary):not(:disabled):after{content:'';position:absolute;inset:0;background:linear-gradient(110deg,transparent 30%,#ffffff17 48%,transparent 65%);transform:translateX(-110%);animation:soft-button-sheen 7s ease-in-out infinite;pointer-events:none}@keyframes soft-button-sheen{0%,55%{transform:translateX(-110%)}75%,100%{transform:translateX(110%)}}@media(prefers-reduced-motion:reduce){.action-btn:after{animation:none!important;display:none}}
 </style>
-<script src="/assets/ui_motion.js?v=reward-flight32"></script></head>
+<script src="/assets/ui_motion.js?v=mobile-34"></script></head>
 <body>
   <div id="stats"></div>
   <button id="sound-toggle" type="button">🔊</button>
@@ -17172,7 +17197,7 @@ WORK_PAGE_HTML = r"""<!doctype html>
 #game-farm{position:relative;padding-bottom:72px}#farm-plots{grid-template-columns:repeat(2,minmax(0,1fr));align-items:stretch;gap:12px}.farm-plot,.farm-plot.has-bed{height:auto!important;min-height:265px;display:flex;flex-direction:column;align-items:stretch;padding:10px;overflow:visible!important}.farm-scene,.farm-scene.has-bed{position:relative!important;top:auto!important;left:auto!important;right:auto!important;bottom:auto!important;flex:0 0 120px;height:120px!important;width:100%!important;margin:6px 0 12px}.farm-status,.farm-preview,.farm-actions,.farm-watered-pips{position:relative!important;inset:auto!important;transform:none!important;width:100%!important;height:auto!important;box-sizing:border-box}.farm-watered-pips{display:flex;justify-content:center;min-height:8px}.farm-status{font-size:13px!important;line-height:1.45;min-height:38px;white-space:normal!important;margin:0 0 6px;padding:5px!important}.farm-preview{font-size:11px!important;line-height:1.45;opacity:.8;margin:0 0 8px;padding:0!important}.farm-actions{margin-top:auto;display:flex;justify-content:flex-end;align-items:center;min-height:42px;gap:6px}.farm-action-btn{position:static!important;max-width:100%;min-width:0;white-space:normal;line-height:1.3;padding:9px!important;box-sizing:border-box}.farm-plot-empty,.farm-plot-buy{justify-content:center}.farm-plot-empty{position:static!important;margin:auto}@media(min-width:600px){#farm-plots{grid-template-columns:repeat(3,minmax(0,1fr))}}
 .farm-plot-buy{min-height:180px!important;align-self:start}.farm-plot-buy button{width:100%;margin:auto 0}
 </style>
-<script src="/assets/ui_motion.js?v=reward-flight32"></script></head>
+<script src="/assets/ui_motion.js?v=mobile-34"></script></head>
 <body>
   <div id="topbar">
     <button id="work-back" type="button" aria-label="Назад к развлечениям">←</button><div id="title"></div>
@@ -18257,16 +18282,12 @@ WORK_PAGE_HTML = r"""<!doctype html>
     else if(hackerMode==='slalom')startCableSlalom();
   }
   // ---------- Order (drag basket) ----------
-  function fieldPctFromClientX(field, clientX) {
-    var rect = field.getBoundingClientRect();
-    return ((clientX - rect.left) / rect.width) * 100;
-  }
-
   function setBasketLeft(pct) {
     var basket = document.getElementById("catch-basket");
     var half=basket.offsetWidth/document.getElementById('catch-field').clientWidth*50;
     pct = Math.max(half, Math.min(100 - half, pct));
-    basket.style.left = pct + "%";
+    basket.dataset.position=pct;
+    basket.style.translate = (pct-50)*basket.parentElement.clientWidth/100 + "px 0";
     return pct;
   }
 
@@ -18274,19 +18295,23 @@ WORK_PAGE_HTML = r"""<!doctype html>
     if (dragBound) return;
     dragBound = true;
     var field = document.getElementById("catch-field");
-    var dragging = false, dragFrame=0, latestX=0;
+    var dragging = false, dragFrame=0, latestX=0, dragBounds;
+    function moveBasket(x){
+      if(!dragBounds || !dragBounds.width)return;
+      setBasketLeft((x-dragBounds.left)*100/dragBounds.width);
+    }
     field.addEventListener("pointerdown", function (e) {
       if(!e.isPrimary)return;
       dragging = true;
       try { field.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
-      setBasketLeft(fieldPctFromClientX(field, e.clientX));
+      dragBounds=field.getBoundingClientRect();moveBasket(e.clientX);
     });
     field.addEventListener("pointermove", function (e) {
       if (!dragging||!e.isPrimary)return;
       latestX=e.clientX;
       if(!dragFrame)dragFrame=requestAnimationFrame(function(){
         dragFrame=0;
-        if(activeGame==='catch')setBasketLeft(fieldPctFromClientX(field,latestX));
+        if(activeGame==='catch')moveBasket(latestX);
       });
     });
     field.addEventListener("pointerup", function () { dragging = false; });
@@ -18481,18 +18506,18 @@ WORK_PAGE_HTML = r"""<!doctype html>
             basket.classList.add("hit");
             setTimeout(function () { basket.classList.remove("hit"); }, 300);
             triggerDebuff("catch", "catch-feedback", "catch-field",
-              basket.offsetLeft + basket.offsetWidth / 2, basket.offsetTop, document.getElementById("catch-field"));
+              basketRect.left-fieldRect.left + basketRect.width / 2, basket.offsetTop, document.getElementById("catch-field"));
             break; // игра окончена -- остальные (уже удалённые) предметы этого кадра не считаем
           } else {
             item.classList.add("caught");
             (function (el) { setTimeout(function () { if (el.parentNode) el.remove(); }, 160); })(item);
             if (!item.dataset.slowfall && !item.dataset.magnet && !item.dataset.double && !item.dataset.shield && !item.dataset.wide) {
-              registerHit("catch", basket.offsetLeft + basket.offsetWidth / 2, basket.offsetTop,
+              registerHit("catch", basketRect.left-fieldRect.left + basketRect.width / 2, basket.offsetTop,
                 document.getElementById("catch-field"));
             }
             if (item.dataset.slowfall || item.dataset.magnet || item.dataset.double || item.dataset.shield) fx("power");
             if(item.dataset.wide==='1'){
-              wideUntil=Date.now()+8000;basket.classList.add('wide-active');setBuffOrbit('wide','↔️',8000);setBasketLeft(parseFloat(basket.style.left)||50);
+              wideUntil=Date.now()+8000;basket.classList.add('wide-active');setBuffOrbit('wide','↔️',8000);setBasketLeft(parseFloat(basket.dataset.position)||50);
             } else if (item.dataset.slowfall === "1") {
               slowFallUntil = Date.now() + SLOWFALL_DURATION_MS;
               fx("freeze");
@@ -19310,7 +19335,13 @@ WORK_PAGE_HTML = r"""<!doctype html>
     document.getElementById('tab-dig').onclick=function(){switchGame('dig');};
     document.getElementById("tab-workshop").textContent=courierWords("Трубы","Pipes","Rohre");document.getElementById("tab-workshop").onclick=function(){switchGame("workshop");};
     document.getElementById("clicker-hint").textContent = courierWords("Введи код или восстанови цепь.","Enter the code or restore the circuit.","Code eingeben oder den Stromkreis verbinden.");
-    document.getElementById("catch-hint").textContent = state.ui.catch_hint;
+    var hint=document.getElementById('catch-hint');
+    if(!hint.firstChild){
+      hint.textContent={ru:'Веди корзину пальцем и избегай бомб',de:'Zieh den Korb und meide Bomben'}[state.lang]||'Drag the basket and avoid bombs';
+      var help=document.createElement('details'), summary=document.createElement('summary');
+      summary.textContent={ru:'Бонусы',de:'Boni'}[state.lang]||'Bonuses';
+      help.append(summary,document.createTextNode(state.ui.catch_hint));hint.append(help);
+    }
     document.getElementById("courier-hint").textContent = state.ui.courier_hint;
 
     document.getElementById("tab-clicker").onclick = function () { switchGame("clicker"); };
@@ -21388,7 +21419,7 @@ def app_sub_offers(user):
         chat_effects = {
             'standard': text('Базовое оформление сообщений', 'Classic message appearance', 'Klassische Nachrichten'),
             "pro": text('Сливовый цвет своих сообщений', 'Plum colour for sent messages', 'Pflaumenfarbe für gesendete Nachrichten'),
-            "super_pro": text('Фиолетовый градиент и световой след при отправке', 'Violet gradient and a trail when sending', 'Violetter Verlauf und Lichtspur beim Senden'),
+            "super_pro": text('Золотая подсветка поля сообщения', 'Golden composer glow', 'Goldenes Eingabefeld'),
             "elite": text('Бирюзовый перелив и усиленный след при отправке', 'Teal shimmer and a brighter trail when sending', 'Türkises Schimmern und hellere Lichtspur beim Senden'),
         }
         cost = ENERGY_COST_MESSAGE * STAT_DECAY_MULTIPLIER[tier] * get_level_decay_multiplier(user)
@@ -21414,7 +21445,7 @@ def app_sub_offers(user):
         benefits.append(chat_effects[tier])
         if tier!='standard':benefits.append(text('Анимированные реакции', 'Animated reactions','Animierte Reaktionen'))
         if tier in ('super_pro','elite'):benefits.append(text('Можно пропускать ожидание поездок','Skip journey waiting time','Wartezeit bei Reisen überspringen'))
-        if tier in ('super_pro','elite'):benefits += [text('Свой персонаж по описанию, включая героев игр; смена внешности без потери истории; характер «Покорный»','Custom character and fictional universe; appearance changes without losing history; accommodating personality','Aussehen ändern; entgegenkommender Charakter')]
+        if tier in ('super_pro','elite'):benefits += [text('Создание собственного персонажа','Create your own character','Eigene Figur erstellen')]
         if tier!='standard':
             benefits.append(text('Можно отключить сообщения персонажа вне чата','Mute messages outside the chat','Nachrichten außerhalb des Chats stummschalten'))
         if tier=='elite':
@@ -21644,7 +21675,7 @@ def serialize_app_state(user):
         "server_day": local_today().isoformat(),
         "animated_reactions": get_subscription_level(user) in ("pro","super_pro","elite"),
         "offers": app_sub_offers(user),
-        "upgrade": dict(premium_rules.upgrade(user),stars_label=str(premium_rules.upgrade(user)['stars']),rub=None) if premium_rules.upgrade(user) else None,
+        "upgrade": dict(quote,stars_label=str(quote['stars'])) if (quote := premium_rules.upgrade(user)) else None,
         "sale": at(user, "sale", n=int(SUB_SALE_DISCOUNT * 100)) if sub_sale_active() else None,
         "hot": serialize_hot(user),
         "settings": {"lang": lang, "scene": user.get("scene", "phone"), "tour_seen": bool(user.get("tour_seen")), "tour_reward_claimed": bool(user.get("tour_reward_claimed")), "muted": bool(user.get("notifications_muted")), "immunity": bool(user.get("illness_disabled")),
@@ -22906,7 +22937,7 @@ async def sfx_js_handler(request):
     return web.Response(text=SFX_JS, content_type="application/javascript", headers={"Cache-Control": "public, max-age=3600"})
 
 
-SURFACE_TAG = '<link rel="stylesheet" href="/assets/surfaces.css?v=garden-album1"><link rel="stylesheet" href="/assets/product.css?v=winter6"><script src="/assets/product.js?v=dev-chat3"></script><script src="/assets/craft_jobs.js?v=balloons1"></script><link rel="stylesheet" href="/assets/polish.css?v=reward-flight28">'
+SURFACE_TAG = '<link rel="stylesheet" href="/assets/surfaces.css?v=garden-album1"><link rel="stylesheet" href="/assets/product.css?v=winter6"><script src="/assets/product.js?v=mobile-34"></script><script src="/assets/craft_jobs.js?v=balloons1"></script><link rel="stylesheet" href="/assets/polish.css?v=mobile-34">'
 
 def with_sfx(html):
     if SFX_TAG not in html:
@@ -24154,7 +24185,7 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
   .message-reactions .reaction-vector:has(.reaction-burst) { z-index:8; }
   @media (prefers-reduced-motion: reduce) { .reaction-burst { display:none; } }
 </style>
-<script src="/assets/photo_viewer.js"></script><script src="/assets/ui_motion.js?v=reward-flight32"></script></head>
+<script src="/assets/photo_viewer.js"></script><script src="/assets/ui_motion.js?v=mobile-34"></script></head>
 <body>
 <div id="bgfx"></div>
 <div id="root">
@@ -24869,6 +24900,13 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
     var layer=el('div','energy-ritual'),can=el('img','energy-ritual-can'),ring=el('button','energy-ring'),hint=el('p','energy-hint'),close=el('button','energy-close','×');
     var charge=0,lastShake=0,canX=0,canY=0,ringY=0,pulling=false,pull=0,held=0,tensionLast=0,tensionFrame=null,finished=false,timers=[],enable=null;
     var canWrap=el('div','energy-can-wrap');
+    canWrap.style.visibility='hidden';
+    can.onload=async function(){
+      try{await can.decode();}catch(_){}
+      if(!layer.isConnected)return;
+      guideLast=Date.now();canWrap.style.visibility='';
+    };
+    can.onerror=function(){cleanup();toast(tr('Не удалось загрузить банку','Could not load the can','Dose nicht geladen'));};
     can.draggable=false;can.ondragstart=function(e){e.preventDefault();};
     can.src='/assets/'+energyCanDesigns[nextEnergyCanDesign]+'.webp?v=label5';
     nextEnergyCanDesign=(nextEnergyCanDesign+1)%energyCanDesigns.length;
@@ -24881,7 +24919,7 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
     var coachWait=3600,coachPeriod=8500;
     var guideLast=Date.now(),guideFrame=0,guideBeat=-1,hintAnimation=null,interacting=false,reduceMotion=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     function later(fn,ms){timers.push(setTimeout(fn,ms));}
-    function cleanup(){cancelAnimationFrame(guideFrame);if(hintAnimation)hintAnimation.cancel();timers.forEach(clearTimeout);if(tensionFrame)cancelAnimationFrame(tensionFrame);window.removeEventListener('devicemotion',motion);layer.remove();energizerBusy=false;}
+    function cleanup(){clearTimeout(guideFrame);if(hintAnimation)hintAnimation.cancel();timers.forEach(clearTimeout);if(tensionFrame)cancelAnimationFrame(tensionFrame);window.removeEventListener('devicemotion',motion);layer.remove();energizerBusy=false;}
     function activeGesture(){guideLast=Date.now();guideBeat=-1;guide.classList.remove('visible');shakeCaption.classList.remove('visible');if(hintAnimation){hintAnimation.cancel();hintAnimation=null;}canWrap.dataset.coach='idle';}
     var impulse=null;
     function rock(direction,strength,duration){
@@ -24903,15 +24941,21 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
     function coach(){
       if(finished)return;
       var idle=Date.now()-guideLast,ready=charge>=7,cycle=Math.floor((idle-coachWait)/coachPeriod),phase=(idle-coachWait)%coachPeriod;
-      var available=idle>=coachWait&&!pulling&&!interacting;
+      var available=!canWrap.style.visibility&&idle>=coachWait&&!pulling&&!interacting;
       if(available&&!ready&&phase<850&&guideBeat!==cycle){
         guideBeat=cycle;
         hintAnimation=rock(1,19,800);
       }
-      var show=available&&(ready?phase<2400:phase<3200);
+      if(available&&ready&&phase<820&&guideBeat!==cycle){
+        guideBeat=cycle;
+        if(!reduceMotion)hintAnimation=canWrap.animate(
+          [{transform:'none'},{transform:'translateY(-18px)',offset:.42},{transform:'none'}],
+          {duration:620,easing:'ease-in-out'});
+      }
+      var show=available&&phase>=1450&&phase<4100;
       if(!ready){var shakeHint=show?tr('Встряхни банку','Shake the can','Schüttle die Dose'):'';if(hint.textContent!==shakeHint)hint.textContent=shakeHint;}
       canWrap.dataset.coach=show?(ready?'pull':'swipe'):'idle';
-      if(show){
+      if(show&&!guide.classList.contains('visible')){
         var r=(ready?ring:can).getBoundingClientRect();
         guide.style.left=(r.left+r.width/2-27)+'px';
         guide.style.top=(r.top+r.height*(ready ? .5 : .55)-64/12)+'px';
@@ -24919,9 +24963,9 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
       guide.classList.toggle('visible',show);
       guide.classList.toggle('swipe',show&&!ready);
       guide.classList.toggle('pull',show&&ready);
-      guideFrame=requestAnimationFrame(coach);
+      guideFrame=setTimeout(coach,110);
     }
-    guideFrame=requestAnimationFrame(coach);
+    guideFrame=setTimeout(coach,110);
     function droplets(direction){
       if(reduceMotion)return;
       var width=canWrap.clientWidth;
@@ -24955,7 +24999,7 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
       }
     }
     function shake(dx,dy){
-      if(finished||charge>=7)return;
+      if(finished||charge>=7||canWrap.style.visibility)return;
       activeGesture();
       var t=Date.now();if(t-lastShake<220)return;lastShake=t;charge++;
       var direction=Math.abs(dx)>Math.abs(dy)?Math.sign(dx):Math.sign(dy)||1;
@@ -24969,13 +25013,13 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
     can.onpointerdown=function(e){interacting=true;activeGesture();canX=e.clientX;canY=e.clientY;can.setPointerCapture(e.pointerId);};
     can.onpointermove=function(e){if(e.buttons&&(Math.abs(e.clientX-canX)>24||Math.abs(e.clientY-canY)>24)){shake(e.clientX-canX,e.clientY-canY);canX=e.clientX;canY=e.clientY;}};
     can.onpointerup=can.onpointercancel=can.onlostpointercapture=function(){interacting=false;activeGesture();};
-    ring.onpointerdown=function(e){if(ring.disabled||finished)return;activeGesture();pulling=true;ringY=e.clientY;pull=0;held=0;ring.classList.add('pulling');canWrap.classList.add('lifting');ring.setPointerCapture(e.pointerId);};
+    ring.onpointerdown=function(e){if(ring.disabled||finished)return;activeGesture();pulling=true;tensionLast=0;tensionFrame=requestAnimationFrame(tension);ringY=e.clientY;pull=0;held=0;ring.classList.add('pulling');canWrap.classList.add('lifting');ring.setPointerCapture(e.pointerId);};
     ring.onpointermove=function(e){if(!pulling)return;pull=Math.max(0,ringY-e.clientY);canWrap.style.setProperty('--strain',Math.min(1,pull/45));};
     function tension(now){var dt=tensionLast?Math.min(.05,(now-tensionLast)/1000):0;tensionLast=now;
       if(pulling&&!finished){if(pull>=45)held+=dt;else held=Math.max(0,held-dt*2);var progress=Math.min(1,held/.35);ring.style.setProperty('--pull-progress',progress);canWrap.style.setProperty('--pull-progress',progress);var label=(pull<45?tr('Тяни выше','Pull higher','Höher ziehen'):tr('Удерживай','Hold','Halten')+' · '+Math.floor(progress*100)+'%');if(hint.textContent!==label)hint.textContent=label;if(held>=.35&&pull>=45)openCan();}
-      if(!finished)tensionFrame=requestAnimationFrame(tension);
+      if(pulling&&!finished)tensionFrame=requestAnimationFrame(tension);
     }
-    function release(){if(!pulling)return;pulling=false;ring.classList.remove('pulling');canWrap.classList.remove('lifting');if(finished)return;held=0;pull=0;canWrap.style.setProperty('--strain',0);ring.style.setProperty('--pull-progress',0);activeGesture();hint.textContent=tr('Потяни кольцо вверх до щелчка','Pull the ring upwards until it clicks','Zieh den Ring bis zum Klicken hoch');}
+    function release(){if(!pulling)return;pulling=false;cancelAnimationFrame(tensionFrame);ring.classList.remove('pulling');canWrap.classList.remove('lifting');if(finished)return;held=0;pull=0;canWrap.style.setProperty('--strain',0);ring.style.setProperty('--pull-progress',0);activeGesture();hint.textContent=tr('Потяни кольцо вверх до щелчка','Pull the ring upwards until it clicks','Zieh den Ring bis zum Klicken hoch');}
     ring.onpointerup=release;ring.onpointercancel=function(){pull=0;release();};ring.onlostpointercapture=release;
     function openCan(){if(ring.disabled||finished)return;finished=true;marks.style.visibility='hidden';shakeCaption.hidden=true;ring.disabled=true;ring.style.display='none';close.disabled=true;if(enable)enable.remove();guide.remove();if(hintAnimation)hintAnimation.cancel();ring.classList.add('ring-open');canWrap.classList.add('can-opened');hint.textContent=tr('Пш-ш…','Psshh…','Psssch…');haptic('medium');
       if(sndOn()&&window.RDSFX){RDSFX.ctx();RDSFX.tone(2200,.055,'triangle',.055,0,1100);RDSFX.sample('soda');}
@@ -24993,7 +25037,7 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
     var tab=el('span','soda-tab');
     tab.append(el('span','soda-tab-nose'),el('span','soda-tab-loop'));
     lid.append(opening,tab,el('span','soda-rivet'));
-    canWrap.appendChild(lid);canWrap.appendChild(ring);layer.appendChild(canWrap);layer.appendChild(hint);document.body.appendChild(layer);tensionFrame=requestAnimationFrame(tension);
+    canWrap.appendChild(lid);canWrap.appendChild(ring);layer.appendChild(canWrap);layer.appendChild(hint);document.body.appendChild(layer);
     function allowMotion(){return DeviceMotionEvent.requestPermission().then(function(answer){if(answer==='granted'){try{localStorage.setItem('rd_motion','granted');}catch(e){}window.addEventListener('devicemotion',motion);if(enable)enable.remove();}else{try{localStorage.removeItem('rd_motion');}catch(e){}}}).catch(function(){});}
     if(navigator.maxTouchPoints>0&&window.DeviceMotionEvent&&typeof DeviceMotionEvent.requestPermission==='function'){
       var remembered=false;try{remembered=localStorage.getItem('rd_motion')==='granted';}catch(e){}
@@ -25405,7 +25449,7 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
     perksButton.onclick=function(){
       if(!perks.hidden)return;
       var initialHeight=card.offsetHeight;
-      perks.hidden=false;perksButton.hidden=true;
+      perks.hidden=false;perksButton.hidden=true;card.classList.add('showing-benefits');
       function softenEdges(){
         card.classList.toggle('perks-scrolling',card.scrollHeight>card.clientHeight+1);
       }
@@ -25417,23 +25461,16 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
         card.animate([{height:initialHeight+'px'},{height:card.offsetHeight+'px'}],
           {duration:620,easing:'cubic-bezier(.2,.75,.3,1)'});
       }
-      var index=0,follow=true;
-      function stopFollowing(){follow=false;}
-      card.addEventListener('touchstart',stopFollowing,{passive:true});
-      card.addEventListener('wheel',stopFollowing,{passive:true});
-      function followItem(item){
-        if(reduced||!follow)return;
-        var distance=item.getBoundingClientRect().bottom-card.getBoundingClientRect().bottom+25;
-        if(distance>0)card.scrollBy({top:distance,behavior:'smooth'});
-      }
+      var index=0;
+      overlay.focus({preventScroll:true});
       function reveal(){
         if(!overlay.isConnected)return;
         var item=perks.children[index++];
-        if(!item){closeText.hidden=false;followItem(closeText);return;}
+        if(!item){closeText.hidden=false;return;}
         item.classList.add('shown');
         try{if(window.RDSFX&&localStorage.getItem('rd_sound')==='on')RDSFX.tone(390,.12,'sine',.006,0);}catch(e){}
         if(reduced)reveal();
-        else {followItem(item);setTimeout(reveal,350);}
+        else setTimeout(reveal,180);
       }
       reveal();
     };
@@ -25688,12 +25725,14 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
     var methods=el('div','checkout-methods');methods.setAttribute('role','group');methods.setAttribute('aria-label',tr('Способ оплаты','Payment method','Zahlungsart'));
     var selected='stars',choices=[];
     [['sbp','СБП'],['card',tr('Банковская карта','Bank card','Bankkarte')],['stars','Telegram Stars'],['crypto',tr('Криптовалюта','Cryptocurrency','Kryptowährung')]].forEach(function(item){
+      if(payload.startsWith('upgrade_to_')&&item[0]!=='stars')return;
       var choice=el('button','checkout-choice');choice.type='button';choice.dataset.method=item[0];choice.style.setProperty('--method-order', choices.length);
       var image=el('img','checkout-method-icon');image.src='/assets/payment_'+item[0]+(item[0]==='crypto'?'.png':item[0]==='stars'||item[0]==='card'?'_clean.svg':item[0]==='sbp'?'.svg?v=mark2':'.svg');image.alt='';image.decoding='async';
       choice.append(image,el('span','checkout-method-name',item[1]),el('strong','checkout-method-price',item[0]==='stars'?product.stars+' ⭐':product.rub+' ₽'));
       choice.onclick=function(){selected=item[0];update();};methods.appendChild(choice);choices.push(choice);
     });
     panel.appendChild(methods);
+    if(payload.startsWith('upgrade_to_'))panel.appendChild(el('p','note',tr('В Telegram оплата в Stars. Доплата в рублях на сайте','Telegram accepts Stars. Website upgrade price','Telegram akzeptiert Stars. Website-Preis')+' · '+product.rub+' ₽'));
     var status=el('p','checkout-status');status.setAttribute('role','status');status.setAttribute('aria-live','polite');status.hidden=true;
     var submit=el('button','btn checkout-submit');submit.type='button';
     function update(){choices.forEach(function(choice){var active=choice.dataset.method===selected;choice.classList.toggle('selected',active);choice.setAttribute('aria-pressed',String(active));});submit.textContent=tr('Оплатить ','Pay ','Bezahlen ')+(selected==='stars'?product.stars+' ⭐':product.rub+' ₽');status.hidden=true;}
@@ -25844,7 +25883,12 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
   }
   window.addEventListener('resize',placeMessageMenu);
   if(window.visualViewport){window.visualViewport.addEventListener('resize',placeMessageMenu);window.visualViewport.addEventListener('scroll',placeMessageMenu);}
-  function closeMessageMenu() { $('message-menu').hidden=true; }
+  function closeMessageMenu() {
+    var menu=$('message-menu');
+    clearTimeout(menu.closeTimer);
+    menu.classList.add('leaving');
+    menu.closeTimer=setTimeout(function(){menu.hidden=true;},matchMedia('(prefers-reduced-motion: reduce)').matches?0:145);
+  }
   $('message-menu').onclick=function(e){if(e.target===$('message-menu'))closeMessageMenu();};
   document.addEventListener('keydown',function(e){if(e.key==='Escape')closeMessageMenu();});
   function messageMenu(m, anchor, point) {
@@ -25885,7 +25929,7 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
     }
     var close = el('button', 'btn ghost', tr('Отмена', 'Cancel'));
     close.onclick = function () { closeMessageMenu(); }; box.appendChild(close);
-    var menu=$('message-menu');menu.hidden=false;
+    var menu=$('message-menu');clearTimeout(menu.closeTimer);menu.classList.remove('leaving');menu.hidden=false;
     menuAnchor=anchor;menuPoint=point;menuMessage=m;placeMessageMenu();
     haptic('medium');
   }
@@ -25943,12 +25987,15 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
     card.appendChild(el('p','note',tr('Два задания · обновление в 00:00 МСК','Two quests · reset at 00:00 Moscow','Zwei Aufgaben · Neustart um 00:00 Moskauer Zeit')));
     stateQuests.items.forEach(function(q){
       var row=el('div','rd-quest');row.appendChild(el('b',null,q.title));
-      var units={bucks:'💵',energy:'⚡',energizers:'🔋',scenes:'🔥'};
+      var units={bucks:'💵',energy:'',energizers:'',scenes:'🔥'};
       var label=q.reward.amount+' '+units[q.reward.kind];
       if(q.reward.kind==='bucks'&&stateQuests.bucks_multiplier===2)label+=' ×2';
       if(q.reward.kind==='energy')label+=' '+tr('энергии','energy','Energie');
       if(q.reward.kind==='energizers')label+=' '+tr('энергетик','energizer','Energizer');
-      var sub=el('div','rd-quest-info',q.progress+'/'+q.target+' · '+label);row.appendChild(sub);
+      var sub=el('div','rd-quest-info',q.progress+'/'+q.target+' · '+label);
+      if(!units[q.reward.kind]&&['energy','energizers'].includes(q.reward.kind))
+        sub.append(icon(q.reward.kind==='energy'?'icon_energy':'ui_energizer','','quest-resource'));
+      row.appendChild(sub);
       var bar=el('progress');bar.max=q.target;bar.value=q.progress;bar.setAttribute('aria-label',q.title);row.appendChild(bar);
       var energyBlocked=q.reward.kind==='energy'&&state.stats.energy+q.reward.amount>state.stats.energy_max;var ready=q.progress>=q.target;if(ready&&!q.claimed)row.appendChild(el('b','note',tr('✅ Задание выполнено','✅ Quest completed','✅ Aufgabe erledigt')));var button=el('button','btn',q.claimed?tr('Получено','Collected','Abgeholt'):ready&&energyBlocked?tr('Потратить энергию','Use some energy','Energie verbrauchen'):ready?tr('Забрать','Collect','Abholen'):tr('Выполнить','Go','Los'));
       button.disabled=!!q.claimed||!!stateQuests.locked;if(stateQuests.locked){row.classList.add('quest-locked');button.textContent=tr('🔒 Подпишись на канал, чтобы открыть','🔒 Subscribe to unlock','🔒 Kanal abonnieren');}
@@ -26316,14 +26363,14 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
     if(tier){
       sub.appendChild(cur);
       if(tier==='elite')sub.appendChild(el('p','elite-active',tr('У тебя уже максимальная подписка','You have the highest tier','Du hast das höchste Abo')));
-      if(tier!=='elite')sub.appendChild(el('p','note premium-plan-note',tr('При продлении купленные дни прибавляются к текущему сроку.', 'Renewal adds the purchased days to your current term.', 'Gekaufte Tage werden zur aktuellen Laufzeit addiert.')));
     }
     if (s.upgrade) {
-      var up = el('div','tier');up.dataset.plan=s.upgrade.target==='super_pro'?'super':s.upgrade.target; up.appendChild(planHeader(tr('Улучшить до ','Upgrade to ','Upgrade auf ')+s.upgrade.target.replace('_',' ').toUpperCase(),up.dataset.plan));
-      up.appendChild(el('p','note',tr('Срок сохраняется до ','Current expiry preserved: ','Laufzeit bleibt: ')+s.subscription.until));up.appendChild(payRow(s.upgrade.payload, s.upgrade)); sub.appendChild(up);
+      var up = el('div','tier upgrade-card');up.dataset.plan=s.upgrade.target==='super_pro'?'super':s.upgrade.target; up.appendChild(planHeader(tr('Улучшить до ','Upgrade to ','Upgrade auf ')+s.upgrade.target.replace('_',' ').toUpperCase(),up.dataset.plan));
+      up.appendChild(el('p','note',tr('Срок сохраняется до ','Current expiry preserved: ','Laufzeit bleibt: ')+s.subscription.until));if(s.upgrade.photos)up.appendChild(el('p','note','+'+s.upgrade.photos*((s.photos||{}).credits_per_photo||2)+tr(' фотожетонов за оставшийся срок',' photo tokens for the remaining term',' Fotojetons für die Restlaufzeit')));
+      up.appendChild(payRow(s.upgrade.payload, s.upgrade)); sub.appendChild(up);
     }
-    var planPayload={standard:'subscribe_standard',pro:'subscribe_pro',super_pro:'subscribe_super',elite:'subscribe_elite'};
-    s.offers.filter(function(o){return tier!=='elite'&&!o.payload.endsWith('_week')&&(!tier||o.payload===planPayload[tier]);}).forEach(function (o) {
+
+    s.offers.filter(function(o){return !tier&&!o.payload.endsWith('_week');}).forEach(function (o) {
       var t = el("div", "tier" + (o.payload === "subscribe_super" ? " super" : o.payload === "subscribe_elite" ? " elite" : ""));
       t.dataset.plan=o.payload.replace('subscribe_','');
       t.appendChild(planHeader(o.title,t.dataset.plan));
@@ -26334,10 +26381,7 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
           el('small',null,tr('Каждый ответ тратит меньше энергии на указанный процент. Оценка учитывает ежедневные энергетики; повторы тоже расходуют энергию.','Estimated replies from daily drinks at current cost, including retries.','Geschätzte Antworten aus täglichen Drinks inklusive Wiederholungen.')));
         t.appendChild(limit);
       }
-      if(tier)t.appendChild(el('p','note',tr('Этот тариф уже активен','Your plan is active','Dein Abo ist aktiv')));
-      else{
-        var ul=el('ul');o.perks.forEach(function(perk){ul.appendChild(el('li',null,perk));});t.appendChild(ul);
-      }
+      var ul=el('ul');o.perks.forEach(function(perk){ul.appendChild(el('li',null,perk));});t.appendChild(ul);
       var week=s.offers.find(function(w){return w.payload===o.payload+'_week';});
       t.appendChild(week?subscriptionTerms(week,o,false):payRow(o.payload,o));sub.appendChild(t);
     });
@@ -27566,6 +27610,7 @@ def staff_panel_snapshot(uid):
         result['publish'] = {
             'ready': bool(STAGING_MODE and BUILD_REVISION and os.getenv('RD_RELEASE_TOKEN', '').strip()),
             'revision': BUILD_REVISION,
+            'token_configured': bool(os.getenv('RD_RELEASE_TOKEN','').strip()),
             'log_url': release_control.WORKFLOW_URL,
             'notes': saved_notes.get('text', '') if saved_notes.get('revision') == BUILD_REVISION else '',
         }

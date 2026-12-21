@@ -9,7 +9,7 @@
   const details = {
     ru: {
       complete: n => `Уровень ${n} пройден`,
-      sediment: 'Серый осадок остаётся на дне. Над ним можно собрать жидкость одного цвета.',
+      sediment: 'Сними верхние слои, чтобы узнать цвет серой жидкости.',
       lock: 'Замок откроется после указанного числа переливаний.',
       locked: n => `закрыта, осталось переливаний: ${n}`,
       saving: 'Сохраняю ход…', refresh: 'Обновить поле', connection: 'Связь прервалась. Обнови поле.',
@@ -22,7 +22,7 @@
     },
     en: {
       complete: n => `Level ${n} complete`,
-      sediment: 'Gray sediment stays at the bottom. Sort one color above it.',
+      sediment: 'Uncover the gray layer to reveal its color.',
       lock: 'A lock opens after the indicated number of pours.',
       locked: n => `locked for ${n} more pours`,
       saving: 'Saving your move…', refresh: 'Refresh board', connection: 'Connection lost. Refresh the board.',
@@ -35,7 +35,7 @@
     },
     de: {
       complete: n => `Level ${n} geschafft`,
-      sediment: 'Grauer Bodensatz bleibt unten. Darüber sammelst du eine Farbe.',
+      sediment: 'Lege die graue Schicht frei, um ihre Farbe zu sehen.',
       lock: 'Das Schloss öffnet sich nach der angezeigten Zahl an Zügen.',
       locked: n => `noch ${n} Züge gesperrt`,
       saving: 'Zug wird gespeichert…', refresh: 'Spielfeld aktualisieren', connection: 'Verbindung unterbrochen. Aktualisiere das Spielfeld.',
@@ -159,11 +159,13 @@
     while (count < 4 - to.length && count < from.length && from[from.length - count - 1] === color) count++;
     const board = state.board.slice();
     board[source] = from.slice(0, -count);
+    const reveal = board[source].length === 1 && board[source][0] === state.sediment;
+    if (reveal) board[source][0] = state.hidden_colors[source];
     board[target] = to.concat(from.slice(-count));
     const moves = state.moves + 1;
     const locks = Object.fromEntries(Object.entries(state.locks || {})
       .filter(([, left]) => left > 1).map(([index, left]) => [index, left - 1]));
-    return {source,target,count,view:{...state,board,moves,locks,last:[source,target]}};
+    return {source,target,count,reveal,color,view:{...state,board,moves,locks,last:[source,target]}};
   }
 
   function render(view, preview) {
@@ -248,6 +250,7 @@
         if (index === preview?.target && layerIndex >= tube.length - preview.count) {
           layer.classList.add('lab-layer-arrival');
         }
+        if (preview?.reveal && index === preview.source) layer.classList.add('lab-uncover');
         layer.setAttribute('aria-hidden','true');
         node.append(layer);
       });
@@ -260,6 +263,22 @@
       }
       board.append(node);
     });
+    if (preview && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      const a = board.children[preview.source].getBoundingClientRect();
+      const b = board.children[preview.target].getBoundingClientRect();
+      const ns = 'http://www.w3.org/2000/svg';
+      const svg = document.createElementNS(ns,'svg'), path = document.createElementNS(ns,'path');
+      svg.setAttribute('class','lab-stream');
+      svg.setAttribute('aria-hidden','true');
+      const x = a.left+a.width/2, y = b.left+b.width/2;
+      const bend = Math.abs(x-y)<20 ? 50 : 0;
+      path.setAttribute('d', 'M '+x+' '+a.top+' C '+(x+bend)+' '+(a.top-42)+' '+(y+bend)+' '+(b.top-42)+' '+y+' '+(b.top+5));
+      path.setAttribute('stroke',colors[preview.color]);
+      path.setAttribute('pathLength','1');
+      svg.append(path);
+      document.body.append(svg);
+      setTimeout(()=>svg.remove(),430);
+    }
   }
 
   function boot() {

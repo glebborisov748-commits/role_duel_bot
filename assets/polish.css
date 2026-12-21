@@ -2021,3 +2021,107 @@ body[data-catalog] #stats.shop-sticky-balance {gap:6px}
  .reward-flight.photo-pack-reveal>img:first-child {animation-duration:.52s}
 }
 @keyframes reward-appear {from{opacity:0;transform:translateY(12px) scale(.75)}72%{transform:translateY(-2px) scale(1.05)}to{opacity:1;transform:none}}
+
+/* Keep the character row free of wallet counters. */
+body #root #head .chips :is(#h-photos,#h-bucks){display:none!important}
+#root #head .who {min-width:0;overflow:hidden}
+#root #head .who .status {max-width:100%;overflow:hidden;gap:4px}
+#root #head .who .status #h-mood {flex:0 1 auto;min-width:0;max-width:100%;overflow:hidden}
+#root #head .who .status #h-status {min-width:0;white-space:nowrap;overflow:hidden}
+.reward-balance-dock {top:calc(max(10px,env(safe-area-inset-top),var(--top-inset,0px)) + 6px)}
+.reward-balance-dock[data-currency=photos] {top:calc(max(10px,env(safe-area-inset-top),var(--top-inset,0px)) + 45px)}
+.rd-quest-info .quest-resource {width:20px;height:20px;vertical-align:middle;object-fit:contain;margin-inline-start:4px}
+
+body.pd-product #message-menu {background:#100c1e30!important;backdrop-filter:blur(1.5px)!important;transition:opacity .14s}
+body.pd-product #message-menu.leaving {opacity:0;pointer-events:none}
+body.pd-product #message-menu #message-menu-box:has(.rd-reactions) {
+  padding:10px;box-sizing:border-box;border-radius:22px;border:1px solid #fff3;
+  background:linear-gradient(140deg,#382f4799,#141121b0)!important;
+  backdrop-filter:blur(18px) saturate(135%);-webkit-backdrop-filter:blur(18px) saturate(135%);
+  box-shadow:0 8px 26px #07051047;transform-origin:50% 70%;transition:scale .14s;
+}
+#message-menu.leaving #message-menu-box {scale:.97}
+#message-menu #message-menu-box .rd-reactions {display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:2px}
+#message-menu #message-menu-box .rd-premium-picker {grid-template-columns:repeat(4,42px);justify-content:center;margin:3px 0}
+body.pd-product #root #message-menu-box:has(.rd-reactions) button.btn,
+body.pd-product #message-menu #message-menu-box:has(.rd-reactions) button.btn {
+  padding:0!important;margin:0!important;border:none!important;box-shadow:none!important;
+  background:transparent!important;min-width:0!important;min-height:40px!important;
+  display:grid;place-items:center;line-height:1;width:100%;transition:scale .15s;
+}
+#message-menu-box .rd-reactions .btn:active {scale:1.18}
+body #message-menu #message-menu-box:has(.rd-reactions)>button.btn {color:#eee9fc;font-size:13px;border-top:1px solid #fff2!important;border-radius:0}
+@keyframes reactionPanelIn {from{opacity:0;transform:translateY(7px) scale(.95)}to{opacity:1;transform:none}}
+@media(prefers-reduced-motion:no-preference){
+ body #message-menu:not(.leaving) #message-menu-box:has(.rd-reactions){animation:reactionPanelIn .24s cubic-bezier(.2,.8,.25,1) both}
+}
+body[data-catalog] #stats.shop-sticky-balance {
+ display:flex!important;position:sticky!important;top:0!important;align-items:center;
+ width:100%!important;max-width:100%;height:auto!important;box-sizing:border-box;margin:0!important;
+ padding:5px 10px!important;background:#15121df7!important;flex-wrap:wrap;
+}
+body[data-catalog] #stats.shop-sticky-balance .store-stat {flex:none;min-width:max-content}
+#section-shortcuts.pd-shortcuts[data-group="wardrobe"] > .pd-icon-button {
+ display:grid!important;place-items:center;flex:0 0 34px!important;width:34px!important;height:34px!important;
+ min-height:34px!important;min-width:34px!important;padding:0!important;line-height:0;border-radius:50%!important;
+}
+#section-shortcuts.pd-shortcuts[data-group="wardrobe"] > .pd-icon-button svg {width:19px;height:19px;margin:0;transform:none}
+@media(max-width:370px){
+ #section-shortcuts.pd-shortcuts[data-group=wardrobe] > button[data-destination] {font-size:11px!important;padding-inline:3px!important;min-width:0}
+ #section-shortcuts.pd-shortcuts[data-group=wardrobe] > button[data-destination] svg {display:none}
+}
+body.pd-product #sheet #sheet-box .tier .pay button.btn,
+body.pd-product #sheet #sheet-box .tier .rd-sub-terms button.btn,
+body.pd-product .subscription-celebration .subscription-celebration-done {
+ background:linear-gradient(#292a31,#0c0d11)!important;color:#fff!important;border-color:#ffffff38!important;
+}
+.subscription-celebration.medal-intro .subscription-celebration-card {transform:none!important;transition:none!important}
+.subscription-celebration.medal-intro .subscription-celebration-crest {animation:none!important;isolation:isolate}
+.subscription-celebration.medal-intro .subscription-celebration-crest::before,
+.subscription-celebration.medal-intro .subscription-celebration-crest::after,
+.subscription-celebration.medal-intro .medal-flight::after {display:none!important}
+.subscription-celebration.medal-intro .medal-flight::before {
+ animation:none!important;background:radial-gradient(closest-side,#ffffff20,transparent)!important;
+}
+.subscription-celebration.medal-intro .plan-gem {position:relative;z-index:1;opacity:1!important;animation:none!important;object-fit:contain}
+body.tier-standard {--orbit:#c4cbd8;--orbit3:#f0f3ff}
+body.tier-pro {--orbit:#b984fc;--orbit3:#f5b0ed}
+@media(prefers-reduced-motion:no-preference){
+ body.pd-product:is(.tier-standard,.tier-pro,.tier-super_pro,.tier-elite) #root #view-chat #composer.compact-composer .input-shell:focus-within {
+  animation:planHalo 2.8s ease-in-out infinite!important;
+  border-color:var(--orbit)!important;
+  box-shadow:0 0 0 1px var(--orbit),0 0 13px color-mix(in srgb,var(--orbit) 24%,transparent)!important;
+ }
+}
+@keyframes planHalo {0%,100%{filter:drop-shadow(0 0 1px transparent)}50%{filter:drop-shadow(0 0 4px var(--orbit3))}}
+body #game-catch.game-panel {padding:8px!important;max-width:560px;margin:0 auto;border:0!important;background:transparent!important}
+body #game-catch #catch-hint {height:auto!important;overflow:visible;display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin:0 0 9px;opacity:1;color:#ddd6ed;text-align:left;line-height:1.45}
+#catch-hint details {flex:none;max-width:50%;font-size:12px}
+#catch-hint summary {cursor:pointer;color:#d4beff;padding:5px 10px;background:#a889fa21;border-radius:20px}
+body #game-catch #catch-field {
+ height:clamp(265px,calc(100dvh - 174px),620px)!important;border-radius:22px;
+ background:radial-gradient(ellipse at 50% 105%,#523d75,transparent 65%),linear-gradient(175deg,#141728,#241b36)!important;
+ border:1px solid #9580c454;box-shadow:inset 0 -25px 42px #866ac021;
+}
+#game-catch #catch-field::before {height:68px;border-top:1px dashed #dcc3ff30;background:linear-gradient(#d5adff08,#b384ff22)}
+body #game-catch #catch-field #catch-basket {bottom:13px;will-change:translate;filter:drop-shadow(0 6px 6px #08051c80)}
+#game-catch #catch-feedback {margin:0;min-height:20px}
+@media(min-height:520px){
+ .subscription-celebration .subscription-celebration-card.showing-benefits {
+   display:flex;flex-direction:column;align-items:center;overflow:hidden;padding-block:16px;
+ }
+ .showing-benefits > :not(.subscription-celebration-perks) {flex:none}
+ .showing-benefits .subscription-celebration-perks {
+   min-height:0;overflow-y:auto;overscroll-behavior:contain;width:100%;padding-bottom:4px;
+   scrollbar-width:thin;scrollbar-color:#fff4 transparent;
+ }
+ .subscription-celebration .showing-benefits .subscription-celebration-crest {width:64px;height:64px;margin-bottom:4px}
+ .showing-benefits .subscription-celebration-term {margin:8px auto 12px}
+ .showing-benefits .subscription-celebration-done {margin-top:8px}
+}
+#sheet #sheet-box .tier.upgrade-card .plan-name .tt {font-size:clamp(16px,5.1vw,22px);word-break:normal;overflow-wrap:normal}
+@media(max-width:385px){
+ #sheet #sheet-box .tier.upgrade-card .plan-corner-tag {display:none}
+}
+#game-catch #catch-hint {position:relative}
+#game-catch #catch-hint details[open] {position:absolute;top:0;right:0;z-index:10;background:#242035;border-radius:14px;padding:8px;max-width:78%;box-shadow:0 6px 20px #0006}

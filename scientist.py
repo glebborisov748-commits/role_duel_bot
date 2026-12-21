@@ -18,7 +18,7 @@ LEVELS = (
     ((), (3, 1, 0, 2), (2,), (2, 1, 3, 3), (1, 1, 0, 0), (2, 0, 3)),
     ((), (), (0, 2, 2, 2), (0, 3, 1, 1), (0, 0, 1, 3), (1, 3, 2, 3)),
     ((2, 1, 0, 3), (1, 1, 0, 3), (), (2,), (3, 0, 2, 2), (1, 3, 0)),
-    # Fixed sediment
+    # Hidden bottom colors
     ((2, 2, 3), (3, 1, 1, 2), (0,), (), (1, 1, 3, 2), (SEDIMENT, 3, 0, 0)),
     ((SEDIMENT, 3, 0, 2), (2, 2, 1), (0, 3, 0, 2), (), (1, 1, 1, 3), (3,)),
     ((0, 2, 4, 4), (2, 3, 0, 1), (), (0, 4, 2), (2,), (3, 3, 3, 4), (1, 0, 1, 1)),
@@ -93,13 +93,29 @@ def start(level, revision=0):
             'moves': 0, 'revision': revision, 'done': False, 'undo': [], 'last': None}
 
 
+def hidden_colors(level):
+    # Every concealed layer completes one of the three-unit colors.
+    board = LEVELS[level]
+    missing = [c for c in range(SEDIMENT) if sum(t.count(c) for t in board) == CAPACITY - 1]
+    return dict(zip((i for i,t in enumerate(board) if t and t[0] == SEDIMENT), missing))
+
+
 def snapshot(user):
     run = user.get('scientist_run') or start(0)
-    return {**{key: deepcopy(run[key]) for key in ('level', 'board', 'moves', 'revision', 'done', 'last')},
+    result = {**{key: deepcopy(run[key]) for key in ('level', 'board', 'moves', 'revision', 'done', 'last')},
             'can_undo': bool(run['undo']) and not run['done'],
-            'sediment': SEDIMENT, 'locks': remaining_lock_moves(run),
+            'sediment': SEDIMENT, 'hidden_colors': hidden_colors(run['level']), 'locks': remaining_lock_moves(run),
             'unlocked': min(len(LEVELS), len(user.get('scientist_completed', [])) + 1),
             'total': len(LEVELS), 'completed': len(user.get('scientist_completed', []))}
+
+    reveal_exposed(result['board'], result['hidden_colors'])
+    return result
+
+
+def reveal_exposed(board, colors):
+    for index, color in colors.items():
+        if board[index] == [SEDIMENT]:
+            board[index][0] = color
 
 
 def action(user, body):
@@ -115,8 +131,11 @@ def action(user, body):
         return 0
     if run['done']:
         raise PuzzleError('finished')
+    reveal_exposed(run['board'], hidden_colors(run['level']))
     if command == 'undo' and run['undo']:
-        source, target, count = run['undo'].pop()
+        source, target, count, *revealed = run['undo'].pop()
+        if revealed and revealed[0]:
+            run['board'][source][0] = SEDIMENT
         run['board'][source].extend(run['board'][target][-count:])
         del run['board'][target][-count:]
         run['moves'] -= 1
@@ -134,7 +153,10 @@ def action(user, body):
             raise PuzzleError('blocked')
         board[target].extend(board[source][-count:])
         del board[source][-count:]
-        run['undo'] = (run['undo'] + [[source,target,count]])[-40:]
+        revealed = board[source] == [SEDIMENT]
+        if revealed:
+            board[source][0] = hidden_colors(run['level'])[source]
+        run['undo'] = (run['undo'] + [[source,target,count,revealed]])[-40:]
         run['moves'] += 1
         run['last'] = [source,target]
         run['done'] = sorted_board(board)

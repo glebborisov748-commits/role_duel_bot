@@ -18,7 +18,7 @@
     }
     Telegram.Login.auth(
       { client_id: Number(config.clientId), lang: "ru", nonce: config.nonce },
-      function (data) {
+      async function (data) {
         if (!data || !data.id_token) {
           status.textContent = "Вход не завершён. Попробуй ещё раз.";
           return;
@@ -28,6 +28,28 @@
         loginArea.textContent =
           "Ты вошёл через Telegram" +
           (account.name ? " · " + account.name : "");
+        try {
+          const response = await fetch('/api/pay', {
+            method:'POST', headers:{'Content-Type':'application/json'},
+            body:JSON.stringify({login,action:'plans'})
+          });
+          const plans = await response.json();
+          if (!plans.ok) throw new Error(plans.error);
+          if (plans.active) {
+            form.querySelectorAll('[value^="subscribe_"]').forEach(input=>input.closest('label').remove());
+          }
+          if (plans.upgrade) {
+            const {payload,target,rub} = plans.upgrade;
+            const label=document.createElement('label'), input=document.createElement('input');
+            label.className='card pay-item';
+            input.type='radio';input.name='product';input.value=payload;input.dataset.price=rub;
+            label.append(input,'До '+target.replace('_',' ').toUpperCase()+' на оставшийся срок · '+rub+' ₽');
+            form.querySelector('#pay-products .grid').prepend(label);
+          }
+        } catch (error) {
+          status.textContent=error.message+' Обнови страницу.';
+          return;
+        }
         form.querySelectorAll("fieldset").forEach(function (fieldset) {
           fieldset.disabled = false;
         });

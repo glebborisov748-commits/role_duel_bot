@@ -16,6 +16,8 @@ def upgrade(user,now=None):
  if not sub.get('active') or expires<=now or tier not in NEXT:return None
  target,payload=NEXT[tier];term=7 if sub.get('term_days')==7 else 30
  fraction=(expires-now).total_seconds()/86400/term
- return dict(payload=payload,source=tier,target=target,expires_at=sub['expires_at'],term_days=term,
+ suffix = '_week' if term == 7 else ''
+ rub_delta = SUBSCRIPTION_PRICES[PRODUCT_BY_TIER[target]+suffix][1] - SUBSCRIPTION_PRICES[PRODUCT_BY_TIER[tier]+suffix][1]
+ return dict(rub=max(1,math.ceil(rub_delta*fraction)), payload=payload,source=tier,target=target,expires_at=sub['expires_at'],term_days=term,
              stars=max(1,math.ceil((STAR_PRICES[term][target]-STAR_PRICES[term][tier])*fraction)),
              photos=max(0,math.ceil((PHOTO_LIMITS[term][target]-PHOTO_LIMITS[term][tier])*fraction)))
