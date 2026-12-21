@@ -63,16 +63,18 @@
     crest.style.setProperty('--gem-mask','url('+copy.src+')');
     hero.append(copy);
     overlay.append(hero);
+    hero.style.setProperty('--gem-mask','url('+copy.src+')');
     var size=Math.min(innerWidth*.70,innerHeight*.42,300)/width;
     var start=innerHeight*.48-rect.top-width/2;
 
     var flight=hero.animate([
       {opacity:0,transform:'translateY('+start+'px) rotate('+(elite?45:-26)+'deg) scale(.3)'},
-      {opacity:1,transform:'translateY('+start+'px) rotate(3deg) scale('+size+')',offset:.27},
-      {transform:'translateY('+start+'px) scale('+size+')',offset:.48,filter:'brightness(1.45)',easing:'cubic-bezier(.36,.02,.15,1)'},
-      {transform:'translateY(-24px) scale(.93)',filter:'brightness(1)',offset:.82,easing:'ease-in'},
+      {opacity:1,transform:'translateY('+start+'px) rotate(3deg) scale('+size+')',offset:.18},
+      {transform:'translateY('+start+'px) scale('+size+')',offset:.56,easing:'cubic-bezier(.36,.02,.15,1)'},
+      {transform:'translateY(-24px) scale(.93)',filter:'brightness(1)',offset:.85,easing:'ease-in'},
       {transform:'none',opacity:1}
-    ],{duration:1480,fill:'both'});
+    ],{duration:elite?1230:1160,fill:'both'});
+    hero.classList.add('gem-shine');
     function land(){
       crest.append(copy);
       hero.remove();
@@ -103,27 +105,24 @@
     var stage=document.createElement('div'),label=document.createElement('strong'),art=energyPackArt(pack);
     stage.className='energy-delivery';
     stage.setAttribute('aria-hidden','true');
-    label.textContent='+'+amount+' ⚡';
+    label.textContent='+'+amount;
+    const energyIcon=new Image();
+    energyIcon.src='/assets/icon_energy.webp';
+    energyIcon.alt='';
+    label.append(energyIcon);
     stage.append(art,label);
     document.body.append(stage);
     if(!reduced){
-      var entries=['translateX(-75vw) rotate(-65deg)','perspective(600px) rotateY(75deg) scale(.6)',
+      var entries=['translateY(22px) rotate(-13deg) scale(.72)','perspective(600px) rotateY(75deg) scale(.6)',
         'translateY(-55vh) rotate(18deg)','translateY(-55vh) scale(1.24)'];
       art.animate([
-        {transform:entries[tier],easing:'ease-in'},
-        {transform:'scale(1.04,.91)',offset:.24,easing:'ease-out'},
+        {opacity:0,transform:entries[tier],easing:'ease-out'},
+        {opacity:1,transform:'scale(1.04,.95)',offset:.24,easing:'ease-out'},
         {transform:'translateY(-6%) scale(.98,1.04)',offset:.32},
         {transform:'none',offset:.4},
         {transform:'translateY(-3%) scale(1.05)',offset:.8,easing:'ease-in'},
         {transform:'translateY(-56vh) scale(.16)',opacity:0}
       ],{duration,fill:'both'});
-      for(let i=0;i<=tier;i++){
-        const ring=document.createElement('i');
-        ring.className='pulse';stage.append(ring);
-        ring.animate([{transform:'translate(-50%,-50%) scale(.4)'},{transform:'translate(-50%,-50%) scale(1.95)',opacity:0}],
-          {delay:duration*.24+i*165,duration:870,fill:'both',easing:'ease-out'});
-      }
-      glitter(stage,8+6*tier,duration*.24,'#89eaff');
       label.animate([{opacity:0,transform:'translateY(14px)'},{opacity:1,transform:'none'}],{delay:duration*.28,duration:340,fill:'both'});
       stage.animate([{opacity:0},{opacity:1,offset:.12},{opacity:1,offset:.84},{opacity:0}],{duration,fill:'both'});
     }

@@ -923,7 +923,7 @@ body #promo-banner .promo-list { font-size:12px; }
 .subscription-celebration-card .subscription-perk.shown { transition:none;animation:perk-in .48s cubic-bezier(.2,.76,.3,1) both; }
 @keyframes perk-in {
   from { opacity:0;transform:translateY(20px) scale(.85); }
-  58% { opacity:1;transform:translateY(-4px) scale(1.018); }
+  58% { opacity:1;transform:translateY(0); }
   82% { transform:translateY(2px) scale(.995); }
   to { opacity:1;transform:none; }
 }
@@ -2324,6 +2324,9 @@ body #sheet #sheet-box .photo-pack-preview {
 .subscription-celebration,.subscription-celebration-card {overscroll-behavior-x:none;overflow-x:hidden!important;touch-action:pan-y}
 .subscription-celebration .subscription-celebration-perks {min-width:0;width:100%;overflow-x:hidden;overscroll-behavior-x:none;touch-action:pan-y}
 .subscription-celebration .subscription-perk {box-sizing:border-box;min-width:0;max-width:100%;overflow-wrap:anywhere}
+.subscription-celebration .subscription-celebration-perks {
+ grid-template-columns:minmax(0,1fr);padding:2px 4px 8px;box-sizing:border-box;
+}
 .subscription-celebration .subscription-celebration-crest {isolation:isolate;position:relative}
 .subscription-celebration .subscription-celebration-crest:not(.medal-landed)::before,
 .subscription-celebration .subscription-celebration-crest::after {display:none!important}
@@ -2358,8 +2361,12 @@ body[data-catalog="shop"] .card-energizer .card-emoji-energizer {background:none
 .card-energizer .energy-pack-art {width:100%;height:clamp(92px,28vw,138px);object-fit:contain;filter:brightness(.85) saturate(.86) drop-shadow(0 5px 6px #11092170)}
 .energy-delivery {position:fixed;inset:0;z-index:2147483540;pointer-events:none;display:grid;place-content:center;justify-items:center;gap:18px;background:radial-gradient(ellipse,#373269da,#0c091ae0 72%);overflow:hidden}
 .energy-delivery .energy-pack-art {width:min(65vw,36dvh,290px);aspect-ratio:1;object-fit:contain;filter:brightness(.85) saturate(.86) drop-shadow(0 9px 22px #34395888)}
-.energy-delivery strong {color:#fff;font:800 36px system-ui;text-shadow:0 0 24px #9ccaff}
-.energy-delivery .pulse {position:absolute;top:48%;left:50%;width:min(50vw,240px);aspect-ratio:1;border:2px solid #b5efff;border-radius:50%;box-shadow:0 0 20px #4eaeff,inset 0 0 20px #b280ff;z-index:-1}
+.energy-delivery strong {
+ display:flex;align-items:center;gap:8px;padding:9px 17px;
+ border:1px solid #a995d069;border-radius:16px;background:linear-gradient(#342a48,#1d182c);
+ color:#fff;font:800 30px system-ui;box-shadow:0 4px 0 #0d0818,inset 0 1px 0 #ffffff26;
+}
+.energy-delivery strong img {width:27px;height:27px;object-fit:contain}
 .reward-flight.photo-pack-reveal.reward-in-flight[data-pack-size] {background:none}
 #root #view-hot .story-head {
  width:calc(100% + 28px);margin:0 -14px;padding:10px max(14px,calc((100% - 572px)/2));
@@ -2390,5 +2397,33 @@ body[data-catalog="shop"] .card-energizer .card-emoji-energizer {background:none
 @media (forced-colors: none) {
  :root[data-rd-surface="root"] {
   filter:contrast(1.05) saturate(1.12) brightness(.955);
+ }
+}
+
+@media(prefers-reduced-motion:no-preference){
+ .subscription-celebration.medal-intro .medal-flight.gem-shine::after {
+  display:block!important;mask:var(--gem-mask) center/contain no-repeat;
+  animation:intro-gem-reflection .46s .21s linear both;
+ }
+ @keyframes intro-gem-reflection {from{background-position:110% 50%}to{background-position:-10% 50%}}
+ .medal-intro .subscription-celebration-crest.medal-landed .plan-gem {
+  animation:crest-settle .36s ease-out both!important;
+ }
+ @keyframes crest-settle{
+  0%{transform:scale(1.12,.89)}42%{transform:scale(.96,1.055)}100%{transform:none}
+ }
+ .sub-tier-super_pro.medal-intro .subscription-celebration-crest.medal-landed::before {
+  background:radial-gradient(ellipse at 50% 58%,transparent 23%,#ffdf9177 35%,transparent 51%);
+  animation:landing-rays .72s ease-out both;
+ }
+ .sub-tier-elite.medal-intro .subscription-celebration-crest.medal-landed::before {
+  background:conic-gradient(from 18deg,#7eeeff69,#9669ff19,#d68dff80,#7eeeff25,#7eeeff69);
+  mask-image:radial-gradient(ellipse,transparent 24%,black 34%,transparent 68%);
+  animation:elite-landing .83s ease-out both;
+ }
+ @keyframes elite-landing{
+  0%{opacity:0;transform:scale(.45,.3) rotate(-18deg)}
+  28%{opacity:1}
+  100%{opacity:0;transform:scale(1.65,1.12) rotate(21deg)}
  }
 }

@@ -5,7 +5,13 @@ PAGE_HTML = r'''<!doctype html><html><head><meta charset="utf-8"><meta name="vie
 .adult-consent{display:flex;gap:14px;align-items:flex-start;font-size:16px;line-height:1.5;padding:16px;border:1px solid #ba82cf;border-radius:16px;background:#8e5db426}.adult-consent input{flex:0 0 26px;width:26px;height:26px;margin:2px 0;accent-color:#b776da}.error:empty{display:none}.error{position:sticky;top:72px;z-index:10;background:#2e2034;border-radius:12px;padding:12px}.card input#invite{text-transform:uppercase}#join-confirm{width:100%;margin-top:12px}.board.chess .square{background:#eeeae2!important;border:0!important;box-shadow:none;color:inherit!important;padding:0!important;opacity:1!important;transition:box-shadow .16s}.board.chess .square.dark{background:#40434b!important}.board.chess .square.selected{box-shadow:inset 0 0 0 3px #d5b568!important}.board.chess .square>img{display:block;width:90%;height:90%;margin:auto;pointer-events:none;filter:drop-shadow(0 1px 1px #0003)}.board.chess .square.legal:after{background:#be9b4c88}.board.chess{border:6px solid #252834;border-radius:12px;box-shadow:0 12px 30px #0004}.card{background:linear-gradient(145deg,#222637,#171b29);border-color:#42495d}.card .row{align-items:center}button{transition:transform .18s ease,filter .18s ease}button:not(.square):hover{filter:brightness(1.08)}button.square:disabled{opacity:1!important}
 .exit-game{border:1px solid #85709e;border-radius:22px;background:#211d31;color:white;width:min(90vw,340px);text-align:center}
 .exit-game::backdrop{background:#070511ab}
-.exit-game button{margin:5px}
+body .exit-game button{
+ margin:5px;padding:10px 15px;border-radius:13px;border:1px solid #81748d;
+ background:linear-gradient(#34303c,#1e1b26)!important;color:#f5eef9;
+ box-shadow:0 3px 0 #0c0a11,inset 0 1px 0 #ffffff24;
+}
+body .exit-game button.danger{background:linear-gradient(#4b3449,#2c212f)!important;border-color:#916e88}
+body .exit-game button:active{transform:translateY(2px);box-shadow:0 1px 0 #0c0a11}
 .board.chess .square{overflow:visible;opacity:1;transition:none}
 .board.chess .square img.captured{position:absolute;inset:0;margin:auto;pointer-events:none;z-index:3}
 #arena .card>.turn-comment{min-height:3em;margin:4px 0}
