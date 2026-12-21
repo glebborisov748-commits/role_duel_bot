@@ -1968,18 +1968,56 @@ body[data-catalog="shop"] .card-energizer .card-emoji-energizer .card-img {
 .charge-show .charge-glint {filter:saturate(.9) brightness(.9)}
 .charge-show .charge-emblem::after {box-shadow:0 0 12px #ece2ff34,inset 0 0 20px #ece2ff36}
 
-.photo-credit-reveal {
-  position:fixed;z-index:2147483645;top:44%;left:50%;translate:-50% -50%;
-  display:flex;align-items:center;gap:12px;min-width:144px;box-sizing:border-box;padding:9px 16px 9px 9px;
-  pointer-events:none;border:1px solid #bba2db88;border-radius:17px;
-  background:linear-gradient(145deg,#392950,#211a30);box-shadow:0 10px 24px #10091b95,inset 0 1px #ffffff18;
+#h-photos .ii {width:17px;height:17px;object-fit:contain}
+#head .chips #h-photos {white-space:nowrap;min-width:0}
+@media(max-width:390px){
+  .pd-product #head .chips {gap:3px}
+  .pd-product #head .chips .chip {padding-inline:5px}
 }
-.photo-credit-reveal img {width:51px;height:51px;object-fit:contain}
-.photo-credit-reveal strong {font:850 24px/1 system-ui;color:#faf3ff}
-.photo-credit-reveal small {display:block;margin-top:5px;color:#d9c6ed;font:650 13px/1.1 system-ui;white-space:nowrap}
+@media(max-width:430px){
+  .pd-product #h-bucks[data-compact]:not([data-compact=""]) .resource-count {display:none}
+  .pd-product #h-bucks[data-compact]:not([data-compact=""])::before {
+    content:attr(data-compact);order:1;white-space:nowrap;
+  }
+}
+body[data-catalog] #stats.shop-sticky-balance {gap:6px}
+#stats:has(.spin-wallet) {display:flex;justify-content:flex-end;gap:6px}
+.spin-wallet {display:inline-flex;align-items:center;gap:4px;padding-inline:5px}
+.reward-flight {
+  position:fixed;inset:0;pointer-events:none;z-index:2147483645;
+  display:flex;align-items:center;justify-content:center;flex-direction:column;gap:3px;
+  color:#f9efff;
+}
+.reward-flight:not(.photo-pack-reveal)[data-currency="bucks"] {padding-right:60px}
+.reward-flight:not(.photo-pack-reveal)[data-currency="photos"] {padding-left:60px}
+.reward-flight>img:first-child {width:44px;height:44px;object-fit:contain;filter:drop-shadow(0 3px 8px #170e29ae)}
+.reward-flight strong {
+  font:850 24px/1 system-ui;text-align:center;text-shadow:0 2px 6px #130a1f,0 0 16px #281a46;
+}
+.reward-flight small {display:block;margin-top:8px;font:700 13px/1.1 system-ui;color:#e3cdfb}
+.reward-flight.photo-pack-reveal {
+  background:radial-gradient(ellipse at center,#674292ad,#1b142c94 53%,#130e2180);
+  gap:4px;
+}
+.reward-flight.photo-pack-reveal>img:first-child {
+  width:min(190px,52vw,35dvh);height:auto;aspect-ratio:1;
+  filter:drop-shadow(0 9px 18px #241141cf);
+}
+.reward-flight.photo-pack-reveal strong {font-size:clamp(28px,9vw,42px)}
+.reward-flight.reward-in-flight {background:transparent}
+.reward-flight.reward-in-flight>img:first-child,.reward-flight.reward-in-flight>strong,
+.reward-flight.reward-in-flight>.charge-glint {visibility:hidden}
+.reward-flight .reward-flight-piece {
+  position:fixed;width:30px;height:30px;object-fit:contain;filter:drop-shadow(0 2px 5px #b58dea6e);
+}
+.reward-balance-dock {
+  position:fixed;z-index:2147483645;top:max(10px,env(safe-area-inset-top));right:12px;
+  display:flex;align-items:center;gap:5px;padding:5px 9px;border:1px solid #bba2db88;border-radius:12px;
+  background:#2c213d;color:#faf3ff;font:750 13px system-ui;pointer-events:none;
+}
+.reward-balance-dock img {width:20px;height:20px;object-fit:contain}
 @media(prefers-reduced-motion:no-preference){
- .photo-credit-reveal {animation:photo-credit-arrive 1.4s ease both}
- .photo-credit-reveal img {animation:photo-credit-tilt .48s cubic-bezier(.18,.8,.29,1) both}
+ .reward-flight>img:first-child,.reward-flight strong {animation:reward-appear .31s cubic-bezier(.18,.76,.32,1) both}
+ .reward-flight.photo-pack-reveal>img:first-child {animation-duration:.52s}
 }
-@keyframes photo-credit-arrive {0%{opacity:0;transform:translateY(10px)} 20%,78%{opacity:1;transform:none} to{opacity:0;transform:translateY(-10px)}}
-@keyframes photo-credit-tilt {from{transform:translateY(5px) rotate(-13deg)} 72%{transform:rotate(4deg)} to{transform:none}}
+@keyframes reward-appear {from{opacity:0;transform:translateY(12px) scale(.75)}72%{transform:translateY(-2px) scale(1.05)}to{opacity:1;transform:none}}
