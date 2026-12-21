@@ -40,7 +40,13 @@
     }
     function pick(item,fn,cls){
       const b=btn('',fn,'story-card '+cls);
-      if(item.art)b.append(icon(item.art,'','story-art'));
+      if(item.background){
+        const photo=el('img','story-art');
+        photo.src=item.background;
+        photo.alt='';
+        photo.loading='lazy';
+        b.append(photo);
+      }else if(item.art)b.append(icon(item.art,'','story-art'));
       b.append(el('strong',null,item.title),el('small',null,item.description));
       const access=[item.min_level>1?'Ур. '+item.min_level:'',...(item.tiers||[]).map(t=>t.replace('_',' ').toUpperCase())].filter(Boolean);
       if(access.length)b.append(el('span','story-access',(item.locked?'🔒 ':'')+access.join(' · ')));

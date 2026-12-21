@@ -21699,7 +21699,7 @@ def serialize_app_state(user):
         "service":staff_access.service(staff_settings(),maintenance_mode),
         "activity_pools":{"work":work_pool_state(user),"games":games_pool_state()},
         "destinations":journeys.destination_catalog(user),
-        "photo_service":photo_service(),"conversation":{**chat_context.snapshot(user), "weather":scene_weather.current(user, bool(winter_event.snapshot(user, local_today())))},"journey":journeys.snapshot(user),"dialogue_actions":journeys.actions(user),"purchase_offer":context_purchase(user),
+        "photo_service":photo_service(),"conversation":{**chat_context.snapshot(user), "outdoors":user.get("chat_location") in scene_weather.OUTDOORS, "weather":scene_weather.current(user, bool(winter_event.snapshot(user, local_today())))},"journey":journeys.snapshot(user),"dialogue_actions":journeys.actions(user),"purchase_offer":context_purchase(user),
         "gift_inventory":serialize_app_gift_inventory(user),
         "travel_tickets":[{"key":key,"label":journeys.DESTINATIONS[key][0][{"ru":0,"en":1,"de":2}.get(lang,0)],"count":int(count or 0)} for key,count in (user.get("travel_tickets") or {}).items() if key in journeys.TICKET_PRICES and int(count or 0)>0],
         "free_spins":free_spins_left(user) if user.get("spin_reminder_enabled",True) else 0,
@@ -23035,7 +23035,7 @@ async def sfx_js_handler(request):
     return web.Response(text=SFX_JS, content_type="application/javascript", headers={"Cache-Control": "public, max-age=3600"})
 
 
-SURFACE_TAG = '<link rel="stylesheet" href="/assets/surfaces.css?v=garden-album1"><link rel="stylesheet" href="/assets/product.css?v=winter6"><script src="/assets/product.js?v=reward3"></script><script src="/assets/craft_jobs.js?v=balloons1"></script><link rel="stylesheet" href="/assets/polish.css?v=reward3">'
+SURFACE_TAG = '<link rel="stylesheet" href="/assets/surfaces.css?v=garden-album1"><link rel="stylesheet" href="/assets/product.css?v=winter6"><script src="/assets/product.js?v=places1"></script><script src="/assets/craft_jobs.js?v=balloons1"></script><link rel="stylesheet" href="/assets/polish.css?v=places1">'
 
 def with_sfx(html):
     if SFX_TAG not in html:
@@ -23331,6 +23331,10 @@ def story_snapshot(user):
     for card in catalog['types']:
         balance,_ = story_catalog.funds(user,data,tier,day,card['id'],spent)
         card['available'] = sum(balance.values())
+    for place in catalog['locations']:
+        key = {'rooftop':'roof', 'home':'visit'}.get(place['key'], place['key'])
+        if key in journeys.DESTINATIONS and key not in journeys.RETIRED_PLACES:
+            place['background'] = journeys.background(key)
     last = user.get('story_card')
     if last:
         story = data.get('scenes',{}).get(last['type'])
@@ -23547,7 +23551,7 @@ def serialize_referral(user):
 
 
 async def app_page_handler(request):
-    html = with_sfx(APP_PAGE_HTML.replace("</head>", SURFACE_TAG + '<script src="/assets/story_ui.js?v=reward3"></script><script src="/assets/reactions.js?v=1"></script><link rel="stylesheet" href="/assets/winter.css?v=winter16"><script src="/assets/winter.js?v=reward3"></script><link rel="stylesheet" href="/assets/chat.css?v=glass13"><script src="/assets/weather.js?v=scene-weather5"></script></head>', 1))
+    html = with_sfx(APP_PAGE_HTML.replace("</head>", SURFACE_TAG + '<script src="/assets/story_ui.js?v=places1"></script><script src="/assets/reactions.js?v=1"></script><link rel="stylesheet" href="/assets/winter.css?v=winter16"><script src="/assets/winter.js?v=reward3"></script><link rel="stylesheet" href="/assets/chat.css?v=glass13"><script src="/assets/weather.js?v=scene-weather5"></script></head>', 1))
     html = release_identity.add_version_bar(html, staging=STAGING_MODE, mock_ai=STAGING_MOCK_AI)
     headers = {
         'Cache-Control': 'no-store',
@@ -24352,11 +24356,31 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
   }
   .message-reactions .reaction-vector:has(.reaction-burst) { z-index:8; }
   @media (prefers-reduced-motion: reduce) { .reaction-burst { display:none; } }
+
+  .startup {position:fixed;inset:0;z-index:2147483646;display:grid;place-content:center;justify-items:center;gap:12px;
+    text-align:center;color:#fff4ff;background:radial-gradient(ellipse at 50% 42%,#37264e,#131021 64%);font-family:system-ui}
+  .startup-mark {display:grid;place-items:center;width:92px;height:92px;border-radius:25px;background:#291f3b;
+    box-shadow:0 0 0 1px #b9a0db72,0 14px 34px #080611b3;animation:startup-glow 1.5s ease-in-out infinite alternate}
+  .startup-mark img {border-radius:18px;object-fit:cover}
+  .startup strong {font-size:26px;letter-spacing:.02em}
+  .startup p {font-size:13px;color:#e3d7ef;margin:0}
+  .startup progress {width:min(200px,65vw);height:7px;accent-color:#c19afb}
+  .startup button {min-height:40px;padding:0 16px;border:1px solid #bc99e7;border-radius:12px;background:#493465;color:#fff;font:inherit}
+  .startup [hidden] {display:none}
+  @keyframes startup-glow {to{box-shadow:0 0 0 1px #e1c8fc,0 0 32px #bc83f971;transform:translateY(-3px)}}
+  @media(prefers-reduced-motion:reduce){.startup-mark{animation:none}}
 </style>
 <script src="/assets/photo_viewer.js"></script><script src="/assets/ui_motion.js?v=reward3"></script></head>
 <body>
+<div id="startup" class="startup">
+  <div class="startup-mark"><img src="/assets/channel_avatar.webp" alt="" width="68" height="68"></div>
+  <strong>RoleDuel</strong>
+  <p id="startup-status" role="status">Подключаемся…</p>
+  <progress id="startup-progress" aria-label="Загрузка" max="100"></progress>
+  <button type="button" id="startup-retry" hidden>Повторить</button>
+</div>
 <div id="bgfx"></div>
-<div id="root">
+<div id="root" inert>
   <div id="head">
     <div class="ava" id="h-ava"><span id="h-ava-e">💬</span><i class="dot"></i></div>
     <div class="who"><div class="name"><span id="h-name">…</span></div><div id="h-closeness" class="header-closeness"><span class="closeness-heart" aria-hidden="true">♥</span><span class="closeness-line" aria-hidden="true"></span><small id="h-level"></small><small id="h-xp-multiplier" hidden></small></div><div class="status"><span id="h-status"></span><span id="h-mood" class="mood-badge" hidden></span></div></div>
@@ -24440,12 +24464,15 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
     else tg.HapticFeedback.impactOccurred(k || "light"); }); }
 
   function initData() { return tg ? tg.initData : ""; }
-  function api(path, body) {
+  function api(path, body, timeoutMs=30000) {
     var controller = new AbortController();
-    var tid = setTimeout(function () { controller.abort(); }, 30000);
+    var tid = setTimeout(function () { controller.abort(); }, timeoutMs);
     var opts = { method: body ? "POST" : "GET", headers: { "X-Telegram-Init-Data": initData(), "Content-Type": "application/json" }, signal: controller.signal };
     if (body) opts.body = JSON.stringify(body);
-    return fetch(path, opts).then(function (r) { clearTimeout(tid); return r.json(); }, function (e) { clearTimeout(tid); throw e; });
+    return fetch(path, opts).then(function (response) {
+      if(timeoutMs!==30000&&response.status>=500)throw new Error('Server unavailable');
+      return response.json();
+    }).finally(function(){clearTimeout(tid);});
   }
   var toastT=null,noticeQueue=[],noticeActive=null,noticeClosing=false,noticeSeen=new Map();
   function nextNotice(){
@@ -24727,7 +24754,7 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
       setTimeout(function(){curtain.remove();},850);
     }
     backdrop.classList.toggle('outdoors',active&&active.transport==='street'||meeting&&
-      ['street','park','forest','rooftop','beach','paris'].includes(conversation.location));
+      conversation.outdoors);
     if(url===sceneUrl)return;
     sceneUrl=url;backdrop.classList.remove('visible');
     if(!url||!/^\/assets\/location_[a-z]+\.webp$/.test(url))return;
@@ -27167,13 +27194,57 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
     };
   }
 
-  function load(quiet) {
+  function preloadImage(path, priority) {
+    if (typeof path!=='string'||!/^\/(assets|avatars)\/[\w.-]+$/.test(path)) return Promise.resolve();
+    const image=new Image();
+    image.fetchPriority=priority;
+    image.src=path;
+    return image.decode().catch(function(){});
+  }
+
+  async function preloadStartup(initial, targetTab) {
+    const active=initial.journey?.active;
+    const backdrop=active?'/assets/location_'+(active.transport||'street')+'.webp':initial.conversation?.background;
+    const lang=initial.settings?.lang||initial.onboarding?.lang||'ru';
+    const progress=$('startup-progress');
+    $('startup-status').textContent=({en:'Preparing your screen…',de:'Ansicht wird vorbereitet…'})[lang]||'Готовим экран…';
+    const pictures=targetTab==='places'
+      ? (initial.destinations||[]).slice(0,6).map(place=>place.background)
+      : [initial.character?.avatar_url,backdrop,initial.winter&&!backdrop?'/assets/winter_courtyard.webp':null,'/assets/ui_energizer.webp'];
+    const jobs=Array.from(new Set(pictures.filter(Boolean))).map(path=>preloadImage(path,'high'));
+    if(document.fonts)jobs.push(document.fonts.ready);
+    progress.max=jobs.length+1;
+    progress.value=1;
+    let timeout;
+    await Promise.race([
+      Promise.allSettled(jobs.map(job=>job.finally(()=>{progress.value+=1;}))),
+      new Promise(resolve=>{timeout=setTimeout(resolve,3200);})
+    ]);
+    clearTimeout(timeout);
+  }
+
+  function preloadPlaces(initial) {
+    if(navigator.connection?.saveData||/2g/.test(navigator.connection?.effectiveType||''))return;
+    const pictures=Array.from(new Set((initial.destinations||[]).map(place=>place.background)));
+    async function warm() {
+      while(pictures.length&&!document.hidden)await preloadImage(pictures.shift(),'low');
+    }
+    setTimeout(function(){void warm();void warm();},700);
+  }
+
+  function finishStartup() {
+    $('root').inert=false;
+    $('startup').remove();
+  }
+
+  function load(quiet, startupTab) {
     var requestVersion=chatMutation;
-    return api("/api/app/state").then(function (res) {
+    return api("/api/app/state", null, startupTab?10000:30000).then(async function (res) {
       if(requestVersion!==chatMutation)return;
       if(res.error==='preview_agreement'){previewAgreement();return;}
       if (!res.state) { if(res.error==='maintenance')maintenanceScreen(res.lang,res.message);else full(res.message || res.error || "Error", res.error === "not_ready" ? "✨" : "⚠️"); return; }
       if(maintenanceVisible){if($("full")._stopMaintenance)$("full")._stopMaintenance();$("full").style.display="none";}
+      if(startupTab)await preloadStartup(res.state,startupTab);
       var wasOnboarding = !!(state && state.onboarding), wasDead = !!(state && state.dead);
       var before = viewStateKey(state),previousMessages=state&&state.messages||[];
       state = receiveChatState(res.state);
@@ -27195,7 +27266,10 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
       } else {
         renderHead();
       }
-    }).catch(function (e) { if (!quiet) full("Network error: " + (e && e.message || "unknown"), "⚠️"); });
+    }).catch(function (e) {
+      if(startupTab)throw e;
+      if(!quiet)full("Network error: " + (e && e.message || "unknown"), "⚠️");
+    });
   }
 
   var resettingDay=false;
@@ -27262,13 +27336,39 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
 
   var startTab = "chat", startGame = (location.search.match(/[?&]game=(\w+)/) || [])[1];
   try { startTab = (location.search.match(/tab=(\w+)/) || [])[1] || sessionStorage.getItem("rd_tab") || "chat"; } catch (e) {}
-  load().then(function () {
-    if (!state) return;
-    if(new URLSearchParams(location.search).get('staff')==='1'&&state.staff&&state.staff.role)requestAnimationFrame(function(){RDProduct.staff(productContext());});
-    if (!state.onboarding && FRAME_PATH[startTab]) setTab(startTab, startTab === "games" && startGame ? "/play?game=" + startGame : null);
-    else if (!state.onboarding && ['profile','activities','places','hot','winter'].indexOf(startTab)>=0) setTab(startTab);
-    schedulePoll();
-  });
+  async function launch() {
+    const retry=$('startup-retry');
+    const progress=$('startup-progress');
+    const lang=(tg?.initDataUnsafe?.user?.language_code||'ru').slice(0,2);
+    const copy=({
+      en:['Connecting…','Could not load RoleDuel.','Retry','Loading'],
+      de:['Verbindung wird aufgebaut…','RoleDuel konnte nicht geladen werden.','Erneut versuchen','Wird geladen']
+    })[lang]||['Подключаемся…','Не удалось загрузить RoleDuel.','Повторить','Загрузка'];
+    retry.hidden=true;
+    retry.textContent=copy[2];
+    $('startup-status').textContent=copy[0];
+    progress.setAttribute('aria-label',copy[3]);
+    progress.removeAttribute('value');
+    progress.hidden=false;
+    try {
+      await load(false,startTab);
+      if(state){
+        if(!state.onboarding&&FRAME_PATH[startTab])setTab(startTab,startTab==="games"&&startGame?"/play?game="+startGame:null);
+        else if(!state.onboarding&&['profile','activities','places','hot','winter'].includes(startTab))setTab(startTab);
+      }
+      finishStartup();
+      if(!state)return;
+      if(new URLSearchParams(location.search).get('staff')==='1'&&state.staff?.role)requestAnimationFrame(function(){RDProduct.staff(productContext());});
+      if(!state.onboarding)preloadPlaces(state);
+      schedulePoll();
+    } catch (_) {
+      $('startup-status').textContent=copy[1];
+      progress.hidden=true;
+      retry.hidden=false;
+    }
+  }
+  $('startup-retry').onclick=launch;
+  void launch();
   }
   window.__tgTryBoot = function () { if (window.__tgSdkSettled) boot(); };
   window.__tgTryBoot();

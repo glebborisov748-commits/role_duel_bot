@@ -26,7 +26,15 @@ class DialoguePolishTests(unittest.TestCase):
 
     def test_weather_only_in_outdoor_meetings_and_stable_in_a_period(self):
         self.assertIsNone(scene_weather.current({}, True, 900))
-        self.assertIsNone(scene_weather.current({'chat_location': 'visit'}, True, 900))
+        for place in ('visit', 'mall', 'swimming', 'stairs', 'aquarium', 'hotel', 'books', 'spa', 'camp'):
+            with self.subTest(indoor=place):
+                self.assertIsNone(scene_weather.current({'chat_location': place}, True, 900))
+        for place in ('roof', 'pool', 'zoo', 'mountain', 'lake'):
+            with self.subTest(outdoor=place):
+                self.assertTrue(any(
+                    scene_weather.current({'chat_location': place}, False, period * 180) in ('rain', 'storm')
+                    for period in range(40)
+                ))
         user = {'chat_location': 'park', '_telegram_id': 123}
         self.assertEqual(scene_weather.current(user, True, 900), scene_weather.current(user, True, 1079))
         user['journey'] = {'destination': 'cafe'}

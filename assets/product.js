@@ -31,6 +31,7 @@
       back: "M15.5 5l-7 7 7 7",
       settings: "M4 7h16M8 3v8M4 17h16m-5-4v8",
       goods: "M3 9l2-5h14l2 5v3H3zM5 12v8h14v-8M10 20v-5h4v5",
+      lock: "M7 10V7a5 5 0 0110 0v3M5 10h14v11H5zM12 14v3",
       hanger: "M10 7a2 2 0 114 0c0 1-2 2-2 3l8 5a1 1 0 01-.5 2h-15A1 1 0 014 15l8-5",
       shop: "M4 8h16l-2 13H6zM9 8V5a3 3 0 016 0v3",
       channel: "M3 11l18-7-4 16-6-5-3 3v-4zm5 3l8-6",
@@ -305,6 +306,15 @@
     );
   }
   var placePrivacy = "all";
+  function placePrivacyIcon(privacy, title) {
+    if (privacy !== "private" && privacy !== "semi_private") return null;
+    const indicator = node("span", "place-privacy");
+    indicator.setAttribute("role", "img");
+    indicator.setAttribute("aria-label", title);
+    indicator.append(icon("lock"));
+    if (privacy === "private") indicator.append(icon("lock"));
+    return indicator;
+  }
   function places(host, ctx) {
     host.innerHTML = "";
     host.classList.add("pd-screen");
@@ -328,6 +338,13 @@
       semi_private: label("Полуприватные", "Semi-private", "Halbprivat"),
       private: label("Приватные", "Private", "Privat")
     };
+    const account = window.Telegram?.WebApp?.initDataUnsafe?.user?.id || 'local';
+    const storageKey = "rd-place-pins:" + account;
+    let pins = new Set();
+    try {
+      const saved = JSON.parse(localStorage.getItem(storageKey));
+      if (Array.isArray(saved)) pins = new Set(saved);
+    } catch (_) {}
     var grid = node("div", "pd-place-grid");
     host.append(filters, grid);
     function draw() {
@@ -344,7 +361,10 @@
       });
       (ctx.state.destinations || []).filter(function (place) {
         return placePrivacy === "all" || place.privacy === placePrivacy;
-      }).forEach(function (place, index) {
+      }).sort((a, b) =>
+        Number(pins.has(b.key)) - Number(pins.has(a.key)) ||
+        Number(!!b.featured) - Number(!!a.featured)
+      ).forEach(function (place) {
       var current = ctx.state.conversation && ctx.state.conversation.location === place.key &&
         !(ctx.state.journey && ctx.state.journey.active);
       var b = button(
@@ -387,7 +407,7 @@
             ),
           );
         },
-        "pd-place-card" + (index === 0 ? " featured" : ""),
+        "pd-place-card",
       );
       var img = node("img");
       img.src = place.background;
@@ -406,7 +426,26 @@
       var badge = node("small", "place-admission", status);
       if (current) b.setAttribute("aria-current", "location");
       b.append(badge, caption);
-      grid.appendChild(b);
+      if (place.featured) {
+        caption.append(node("small", "place-mood", label("Настроение ×2", "Mood ×2", "Stimmung ×2")));
+      }
+      const tile = node("div", "pd-place-tile" + (place.featured ? " featured" : ""));
+      const privacy = placePrivacyIcon(place.privacy, privacyLabels[place.privacy]);
+      if (privacy) b.append(privacy);
+      const pinned = pins.has(place.key);
+      const pin = button(pinned ? "★" : "☆", function () {
+        if (pinned) pins.delete(place.key);
+        else pins.add(place.key);
+        try { localStorage.setItem(storageKey, JSON.stringify(Array.from(pins))); } catch (_) {}
+        draw();
+        Array.from(grid.querySelectorAll(".place-pin")).find(control => control.dataset.place === place.key)
+          ?.focus({preventScroll:true});
+      }, "place-pin");
+      pin.dataset.place = place.key;
+      pin.setAttribute("aria-pressed", String(pinned));
+      pin.setAttribute("aria-label", label("Закрепить ", "Pin ", "Anheften: ") + place.label);
+      tile.append(b, pin);
+      grid.appendChild(tile);
       });
     }
     draw();

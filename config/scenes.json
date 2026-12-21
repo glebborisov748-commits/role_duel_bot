@@ -46,9 +46,15 @@
       "min_level": 1
     },
     "pool": {
-      "title": "Аквапарк и бассейн",
+      "title": "Аквапарк",
       "privacy": "public",
       "description": "Устроить заплыв",
+      "min_level": 1
+    },
+    "swimming": {
+      "title": "Бассейн",
+      "privacy": "public",
+      "description": "Выбрать дорожку для заплыва",
       "min_level": 1
     },
     "locker": {
@@ -58,7 +64,7 @@
       "min_level": 1
     },
     "bath": {
-      "title": "Душ и ванная",
+      "title": "Душевая",
       "privacy": "private",
       "description": "Выбрать музыку для утра",
       "min_level": 1
@@ -76,7 +82,7 @@
       "min_level": 1
     },
     "aquarium": {
-      "title": "Зоопарк и океанариум",
+      "title": "Океанариум",
       "privacy": "public",
       "description": "Найти самую яркую рыбку",
       "min_level": 1
@@ -100,45 +106,33 @@
       "min_level": 1
     },
     "spa": {
-      "title": "Спа и массажный кабинет",
+      "title": "Спа",
       "privacy": "private",
       "description": "Выбрать аромат для отдыха",
       "min_level": 1
     },
     "stairs": {
-      "title": "Лифт и лестничная клетка",
+      "title": "Лифт",
       "privacy": "semi_private",
-      "description": "Разгадать записку с номером этажа",
+      "description": "Выбрать этаж",
       "min_level": 1
     },
     "books": {
-      "title": "Библиотека и книжный",
+      "title": "Библиотека",
       "privacy": "public",
       "description": "Найти книгу по первой строчке",
       "min_level": 1
     },
-    "ruins": {
-      "title": "Руины храма",
-      "privacy": "public",
-      "description": "Зарисовать старую арку",
-      "min_level": 1
-    },
     "castle": {
-      "title": "Замок и тронный зал",
-      "privacy": "public",
+      "title": "Замок",
+      "privacy": "private",
       "description": "Расшифровать герб",
       "min_level": 1
     },
     "karaoke": {
       "title": "Караоке-клуб",
-      "privacy": "semi_private",
-      "description": "Выбрать песню для дуэта",
-      "min_level": 1
-    },
-    "pier": {
-      "title": "Набережная и пирс",
       "privacy": "public",
-      "description": "Посчитать корабли",
+      "description": "Выбрать песню для дуэта",
       "min_level": 1
     },
     "mountain": {
@@ -148,7 +142,7 @@
       "min_level": 1
     },
     "lake": {
-      "title": "Озеро и дикий пляж",
+      "title": "Озеро",
       "privacy": "semi_private",
       "description": "Найти гладкий камешек",
       "min_level": 1
@@ -157,6 +151,12 @@
       "title": "Палатка в кемпинге",
       "privacy": "private",
       "description": "Приготовить какао",
+      "min_level": 1
+    },
+    "zoo": {
+      "title": "Зоопарк",
+      "privacy": "public",
+      "description": "Понаблюдать за животными",
       "min_level": 1
     }
   },
@@ -186,13 +186,13 @@
         "beach",
         "rooftop",
         "pool",
+        "swimming",
         "mall",
         "aquarium",
+        "zoo",
         "cottage",
         "books",
-        "ruins",
         "castle",
-        "pier",
         "mountain",
         "lake"
       ],
@@ -282,6 +282,7 @@
       "locations": [
         "mall",
         "aquarium",
+        "zoo",
         "books"
       ],
       "initiators": [
@@ -330,21 +331,21 @@
         "home",
         "rooftop",
         "pool",
+        "swimming",
         "locker",
         "bath",
         "gym",
         "mall",
         "aquarium",
+        "zoo",
         "sauna",
         "hotel",
         "cottage",
         "spa",
         "stairs",
         "books",
-        "ruins",
         "castle",
         "karaoke",
-        "pier",
         "mountain",
         "lake",
         "camp"

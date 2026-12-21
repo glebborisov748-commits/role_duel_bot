@@ -2,7 +2,10 @@
 import hashlib
 import time
 
-OUTDOORS = {'street', 'park', 'forest', 'rooftop', 'beach', 'paris'}
+OUTDOORS = frozenset({
+    'street', 'park', 'forest', 'rooftop', 'roof', 'beach', 'paris',
+    'pool', 'zoo', 'mountain', 'lake',
+})
 DESCRIPTIONS = {
     'snow': 'идёт снег', 'rain': 'идёт лёгкий дождь', 'storm': 'пасмурно, лёгкий дождь и гроза с редкими молниями',
     'wind': 'порывистый ветер', 'fog': 'туман', 'clear': 'ясно, без осадков', 'sunny': 'солнечно, без осадков',

@@ -23,7 +23,7 @@ def apply(user,text):
   user.pop('meeting_until',None);changed=bool(user.pop('chat_location',None));user['scene']='phone';return changed
  patterns={'cafe':r'(?:мы (?:уже )?(?:встретились|сидим|пришли|заходим)|я (?:уже )?(?:приш[её]л|пришла)).{0,30}(?:кафе|cafe)', 'park':r'(?:мы (?:уже )?(?:встретились|гуляем|пришли)|я (?:уже )?(?:приш[её]л|пришла)).{0,30}(?:парк|park)', 'visit':r'я (?:уже )?(?:у тебя в гостях|приш[её]л к тебе|пришла к тебе)'}
  for key,value in journeys.DESTINATIONS.items():
-  if key not in patterns:patterns[key]=r'(?:мы (?:уже )?(?:встретились|пришли|заходим|приехали)|я (?:уже )?(?:приш[её]л|пришла|приехал|приехала)).{0,30}(?:'+value[2]+')'
+  if key not in patterns and key not in journeys.RETIRED_PLACES:patterns[key]=r'(?:мы (?:уже )?(?:встретились|пришли|заходим|приехали)|я (?:уже )?(?:приш[её]л|пришла|приехал|приехала)).{0,30}(?:'+value[2]+')'
  for place,pattern in patterns.items():
   if re.search(pattern,t):
    if place in journeys.TICKET_PRICES and user.get('chat_location')!=place:return False
