@@ -25,6 +25,24 @@ def new_board(rng):
     return ships
 
 
+def validate_placement(ships):
+    if not isinstance(ships, list) or len(ships) != len(LENGTHS):
+        return False
+    used = set()
+    for ship, length in zip(ships, LENGTHS):
+        if not isinstance(ship, list) or len(ship) != length:
+            return False
+        if any(type(cell) is not int or not 0 <= cell < CELLS or cell in used for cell in ship):
+            return False
+        step = ship[1] - ship[0]
+        if step not in (1, SIZE) or (step == 1 and ship[0] % SIZE + length > SIZE):
+            return False
+        if ship != [ship[0] + i * step for i in range(length)]:
+            return False
+        used.update(ship)
+    return True
+
+
 def valid_game(game):
     return isinstance(game, dict) and {"own", "enemy", "phase", "revision", "fired", "received"} <= game.keys()
 
@@ -66,6 +84,10 @@ def action(user, body, rng=None):
         if kind == "shuffle":
             game["own"] = new_board(rng)
         else:
+            if "ships" in body:
+                if not validate_placement(body["ships"]):
+                    raise ValueError("Расставь все корабли без пересечений в пределах поля.")
+                game["own"] = body["ships"]
             game["phase"] = "playing"
     elif game["phase"] == "playing" and kind == "fire":
         cell = body.get("cell")

@@ -14052,7 +14052,7 @@ del,.old-price,s.old-price{display:inline-block!important;width:max-content!impo
 .collection-favorite{font-size:11px!important;width:100%}.card-footer:has(.collection-favorite){flex-wrap:wrap}
 .wardrobe-photo{width:100%;min-width:0;box-sizing:border-box;padding:14px;border:1px solid #59466a;border-radius:18px;margin:14px 0;background:#161524}.wardrobe-photo h3{margin:0 0 12px}.wardrobe-photo .wardrobe-result{display:block;width:100%;height:auto;max-height:420px;object-fit:contain;margin:0 auto 12px;border-radius:14px;cursor:zoom-in}.wardrobe-photo button{position:static!important;width:100%!important;max-width:100%;min-width:0;white-space:normal!important;overflow-wrap:anywhere;box-sizing:border-box}.card-footer{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:auto;min-width:0}.card-footer .buy-btn{min-width:0;max-width:100%;flex:1 1 92px;white-space:normal;overflow-wrap:anywhere}.card-footer .price{white-space:nowrap;flex:0 0 auto}.card{min-width:0}.card-name{overflow-wrap:anywhere}.card-effects{min-width:0}
 </style>
-<script src="/assets/photo_viewer.js"></script><script src="/assets/ui_motion.js?v=phase1"></script></head>
+<script src="/assets/photo_viewer.js"></script><script src="/assets/ui_motion.js?v=reward2"></script></head>
 <body>
   <div id="stats" class="shop-sticky-balance"></div>
   <nav id="tabs" class="shop-category-bar" aria-label="Shop categories"></nav>
@@ -15836,7 +15836,7 @@ del{position:relative;text-decoration:none!important;opacity:.8}del:after{conten
 #wheel-wrap:before{content:'';position:absolute;inset:-12px;border-radius:50%;pointer-events:none;opacity:0;border:1px solid #cfb5f044;background:conic-gradient(transparent 0deg,#bba3e529 50deg,transparent 90deg,transparent 180deg,#bba3e529 230deg,transparent 270deg);filter:blur(3px);transition:opacity .3s}#wheel-wrap.wheel-moving:before{opacity:1;animation:wheel-air 1.8s linear infinite}.action-btn{background-size:180% 100%!important;transition:filter .2s,transform .2s}.action-btn:not(:disabled):hover{filter:brightness(1.08)}@keyframes wheel-air{to{transform:rotate(360deg)}}@media(prefers-reduced-motion:reduce){#wheel-wrap.wheel-moving:before{animation:none}}
 .action-btn:not(.secondary):not(:disabled){position:relative;overflow:hidden}.action-btn:not(.secondary):not(:disabled):after{content:'';position:absolute;inset:0;background:linear-gradient(110deg,transparent 30%,#ffffff17 48%,transparent 65%);transform:translateX(-110%);animation:soft-button-sheen 7s ease-in-out infinite;pointer-events:none}@keyframes soft-button-sheen{0%,55%{transform:translateX(-110%)}75%,100%{transform:translateX(110%)}}@media(prefers-reduced-motion:reduce){.action-btn:after{animation:none!important;display:none}}
 </style>
-<script src="/assets/ui_motion.js?v=phase1"></script></head>
+<script src="/assets/ui_motion.js?v=reward2"></script></head>
 <body>
   <div id="stats"></div>
   <button id="sound-toggle" type="button">🔊</button>
@@ -17262,7 +17262,7 @@ WORK_PAGE_HTML = r"""<!doctype html>
 #game-farm{position:relative;padding-bottom:72px}#farm-plots{grid-template-columns:repeat(2,minmax(0,1fr));align-items:stretch;gap:12px}.farm-plot,.farm-plot.has-bed{height:auto!important;min-height:265px;display:flex;flex-direction:column;align-items:stretch;padding:10px;overflow:visible!important}.farm-scene,.farm-scene.has-bed{position:relative!important;top:auto!important;left:auto!important;right:auto!important;bottom:auto!important;flex:0 0 120px;height:120px!important;width:100%!important;margin:6px 0 12px}.farm-status,.farm-preview,.farm-actions,.farm-watered-pips{position:relative!important;inset:auto!important;transform:none!important;width:100%!important;height:auto!important;box-sizing:border-box}.farm-watered-pips{display:flex;justify-content:center;min-height:8px}.farm-status{font-size:13px!important;line-height:1.45;min-height:38px;white-space:normal!important;margin:0 0 6px;padding:5px!important}.farm-preview{font-size:11px!important;line-height:1.45;opacity:.8;margin:0 0 8px;padding:0!important}.farm-actions{margin-top:auto;display:flex;justify-content:flex-end;align-items:center;min-height:42px;gap:6px}.farm-action-btn{position:static!important;max-width:100%;min-width:0;white-space:normal;line-height:1.3;padding:9px!important;box-sizing:border-box}.farm-plot-empty,.farm-plot-buy{justify-content:center}.farm-plot-empty{position:static!important;margin:auto}@media(min-width:600px){#farm-plots{grid-template-columns:repeat(3,minmax(0,1fr))}}
 .farm-plot-buy{min-height:180px!important;align-self:start}.farm-plot-buy button{width:100%;margin:auto 0}
 </style>
-<script src="/assets/ui_motion.js?v=phase1"></script></head>
+<script src="/assets/ui_motion.js?v=reward2"></script></head>
 <body>
   <div id="topbar">
     <button id="work-back" type="button" aria-label="Назад к развлечениям">←</button><div id="title"></div>
@@ -17294,10 +17294,8 @@ WORK_PAGE_HTML = r"""<!doctype html>
   <div id="game-catch" class="game-panel">
     <div id="catch-hint"></div>
     <div id="catch-field" tabindex="0">
-      <div class="order-conveyor" aria-hidden="true"><i></i><i></i><i></i></div>
-      <div class="order-lanes" aria-hidden="true"></div>
       <div id="catch-basket">
-        <span class="order-trolley" aria-hidden="true"><i></i><b></b></span>
+        <img class="sprite" src="/assets/order_basket.webp" alt="">
         <i class="catch-mouth" aria-hidden="true"></i>
       </div>
     </div>
@@ -19419,7 +19417,7 @@ WORK_PAGE_HTML = r"""<!doctype html>
     document.getElementById("clicker-hint").textContent = courierWords("Введи код или восстанови цепь.","Enter the code or restore the circuit.","Code eingeben oder den Stromkreis verbinden.");
     var hint=document.getElementById('catch-hint');
     if(!hint.firstChild){
-      hint.textContent=courierWords('Двигай тележку. Лови посылки, избегай бомб.','Move the trolley. Catch parcels and avoid bombs.','Bewege den Wagen. Fange Pakete und meide Bomben.');
+      hint.textContent=courierWords('Двигай корзину. Лови посылки, избегай бомб.','Move the basket. Catch parcels and avoid bombs.','Bewege den Korb. Fange Pakete und meide Bomben.');
       var help=document.createElement('details'), summary=document.createElement('summary');
       summary.textContent={ru:'Бонусы',de:'Boni'}[state.lang]||'Bonuses';
       help.append(summary,document.createTextNode(state.ui.catch_hint));hint.append(help);
@@ -19724,6 +19722,8 @@ async def api_online_handler(request):
             difficulty = body.get('difficulty','normal')
             if kind == 'bot' and difficulty not in ('easy','normal'):
                 raise online_games.GameError('invalid_request')
+            if room and room['status'] in ('playing','waiting') and room['game'] != game:
+                raise online_games.GameError('already_playing')
             started = online_games.start(store,user_data,uid,game,body.get('bet',0),kind)
             if kind == 'bot' and started is not room:
                 started['difficulty'] = difficulty
@@ -19761,7 +19761,7 @@ async def api_online_handler(request):
                 online_games.move(room,user_data,uid,body.get('seq'),move)
                 if (room['game'] in ('chess','connect4') and room['bet'] == 0 and room['kind'] == 'bot'
                         and room['status'] == 'playing' and room['players'][room['turn']] == 'bot'):
-                    room['board_bot_ready_at'] = time.time()+0.7
+                    room['board_bot_ready_at'] = time.time()+1.25
                 else:
                     online_games.bot_turn(room,user_data,time.time())
         elif action != 'state':
@@ -20384,7 +20384,7 @@ async def api_play_quit_handler(request):
 
 
 async def play_page_handler(request):
-    return page_response(request, PLAY_PAGE_HTML.replace("</head>", '<script src="/assets/fleet.js?v=turn4"></script><script src="/assets/dots_boxes.js?v=1"></script></head>', 1))
+    return page_response(request, PLAY_PAGE_HTML.replace("</head>", '<script src="/assets/fleet.js?v=setup5"></script><script src="/assets/dots_boxes.js?v=1"></script></head>', 1))
 
 
 # Страница игр -- статичная, всё состояние через /api/play/* (как у колеса и магазина).
@@ -21512,7 +21512,7 @@ def app_sub_offers(user):
         memory={'standard':30,'pro':40,'super_pro':60,'elite':80}[tier]
         benefits=[text(f'Память: {memory} сообщений',f'Memory: {memory} messages',f'Gedächtnis: {memory} Nachrichten'),
             text(f'Опыт ×{XP_MULTIPLIER[tier]}, работа ×{WORK_MULTIPLIER[tier]}, баксы за задания ×2',f'XP ×{XP_MULTIPLIER[tier]}, work ×{WORK_MULTIPLIER[tier]}, quest bucks ×2',f'XP ×{XP_MULTIPLIER[tier]}, Arbeit ×{WORK_MULTIPLIER[tier]}, Quest-Bucks ×2'),
-            text(f'Каждый день: энергетики — {ENERGIZERS_DAILY_STIPEND[tier]}, вращения — {FREE_SPINS_PER_DAY[tier]}, сцены — {scene_limits.get(tier,0)}',f'Daily: {ENERGIZERS_DAILY_STIPEND[tier]} energizers, {FREE_SPINS_PER_DAY[tier]} spins, {scene_limits.get(tier,0)} scenes',f'Täglich: {ENERGIZERS_DAILY_STIPEND[tier]} Energydrinks, {FREE_SPINS_PER_DAY[tier]} Drehungen, {scene_limits.get(tier,0)} Szenen')]
+            text(f'Каждый день: энергетики — {ENERGIZERS_DAILY_STIPEND[tier]}, сцены — {scene_limits.get(tier,0)}',f'Daily: {ENERGIZERS_DAILY_STIPEND[tier]} energizers, {scene_limits.get(tier,0)} scenes',f'Täglich: {ENERGIZERS_DAILY_STIPEND[tier]} Energydrinks, {scene_limits.get(tier,0)} Szenen')]
         chat_effects = {
             'standard': text('Базовое оформление сообщений', 'Classic message appearance', 'Klassische Nachrichten'),
             "pro": text('Сливовый цвет своих сообщений', 'Plum colour for sent messages', 'Pflaumenfarbe für gesendete Nachrichten'),
@@ -21721,7 +21721,7 @@ def serialize_app_state(user):
         "purchase_products":[{"payload":k,"amount":v[0],"stars":product_stars(k,user),"rub":product_rub(k,user),
                               "frames":v[0]*photo_wallet.CREDITS_PER_PHOTO//photo_wallet.price(user),
                               "saving":max(0,round(100*(1-(v[1]/v[0])/(max(stars/units for units,stars in photo_wallet.PACKS.values()))))),
-                              "image":"/assets/photo_credit_pack_"+("pair","fan","heap")[min(index,2)]+".webp"}
+                              "image":"/assets/photo_credit_pack_"+("fan","stack","heap")[min(index,2)]+".webp"}
                              for index,(k,v) in enumerate(photo_wallet.PACKS.items())],
         "release":"20261124a",
         "reply_choices": serialize_reply_choices(user),
@@ -23035,7 +23035,7 @@ async def sfx_js_handler(request):
     return web.Response(text=SFX_JS, content_type="application/javascript", headers={"Cache-Control": "public, max-age=3600"})
 
 
-SURFACE_TAG = '<link rel="stylesheet" href="/assets/surfaces.css?v=garden-album1"><link rel="stylesheet" href="/assets/product.css?v=winter6"><script src="/assets/product.js?v=phase1"></script><script src="/assets/craft_jobs.js?v=balloons1"></script><link rel="stylesheet" href="/assets/polish.css?v=phase1">'
+SURFACE_TAG = '<link rel="stylesheet" href="/assets/surfaces.css?v=garden-album1"><link rel="stylesheet" href="/assets/product.css?v=winter6"><script src="/assets/product.js?v=reward2"></script><script src="/assets/craft_jobs.js?v=balloons1"></script><link rel="stylesheet" href="/assets/polish.css?v=reward2">'
 
 def with_sfx(html):
     if SFX_TAG not in html:
@@ -23547,7 +23547,7 @@ def serialize_referral(user):
 
 
 async def app_page_handler(request):
-    html = with_sfx(APP_PAGE_HTML.replace("</head>", SURFACE_TAG + '<script src="/assets/story_ui.js?v=phase1"></script><script src="/assets/reactions.js?v=1"></script><link rel="stylesheet" href="/assets/winter.css?v=winter16"><script src="/assets/winter.js?v=phase1"></script><link rel="stylesheet" href="/assets/chat.css?v=glass13"><script src="/assets/weather.js?v=scene-weather5"></script></head>', 1))
+    html = with_sfx(APP_PAGE_HTML.replace("</head>", SURFACE_TAG + '<script src="/assets/story_ui.js?v=reward2"></script><script src="/assets/reactions.js?v=1"></script><link rel="stylesheet" href="/assets/winter.css?v=winter16"><script src="/assets/winter.js?v=reward2"></script><link rel="stylesheet" href="/assets/chat.css?v=glass13"><script src="/assets/weather.js?v=scene-weather5"></script></head>', 1))
     html = release_identity.add_version_bar(html, staging=STAGING_MODE, mock_ai=STAGING_MOCK_AI)
     headers = {
         'Cache-Control': 'no-store',
@@ -24353,7 +24353,7 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
   .message-reactions .reaction-vector:has(.reaction-burst) { z-index:8; }
   @media (prefers-reduced-motion: reduce) { .reaction-burst { display:none; } }
 </style>
-<script src="/assets/photo_viewer.js"></script><script src="/assets/ui_motion.js?v=phase1"></script></head>
+<script src="/assets/photo_viewer.js"></script><script src="/assets/ui_motion.js?v=reward2"></script></head>
 <body>
 <div id="bgfx"></div>
 <div id="root">
@@ -24606,6 +24606,7 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
   try { winterReturnTab=sessionStorage.getItem('rd_winter_return')||'profile';if(!['chat','profile','places','activities','shop','hot'].includes(winterReturnTab))winterReturnTab='profile'; } catch(e) {}
   function setTab(name, path) {
     if(state&&!RDProduct.guard(state,name))return;
+    if(tab==='games'&&name!==tab&&frames.games?.contentWindow?.rdConfirmGameExit?.(()=>setTab(name,path)))return;
     var previous=tab;
     if(name!==tab){
       cancelChatFlight();
@@ -25616,13 +25617,11 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
     var badge=planGem(level);
     var name={standard:'STANDARD',pro:'PRO',super_pro:'SUPER PRO',elite:'ELITE'}[level]||level.toUpperCase();
     var title=el('div','subscription-celebration-title',tr('Подписка','Subscription','Abonnement'));
-    var jeweled=level==='elite'||level==='super_pro';
+    var jeweled=level!=='standard';
     var plan=el('h2','subscription-celebration-plan',name);plan.id='subscription-activated-plan';
     var activated=el('p','subscription-celebration-activated',previewOnly?tr('Предпросмотр','Preview','Vorschau'):tr('Подписка активирована','Subscription activated','Abonnement aktiviert'));
     var duration=String(payload||'').endsWith('_week')?tr('на 7 дней','for 7 days','für 7 Tage'):String(payload||'').indexOf('upgrade_to_')===0?tr('срок текущей подписки сохранён','your current subscription term is preserved','deine aktuelle Laufzeit bleibt erhalten'):tr('на 30 дней','for 30 days','für 30 Tage');
-    if(jeweled){
-      title.hidden=true;
-    }
+
     var term=el('div','subscription-celebration-term',duration);
     var perksButton=el('button','subscription-perks-button',tr('Ваши привилегии','Your privileges','Deine Vorteile'));
     perksButton.type='button';perksButton.disabled=true;
@@ -25651,11 +25650,20 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
       }
       var index=0;
       overlay.focus({preventScroll:true});
+      var follow=true;
+      for(const event of ['touchstart','wheel','pointerdown','keydown']){
+        perks.addEventListener(event,function(){follow=false;},{once:true});
+      }
+      function followItem(item){
+        if(!follow||reduced)return;
+        const bottom=item.getBoundingClientRect().bottom-perks.getBoundingClientRect().bottom;
+        if(bottom>0)perks.scrollBy({top:bottom+6,behavior:'smooth'});
+      }
       function reveal(){
         if(!overlay.isConnected)return;
         var item=perks.children[index++];
-        if(!item){closeText.hidden=false;return;}
-        item.classList.add('shown');
+        if(!item){closeText.hidden=false;if(perks.lastElementChild)followItem(perks.lastElementChild);return;}
+        item.classList.add('shown');followItem(item);
         try{if(window.RDSFX&&localStorage.getItem('rd_sound')==='on')RDSFX.tone(390,.12,'sine',.006,0);}catch(e){}
         if(reduced)reveal();
         else setTimeout(reveal,280);

@@ -3,7 +3,7 @@
   var energyArt;
   function prepareEnergy(){
     if(energyArt)return;
-    energyArt=['energy_can_neon.webp','energy_can_reply.webp','energy_can_vigor.webp'].map(function(file){
+    energyArt=['energizer_2.png','energizer_6.png','energizer_15.png','energizer_35.png'].map(function(file){
       var img=new Image();
       img.src='/assets/'+file;
       if(img.decode)img.decode().catch(function(){});
@@ -60,6 +60,7 @@
     hero.style.left=rect.left+'px';
     hero.style.top=rect.top+'px';
     var copy=crest.firstChild;
+    crest.style.setProperty('--gem-mask','url('+copy.src+')');
     hero.append(copy);
     overlay.append(hero);
     var size=Math.min(innerWidth*.70,innerHeight*.42,300)/width;
@@ -68,7 +69,8 @@
     var flight=hero.animate([
       {opacity:0,transform:'translateY('+start+'px) rotate('+(elite?45:-26)+'deg) scale(.3)'},
       {opacity:1,transform:'translateY('+start+'px) rotate(3deg) scale('+size+')',offset:.27},
-      {transform:'translateY('+start+'px) scale('+size+')',offset:.48,easing:'cubic-bezier(.36,.02,.15,1)'},
+      {transform:'translateY('+start+'px) scale('+size+')',offset:.48,filter:'brightness(1.45)',easing:'cubic-bezier(.36,.02,.15,1)'},
+      {transform:'translateY(-24px) scale(.93)',filter:'brightness(1)',offset:.82,easing:'ease-in'},
       {transform:'none',opacity:1}
     ],{duration:1480,fill:'both'});
     function land(){
@@ -80,149 +82,54 @@
     flight.oncancel=land;
   }
 
-  function bigPack(f,amount){
-    var high=amount===35,stage=document.createElement('div');
-    f.classList.add('pack-stage');
-    stage.className='charge-emblem';
-    f.append(stage);
-    var score=document.createElement('strong'),caption=document.createElement('small');
-    score.textContent='+'+amount;
-    caption.textContent=({en:'Energy drinks',de:'Energydrinks'})[document.documentElement.lang]||'Энергетиков';
-    score.append(caption);
-    f.append(score);
-    function canAt(parent,x,y,w,angle){
-      var can=new Image();
-      can.src='/assets/charge_nova.webp';
-      can.alt='';
-      can.className='pile-piece';
-      can.style.cssText='left:'+x+'%;top:'+y+'%;width:'+w+'%;--tilt:'+angle+'deg';
-      parent.append(can);
-      return can;
-    }
-    var floor=document.createElement('div');
-    floor.className='charge-floor';
-    stage.append(floor);
-    if(high){
-      var box=document.createElement('div');
-      box.className='compact-chest';
-      box.innerHTML='<div class="chest-open-lid"><span></span></div><div class="chest-inside"></div><div class="chest-lid"></div><div class="chest-light"></div>';
-      stage.append(box);
-      // Both rows are clipped to the opening, including during the reveal.
-      var inside=box.querySelector('.chest-inside');
-      for(var row=0;row<2;row++){
-        for(var col=0;col<6;col++){
-          var can=canAt(inside,50+(col-2.5)*(12.45+row*1.22),27+row*23,13.2+row*.6,(col-2.5)*(row?2:1));
-          if(!reduced){
-            can.classList.add('chest-rise');
-            can.style.animationDelay=(704+row*154+Math.abs(col-2.5)*42)+'ms';
-          }
-        }
-      }
-    }else{
-      // Land back to front. Each piece stays where it settles.
-      [[28,73,21,-82],[72,73,21,82],[27,60,21,-62],[73,60,21,62],[50,54,23,68],
-       [24,48,20,-28],[76,48,20,28],[41,38,21,-13],[60,37,21,14],
-       [50,54,26,0]].forEach(function(pos,i){
-        var can=canAt(stage,pos[0],pos[1],pos[2],pos[3]);
-        // The base lands first and remains in the foreground.
-        can.style.zIndex=i===9?4:i<2?3:2;
-        if(reduced)return;
-        var side=pos[0]<50?-1:1;
-        function pose(x,y,a){
-          return 'translate(-50%,-50%) translate('+x+'%, '+y+') rotate('+(pos[3]+a)+'deg)';
-        }
-        can.animate([
-          {transform:pose(side*58,'-62vh',side*(66+i*5)),easing:'cubic-bezier(.36,0,.7,.38)'},
-          {transform:pose(side*10,'0%',-side*6),offset:.61,easing:'ease-out'},
-          {transform:pose(side*4,'-10%',side*4),offset:.75,easing:'ease-in'},
-          {transform:pose(0,'0%',-side*2),offset:.9},
-          {transform:pose(0,'0%',0)}
-        ],{duration:695,delay:i*92,fill:'both'});
-      });
-    }
-    if(!reduced){
-      glitter(stage,high?20:26,high?740:1150,high?'#84faff':'#a2edff');
-      // Thin reflected streak travels across the finished reward.
-      var gleam=document.createElement('div');
-      gleam.className='charge-sweep';
-      stage.append(gleam);
-    }
-  }
   function energyPackArt(amount){
-    var pack=document.createElement('span');
-    pack.className='energy-pack-art';
-    pack.dataset.size=amount;
-    pack.setAttribute('aria-hidden','true');
-    var cans=amount>=35?7:amount>=15?5:amount>=6?4:2;
-    var designs=['neon','reply','vigor'];
-    for(var i=0;i<cans;i++){
-      var can=new Image();
-      can.src='/assets/energy_can_'+designs[i%designs.length]+'.webp';
-      can.alt='';
-      can.style.setProperty('--pack-x',((i-(cans-1)/2)*(cans>4?10:17))+'%');
-      can.style.setProperty('--pack-angle',((i-(cans-1)/2)*(cans===2?21:7))+'deg');
-      can.style.setProperty('--pack-y',(i%2===0?-4:3)+'%');
-      pack.appendChild(can);
+    var art=new Image();
+    art.className='energy-pack-art';
+    art.alt='';
+    art.src='/assets/energizer_'+amount+'.png';
+    if(amount===2){
+      // Reuse the horizontal foreground can from the original shop artwork.
+      const pair=document.createElement('span');
+      pair.className='energy-pack-art can-pair';
+      art.className='';
+      pair.append(art,art.cloneNode());
+      return pair;
     }
-    return pack;
+    return art;
   }
   function energyPurchase(amount){
-    prepareEnergy();
     var tier=amount>=35?3:amount>=15?2:amount>=6?1:0;
-    var f=document.createElement('div');
-    f.className='charge-show charge-'+tier;
-    f.setAttribute('aria-hidden','true');
-    var pack=[2,6,15,35][tier],duration=[1200,2000,3200,2900][tier];
-    if(tier<2){
-      var presentation=document.createElement('div'),amountLabel=document.createElement('strong');
-      presentation.className='charge-burst';
-      amountLabel.textContent='+'+pack;
-      presentation.append(energyPackArt(pack),amountLabel);
-      f.appendChild(presentation);
+    var pack=[2,6,15,35][tier],duration=reduced?900:2050+tier*220;
+    var stage=document.createElement('div'),label=document.createElement('strong'),art=energyPackArt(pack);
+    stage.className='energy-delivery';
+    stage.setAttribute('aria-hidden','true');
+    label.textContent='+'+amount+' ⚡';
+    stage.append(art,label);
+    document.body.append(stage);
+    if(!reduced){
+      var entries=['translateX(-75vw) rotate(-65deg)','perspective(600px) rotateY(75deg) scale(.6)',
+        'translateY(-55vh) rotate(18deg)','translateY(-55vh) scale(1.24)'];
+      art.animate([
+        {transform:entries[tier],easing:'ease-in'},
+        {transform:'scale(1.04,.91)',offset:.24,easing:'ease-out'},
+        {transform:'translateY(-6%) scale(.98,1.04)',offset:.32},
+        {transform:'none',offset:.4},
+        {transform:'translateY(-3%) scale(1.05)',offset:.8,easing:'ease-in'},
+        {transform:'translateY(-56vh) scale(.16)',opacity:0}
+      ],{duration,fill:'both'});
+      for(let i=0;i<=tier;i++){
+        const ring=document.createElement('i');
+        ring.className='pulse';stage.append(ring);
+        ring.animate([{transform:'translate(-50%,-50%) scale(.4)'},{transform:'translate(-50%,-50%) scale(1.95)',opacity:0}],
+          {delay:duration*.24+i*165,duration:870,fill:'both',easing:'ease-out'});
+      }
+      glitter(stage,8+6*tier,duration*.24,'#89eaff');
+      label.animate([{opacity:0,transform:'translateY(14px)'},{opacity:1,transform:'none'}],{delay:duration*.28,duration:340,fill:'both'});
+      stage.animate([{opacity:0},{opacity:1,offset:.12},{opacity:1,offset:.84},{opacity:0}],{duration,fill:'both'});
     }
-    document.body.appendChild(f);
-    if(tier>=2){
-      f.style.animationDuration=duration+'ms';
-      bigPack(f,pack);
-    }else if(!reduced){
-      var burst=f.firstChild;
-      if(tier===1){
-        burst.firstChild.animate([
-          {transform:'rotate(-14deg)'},
-          {transform:'rotate(5deg)',offset:.28},
-          {transform:'rotate(0)',offset:.52}
-        ],{duration:duration,fill:'both'});
-        glitter(f,12,410,'#edc3ff');
-      }
-      var entry=[
-        'translateY(30px) scale(.64)',
-        'translateY(24px) scale(.68)'
-      ][tier];
-      burst.animate([
-        {opacity:0,transform:entry},
-        {opacity:1,transform:'scale(1.1)',offset:.25},
-        {opacity:1,transform:'scale(1)',offset:.39},
-        {opacity:1,transform:'translateY(-9px)',offset:.78},
-        {opacity:0,transform:'translateY(-44px) scale(.8)'}
-      ],{duration:duration,fill:'both'});
-      for(var i=0;i<=tier;i++){
-        var ripple=document.createElement('i');
-        f.appendChild(ripple);
-        ripple.animate([{transform:'scale(.35)',opacity:0},{opacity:.9,offset:.25},{transform:'scale('+(1.55+tier*.4)+')',opacity:0}],
-          {delay:110+i*225,duration:770,fill:'both'});
-      }
-      for(var j=0;j<6+tier*7;j++){
-        var spark=document.createElement('b'),angle=Math.random()*Math.PI*2;
-        f.appendChild(spark);
-        var move='rotate('+angle+'rad) translateY(';
-        spark.animate([{transform:move+'42px)',opacity:0},{opacity:1,offset:.22},
-          {transform:move+(105+Math.random()*(80+tier*64))+'px) scale(.24)',opacity:0}],
-          {delay:90+Math.random()*(100+240*tier),duration:760,fill:'both'});
-      }
-    }
-    setTimeout(function(){f.remove();},reduced?800:duration);
-    if(window.RDSFX&&window.RDSFX.energyPurchase)window.RDSFX.energyPurchase(amount);
-    else if(window.RDSFX&&window.RDSFX.feedback)window.RDSFX.feedback('reward');
+    setTimeout(function(){stage.remove();},duration);
+    if(window.RDSFX?.energyPurchase)RDSFX.energyPurchase(amount);
+    else window.RDSFX?.feedback?.('reward');
   }
   var wallets = {};
   var walletArt = {bucks:'/assets/icon_bucks.webp',photos:'/assets/photo_credit_pack_pair.webp'};
@@ -302,7 +209,7 @@
     }
     function fly(){
       var target=entry.anchor,rect=targetRect(target);
-      if(!rect&&(transient||pack)){
+      if(pack||(!rect&&transient)){
         dock=document.createElement('div');dock.className='reward-balance-dock';dock.setAttribute('aria-hidden','true');
         var coin=new Image();dock.dataset.currency=kind;coin.src=walletArt[kind];coin.alt='';
         var count=document.createElement('span');count.textContent=entry.shown;dock.append(coin,count);
@@ -315,9 +222,13 @@
       var start=image.getBoundingClientRect();
       var dx=rect.left+rect.width/2-(start.left+start.width/2);
       var dy=rect.top+rect.height/2-(start.top+start.height/2);
-      effect.classList.add('reward-in-flight');
-      var particles=pack?({small:3,medium:5,large:8}[packSize]):3;
-      for(var i=0;i<particles;i++){
+      if(pack){
+        // Keep the bundle visible through the first arrivals. Last tokens travel over the shop.
+        after(function(){effect.classList.add('reward-in-flight');},970);
+      }else effect.classList.add('reward-in-flight');
+      var particles=pack?({small:5,medium:8,large:12}[packSize]):3;
+      var spacing=pack?Math.round(910/(particles-1)):42,initial=entry.shown;
+      for(let i=0;i<particles;i++){
         var piece=new Image();piece.className='reward-flight-piece';piece.src=walletArt[kind];piece.alt='';
         piece.style.left=(start.left+start.width/2)+'px';piece.style.top=(start.top+start.height/2)+'px';
         effect.appendChild(piece);
@@ -326,9 +237,14 @@
           {transform:'translate(-50%,-50%) scale(.8)',opacity:0},
           {transform:'translate(calc(-50% + '+(dx*.27+spread)+'px),calc(-50% + '+(dy*.19+12)+'px)) scale(1)',opacity:1,offset:.22},
           {transform:'translate(calc(-50% + '+dx+'px),calc(-50% + '+dy+'px)) scale(.36)',opacity:.85}
-        ],{duration:630,delay:i*42,easing:'cubic-bezier(.33,.05,.22,1)',fill:'both'});
+        ],{duration:630,delay:i*spacing,easing:'cubic-bezier(.33,.05,.22,1)',fill:'both'});
+        if(pack)after(function(){
+          entry.shown=initial+Math.round((total-initial)*(i+1)/particles);
+          write(entry.shown);
+          dock.animate([{scale:1.09},{scale:1}],{duration:150});
+        },630+i*spacing);
       }
-      after(function(){arrive(target);},630+(particles-1)*42);
+      after(function(){arrive(target);},640+(particles-1)*spacing);
     }
     if(pack&&window.RDSFX&&window.RDSFX.feedback)window.RDSFX.feedback('success');
     if(reduce){entry.shown=total;write(total);after(function(){arrive(null);},1000);}

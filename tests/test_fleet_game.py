@@ -15,6 +15,15 @@ class FleetGameTests(unittest.TestCase):
     def move(self, kind, **values):
         fleet_game.action(self.user, {"action": kind, "revision": self.game["revision"], **values}, self.rng)
 
+    def test_manual_placement(self):
+        ships = [[0, 1, 2], [14, 21, 28], [33, 34], [41, 48]]
+        for bad in ([6, 7, 8], [0, 1, 3], [0, 7, 14], [True, 2, 3], [47, 48, 49]):
+            with self.assertRaises(ValueError):
+                self.move("start", ships=[bad, *ships[1:]])
+            self.assertEqual(self.game["phase"], "setup")
+        self.move("start", ships=ships)
+        self.assertEqual(self.game["own"], ships)
+
     def test_setup_hides_enemy_and_cannot_restart_a_running_match(self):
         ships = fleet_game.view(self.game)["own"]
         self.assertEqual(sorted(map(len, ships)), [2, 2, 3, 3])

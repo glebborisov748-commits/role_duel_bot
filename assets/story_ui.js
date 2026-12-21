@@ -27,7 +27,7 @@
     }
     const view=el('div','story-page');
     const head=el('div','story-head');
-    const prev=btn('‹',()=>back[draft.step]?go(back[draft.step]):exit(),'story-back');
+    const prev=btn('',()=>back[draft.step]?go(back[draft.step]):exit(),'story-back');
     prev.setAttribute('aria-label','Назад');
     const count=el('strong','story-stock');
     count.setAttribute('aria-label','Сцены: '+h.available);

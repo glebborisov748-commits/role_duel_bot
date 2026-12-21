@@ -1,5 +1,14 @@
 (function () {
   "use strict";
+  // The shell already composites its same-origin game and store frames.
+  // Telegram Web can itself host the shell inside a cross-origin frame.
+  let insideApp = false;
+  try {
+    insideApp = window.parent !== window &&
+      window.parent.document.documentElement.hasAttribute("data-rd-surface");
+  } catch (_) {}
+  document.documentElement.dataset.rdSurface = insideApp ? "embedded" : "root";
+
   function node(tag, cls, text) {
     var e = document.createElement(tag);
     if (cls) e.className = cls;

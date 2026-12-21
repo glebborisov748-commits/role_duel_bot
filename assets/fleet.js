@@ -28,6 +28,20 @@
       host.removeAttribute("aria-busy");
       back();
     }
+    var manual = false, vertical = false, lengths = [];
+    function place(id) {
+      const size = game.size, length = lengths[game.own.length];
+      const line = vertical ? Math.floor(id/size) : id%size;
+      if (!length) return;
+      const cells = Array.from({length}, (_,i) => id+i*(vertical ? size : 1));
+      if (line+length>size || cells.some(n => game.own.flat().includes(n))) {
+        message = tr("Здесь корабль не помещается.", "No room here.", "Hier ist kein Platz.");
+      } else {
+        message = "";
+        game.own.push(cells);
+      }
+      render();
+    }
     function submit(action, cell, request) {
       if (busy || !active) return;
       busy = true;
@@ -38,6 +52,7 @@
         },
       );
       var data = { action: action, revision: game && game.revision };
+      if (manual && action === "start") data.ships = game.own;
       if (cell !== undefined) data.cell = cell;
       return api("/api/play/fleet", data)
         .then(function (res) {
@@ -45,7 +60,7 @@
           busy = false;
           host.removeAttribute("aria-busy");
           if (!res.ok) {
-            if (res.game) game = res.game;
+            if (res.game) {game = res.game; manual = false;}
             message =
               res.error ||
               tr(
@@ -56,6 +71,7 @@
           } else {
             message = "";
             game = res.game;
+            manual = false;
             if (action === "fire") {
               last = cell;
               var hit = game.fired[game.fired.length - 1][1];
@@ -76,22 +92,26 @@
           }
           if (res.ok && action === "fire" && game.last_round?.opponent_cell != null) {
             busy = true;
-            tab = "own";
-            opponentTurn = "aim";
+            opponentTurn = "miss";
             host.setAttribute("aria-busy", "true");
             render();
             turnTimer = setTimeout(function () {
-              opponentTurn = "impact";
-              if (window.RDSFX) RDSFX.game(game.last_round.opponent === "miss" ? "drop" : "reveal");
+              tab = "own";
+              opponentTurn = "aim";
               render();
               turnTimer = setTimeout(function () {
-                busy = false;
-                opponentTurn = "";
-                tab = game.phase === "done" ? "own" : "enemy";
-                host.removeAttribute("aria-busy");
+                opponentTurn = "impact";
+                if (window.RDSFX) RDSFX.game(game.last_round.opponent === "miss" ? "drop" : "reveal");
                 render();
-              }, 1050);
-            }, 500);
+                turnTimer = setTimeout(function () {
+                  busy = false;
+                  opponentTurn = "";
+                  tab = game.phase === "done" ? "own" : "enemy";
+                  host.removeAttribute("aria-busy");
+                  render();
+                }, 1050);
+              }, 650);
+            }, 920);
             return;
           }
           render();
@@ -171,7 +191,7 @@
       );
       shell.appendChild(score);
       var rules=el("details","fleet-rules");
-      rules.open=setup;
+      rules.open=false;
       rules.append(el("summary",null,tr("Правила партии","Match rules","Spielregeln")),
         el("p",null,tr(
           "У каждого по четыре корабля. На поле соперника выбери одну клетку. После попадания стреляй снова. При промахе ход переходит сопернику. Точка означает промах, крест — попадание. Побеждает тот, кто первым потопит весь флот. После каждого хода можно проверить своё поле.",
@@ -186,7 +206,7 @@
           hit:tr("Попадание. Твой ход продолжается.","Hit. Check the nearby squares.","Treffer. Prüfe benachbarte Felder."),
           sunk:tr("Корабль потоплен. Стреляй снова, если партия продолжается.","Ship sunk.","Schiff versenkt.")
         };
-        var response=opponentTurn==="aim"?tr("Теперь мой ход…","My turn now…","Jetzt bin ich dran…"):round.opponent==="sunk"?tr("Мой выстрел потопил твой корабль.","My shot sank your ship.","Mein Schuss versenkte dein Schiff."):
+        var response=opponentTurn==="miss"?"":opponentTurn==="aim"?tr("Теперь мой ход…","My turn now…","Jetzt bin ich dran…"):round.opponent==="sunk"?tr("Мой выстрел потопил твой корабль.","My shot sank your ship.","Mein Schuss versenkte dein Schiff."):
           round.opponent==="hit"?tr("Мой выстрел попал.","My shot hit.","Mein Schuss traf."):
           round.opponent==="miss"?tr("Мой выстрел прошёл мимо.","My shot missed.","Mein Schuss ging daneben."):"";
         var report=el("aside","fleet-report");
@@ -238,15 +258,15 @@
           var id = row * limit + x,
             hasShot = own ? game.received.includes(id) && !(opponentTurn === "aim" && (game.last_round?.opponent_shots || [game.last_round?.opponent_cell]).includes(id)) : fires.has(id);
           var hit = own ? ownShips.has(id) && hasShot : !!fires.get(id);
-          var cell = el(own || done ? "div" : "button", "fleet-cell");
+          var cell = el((own && !manual) || done ? "div" : "button", "fleet-cell");
           cell.classList.toggle(hit ? "fleet-hit" : "fleet-miss", hasShot);
           cell.classList.toggle("fleet-last", hasShot && (own ? id === game.last_round?.opponent_cell : id === last));
           if (cell.tagName === "BUTTON") {
             cell.type = "button";
-            cell.disabled = hasShot || busy;
+            cell.disabled = hasShot || busy || (manual && game.own.length === lengths.length);
             cell.onclick = (function (n) {
               return function () {
-                submit("fire", n);
+                if(manual) place(n); else submit("fire", n);
               };
             })(id);
           }
@@ -279,6 +299,22 @@
       shell.appendChild(board);
       var controls = el("div", "fleet-controls");
       if (setup) {
+        if (!manual) {
+          controls.append(button(tr("Расставить вручную","Place manually","Selbst platzieren"),function(){
+            lengths = game.own.map(ship => ship.length);
+            manual = true; game.own = []; render();
+          },"pd-button secondary"));
+        } else {
+          const length = lengths[game.own.length];
+          score.textContent = length ? tr("Нажми на начало корабля · ", "Tap first cell · ", "Startfeld antippen · ")+length+" "+(vertical?"↓":"→")
+            : tr("Флот готов","Fleet ready","Flotte bereit");
+          if(length) controls.append(button(tr("Повернуть","Rotate","Drehen")+" "+(vertical?"↓":"→"), function(){
+            vertical = !vertical; message = ""; render();
+          },"pd-button secondary"));
+          if(game.own.length) controls.append(button(tr("Отменить ход","Undo","Zurück"),function(){
+            game.own.pop();message = "";render();
+          },"pd-button secondary"));
+        }
         controls.append(
           button(
             tr("Перемешать", "Shuffle", "Mischen"),
@@ -295,6 +331,7 @@
             },
           ),
         );
+        if (manual) controls.lastElementChild.disabled = game.own.length !== lengths.length;
       } else if (done) {
         controls.append(
           el(
@@ -311,9 +348,8 @@
                 : tr("Партия завершена", "Match finished", "Partie beendet"),
           ),
           button(tr("Новая партия", "New match", "Neue Partie"), function () {
-            last = null,
-      opponentTurn = "",
-      turnTimer;
+            last = null;
+            opponentTurn = "";
             submit("new");
           }),
         );

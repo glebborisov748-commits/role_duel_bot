@@ -29,6 +29,17 @@ class OnlineAPITests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(bad['error'],'not_member')
         self.assertEqual(self.users['3']['bucks'],1000)
 
+    async def test_switch_requires_explicit_exit_and_preserves_clock(self):
+        start = await self.call('1', action='start', game='chess', kind='bot')
+        room = start['state']['room']
+        self.assertAlmostEqual(room['deadline'] - time.time(), 300, delta=2)
+        blocked = await self.call('1', action='start', game='connect4', kind='bot')
+        self.assertEqual(blocked['error'], 'already_playing')
+        self.assertEqual(blocked['state']['room']['deadline'], room['deadline'])
+        await self.call('1', action='leave', room=room['id'])
+        new = await self.call('1', action='start', game='connect4', kind='bot')
+        self.assertEqual(new['state']['room']['game'], 'connect4')
+
     async def test_connect4_bot_has_a_separate_turn(self):
         result = await self.call('1',action='start',game='connect4',kind='bot',difficulty='easy')
         code = result['state']['room']['id']
