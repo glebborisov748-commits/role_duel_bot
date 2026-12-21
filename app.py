@@ -2370,16 +2370,22 @@ def free_intim_field(user):
     return FREE_INTIM_FIELD.get(get_subscription_level(user))
 
 
+def legacy_scenes_spent(user, tier, day):
+    """Preserve today's usage when switching existing accounts to the catalog limits."""
+    field = FREE_INTIM_FIELD.get(tier)
+    if field and user.get('last_daily_reset') == day:
+        return max(0, FREE_INTIM_SCENES[tier] - user.get(field, 0))
+    return 0
+
+
 def intim_scenes_available(user):
-    if fandom_catalog.has_reference(user):return 0
-    total = user.get("intim_scenes", 0)
-    if user.get("intim_scene_unlocked") and not user.get("intim_scene_used"):
-        total += 1
-    field = free_intim_field(user)
-    if field:
-        _reset_daily_quota_if_needed(user)
-        total += user.get(field, 0)
-    return total
+    if fandom_catalog.has_reference(user):
+        return 0
+    day = local_today().isoformat()
+    tier = get_subscription_level(user)
+    balance,_ = story_catalog.funds(user,story_catalog.load(),tier,day,
+                                   legacy_spent=legacy_scenes_spent(user,tier,day))
+    return sum(balance.values())
 
 
 def consume_intim_scene(user, *, persist=True):
@@ -4156,13 +4162,14 @@ async def _save_generation(message, changes, confirmation):
 
 @dp.message(Command('scenes_list','scene_add','scene_set','scene_del'))
 async def story_admin(message: types.Message):
-    if not message.from_user or message.from_user.id != MAIN_ADMIN_ID or message.chat.type != 'private':
+    if not _prompt_owner(message):
         return
-    command, _, args = message.text.partition(' ')
+    command, *rest = message.text.split(maxsplit=1)
+    args = rest[0] if rest else ''
     try:
         result = story_catalog.edit(command[1:].split('@')[0], args.strip())
     except (ValueError, TypeError, OSError, RecursionError) as exc:
-        result = f'Изменения не сохранены. {exc}\n/scene_set scenes walk {{"min_level": 1}}'
+        result = f'Изменения не сохранены. {exc}\n/scene_set scenes ID {{"min_level": 1}}'
     for start in range(0,len(result),3500):
         await message.answer(result[start:start+3500],parse_mode=None)
 
@@ -5726,7 +5733,7 @@ def product_discount(payload, user=None):
 
 def product_stars(payload, user=None):
     """Цена товара в звёздах для этого пользователя сейчас -- одна точка правды для счетов и подписей."""
-    if payload == "story_scene":return PRODUCTS[payload]["stars"]
+    if payload == "story_scene":return story_catalog.scene_price().get("stars",0)
     if payload == "farm_fertilizer":return 5
     if payload == "subscribe_pro_welcome":return WELCOME_PRO_STARS
     if payload in ("upgrade_to_pro","upgrade_to_super","upgrade_to_elite"):
@@ -6347,7 +6354,7 @@ for _payload, (_tier, _stars, _rub) in WEEKLY_SUBSCRIPTIONS.items():
 
 for _key, (_stars,_rub) in SUBSCRIPTION_PRICES.items():
     PRODUCTS[_key].update(stars=_stars,rub=_rub,usd=round(_stars/70,2))
-PRODUCTS['story_scene']={'stars':15,'rub':round(15*RUB_PER_STAR),'usd':round(15/70,2)}
+PRODUCTS['story_scene']={}  # Registered SKU. The live quote is read from scenes.json.
 PRODUCTS['intim_scene'].update(stars=15,rub=18,usd=round(15/70,2))
 for _key, (_stars, _rub) in {**plan_economy.ENERGIZER_PRICES, **plan_economy.EXTRA_PRICES}.items():
     PRODUCTS[_key].update(stars=_stars, rub=_rub, usd=round(_stars/70,2))
@@ -6449,7 +6456,7 @@ def product_invoice_texts(user, payload):
         return (get_text(user, "invoice_luck_title"), get_text(user, "invoice_luck_desc"),
                 get_text(user, "invoice_luck_label"))
     if payload == "story_scene":
-        return ("Одна сцена", "Одна часть интерактивной истории", "Сцена")
+        return ("Один огонёк для сцен", "Добавляет один огонёк на баланс сцен", "Огонёк")
     if payload == "intim_scene":
         return (get_text(user, "invoice_intim_title"), get_text(user, "invoice_intim_desc"),
                 get_text(user, "invoice_intim_label"))
@@ -6544,6 +6551,7 @@ async def check_lava_invoice(order_id):
 # ---------- Platega ----------
 def product_rub(payload, user=None):
     """Price the shared catalogue with the same actual Stars discount and rounding."""
+    if payload == "story_scene":return story_catalog.scene_price().get("rub",0)
     if user and payload.startswith('upgrade_to_'):
         quote = premium_rules.upgrade(user)
         if quote and quote['payload'] == payload:
@@ -6923,8 +6931,8 @@ def get_payment_methods_kb(user, payload):
     prices = PRODUCTS[payload]
     labels = {
         "stars": get_text(user, "pay_stars", amount=product_stars(payload, user)),
-        "crypto": get_text(user, "pay_crypto", amount=prices["usd"]),
-        "lava": get_text(user, "pay_lava", amount=prices["rub"]),
+        "crypto": get_text(user, "pay_crypto", amount=prices.get("usd",0)),
+        "lava": get_text(user, "pay_lava", amount=prices.get("rub",0)),
         "platega": get_text(user, "pay_platega", amount=product_rub(payload, user)),
     }
     rows = [[InlineKeyboardButton(text=labels[method], callback_data=f"pay:{method}:{payload}", style="success")]
@@ -6978,7 +6986,7 @@ def payment_blocked_reason(user, payload):
     if payload == "farm_fertilizer":
         return "Удобрение снято с продажи."
     if not photo_service()["available"] and payload in (set(photo_wallet.ALL_PACKS)|{"avatar_generate","scene_photo"}):return photo_service()["message"]
-    if payload=='story_scene' and (not story_catalog.load().get('scenes') or fandom_catalog.has_reference(user)):
+    if payload=='story_scene' and (not story_catalog.scene_price() or fandom_catalog.has_reference(user)):
         return SCENES_PAUSED
     if not SCENES_ENABLED and payload in {"intim_scene", "scene_photo"}:
         return SCENES_PAUSED
@@ -15141,7 +15149,7 @@ def website_payment_origin():
 def website_payment_catalog():
     allowed = ("subscribe_standard", "subscribe_pro", "subscribe_super", "subscribe_elite", *WEEKLY_SUBSCRIPTIONS,
                *ENERGIZER_PACKS, *BUCKS_PACKS, *photo_wallet.PACKS)
-    if story_catalog.load().get('scenes'):
+    if story_catalog.scene_price():
         allowed += ('story_scene',)
     restricted = platega_restricted_products() | {"spin_paid_20", "spin_paid_webapp", "spin_luck"}
     return [key for key in allowed if key not in restricted and product_rub(key) <= 10000]
@@ -21483,6 +21491,7 @@ def app_unstick(user):
 
 
 def app_sub_offers(user):
+    scene_limits = story_catalog.load().get('subscription_limits',{})
     methods_cache = {}
     offers = []
     for payload, title, perks, emoji in (("subscribe_standard", "STANDARD", "perks_pro", ""),("subscribe_pro", "PRO", "perks_pro", "🔥"),
@@ -21496,7 +21505,7 @@ def app_sub_offers(user):
         memory={'standard':30,'pro':40,'super_pro':60,'elite':80}[tier]
         benefits=[text(f'Память: {memory} сообщений',f'Memory: {memory} messages',f'Gedächtnis: {memory} Nachrichten'),
             text(f'Опыт ×{XP_MULTIPLIER[tier]}, работа ×{WORK_MULTIPLIER[tier]}, баксы за задания ×2',f'XP ×{XP_MULTIPLIER[tier]}, work ×{WORK_MULTIPLIER[tier]}, quest bucks ×2',f'XP ×{XP_MULTIPLIER[tier]}, Arbeit ×{WORK_MULTIPLIER[tier]}, Quest-Bucks ×2'),
-            text(f'Каждый день: энергетики — {ENERGIZERS_DAILY_STIPEND[tier]}, вращения — {FREE_SPINS_PER_DAY[tier]}, сцены — {FREE_INTIM_SCENES[tier]}',f'Daily: {ENERGIZERS_DAILY_STIPEND[tier]} energizers, {FREE_SPINS_PER_DAY[tier]} spins, {FREE_INTIM_SCENES[tier]} scenes',f'Täglich: {ENERGIZERS_DAILY_STIPEND[tier]} Energydrinks, {FREE_SPINS_PER_DAY[tier]} Drehungen, {FREE_INTIM_SCENES[tier]} Szenen')]
+            text(f'Каждый день: энергетики — {ENERGIZERS_DAILY_STIPEND[tier]}, вращения — {FREE_SPINS_PER_DAY[tier]}, сцены — {scene_limits.get(tier,0)}',f'Daily: {ENERGIZERS_DAILY_STIPEND[tier]} energizers, {FREE_SPINS_PER_DAY[tier]} spins, {scene_limits.get(tier,0)} scenes',f'Täglich: {ENERGIZERS_DAILY_STIPEND[tier]} Energydrinks, {FREE_SPINS_PER_DAY[tier]} Drehungen, {scene_limits.get(tier,0)} Szenen')]
         chat_effects = {
             'standard': text('Базовое оформление сообщений', 'Classic message appearance', 'Klassische Nachrichten'),
             "pro": text('Сливовый цвет своих сообщений', 'Plum colour for sent messages', 'Pflaumenfarbe für gesendete Nachrichten'),
@@ -23308,16 +23317,28 @@ def story_snapshot(user):
     data = story_catalog.load()
     tier = get_subscription_level(user)
     level = get_intimacy_level(user)
-    available = intim_scenes_available(user)
+    day = local_today().isoformat()
+    spent = legacy_scenes_spent(user,tier,day)
+    funds,_ = story_catalog.funds(user,data,tier,day,legacy_spent=spent)
+    catalog = story_catalog.catalog(data,level,tier)
+    for card in catalog['types']:
+        balance,_ = story_catalog.funds(user,data,tier,day,card['id'],spent)
+        card['available'] = sum(balance.values())
     last = user.get('story_card')
-    if last and (last['type'] not in data.get('scenes',{}) or last['location'] not in data.get('locations',{})):
-        last = None
-    return dict(**story_catalog.catalog(data,level,tier),available=available,level=level,tier=tier,
-                allowed=not user.get('illness') and not fandom_catalog.has_reference(user),
-                daily=FREE_INTIM_SCENES.get(tier,0),limits=FREE_INTIM_SCENES,
-                remaining=user.get(FREE_INTIM_FIELD.get(tier),0),
-                last=last,revision=user.get('story_revision',0),
-                price=product_stars('story_scene'),rub=product_rub('story_scene'))
+    if last:
+        story = data.get('scenes',{}).get(last['type'])
+        if not story or last['location'] not in story['locations']:
+            last = None
+        elif last.get('version') not in (None,story_catalog.fingerprint(story)):
+            last = {**last,'options':[]}
+    limits = data.get('subscription_limits',{})
+    allowed = not user.get('illness') and not fandom_catalog.has_reference(user)
+    purchase = story_catalog.scene_price(data)
+    return dict(**catalog,available=sum(funds.values()) if allowed else 0,level=level,tier=tier,
+                allowed=allowed,daily=limits.get(tier,0),limits=limits,remaining=funds['subscription'],
+                last=last,revision=user.get('story_revision',0),purchase=purchase,
+                price=purchase.get('stars',0),rub=purchase.get('rub',0),
+                winter=data.get('winter_reward',{}),winter_balance=funds['winter'])
 
 
 async def api_story_handler(request):
@@ -23329,9 +23350,12 @@ async def api_story_handler(request):
     revision = user.get('story_revision',0)
     if type(body.get('revision')) is not int or body['revision'] != revision:
         return _app_reply(user,False,'История уже обновилась. Проверь последнюю часть.')
+    data = story_catalog.load()
+    tier = get_subscription_level(user)
+    day = local_today().isoformat()
     try:
-        card = story_catalog.next_part(story_catalog.load(),user.get('story_card'),body,
-                                       get_intimacy_level(user),get_subscription_level(user),
+        card = story_catalog.next_part(data,user.get('story_card'),body,
+                                       get_intimacy_level(user),tier,
                                        chat_context.generation_scene(user))
     except ValueError as exc:
         return _app_reply(user,False,str(exc))
@@ -23339,8 +23363,16 @@ async def api_story_handler(request):
     from copy import deepcopy
     previous = deepcopy(user)
     try:
-        if not consume_intim_scene(user,persist=False):
-            return _app_reply(user,False,'Нет доступных сцен.')
+        scene_id = card['type']
+        scene = data['scenes'][scene_id]
+        cost = scene['cost']['continue' if body.get('continue') is True else 'start']
+        if not story_catalog.spend(user,data,tier,day,scene_id,cost,legacy_scenes_spent(user,tier,day)):
+            return _app_reply(user,False,'Для этой сцены не хватает огоньков.')
+        reward = scene['reward']['bucks']
+        if not card['options'] and reward and scene_id not in user.get('story_rewards_claimed',[]):
+            user.setdefault('story_rewards_claimed',[]).append(scene_id)
+            user['bucks'] = user.get('bucks',0)+reward
+            card['reward'] = reward
         user.update(story_card=card,story_revision=revision+1)
         save_data(user_data)
     except Exception:
@@ -23508,7 +23540,7 @@ def serialize_referral(user):
 
 
 async def app_page_handler(request):
-    html = with_sfx(APP_PAGE_HTML.replace("</head>", SURFACE_TAG + '<script src="/assets/story_ui.js?v=1"></script><script src="/assets/reactions.js?v=1"></script><link rel="stylesheet" href="/assets/winter.css?v=winter16"><script src="/assets/winter.js?v=calendar21"></script><link rel="stylesheet" href="/assets/chat.css?v=glass13"><script src="/assets/weather.js?v=scene-weather5"></script></head>', 1))
+    html = with_sfx(APP_PAGE_HTML.replace("</head>", SURFACE_TAG + '<script src="/assets/story_ui.js?v=catalog2"></script><script src="/assets/reactions.js?v=1"></script><link rel="stylesheet" href="/assets/winter.css?v=winter16"><script src="/assets/winter.js?v=calendar22"></script><link rel="stylesheet" href="/assets/chat.css?v=glass13"><script src="/assets/weather.js?v=scene-weather5"></script></head>', 1))
     html = release_identity.add_version_bar(html, staging=STAGING_MODE, mock_ai=STAGING_MOCK_AI)
     headers = {
         'Cache-Control': 'no-store',
@@ -28115,7 +28147,7 @@ async def run_webapp_server():
     app_web.router.add_post("/api/app/wake", api_app_wake_handler)
     app_web.router.add_post("/api/app/invoice", api_app_invoice_handler)
     app_web.router.add_post("/api/app/hot", api_app_hot_handler)
-    app_web.router.add_post("/api/app/hot/start", api_app_hot_start_handler)
+    app_web.router.add_post("/api/app/hot/start", api_story_handler)
     app_web.router.add_post("/api/app/journey", api_app_journey_handler)
     app_web.router.add_post("/api/app/leave", api_app_leave_handler)
     app_web.router.add_get("/api/staff", api_staff_handler)
@@ -28462,7 +28494,7 @@ async def api_app_winter_handler(request):
     previous = deepcopy(user)
     # No await between eligibility, granting and saving: simultaneous claims cannot grant twice.
     try:
-        rewards=winter_event.REWARDS[day - 1]
+        rewards=winter_event.rewards_for(day)
         if rewards[0][0]=='surprise':
             surprise=random.choice((('gift','flowers'),('gift','sweets'),('gift','perfume'),('museum',1),('cinema',1),('concert',1)))
             rewards=(surprise,)
@@ -28470,7 +28502,7 @@ async def api_app_winter_handler(request):
         delivered = []
         for kind, amount in rewards:
             delivered.append((kind, amount))
-            if kind in ("bucks", "energizers", "intim_scenes"):
+            if kind in ("bucks", "energizers", "story_winter_credits"):
                 user[kind] = user.get(kind, 0) + amount
             elif kind == "photos":
                 photo_wallet.ensure(user)

@@ -46,6 +46,7 @@
     var options = {
       bucks: ["icon_bucks", tr("Баксы", "Bucks", "Bucks")],
       intim_scenes: ["icon_hot",tr("Сцена","Scene","Szene")],
+      story_winter_credits: ["icon_hot",tr("Огонёк для сцен","Scene flame","Szenenflamme")],
       energizers: [
         "energy_can",
         tr("Энергетики", "Energizers", "Energydrinks"),
@@ -94,7 +95,7 @@
       };
       option = ["icon_gift", giftNames[amount] || tr("Подарок в рюкзаке", "Gift in backpack", "Geschenk im Rucksack")];
     }
-    var counted = ["bucks", "energizers", "photos", "intim_scenes"].indexOf(kind) !== -1;
+    var counted = ["bucks", "energizers", "photos", "intim_scenes", "story_winter_credits"].indexOf(kind) !== -1;
     return {
       art: option[0],
       text: option[1] + (counted ? " · " + (kind === "photos" ? amount * 2 : amount).toLocaleString() : ""),

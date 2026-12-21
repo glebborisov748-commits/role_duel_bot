@@ -6,8 +6,12 @@
     draft.revision=h.revision;
     const last=h.last;
     const story=h.types.find(s=>s.key===draft.type);
-    const locations=h.locations.filter(l=>l.actions.includes(draft.type));
+    const active=['read','continue'].includes(draft.step)?h.types.find(s=>s.key===last?.type):draft.step==='select'?null:story;
+    const locations=h.locations.filter(l=>story?.locations.includes(l.key));
+    const privacyLabels={public:'Публичные',semi_private:'Полуприватные',private:'Приватные',...h.privacy};
+    const initiativeLabels={character:'Персонаж',user:'Я',...h.initiative};
     const location=locations.find(l=>l.key===draft.location);
+    if(last&&!last.options.length&&draft.step==='continue')draft.step='read';
     if(!last&&['read','continue'].includes(draft.step)||!story&&draft.step==='places'||!location&&draft.step==='lead')draft.step='select';
     const back={read:null,select:last?'read':null,places:'select',lead:'places',continue:'read'};
     function go(step){
@@ -30,7 +34,7 @@
     head.append(prev,el('h2',null,'Сцены'),count);
     host.replaceChildren(head,view);
     if(!h.types.length||!h.locations.length||!h.allowed){
-      view.append(el('p','note',h.allowed?'Новые истории скоро появятся.':'Сейчас встречи недоступны. Сцены остаются на балансе.'));
+      view.append(el('p','note',!h.types.length||!h.locations.length?'Пока нет сцен':'Сейчас встречи недоступны. Сцены остаются на балансе.'));
       return;
     }
     function pick(item,fn,cls){
@@ -51,7 +55,8 @@
       view.append(input);
     }
     function send(label,continuing){
-      const button=btn(label+' · 1 🔥',async()=>{
+      const cost=active.cost[continuing?'continue':'start'];
+      const button=btn(label+(cost?' · '+cost+' 🔥':''),async()=>{
         if(busy)return;
         const body={revision:h.revision,note:draft.note,continue:continuing};
         if(continuing)body.choice=draft.choice;
@@ -62,24 +67,24 @@
         catch {toast('Не удалось обновить историю. Проверь соединение.');}
         finally {busy=false;button.disabled=false;}
       });
-      button.disabled=busy||!h.available||continuing&&draft.choice==null;
+      button.disabled=busy||active.available<cost||continuing&&draft.choice==null;
       view.append(button);
     }
     if(draft.step==='select'){
       view.append(el('h3',null,'Выбери историю'));
       const grid=el('div','story-grid');
       h.types.forEach(s=>grid.append(pick(s,()=>{
-        Object.assign(draft,{type:s.key,privacy:null,note:''});
+        Object.assign(draft,{type:s.key,privacy:null,note:'',dominant:s.initiators[0]});
         go('places');
       },'story-type')));
       view.append(grid);
     }else if(draft.step==='places'){
       view.append(el('h3',null,story.title+' · Выбери место'));
       const filters=el('div','story-filters');
-      const groups=Object.keys(h.privacy).filter(p=>locations.some(l=>l.privacy===p));
+      const groups=Object.keys(privacyLabels).filter(p=>locations.some(l=>l.privacy===p));
       if(!groups.includes(draft.privacy))draft.privacy=groups[0];
       for(const group of groups){
-        const b=btn(h.privacy[group],()=>{draft.privacy=group;go('places');},'story-filter');
+        const b=btn(privacyLabels[group],()=>{draft.privacy=group;go('places');},'story-filter');
         b.setAttribute('aria-pressed',String(group===draft.privacy));filters.append(b);
       }
       const grid=el('div','story-grid');
@@ -89,10 +94,11 @@
       view.append(filters,grid);
       if(!locations.length)view.append(el('p','note','Для этой истории пока нет мест.'));
     }else if(draft.step==='lead'){
-      view.append(el('h3',null,story.title+' · '+location.title),el('p','note',location.description),el('h3',null,'Чья инициатива?'));
+      view.append(el('h3',null,story.title+' · '+location.title),el('p','note',location.description),el('small','note','🎬 '+story.title+' / 📍 '+location.title),el('h3',null,'Чья инициатива?'));
       const row=el('div','story-filters');
-      for(const key of ['character','user']){
-        const b=btn(h.initiative[key],()=>{draft.dominant=key;go('lead');},'story-filter');
+      if(!story.initiators.includes(draft.dominant))draft.dominant=story.initiators[0];
+      for(const key of story.initiators){
+        const b=btn(initiativeLabels[key],()=>{draft.dominant=key;go('lead');},'story-filter');
         b.setAttribute('aria-pressed',String(draft.dominant===key));row.append(b);
       }
       view.append(row);note();send('Начать сцену',false);
@@ -107,6 +113,7 @@
         section.append(el('p',null,part.text),el('footer',null,last.footer));
         (i===last.part-1?view:previous).append(section);
       });
+      if(last.reward)view.append(el('p','note','Награда за сцену · +'+last.reward+' 💵'));
       if(last.options.length)view.append(btn('Продолжить сцену',()=>{
         draft.note='';draft.choice=null;go('continue');
       }));
@@ -120,12 +127,22 @@
       note();send('Продолжить',true);
     }
     const wallet=el('section','story-wallet');
-    const pay=btn('Купить 1 сцену · '+h.price+' ⭐',()=>buy(pay),'story-alt');
-    wallet.append(pay,el('small',null,'На сайте · '+h.rub+' ₽  /  В Telegram · '+h.price+' ⭐'));
+    if(h.price){
+      const pay=btn('Купить 1 огонёк · '+h.price+' ⭐',()=>buy(pay),'story-alt');
+      wallet.append(pay,el('small',null,'На сайте · '+h.rub+' ₽  /  В Telegram · '+h.price+' ⭐'));
+    }
     const free=el('details');
     free.append(el('summary',null,'Как получить бесплатно'));
     free.append(el('p',null,'В день по подписке'),...Object.entries(h.limits).map(([tier,n])=>el('div',null,tier.toUpperCase().replace('_',' ')+' · '+n+' 🔥')));
-    free.append(el('p',null,'Ещё по одной сцене дают за 8-й уровень, 15-й день серии и 19-й день зимнего календаря во время фестиваля.'));
+    if(h.winter.day && (active ? active.winter_enabled : h.types.some(s=>s.winter_enabled))){
+      free.append(el('p',null,'Зимний календарь · день '+h.winter.day+' · '+h.winter.credits+' 🔥'));
+    }
+    if(h.winter_balance) free.append(el('p',null,'Зимние огоньки на балансе · '+h.winter_balance));
+    if(active){
+      free.append(el('p',null,'Огоньков для этой сцены · '+active.available));
+      if(h.tier)free.append(el('p',null,'Дневной лимит по подписке для этой сцены · '+(active.subscription_limits[h.tier]||0)));
+      if(active.reward.bucks)free.append(el('p',null,'За первое завершение · '+active.reward.bucks+' 💵'));
+    }
     free.append(btn('Посмотреть подписки',plans,'story-alt'));
     if(h.daily)wallet.prepend(el('small',null,'Сегодня по подписке осталось '+h.remaining+' из '+h.daily));
     wallet.append(free);view.append(wallet);

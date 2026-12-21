@@ -1,6 +1,8 @@
 """One shared winter calendar. Moscow dates are supplied by the caller."""
 from datetime import date, timedelta
 
+import story_catalog
+
 START = date(2026, 12, 13)
 PREVIEW = START - timedelta(days=1)
 END = date(2027, 1, 21)
@@ -11,7 +13,7 @@ REWARDS = (
     (("bucks", 900),), (("energizers", 2), ("bucks", 500)),
     (("energizers", 4),), (("bucks", 1200),), (("photos", 2),),
     (("energizers", 3),), (("bucks", 750),), (("museum", 1),),
-    (("surprise", 1),), (("photos", 1), ("intim_scenes", 1)), (("elite", 3),),
+    (("surprise", 1),), (("photos", 1),), (("elite", 3),),
 )
 # Existing saves keep their event key and the final box keeps its original claim ID.
 KEY = '2026-12-11'
@@ -22,6 +24,9 @@ def claim_id(day):
     return 30 if day == FINAL_DAY else day
 
 
+def rewards_for(day, catalog=None):
+    return REWARDS[day - 1] + story_catalog.calendar_reward(day,catalog)
+
 def snapshot(user, today):
     if not PREVIEW <= today < END:
         return None
@@ -29,6 +34,7 @@ def snapshot(user, today):
     history = user.get("winter_claims") or {}
     surprises = user.get("winter_random_rewards") or {}
     claimed = history.get(KEY, [])
+    catalog = story_catalog.load()
     return {
         "start": START.isoformat(),
         "last_day": (END - timedelta(days=1)).isoformat(),
@@ -39,7 +45,7 @@ def snapshot(user, today):
                 "day": day,
                 "final": day == FINAL_DAY,
                 "status": "claimed" if claim_id(day) in claimed else "ready" if day <= opened else "waiting",
-                "items": None if day == FINAL_DAY or day > opened else surprises.get(str(day), (("surprise", 1),) if reward[0][0] == "surprise" else reward),
+                "items": None if day == FINAL_DAY or day > opened else surprises.get(str(day), (("surprise", 1),) if reward[0][0] == "surprise" else rewards_for(day,catalog)),
             }
             for day, reward in enumerate(REWARDS, 1)
         ],
