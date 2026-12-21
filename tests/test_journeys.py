@@ -30,7 +30,26 @@ class JourneyTests(unittest.TestCase):
   with patch('journeys.time.time',return_value=1001):self.assertFalse(chat_context.apply(u,'Мы уже сидим в кафе'))
   self.assertNotIn('chat_location',u)
  def test_background_catalog_complete_and_paris_takes_longer(self):
-  self.assertEqual(len(j.DESTINATIONS),14);self.assertGreater(j.DESTINATIONS['paris'][1],j.DESTINATIONS['cafe'][1]);self.assertTrue(all(j.location(user(),k)['background'].endswith(k+'.webp') for k in j.DESTINATIONS))
+  from pathlib import Path
+  self.assertGreater(j.DESTINATIONS['paris'][1],j.DESTINATIONS['cafe'][1])
+  assets = Path(__file__).resolve().parents[1] / 'assets'
+  for place in j.destination_catalog(user()):
+   self.assertTrue((assets / Path(place['background']).name).is_file(), place['key'])
+
+ def test_new_places_are_bookable_without_changing_existing_ticket_prices(self):
+  for key in j.EXTRA_PLACES:
+   with self.subTest(key=key):
+    u = user()
+    starting_balance = u['bucks']
+    self.assertEqual(j.choose(u,'catalog','catalog',key,1000),'started')
+    arrival = 1000 + j.DESTINATIONS[key][1]
+    self.assertTrue(j.advance(u,arrival))
+    self.assertEqual(chat_context.snapshot(u)['location'],key)
+    self.assertEqual(chat_context.snapshot(u)['background'],j.background(key))
+    self.assertEqual(chat_context.generation_scene(u)['privacy'],j.privacy(key))
+    self.assertEqual(u['bucks'],starting_balance)
+    self.assertTrue(j.advance(u,u['meeting_until']))
+    self.assertEqual(u['journey']['destination'],'home')
  def test_catalog_paris_uses_exactly_one_ticket_and_cancellation_returns_it(self):
   u=user('Париж пока только мечта.');u['bucks']=j.TICKET_PRICES['paris']+800
   with self.assertRaises(ValueError):j.choose(u,'catalog','catalog','paris',1000)

@@ -49,6 +49,8 @@ def begin(room, now):
     room.update(status='playing', turn=RNG.randrange(2), deadline=now+(300 if room['game']=='chess' else 90), seq=0)
     game = room['game']
     if game == 'connect4':
+        if room['kind'] == 'bot':
+            room['turn'] = 0
         room['board'] = [[0]*7 for _ in range(6)]
     elif game == 'chess':
         room.update(moves=[], turn=0)
@@ -283,6 +285,11 @@ def bot_turn(room, accounts, now):
         action = {'choice':RNG.choice(('rock','paper','scissors'))}
     elif room['turn'] != seat:
         return
+    elif room.get('difficulty') == 'easy' and game in ('connect4', 'chess'):
+        if game == 'connect4':
+            action = {'column': RNG.choice([c for c in range(7) if not room['board'][0][c]])}
+        else:
+            action = {'move': RNG.choice(list(board_for(room).legal_moves)).uci()}
     elif game == 'connect4':
         cols = [c for c in range(7) if not room['board'][0][c]]
         col = None

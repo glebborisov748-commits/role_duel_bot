@@ -29,6 +29,22 @@ class OnlineAPITests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(bad['error'],'not_member')
         self.assertEqual(self.users['3']['bucks'],1000)
 
+    async def test_connect4_bot_has_a_separate_turn(self):
+        result = await self.call('1',action='start',game='connect4',kind='bot',difficulty='easy')
+        code = result['state']['room']['id']
+        turn = await self.call('1',action='move',room=code,seq=0,move={'column':3})
+        self.assertEqual(turn['state']['room']['seq'],1)
+        self.assertEqual(turn['state']['room']['turn'],1)
+        duplicate = await self.call('1',action='move',room=code,seq=1,move={'column':4})
+        self.assertFalse(duplicate['ok'])
+        self.store[code]['board_bot_ready_at'] = time.time()-1
+        result = await self.call('1',action='state')
+        self.assertEqual(result['state']['room']['seq'],2)
+        self.assertEqual(result['state']['room']['turn'],0)
+        repeated = await self.call('1',action='state')
+        self.assertEqual(repeated['state']['room']['seq'],2)
+        self.assertEqual(self.users['1']['bucks'],1000)
+
     async def test_retired_games_cannot_start(self):
         for game in ('dice','rps','rps18'):
             bad = await self.call('1',action='start',game=game,kind='friend',bet=0)

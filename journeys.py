@@ -1,5 +1,6 @@
 """Owner-scoped fictional outings, bounded dialogue choices and durable travel clocks."""
 import hashlib,re,time,uuid
+import story_catalog
 DESTINATIONS={
  'street':(('Улица','Street','Straße'),45,r'улиц\w*|street'),
  'cafe':(('Кафе','Cafe','Café'),60,r'кафе|caf[eé]'),
@@ -36,6 +37,59 @@ TRAVEL_TO = {
  'theater':('в театр','to the theatre','ins Theater'), 'rooftop':('на террасу','to the terrace','auf die Terrasse'),
 }
 
+# Route IDs also appear in saved trips, so these stay available if scenes.json is empty.
+EXTRA_PLACES = {
+    # key: Russian, English, German, route seconds, background
+    'roof': ('Крыша дома', 'Rooftop', 'Dachterrasse', 75, 'rooftop'),
+    'pool': ('Аквапарк и бассейн', 'Water park and pool', 'Wasserpark und Schwimmbad', 120, 'beach'),
+    'locker': ('Раздевалка', 'Changing room', 'Umkleide', 60, 'visit'),
+    'bath': ('Душ и ванная', 'Bathroom', 'Badezimmer', 60, 'visit'),
+    'gym': ('Фитнес-клуб', 'Gym', 'Fitnessstudio', 90, 'street'),
+    'mall': ('Торговый центр', 'Shopping mall', 'Einkaufszentrum', 120, 'street'),
+    'aquarium': ('Зоопарк и океанариум', 'Zoo and aquarium', 'Zoo und Aquarium', 150, 'museum'),
+    'sauna': ('Баня и сауна', 'Sauna', 'Sauna', 120, 'visit'),
+    'hotel': ('Номер в отеле', 'Hotel room', 'Hotelzimmer', 120, 'visit'),
+    'cottage': ('Загородный дом', 'Country house', 'Landhaus', 180, 'forest'),
+    'spa': ('Спа и массажный кабинет', 'Spa and massage studio', 'Spa und Massagestudio', 120, 'visit'),
+    'stairs': ('Лифт и лестничная клетка', 'Elevator and stairwell', 'Aufzug und Treppenhaus', 45, 'visit'),
+    'books': ('Библиотека и книжный', 'Library and bookshop', 'Bibliothek und Buchhandlung', 90, 'museum'),
+    'ruins': ('Храм и руины', 'Temple and ruins', 'Tempel und Ruinen', 180, 'museum'),
+    'castle': ('Замок и тронный зал', 'Castle and throne room', 'Schloss und Thronsaal', 180, 'museum'),
+    'karaoke': ('Караоке-клуб', 'Karaoke club', 'Karaokeclub', 120, 'concert'),
+    'pier': ('Набережная и пирс', 'Waterfront and pier', 'Uferpromenade und Pier', 90, 'beach'),
+    'mountain': ('Горы и смотровая площадка', 'Mountains and lookout', 'Berge und Aussichtspunkt', 210, 'forest'),
+    'lake': ('Озеро и дикий пляж', 'Lake and wild beach', 'See und Naturstrand', 180, 'beach'),
+    'camp': ('Палатка в кемпинге', 'Campsite tent', 'Zeltplatz', 180, 'forest'),
+}
+for key, (ru, en, de, seconds, _) in EXTRA_PLACES.items():
+    DESTINATIONS[key] = ((ru, en, de), seconds, r'(?<!\w)(?:' + '|'.join(re.escape(label.lower()) for label in (ru, en, de)) + r')(?!\w)')
+    STAY_SECONDS[key] = 1200
+    TRAVEL_STYLE[key] = TRAVEL_STYLE['park' if seconds < 120 else 'museum']
+    TRAVEL_TO[key] = ('к месту «' + ru + '»', 'to ' + en, 'nach ' + de)
+
+BASE_CATALOG = ('cafe','park','museum','concert','street','paris','restaurant','beach',
+                'forest','cinema','circus','rooftop','visit')
+
+
+def scene_place(key, catalog):
+    return catalog.get('locations', {}).get('rooftop' if key == 'roof' else key, {})
+
+
+def privacy(key, catalog=None):
+    if key not in EXTRA_PLACES:
+        return {'visit':'private', 'restaurant':'semi_private', 'rooftop':'semi_private'}.get(key, 'public')
+    if catalog is None:
+        catalog = story_catalog.load()
+    fallback = ('private' if key in {'bath','hotel','cottage','spa','camp'}
+                else 'semi_private' if key in {'roof','locker','sauna','stairs','karaoke','lake'} else 'public')
+    return scene_place(key, catalog).get('privacy', fallback)
+
+
+def destination_catalog(user):
+    catalog = story_catalog.load()
+    return [location(user, key, catalog) for key in (*BASE_CATALOG, *EXTRA_PLACES)]
+
+
 def leave_meeting(user, now=None):
     """Start a short trip home; the chat returns to phone mode on arrival."""
     now = time.time() if now is None else now
@@ -55,9 +109,17 @@ def rest_blocked(user,now=None):
   until=max(0,until-15*60) if until else 0
  return until>now
 
-def location(user,key):
+def background(key):
+ return '/assets/location_'+(EXTRA_PLACES[key][4] if key in EXTRA_PLACES else key)+'.webp'
+
+def location(user,key,catalog=None):
  transport=place_transport(key)
- return dict(transport=transport,key=key,label=label(user,key),seconds=DESTINATIONS[key][1],background='/assets/location_'+key+'.webp',
+ if catalog is None:
+  catalog=story_catalog.load()
+ details=scene_place(key,catalog) if key in EXTRA_PLACES else {}
+ return dict(transport=transport,key=key,label=label(user,key),seconds=DESTINATIONS[key][1],background=background(key),
+             privacy=privacy(key,catalog), description=details.get('description','') if user.get('lang','ru')=='ru' else '',
+             new_place=key in EXTRA_PLACES,
              ticket_price=TICKET_PRICES.get(key,0),has_ticket=bool((user.get('travel_tickets') or {}).get(key)),
              travel_verb=TRAVEL_STYLE[key][{'ru':0,'en':1,'de':2}.get(user.get('lang'),0)],
              travel_phrase=TRAVEL_TO[key][{'ru':0,'en':1,'de':2}.get(user.get('lang'),0)])
@@ -179,7 +241,7 @@ def choose(user,offer_id,action,destination=None,now=None):
  if user.get('app_pending'):raise ValueError('Дождись ответа персонажа')
  offer=actions(user);saved=user.get('journey_deferred')
  if action=='catalog':
-  if destination not in DESTINATIONS:raise ValueError('Место недоступно')
+  if not isinstance(destination,str) or destination not in DESTINATIONS:raise ValueError('Место недоступно')
   if user.get('chat_location')==destination:raise ValueError('Вы уже на месте')
   offer_id='catalog:'+uuid.uuid4().hex
  elif action=='resume' and saved and saved['id']==offer_id:destination=saved['destination']

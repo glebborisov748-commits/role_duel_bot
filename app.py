@@ -14228,19 +14228,38 @@ del,.old-price,s.old-price{display:inline-block!important;width:max-content!impo
     var status=document.createElement('p');status.className='note';status.textContent=s.wardrobe_pending?(s.lang==='ru'?'Готовим фото… Можно продолжать пользоваться приложением.':'Preparing photo… You can keep using the app.'):s.wardrobe_error?(s.lang==='ru'?'Не удалось создать фото. Попытка возвращена.':'Photo failed. Your credit was returned.'):(s.lang==='ru'?'На фото учитывается надетая одежда.':'The photo uses your equipped outfit.');scene.appendChild(status);
     generate.textContent=s.wardrobe_pending?(s.lang==='ru'?'Создаём фото…':'Creating photo…'):(s.lang==='ru'?'Создать фото · ':'Create photo · ')+(s.wardrobe_generation_credits>0?(s.lang==='ru'?'оплачено':'paid'):s.photo_balance>0?(s.lang==='ru'?'1 фото':'1 photo'):s.avatar_price_stars+' ⭐');if(s.photo_service&&s.photo_service.available===false){generate.disabled=true;generate.textContent=s.photo_service.message;}scene.appendChild(generate);return scene;
   }
-  var fittingItem=null,fittingLookGroup="all";
+  var fittingItem=null,fittingLookGroup="all",fittingSlot="";
   function fittingRoom(s){
     var room=document.createElement('div');room.className='wardrobe-room';
     var stage=document.createElement('div');stage.className='fitting-stage';var base=document.createElement('img');base.className='tailor-base';base.src=s.wardrobe_fitting||('/assets/fitting_'+(s.wardrobe_gender==='male'?'male':'female')+'_13.webp');base.alt='';stage.appendChild(base);(s.fitting_layers||[]).forEach(function(layer){var image=document.createElement('img');image.className='fitting-detail';image.src=layer.url;image.alt=layer.slot;image.dataset.slot=layer.slot;image.style.transform='translate('+(Number(layer.offset_x)||0)+'%,'+(Number(layer.offset_y)||0)+'%) scale('+(Number(layer.scale)||1)+')';image.style.transformOrigin='50% '+(Number(layer.origin_y)||0)+'%';stage.appendChild(image);});
     var controls=document.createElement('div');controls.className='fitting-controls';var title=document.createElement('h3');title.textContent=s.lang==='ru'?'Примерочная':'Fitting room';controls.appendChild(title);
-    var items=s.categories.filter(function(c){return c.key==='wardrobe'||c.key==='adult_shop'||c.key==='toys';}).reduce(function(all,c){return all.concat(c.items);},[]),active=s.active_outfit||{};
+    var items=s.categories.filter(function(c){return c.key==='wardrobe';}).reduce(function(all,c){return all.concat(c.items);},[]),active=s.active_outfit||{};
     var cabinet=document.createElement('button');cabinet.type='button';cabinet.className='cabinet-doors';cabinet.setAttribute('aria-label',s.lang==='ru'?'Открыть шкаф':'Open wardrobe');cabinet.setAttribute('aria-expanded','false');
     var cabinetLabel=document.createElement('span');cabinetLabel.textContent=s.lang==='ru'?'Открыть шкаф':'Open wardrobe';cabinet.appendChild(cabinetLabel);stage.classList.add('cabinet-open');cabinet.hidden=true;
     var cabinetKey='rd-cabinet-open';try{if(sessionStorage.getItem(cabinetKey)==='1'){stage.classList.add('cabinet-open');cabinet.setAttribute('aria-expanded','true');cabinetLabel.textContent='×';}}catch(e){}
     cabinet.onclick=function(){var open=stage.classList.toggle('cabinet-open');cabinet.setAttribute('aria-expanded',String(open));cabinetLabel.textContent=open?'×':(s.lang==='ru'?'Открыть шкаф':'Open wardrobe');try{sessionStorage.setItem(cabinetKey,open?'1':'0');}catch(e){}};
     room.appendChild(stage);
-    var slotsBox=document.createElement('details');slotsBox.className='outfit-picker';var slotsSummary=document.createElement('summary');slotsSummary.textContent=s.lang==='ru'?'Выбрать одежду по категориям':'Choose clothing by category';slotsBox.appendChild(slotsSummary);controls.appendChild(slotsBox);
-    (s.outfit_slots||[]).forEach(function(slot){var label=document.createElement('label');label.textContent=slot.label;var select=document.createElement('select');select.dataset.slot=slot.key;var blocked=(s.slot_locks||{})[slot.key];select.disabled=!!s.wardrobe_pending||!!blocked;var empty=document.createElement('option');empty.value='';var owner=items.find(function(i){return i.key===blocked;});empty.textContent=owner?('Занято: '+owner.name):(s.lang==='ru'?'Не выбрано':'None');select.appendChild(empty);items.filter(function(item){return item.slot===slot.key&&item.owned&&!item.catalog_only;}).forEach(function(item){var option=document.createElement('option');option.value=item.key;option.textContent=item.name;option.disabled=!!item.locked_level;select.appendChild(option);});select.value=active[slot.key]||'';select.onchange=function(){select.disabled=true;api('/api/wardrobe',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({outfit:select.value||null,slot:slot.key})}).then(function(res){if(res.state)state=res.state;if(!res.ok)alert(res.error);else if(window.parent!==window)window.parent.postMessage({type:'rd-tutorial-equipped'},location.origin);render();});};if(blocked){label.classList.add('slot-occupied');label.title=owner?owner.name:'';}label.appendChild(select);slotsBox.appendChild(label);});
+    var slotsBox=document.createElement('div');
+    slotsBox.className='mannequin-slots';
+    controls.appendChild(slotsBox);
+    var slotButtons={};
+    function showSlot(key){
+      fittingSlot=key;
+      slotsBox.querySelectorAll('[data-fitting-slot]').forEach(function(label){label.hidden=label.dataset.fittingSlot!==key;});
+      Object.keys(slotButtons).forEach(function(slot){slotButtons[slot].setAttribute('aria-pressed',String(slot===key));});
+      if(ready)ready.hidden=key!=='body';
+    }
+    (s.outfit_slots||[]).forEach(function(slot){var label=document.createElement('label');label.textContent=slot.label;label.dataset.fittingSlot=slot.key;
+      var hotspot=document.createElement('button');hotspot.type='button';hotspot.className='mannequin-hotspot';
+      hotspot.dataset.slot=slot.key;hotspot.title=slot.label;hotspot.setAttribute('aria-label',slot.label);
+      if(slot.key==='body'){
+        hotspot.innerHTML='<svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M8 4 3 7l2 5 3-1v9h8v-9l3 1 2-5-5-3a4 4 0 0 1-8 0Z"/></svg>';
+      }else{hotspot.textContent='+';}
+      slotButtons[slot.key]=hotspot;
+      hotspot.onclick=function(){showSlot(fittingSlot===slot.key?'':slot.key);};
+      stage.appendChild(hotspot);
+      var select=document.createElement('select');select.dataset.slot=slot.key;var blocked=(s.slot_locks||{})[slot.key];select.disabled=!!s.wardrobe_pending||!!blocked;var empty=document.createElement('option');empty.value='';var owner=items.find(function(i){return i.key===blocked;});empty.textContent=owner?('Занято: '+owner.name):(s.lang==='ru'?'Не выбрано':'None');select.appendChild(empty);items.filter(function(item){return item.slot===slot.key&&item.owned&&!item.catalog_only;}).forEach(function(item){var option=document.createElement('option');option.value=item.key;option.textContent=item.name;option.disabled=!!item.locked_level;select.appendChild(option);});select.value=active[slot.key]||'';select.onchange=function(){select.disabled=true;api('/api/wardrobe',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({outfit:select.value||null,slot:slot.key})}).then(function(res){if(res.state)state=res.state;if(!res.ok)alert(res.error);else if(window.parent!==window)window.parent.postMessage({type:'rd-tutorial-equipped'},location.origin);render();});};if(blocked){label.classList.add('slot-occupied');label.title=owner?owner.name:'';}label.appendChild(select);slotsBox.appendChild(label);});
+    showSlot(fittingSlot);
     var note=document.createElement('p');note.className='fitting-note';note.textContent=s.lang==='ru'?'Примерка бесплатна. Комплекты занимают несколько мест. Чтобы изменить занятую деталь, сначала сними комплект. На стойке — пример сочетания одежды. Фото учитывает все выбранные детали, расу и внешность. Изображения остаются неоткровенными.':'Free fitting. The stand shows the main outfit. Character photos include all equipped details.';controls.appendChild(note);
     var generate=document.createElement('button');generate.type='button';generate.id='wardrobe-generate';generate.textContent=s.wardrobe_pending?'Создаю образ…':(s.wardrobe_generation_credits>0?'Показать на персонаже · оплачено':s.photo_balance>0?'Показать на персонаже · 1 фото':'Показать на персонаже · '+s.avatar_price_stars+' ⭐');generate.disabled=!!s.wardrobe_pending||!!(s.photo_service&&s.photo_service.available===false);
     generate.onclick=function(){
@@ -14265,7 +14284,7 @@ del,.old-price,s.old-price{display:inline-block!important;width:max-content!impo
       if(!available.length){var empty=document.createElement('p');empty.className='fitting-note';empty.textContent=s.lang==='ru'?'Здесь появятся образы твоих вещей. Базовая одежда остаётся на манекене.':'Your owned items will appear here. The mannequin keeps its base clothing.';lookGrid.appendChild(empty);}
     }
     ready.appendChild(filters);drawLooks();
-    ready.appendChild(lookGrid);ready.appendChild(more);controls.appendChild(ready);var previewActions=document.createElement('div');previewActions.className='preview-actions';previewActions.appendChild(status);previewActions.appendChild(wear);room.appendChild(previewActions);room.appendChild(controls);return room;
+    ready.appendChild(lookGrid);ready.appendChild(more);slotsBox.appendChild(ready);ready.hidden=fittingSlot!=='body';var previewActions=document.createElement('div');previewActions.className='preview-actions';previewActions.appendChild(status);previewActions.appendChild(wear);room.appendChild(previewActions);room.appendChild(controls);return room;
   }
 
   function alert(message){
@@ -14482,26 +14501,22 @@ del,.old-price,s.old-price{display:inline-block!important;width:max-content!impo
       lockedView.append(preview,lockedCaption);el.appendChild(lockedView);return;
     }
     if(current.locked&&current.key==='toys'){var lock=document.createElement('p');lock.className='wardrobe-lock';lock.textContent=current.lock_reason||(s.lang==='ru'?'🔒 Откроется с '+current.required_level+' уровня сближения':'🔒 Unlocks at relationship level '+current.required_level);el.appendChild(lock);return;}
+    if(current.key==='wardrobe'){
+      el.appendChild(fittingRoom(s));
+      var catalog=document.createElement('h3');
+      catalog.className='wardrobe-catalog-heading';
+      catalog.textContent=s.lang==='ru'?'Магазин одежды':s.lang==='de'?'Kleidung kaufen':'Clothing shop';
+      el.appendChild(catalog);
+      current.items.filter(function(item){return !item.owned;}).forEach(function(item){el.appendChild(makeCard(s,item));});
+      return;
+    }
     if(clothing){
       var filter=document.createElement('div');filter.className='clothing-filter';
       var mode=document.createElement('select');mode.setAttribute('aria-label','Показать одежду');[['owned',s.lang==='ru'?'Моя одежда':'My clothes'],['shop',s.lang==='ru'?'Купить одежду':'Shop clothes']].forEach(function(v){var o=document.createElement('option');o.value=v[0];o.textContent=v[1];mode.appendChild(o);});mode.value=window.rdClothesMode||'owned';
       var group=document.createElement('select');group.setAttribute('aria-label','Категория одежды');[['all','Все категории'],['body','Комплекты'],['top','Верх'],['bottom','Низ'],['shoes','Обувь'],['accessories','Аксессуары']].forEach(function(v){var o=document.createElement('option');o.value=v[0];o.textContent=v[1];group.appendChild(o);});group.value=window.rdClothesGroup||'all';
       mode.onchange=function(){window.rdClothesMode=mode.value;renderItems(state);};
       group.onchange=function(){window.rdClothesGroup=group.value;renderItems(state);};
-      if(current.key==='wardrobe'){
-        filter.classList.add('wardrobe-tools');
-        var toggles=document.createElement('div');toggles.className='wardrobe-filter-modes';
-        [['owned',{ru:'Мои вещи',de:'Meine Kleidung'}],['shop',{ru:'В магазине',de:'Im Shop'}]].forEach(function(v){
-          var button=document.createElement('button');button.type='button';button.className='wardrobe-filter-mode';
-          var count=current.items.filter(function(item){return !!item.owned===(v[0]==='owned');}).length;
-          button.textContent=(v[1][s.lang]||(v[0]==='owned'?'My clothes':'In the shop'))+' · '+count;
-          button.setAttribute('aria-pressed',String(v[0]===mode.value));
-          button.onclick=function(){if(mode.value===v[0])return;mode.value=v[0];mode.onchange();};
-          toggles.appendChild(button);
-        });filter.appendChild(toggles);
-      }else{filter.appendChild(mode);}
-      filter.appendChild(group);el.appendChild(filter);
-      if(current.key==='wardrobe'&&mode.value==='owned')el.appendChild(fittingRoom(s));
+      filter.append(mode,group);el.appendChild(filter);
       current=Object.assign({},current,{items:current.items.filter(function(item){var chosen=group.value,match=chosen==='all'||chosen===item.slot||(chosen==='accessories'&&['head','face','neck','ears','wrist'].indexOf(item.slot)>=0)||(chosen==='top'&&item.slot==='outerwear');return match&&(mode.value==='owned'?item.owned:!item.owned);})});
       if(!current.items.length){var empty=document.createElement('p');empty.className='wardrobe-empty';empty.textContent=s.lang==='ru'?'Здесь пока пусто. Переключи «Моя одежда» на «Купить одежду» или выбери другую категорию.':'Nothing here yet. Change the category or switch to Shop clothes.';el.appendChild(empty);}
     }
@@ -19675,6 +19690,10 @@ async def api_online_handler(request):
         room = online_games.current(store,user_data,uid)
         if action == 'state' and room and room['status']=='waiting' and time.time()-room.get('seen',0)>=5:
             room['seen']=time.time()
+        if action == 'state' and room and room.get('board_bot_ready_at', float('inf')) <= time.time():
+            if room.get('maintenance_paused_at') is None:
+                online_games.bot_turn(room,user_data,time.time())
+                room.pop('board_bot_ready_at',None)
         if action in ('start','join') and body.get('skin') is not None:
             skin=body.get('skin')
             if skin not in ONLINE_SKINS:raise online_games.GameError('invalid_request')
@@ -19686,7 +19705,13 @@ async def api_online_handler(request):
                 raise online_games.GameError('Эта игра сегодня закрыта. Выбери игру дня.')
             if game not in ('chess', 'connect4') or body.get('bet',0) != 0:
                 raise online_games.GameError('invalid_request')
-            online_games.start(store,user_data,uid,game,body.get('bet',0),body.get('kind','random'))
+            kind = body.get('kind','random')
+            difficulty = body.get('difficulty','normal')
+            if kind == 'bot' and difficulty not in ('easy','normal'):
+                raise online_games.GameError('invalid_request')
+            started = online_games.start(store,user_data,uid,game,body.get('bet',0),kind)
+            if kind == 'bot' and started is not room:
+                started['difficulty'] = difficulty
         elif action in ('preview','join'):
             code = str(body.get('code','')).strip().upper()
             candidate = store.get(code)
@@ -19719,7 +19744,11 @@ async def api_online_handler(request):
                 if not isinstance(move,dict):
                     raise online_games.GameError('invalid_request')
                 online_games.move(room,user_data,uid,body.get('seq'),move)
-                online_games.bot_turn(room,user_data,time.time())
+                if (room['game'] in ('chess','connect4') and room['bet'] == 0 and room['kind'] == 'bot'
+                        and room['status'] == 'playing' and room['players'][room['turn']] == 'bot'):
+                    room['board_bot_ready_at'] = time.time()+0.7
+                else:
+                    online_games.bot_turn(room,user_data,time.time())
         elif action != 'state':
             raise online_games.GameError('invalid_request')
     except online_games.GameError as exc:
@@ -19747,7 +19776,7 @@ async def api_online_handler(request):
     if room_view and current:
         room_view['skins']=[{'image':'/assets/'+ONLINE_SKINS.get((user_data.get(p) or {}).get('online_skin'),ONLINE_SKINS['anime_m_crop'])[1]+'.webp','name':('Компьютер' if p=='bot' else 'Твой персонаж' if p==uid else 'Персонаж соперника')} for p in current['players']]
     return web.json_response({'ok':failure is None,'error':failure,'preview':preview,'state':{
-        'lang':user.get('lang','ru'),'bucks':user.get('bucks',0),'bets':list(online_games.BETS),
+        'lang':user.get('lang','ru'),'bucks':user.get('bucks',0),'companion':user.get('char_name'),'bets':list(online_games.BETS),
         'adult_allowed':online_adult_allowed(user),'invite':user.get('online_invite'),
         'skin':user.get('online_skin','anime_m_crop'),'skins':[{'key':key,'name':value[0],'image':'/assets/'+value[1]+'.webp'} for key,value in ONLINE_SKINS.items()],
         'bot_username':_BOT_USERNAME['v'],'server_time':time.time(),
@@ -21653,7 +21682,7 @@ def serialize_app_state(user):
         "is_main_admin":int(user.get('_telegram_id') or 0)==MAIN_ADMIN_ID,
         "service":staff_access.service(staff_settings(),maintenance_mode),
         "activity_pools":{"work":work_pool_state(user),"games":games_pool_state()},
-        "destinations":[journeys.location(user,key) for key in ('cafe','park','museum','concert','street','paris','restaurant','beach','forest','cinema','circus','rooftop','visit')],
+        "destinations":journeys.destination_catalog(user),
         "photo_service":photo_service(),"conversation":{**chat_context.snapshot(user), "weather":scene_weather.current(user, bool(winter_event.snapshot(user, local_today())))},"journey":journeys.snapshot(user),"dialogue_actions":journeys.actions(user),"purchase_offer":context_purchase(user),
         "gift_inventory":serialize_app_gift_inventory(user),
         "travel_tickets":[{"key":key,"label":journeys.DESTINATIONS[key][0][{"ru":0,"en":1,"de":2}.get(lang,0)],"count":int(count or 0)} for key,count in (user.get("travel_tickets") or {}).items() if key in journeys.TICKET_PRICES and int(count or 0)>0],
@@ -22990,7 +23019,7 @@ async def sfx_js_handler(request):
     return web.Response(text=SFX_JS, content_type="application/javascript", headers={"Cache-Control": "public, max-age=3600"})
 
 
-SURFACE_TAG = '<link rel="stylesheet" href="/assets/surfaces.css?v=garden-album1"><link rel="stylesheet" href="/assets/product.css?v=winter6"><script src="/assets/product.js?v=stories1"></script><script src="/assets/craft_jobs.js?v=balloons1"></script><link rel="stylesheet" href="/assets/polish.css?v=mvp1">'
+SURFACE_TAG = '<link rel="stylesheet" href="/assets/surfaces.css?v=garden-album1"><link rel="stylesheet" href="/assets/product.css?v=winter6"><script src="/assets/product.js?v=places2"></script><script src="/assets/craft_jobs.js?v=balloons1"></script><link rel="stylesheet" href="/assets/polish.css?v=mvp2">'
 
 def with_sfx(html):
     if SFX_TAG not in html:
@@ -24582,6 +24611,7 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
   function renderNav() {
     var current={games:'activities',work:'activities',spin:'activities',wardrobe:'shop',hot:'profile',winter:'profile'}[tab]||tab;
     document.body.dataset.section=tab;
+    $('head').hidden=['profile','places','activities'].includes(tab);
     var nav=$('nav');
     nav.style.setProperty('--tab-index',Math.max(0,TABS.findIndex(function(t){return t[0]===current;})));
     var account=tg&&tg.initDataUnsafe&&tg.initDataUnsafe.user||{};

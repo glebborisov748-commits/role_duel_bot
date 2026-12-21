@@ -2252,3 +2252,29 @@ body[data-catalog="shop"] .card-energizer .card-emoji-energizer .card-img {
 body .charge-show :is(.charge-burst img,.pile-piece) {
   filter:brightness(.83) saturate(.93) drop-shadow(0 5px 8px #170f2b88);
 }
+
+#root #head[hidden] {display:none!important}
+.pd-place-filters {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin:0 0 14px}
+.pd-place-filters button {padding:7px 10px;min-height:36px;font-size:.8rem}
+.pd-place-filters button[aria-pressed="true"] {border-color:#cba6e9;background:#503961}
+body .mannequin-hotspot {
+  position:absolute;left:50%;translate:-50% -50%;transform:none!important;z-index:6;pointer-events:auto;
+  transition:background-color .18s,border-color .18s;
+  display:grid;place-items:center;width:36px;height:36px;min-height:36px!important;padding:0;
+  border:1px solid #ddd0ff99;border-radius:50%;background:#252038dc;color:#fff;
+}
+body .mannequin-hotspot[aria-pressed="true"] {background:#6e4a96;border-color:#f2d9ff}
+.mannequin-hotspot[data-slot="head"] {top:15%}
+.mannequin-hotspot[data-slot="neck"] {top:26%;left:60%}
+.mannequin-hotspot[data-slot="top"] {top:39%}
+.mannequin-hotspot[data-slot="bottom"] {top:55%}
+.mannequin-hotspot[data-slot="legs"] {top:72%;left:60%}
+.mannequin-hotspot[data-slot="shoes"] {top:88%}
+.mannequin-hotspot[data-slot="body"] {top:50%;left:84%}
+.mannequin-slots label:not([hidden]) {display:grid;gap:6px;margin:8px 0 12px}
+.mannequin-slots,.fitting-controls .wardrobe-photo {grid-column:1/-1}
+.mannequin-slots select {width:100%}
+.wardrobe-catalog-heading {grid-column:1/-1;margin:12px 0 0}
+.mannequin-slots [data-fitting-slot][hidden] {display:none!important}
+
+.mannequin-slots .complete-looks[hidden] {display:none!important}

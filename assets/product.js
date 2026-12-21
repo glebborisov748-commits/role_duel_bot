@@ -295,6 +295,7 @@
       (seconds % 60 ? (seconds % 60) + (lang === "ru" ? " с" : " s") : "")
     );
   }
+  var placePrivacy = "all";
   function places(host, ctx) {
     host.innerHTML = "";
     host.classList.add("pd-screen");
@@ -311,9 +312,30 @@
       host.appendChild(button(label("Аптека", "Pharmacy", "Apotheke"), function () { ctx.navigate("shop", "/shop?category=medicine"); }, "pd-button secondary"));
       return;
     }
+    var filters = node("div", "pd-place-filters");
+    var privacyLabels = {
+      all: label("Все", "All", "Alle"),
+      public: label("Публичные", "Public", "Öffentlich"),
+      semi_private: label("Полуприватные", "Semi-private", "Halbprivat"),
+      private: label("Приватные", "Private", "Privat")
+    };
     var grid = node("div", "pd-place-grid");
-    host.appendChild(grid);
-    (ctx.state.destinations || []).forEach(function (place, index) {
+    host.append(filters, grid);
+    function draw() {
+      filters.replaceChildren();
+      grid.replaceChildren();
+      Object.keys(privacyLabels).forEach(function (key) {
+        var filter = button(privacyLabels[key], function () {
+          placePrivacy = key;
+          draw();
+          filters.querySelector('[aria-pressed="true"]').focus({preventScroll:true});
+        });
+        filter.setAttribute("aria-pressed", String(key === placePrivacy));
+        filters.appendChild(filter);
+      });
+      (ctx.state.destinations || []).filter(function (place) {
+        return placePrivacy === "all" || place.privacy === placePrivacy;
+      }).forEach(function (place, index) {
       var current = ctx.state.conversation && ctx.state.conversation.location === place.key &&
         !(ctx.state.journey && ctx.state.journey.active);
       var b = button(
@@ -325,6 +347,7 @@
           img.src = place.background;
           img.alt = "";
           d.appendChild(img);
+          if (place.description) d.appendChild(node("p", "pd-caption", place.description));
           d.appendChild(
             node(
               "p",
@@ -375,7 +398,9 @@
       if (current) b.setAttribute("aria-current", "location");
       b.append(badge, caption);
       grid.appendChild(b);
-    });
+      });
+    }
+    draw();
   }
   function guard(state, key) {
     if (!serviceBlocked(state, key)) return true;

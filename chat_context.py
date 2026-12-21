@@ -9,12 +9,11 @@ ACQUAINTANCES.update({
 })
 ONBOARDING_ACQUAINTANCES = ('strangers', 'new', 'friends', 'online')
 LOCATIONS={k:v[0] for k,v in journeys.DESTINATIONS.items()}
-LOCATION_PRIVACY = {'visit': 'private', 'restaurant': 'semi_private', 'rooftop': 'semi_private'}
 def snapshot(user):
  location=user.get('chat_location') if not (user.get('journey') or user.get('illness')) else None;lang={'ru':0,'en':1,'de':2}.get(user.get('lang'),0)
  meeting=location in LOCATIONS and not user.get('journey')
  fallback=('Рядом','Side by side','Nebeneinander') if meeting else ('Переписка','Chat','Chat')
- return dict(background=('/assets/location_'+location+'.webp') if location in LOCATIONS else None,mode='meeting' if meeting else 'chat',location=location,label=LOCATIONS.get(location,fallback)[lang])
+ return dict(background=journeys.background(location) if location in LOCATIONS else None,mode='meeting' if meeting else 'chat',location=location,label=LOCATIONS.get(location,fallback)[lang])
 
 def apply(user,text):
  journeys.advance(user)
@@ -65,7 +64,7 @@ def generation_scene(user):
     deadline = user.get('meeting_until') if location else None
     if type(deadline) not in (int, float) or not 0 < deadline < float('inf'):
         deadline = None
-    return dict(privacy=LOCATION_PRIVACY.get(location, 'public'), location=location,
+    return dict(privacy=journeys.privacy(location), location=location,
                 scene='live' if location or user.get('journey') else 'phone',
                 meeting_until=deadline)
 
