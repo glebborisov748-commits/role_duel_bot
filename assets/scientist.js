@@ -49,6 +49,7 @@
   };
   let lang = 'ru', state, bucks = 0, scope = 'live', available = true, needsRefresh = false;
   let selected = null, busy = false, booted = false, renderedBoard = '';
+  let tipLevel = null, tip = '';
   const word = index => (labels[lang] || labels.en)[index];
   const localized = () => details[lang] || details.en;
   function button(text, callback) {
@@ -114,7 +115,8 @@
     const saving = setTimeout(() => show(localized().saving), 350);
     try {
       if (preview) render(preview.view, preview);
-      const data = await request(action, fields);
+      const delay = preview && !matchMedia('(prefers-reduced-motion: reduce)').matches ? 560 : 0;
+      const [data] = await Promise.all([request(action, fields), new Promise(resolve => setTimeout(resolve, delay))]);
       clearTimeout(saving);
       show('');
       if (!receive(data)) {
@@ -178,6 +180,9 @@
     byId('play').hidden = view.done;
     byId('finish').hidden = !view.done;
     byId('result').textContent = view.done ? text.complete(view.level + 1) : '';
+    const reward = byId('reward');
+    reward.hidden = !view.done || !(view.awarded > 0);
+    reward.textContent = (lang === 'ru' ? 'Получено · ' : lang === 'de' ? 'Erhalten · ' : 'Received · ') + '+' + (view.awarded || 0) + ' ' + word(4);
     byId('next').textContent = word(9);
     byId('next').hidden = !view.done || view.level + 1 >= view.total;
     byId('next').disabled = !available || needsRefresh;
@@ -192,12 +197,15 @@
     byId('reset').disabled = !available || needsRefresh;
     const locks = view.locks || {};
     const sediment = view.sediment ?? 8;
-    const help = [
-      view.board.some(tube => tube[0] === sediment) && text.sediment,
-      Object.keys(locks).length > 0 && text.lock
-    ].filter(Boolean).join(' ');
-    byId('mechanic').textContent = help;
-    byId('mechanic').hidden = !help;
+    if (tipLevel !== view.level) {
+      tipLevel = view.level;
+      tip = [
+        view.board.some(tube => tube[0] === sediment) && text.sediment,
+        Object.keys(locks).length > 0 && text.lock
+      ].filter(Boolean).join(' ');
+    }
+    byId('mechanic').textContent = tip;
+    byId('mechanic').hidden = !tip;
 
     const board = byId('board');
     board.setAttribute('aria-label', word(12));
@@ -243,17 +251,39 @@
       const contents = tube.map(color => text.color[color]).join(', ') || word(13);
       node.setAttribute('aria-label', word(12) + ' ' + (index + 1) + ', ' + contents +
         (lockedFor ? ', ' + text.locked(lockedFor) : ''));
-      tube.forEach((color, layerIndex) => {
+      const liquid = document.createElement('span');
+      liquid.className = 'lab-liquid';
+      liquid.setAttribute('aria-hidden','true');
+      for (let bottom = 0; bottom < tube.length;) {
+        const color = tube[bottom];
+        let top = bottom + 1;
+        while (top < tube.length && tube[top] === color) top++;
         const layer = document.createElement('span');
         layer.className = color === sediment ? 'lab-layer lab-sediment' : 'lab-layer';
         layer.style.setProperty('--liquid', color === sediment ? '#768093' : colors[color]);
-        if (index === preview?.target && layerIndex >= tube.length - preview.count) {
+        layer.style.bottom = bottom * 25 + '%';
+        layer.style.height = (top - bottom) * 25 + '%';
+        layer.classList.toggle('lab-bottom', bottom === 0);
+        layer.classList.toggle('lab-surface', top === tube.length);
+        if (index === preview?.target && top === tube.length) {
+          const previousHeight = Math.max(0, top - bottom - preview.count);
+          layer.style.setProperty('--start-fill', previousHeight * 25 + '%');
           layer.classList.add('lab-layer-arrival');
         }
         if (preview?.reveal && index === preview.source) layer.classList.add('lab-uncover');
-        layer.setAttribute('aria-hidden','true');
-        node.append(layer);
-      });
+        liquid.append(layer);
+        bottom = top;
+      }
+      const scale = document.createElement('span');
+      scale.className = 'lab-scale';
+      scale.setAttribute('aria-hidden','true');
+      for (let step = 1; step <= 4; step++) {
+        const tick = document.createElement('span');
+        tick.style.bottom = step * 25 + '%';
+        tick.textContent = step;
+        scale.append(tick);
+      }
+      node.append(liquid,scale);
       if (lockedFor) {
         const lock = document.createElement('span');
         lock.className = 'lab-lock';
@@ -277,7 +307,7 @@
       path.setAttribute('pathLength','1');
       svg.append(path);
       document.body.append(svg);
-      setTimeout(()=>svg.remove(),430);
+      setTimeout(()=>svg.remove(),560);
     }
   }
 

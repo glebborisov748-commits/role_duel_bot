@@ -30,6 +30,7 @@
     const prev=btn('‹',()=>back[draft.step]?go(back[draft.step]):exit(),'story-back');
     prev.setAttribute('aria-label','Назад');
     const count=el('strong','story-stock');
+    count.setAttribute('aria-label','Сцены: '+h.available);
     count.append(icon('icon_hot','🔥'),String(h.available));
     head.append(prev,el('h2',null,'Сцены'),count);
     host.replaceChildren(head,view);
@@ -56,7 +57,7 @@
     }
     function send(label,continuing){
       const cost=active.cost[continuing?'continue':'start'];
-      const button=btn(label+(cost?' · '+cost+' 🔥':''),async()=>{
+      const button=btn(label+(cost?' · '+cost+' 🎬':''),async()=>{
         if(busy)return;
         const body={revision:h.revision,note:draft.note,continue:continuing};
         if(continuing)body.choice=draft.choice;
@@ -128,18 +129,18 @@
     }
     const wallet=el('section','story-wallet');
     if(h.price){
-      const pay=btn('Купить 1 огонёк · '+h.price+' ⭐',()=>buy(pay),'story-alt');
+      const pay=btn('Купить 1 сцену · '+h.price+' ⭐',()=>buy(pay),'story-alt');
       wallet.append(pay,el('small',null,'На сайте · '+h.rub+' ₽  /  В Telegram · '+h.price+' ⭐'));
     }
     const free=el('details');
     free.append(el('summary',null,'Как получить бесплатно'));
-    free.append(el('p',null,'В день по подписке'),...Object.entries(h.limits).map(([tier,n])=>el('div',null,tier.toUpperCase().replace('_',' ')+' · '+n+' 🔥')));
+    free.append(el('p',null,'В день по подписке'),...Object.entries(h.limits).map(([tier,n])=>el('div',null,tier.toUpperCase().replace('_',' ')+' · '+n+' 🎬')));
     if(h.winter.day && (active ? active.winter_enabled : h.types.some(s=>s.winter_enabled))){
-      free.append(el('p',null,'Зимний календарь · день '+h.winter.day+' · '+h.winter.credits+' 🔥'));
+      free.append(el('p',null,'Зимний календарь · день '+h.winter.day+' · '+h.winter.credits+' 🎬'));
     }
-    if(h.winter_balance) free.append(el('p',null,'Зимние огоньки на балансе · '+h.winter_balance));
+    if(h.winter_balance) free.append(el('p',null,'Сцены из зимнего календаря на балансе · '+h.winter_balance));
     if(active){
-      free.append(el('p',null,'Огоньков для этой сцены · '+active.available));
+      free.append(el('p',null,'Доступных частей сцены · '+active.available));
       if(h.tier)free.append(el('p',null,'Дневной лимит по подписке для этой сцены · '+(active.subscription_limits[h.tier]||0)));
       if(active.reward.bucks)free.append(el('p',null,'За первое завершение · '+active.reward.bucks+' 💵'));
     }

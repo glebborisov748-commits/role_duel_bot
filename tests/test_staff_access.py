@@ -79,3 +79,16 @@ class BotMaintenanceTests(unittest.IsolatedAsyncioTestCase):
         staff_access.assign(ns['user_data']['__settings__'],1,1,2,'tester')
         await ns['service_access_middleware'](handler,event,{})
         handler.assert_awaited_once()
+
+
+class StagingMembershipTests(unittest.TestCase):
+    def test_staging_requires_an_owner_assigned_developer_or_moderator(self):
+        settings = {'staff_roles': {'7': {'role': 'developer', 'assigned_by': 8}}}
+        self.assertTrue(staff_access.staging_member(settings, 1, 1))
+        for uid, role in enumerate(staff_access.ROLES, 2):
+            staff_access.assign(settings, 1, 1, uid, role)
+            self.assertEqual(staff_access.staging_member(settings, uid, 1),
+                             role in ('developer', 'moderator'))
+        self.assertFalse(staff_access.staging_member(settings, 7, 1))
+        staff_access.assign(settings, 1, 1, 3, 'none')
+        self.assertFalse(staff_access.staging_member(settings, 3, 1))

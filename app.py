@@ -1373,16 +1373,11 @@ STAGING_MODE=deployment.configure()
 STAGING_WEB_ONLY = os.getenv("RD_DEPLOYMENT") == "staging-web"
 STAGING_MOCK_AI = STAGING_WEB_ONLY and os.getenv("STAGING_AI", "mock") == "mock"
 BUILD_REVISION = release_control.build_revision()
-STAGING_TESTER_IDS = {int(v.strip()) for v in os.getenv('STAGING_TESTER_IDS', '').split(',') if v.strip()}
-
-
 def staging_allowed(uid):
     if not STAGING_MODE or uid == MAIN_ADMIN_ID:
         return True
-    roles = staff_settings().get('staff_roles', {})
-    if str(uid) in roles:
-        return bool(roles[str(uid)].get('role'))
-    return uid in STAGING_TESTER_IDS
+    return staff_access.staging_member(staff_settings(),uid,MAIN_ADMIN_ID)
+
 
 BOT_TOKEN = os.getenv("BOT_TOKEN")
 PROVOD_API_KEY = os.getenv("PROVOD_API_KEY")
@@ -6456,7 +6451,7 @@ def product_invoice_texts(user, payload):
         return (get_text(user, "invoice_luck_title"), get_text(user, "invoice_luck_desc"),
                 get_text(user, "invoice_luck_label"))
     if payload == "story_scene":
-        return ("Один огонёк для сцен", "Добавляет один огонёк на баланс сцен", "Огонёк")
+        return ("Одна сцена", "Добавляет одну сцену на баланс", "Сцена")
     if payload == "intim_scene":
         return (get_text(user, "invoice_intim_title"), get_text(user, "invoice_intim_desc"),
                 get_text(user, "invoice_intim_label"))
@@ -14057,7 +14052,7 @@ del,.old-price,s.old-price{display:inline-block!important;width:max-content!impo
 .collection-favorite{font-size:11px!important;width:100%}.card-footer:has(.collection-favorite){flex-wrap:wrap}
 .wardrobe-photo{width:100%;min-width:0;box-sizing:border-box;padding:14px;border:1px solid #59466a;border-radius:18px;margin:14px 0;background:#161524}.wardrobe-photo h3{margin:0 0 12px}.wardrobe-photo .wardrobe-result{display:block;width:100%;height:auto;max-height:420px;object-fit:contain;margin:0 auto 12px;border-radius:14px;cursor:zoom-in}.wardrobe-photo button{position:static!important;width:100%!important;max-width:100%;min-width:0;white-space:normal!important;overflow-wrap:anywhere;box-sizing:border-box}.card-footer{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:auto;min-width:0}.card-footer .buy-btn{min-width:0;max-width:100%;flex:1 1 92px;white-space:normal;overflow-wrap:anywhere}.card-footer .price{white-space:nowrap;flex:0 0 auto}.card{min-width:0}.card-name{overflow-wrap:anywhere}.card-effects{min-width:0}
 </style>
-<script src="/assets/photo_viewer.js"></script><script src="/assets/ui_motion.js?v=mobile-34"></script></head>
+<script src="/assets/photo_viewer.js"></script><script src="/assets/ui_motion.js?v=phase1"></script></head>
 <body>
   <div id="stats" class="shop-sticky-balance"></div>
   <nav id="tabs" class="shop-category-bar" aria-label="Shop categories"></nav>
@@ -14310,7 +14305,9 @@ del,.old-price,s.old-price{display:inline-block!important;width:max-content!impo
     top.className = "card-top";
     var emoji = document.createElement("div");
     emoji.className = "card-emoji" + (item.category === "energizer" ? " card-emoji-energizer" : "");
-    if (item.image) {
+    if (item.category==="energizer" && window.RDUI?.energyPackArt) {
+      emoji.appendChild(RDUI.energyPackArt(Number(item.key.split("_").pop())));
+    } else if (item.image) {
       var img = document.createElement("img");
       img.className = "card-img";
       img.src = item.image;
@@ -15839,7 +15836,7 @@ del{position:relative;text-decoration:none!important;opacity:.8}del:after{conten
 #wheel-wrap:before{content:'';position:absolute;inset:-12px;border-radius:50%;pointer-events:none;opacity:0;border:1px solid #cfb5f044;background:conic-gradient(transparent 0deg,#bba3e529 50deg,transparent 90deg,transparent 180deg,#bba3e529 230deg,transparent 270deg);filter:blur(3px);transition:opacity .3s}#wheel-wrap.wheel-moving:before{opacity:1;animation:wheel-air 1.8s linear infinite}.action-btn{background-size:180% 100%!important;transition:filter .2s,transform .2s}.action-btn:not(:disabled):hover{filter:brightness(1.08)}@keyframes wheel-air{to{transform:rotate(360deg)}}@media(prefers-reduced-motion:reduce){#wheel-wrap.wheel-moving:before{animation:none}}
 .action-btn:not(.secondary):not(:disabled){position:relative;overflow:hidden}.action-btn:not(.secondary):not(:disabled):after{content:'';position:absolute;inset:0;background:linear-gradient(110deg,transparent 30%,#ffffff17 48%,transparent 65%);transform:translateX(-110%);animation:soft-button-sheen 7s ease-in-out infinite;pointer-events:none}@keyframes soft-button-sheen{0%,55%{transform:translateX(-110%)}75%,100%{transform:translateX(110%)}}@media(prefers-reduced-motion:reduce){.action-btn:after{animation:none!important;display:none}}
 </style>
-<script src="/assets/ui_motion.js?v=mobile-34"></script></head>
+<script src="/assets/ui_motion.js?v=phase1"></script></head>
 <body>
   <div id="stats"></div>
   <button id="sound-toggle" type="button">🔊</button>
@@ -17265,7 +17262,7 @@ WORK_PAGE_HTML = r"""<!doctype html>
 #game-farm{position:relative;padding-bottom:72px}#farm-plots{grid-template-columns:repeat(2,minmax(0,1fr));align-items:stretch;gap:12px}.farm-plot,.farm-plot.has-bed{height:auto!important;min-height:265px;display:flex;flex-direction:column;align-items:stretch;padding:10px;overflow:visible!important}.farm-scene,.farm-scene.has-bed{position:relative!important;top:auto!important;left:auto!important;right:auto!important;bottom:auto!important;flex:0 0 120px;height:120px!important;width:100%!important;margin:6px 0 12px}.farm-status,.farm-preview,.farm-actions,.farm-watered-pips{position:relative!important;inset:auto!important;transform:none!important;width:100%!important;height:auto!important;box-sizing:border-box}.farm-watered-pips{display:flex;justify-content:center;min-height:8px}.farm-status{font-size:13px!important;line-height:1.45;min-height:38px;white-space:normal!important;margin:0 0 6px;padding:5px!important}.farm-preview{font-size:11px!important;line-height:1.45;opacity:.8;margin:0 0 8px;padding:0!important}.farm-actions{margin-top:auto;display:flex;justify-content:flex-end;align-items:center;min-height:42px;gap:6px}.farm-action-btn{position:static!important;max-width:100%;min-width:0;white-space:normal;line-height:1.3;padding:9px!important;box-sizing:border-box}.farm-plot-empty,.farm-plot-buy{justify-content:center}.farm-plot-empty{position:static!important;margin:auto}@media(min-width:600px){#farm-plots{grid-template-columns:repeat(3,minmax(0,1fr))}}
 .farm-plot-buy{min-height:180px!important;align-self:start}.farm-plot-buy button{width:100%;margin:auto 0}
 </style>
-<script src="/assets/ui_motion.js?v=mobile-34"></script></head>
+<script src="/assets/ui_motion.js?v=phase1"></script></head>
 <body>
   <div id="topbar">
     <button id="work-back" type="button" aria-label="Назад к развлечениям">←</button><div id="title"></div>
@@ -17296,8 +17293,13 @@ WORK_PAGE_HTML = r"""<!doctype html>
 
   <div id="game-catch" class="game-panel">
     <div id="catch-hint"></div>
-    <div id="catch-field">
-      <div id="catch-basket">🧺</div>
+    <div id="catch-field" tabindex="0">
+      <div class="order-conveyor" aria-hidden="true"><i></i><i></i><i></i></div>
+      <div class="order-lanes" aria-hidden="true"></div>
+      <div id="catch-basket">
+        <span class="order-trolley" aria-hidden="true"><i></i><b></b></span>
+        <i class="catch-mouth" aria-hidden="true"></i>
+      </div>
     </div>
     <div id="catch-feedback"></div>
   </div>
@@ -18372,6 +18374,12 @@ WORK_PAGE_HTML = r"""<!doctype html>
       if(!dragBounds || !dragBounds.width)return;
       setBasketLeft((x-dragBounds.left)*100/dragBounds.width);
     }
+    field.addEventListener("keydown", function (event) {
+      if (activeGame!=='catch' || !['ArrowLeft','ArrowRight'].includes(event.key)) return;
+      event.preventDefault();
+      var basket=document.getElementById('catch-basket');
+      setBasketLeft((Number(basket.dataset.position)||50)+(event.key==='ArrowRight'?9:-9));
+    });
     field.addEventListener("pointerdown", function (e) {
       if(!e.isPrimary)return;
       dragging = true;
@@ -18393,6 +18401,7 @@ WORK_PAGE_HTML = r"""<!doctype html>
   function appendFallingItem(field, x, className, text, dataset, sprite) {
     var item = document.createElement("div");
     item.className = className;
+    if(field.id==='catch-field')item.classList.add('order-drop');
     if(sprite)setSprite(item,sprite,text);else item.textContent=text;
     Object.keys(dataset || {}).forEach(function (k) { item.dataset[k] = dataset[k]; });
     item.style.left = x + "%";
@@ -18496,7 +18505,7 @@ WORK_PAGE_HTML = r"""<!doctype html>
       appendFallingItem(field, x, "catch-item", SHIELD_EMOJI, { shield: "1" });
     } else {
       var choices=state.winter_active?CATCH_PARCELS.concat(["🛷","🔔"]):CATCH_PARCELS;
-      appendFallingItem(field,x,"catch-item",choices[Math.floor(Math.random()*choices.length)],{});
+      appendFallingItem(field,x,"catch-item",choices[Math.floor(Math.random()*choices.length)],{}, "courier_parcel");
 
     }
   }
@@ -18665,11 +18674,9 @@ WORK_PAGE_HTML = r"""<!doctype html>
   }
 
   function startCatch() {
-    var basket=document.getElementById('catch-basket');
-    var art=document.createElement('img');art.className='sprite';art.alt='';art.src='/assets/order_crate.svg';
-    basket.replaceChildren(art);
-    var mouth=document.createElement('i');mouth.className='catch-mouth';mouth.setAttribute('aria-hidden','true');
-    basket.appendChild(mouth);
+    var field=document.getElementById('catch-field');
+    field.setAttribute('aria-label',courierWords('Лови посылки. Управление пальцем или стрелками.',
+      'Catch parcels. Swipe or use the arrow keys.','Fange Pakete. Wische oder nutze die Pfeiltasten.'));
     setBasketLeft(50);
     lastCatchRead=0;
     catchSpawnInterval = setInterval(spawnCatchItem, 530);
@@ -19120,8 +19127,8 @@ WORK_PAGE_HTML = r"""<!doctype html>
     if (farmPickingSlot >= 0 && farmPickingSlot < state.farm.length && !state.farm[farmPickingSlot]) {
       var picker = document.createElement("dialog");
       picker.id = "farm-crop-picker";
-      var pickerTitle = document.createElement("div");
-      pickerTitle.className = "farm-status";
+      var pickerTitle = document.createElement("h2");
+      pickerTitle.className = "farm-status farm-picker-title";
       pickerTitle.textContent = state.ui.farm_choose_crop;
       picker.setAttribute("aria-label", pickerTitle.textContent);
       var closePicker=document.createElement("button");
@@ -19412,7 +19419,7 @@ WORK_PAGE_HTML = r"""<!doctype html>
     document.getElementById("clicker-hint").textContent = courierWords("Введи код или восстанови цепь.","Enter the code or restore the circuit.","Code eingeben oder den Stromkreis verbinden.");
     var hint=document.getElementById('catch-hint');
     if(!hint.firstChild){
-      hint.textContent={ru:'Веди корзину пальцем и избегай бомб',de:'Zieh den Korb und meide Bomben'}[state.lang]||'Drag the basket and avoid bombs';
+      hint.textContent=courierWords('Двигай тележку. Лови посылки, избегай бомб.','Move the trolley. Catch parcels and avoid bombs.','Bewege den Wagen. Fange Pakete und meide Bomben.');
       var help=document.createElement('details'), summary=document.createElement('summary');
       summary.textContent={ru:'Бонусы',de:'Boni'}[state.lang]||'Bonuses';
       help.append(summary,document.createTextNode(state.ui.catch_hint));hint.append(help);
@@ -23028,7 +23035,7 @@ async def sfx_js_handler(request):
     return web.Response(text=SFX_JS, content_type="application/javascript", headers={"Cache-Control": "public, max-age=3600"})
 
 
-SURFACE_TAG = '<link rel="stylesheet" href="/assets/surfaces.css?v=garden-album1"><link rel="stylesheet" href="/assets/product.css?v=winter6"><script src="/assets/product.js?v=places2"></script><script src="/assets/craft_jobs.js?v=balloons1"></script><link rel="stylesheet" href="/assets/polish.css?v=mvp2">'
+SURFACE_TAG = '<link rel="stylesheet" href="/assets/surfaces.css?v=garden-album1"><link rel="stylesheet" href="/assets/product.css?v=winter6"><script src="/assets/product.js?v=phase1"></script><script src="/assets/craft_jobs.js?v=balloons1"></script><link rel="stylesheet" href="/assets/polish.css?v=phase1">'
 
 def with_sfx(html):
     if SFX_TAG not in html:
@@ -23367,7 +23374,7 @@ async def api_story_handler(request):
         scene = data['scenes'][scene_id]
         cost = scene['cost']['continue' if body.get('continue') is True else 'start']
         if not story_catalog.spend(user,data,tier,day,scene_id,cost,legacy_scenes_spent(user,tier,day)):
-            return _app_reply(user,False,'Для этой сцены не хватает огоньков.')
+            return _app_reply(user,False,'Нет доступных сцен для этого продолжения.')
         reward = scene['reward']['bucks']
         if not card['options'] and reward and scene_id not in user.get('story_rewards_claimed',[]):
             user.setdefault('story_rewards_claimed',[]).append(scene_id)
@@ -23540,7 +23547,7 @@ def serialize_referral(user):
 
 
 async def app_page_handler(request):
-    html = with_sfx(APP_PAGE_HTML.replace("</head>", SURFACE_TAG + '<script src="/assets/story_ui.js?v=catalog2"></script><script src="/assets/reactions.js?v=1"></script><link rel="stylesheet" href="/assets/winter.css?v=winter16"><script src="/assets/winter.js?v=calendar22"></script><link rel="stylesheet" href="/assets/chat.css?v=glass13"><script src="/assets/weather.js?v=scene-weather5"></script></head>', 1))
+    html = with_sfx(APP_PAGE_HTML.replace("</head>", SURFACE_TAG + '<script src="/assets/story_ui.js?v=phase1"></script><script src="/assets/reactions.js?v=1"></script><link rel="stylesheet" href="/assets/winter.css?v=winter16"><script src="/assets/winter.js?v=phase1"></script><link rel="stylesheet" href="/assets/chat.css?v=glass13"><script src="/assets/weather.js?v=scene-weather5"></script></head>', 1))
     html = release_identity.add_version_bar(html, staging=STAGING_MODE, mock_ai=STAGING_MOCK_AI)
     headers = {
         'Cache-Control': 'no-store',
@@ -24346,7 +24353,7 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
   .message-reactions .reaction-vector:has(.reaction-burst) { z-index:8; }
   @media (prefers-reduced-motion: reduce) { .reaction-burst { display:none; } }
 </style>
-<script src="/assets/photo_viewer.js"></script><script src="/assets/ui_motion.js?v=mobile-34"></script></head>
+<script src="/assets/photo_viewer.js"></script><script src="/assets/ui_motion.js?v=phase1"></script></head>
 <body>
 <div id="bgfx"></div>
 <div id="root">
@@ -24643,7 +24650,7 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
   function renderNav() {
     var current={games:'activities',work:'activities',spin:'activities',wardrobe:'shop',hot:'profile',winter:'profile'}[tab]||tab;
     document.body.dataset.section=tab;
-    $('head').hidden=['profile','places','activities'].includes(tab);
+    $('head').hidden=['profile','places','activities','hot'].includes(tab);
     var nav=$('nav');
     nav.style.setProperty('--tab-index',Math.max(0,TABS.findIndex(function(t){return t[0]===current;})));
     var account=tg&&tg.initDataUnsafe&&tg.initDataUnsafe.user||{};
@@ -25350,14 +25357,33 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
     });
   }
 
-  var seenReplies=new Set(),chatInitialized=false;
+  var seenReplies=new Set(),chatInitialized=false,firstChatSuggestions=false;
   function renderChat() {
     var s = state, box = $("msgs"), previousScroll=box.scrollTop;
     var stick = nearBottom() || lastCount < 0;
     var cachedRows={};box.querySelectorAll(".row[data-render-key]").forEach(function(row){row.getAnimations({subtree:true}).forEach(function(animation){if(animation.animationName==='spoken-letter'){animation.finish();animation.cancel();}});row.querySelectorAll('[data-speaking]').forEach(function(letter){letter.style.animation='none';letter.removeAttribute('data-speaking');});cachedRows[row.dataset.renderKey]=row;});box.innerHTML = "";
 
-    if (!s.messages.length && !s.pending) box.appendChild(el("div", "empty", s.ui.empty));
-    if(!s.messages.length&&!s.pending){var discover=el('button','pd-button',tr('Начать с простого «Как прошёл твой день?»','Start with “How was your day?”','Mit „Wie war dein Tag?“ beginnen'));discover.onclick=function(){$('input').value=tr('Как прошёл твой день?','How was your day?','Wie war dein Tag?');$('input').focus();};box.appendChild(discover);}
+    if (!s.messages.length && !s.pending) {
+      var first=el('section','empty first-chat');
+      first.append(el('h2',null,tr('Напиши своё первое сообщение!','Write your first message!','Schreib deine erste Nachricht!')));
+      var starters=el('details','first-chat-starters');
+      starters.open=firstChatSuggestions;
+      starters.ontoggle=function(){if(starters.isConnected)firstChatSuggestions=starters.open;};
+      starters.append(el('summary',null,tr('Не знаешь, что написать?','Need an idea?','Keine Idee?')));
+      [
+        tr('Привет, как дела?','Hi, how are you?','Hi, wie geht’s?'),
+        tr('Чем любишь заниматься?','What do you enjoy doing?','Was machst du gern?'),
+        tr('Что тебя сегодня порадовало?','What made you happy today?','Was hat dich heute gefreut?'),
+        tr('Давай познакомимся поближе.','Let’s get to know each other.','Lass uns besser kennenlernen.')
+      ].forEach(function(text){
+        var choice=el('button','btn ghost',text);
+        choice.type='button';
+        choice.onclick=function(){$('input').value=text;$('input').dispatchEvent(new Event('input'));$('input').focus();};
+        starters.appendChild(choice);
+      });
+      first.append(starters,el('span','first-chat-arrow','↓'));
+      box.appendChild(first);
+    }
 
     var meeting=liveDialogue(s);$('mark-action').hidden=!meeting;
     box.classList.toggle('meeting',meeting);
@@ -25632,7 +25658,7 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
         item.classList.add('shown');
         try{if(window.RDSFX&&localStorage.getItem('rd_sound')==='on')RDSFX.tone(390,.12,'sine',.006,0);}catch(e){}
         if(reduced)reveal();
-        else setTimeout(reveal,180);
+        else setTimeout(reveal,280);
       }
       reveal();
     };
@@ -25659,6 +25685,7 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
     requestAnimationFrame(function(){
       overlay.classList.add('on');overlay.tabIndex=-1;overlay.focus({preventScroll:true});
       if(fly)RDUI.medal(overlay,crest,level==='elite');
+      else if(crest)setTimeout(function(){if(overlay.isConnected)crest.classList.add('medal-landed');},wait);
       setTimeout(function(){perksButton.disabled=false;perksButton.classList.add('ready');},wait);
     });
   }
@@ -26668,14 +26695,7 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
           showSubscriptionCelebration(selected,payload,state);
         }).catch(function(){toastError(tr('Не удалось активировать тестовую подписку','Could not activate the test subscription','Test-Abo konnte nicht aktiviert werden'));}).finally(function(){testButton.disabled=false;});
       };
-      var tokenPreview=el('button','btn ghost',tr('Проверить анимацию фотожетонов','Preview photo token animation','Fotojeton-Animation testen'));
-      tokenPreview.onclick=function(){
-        if(document.querySelector('.reward-flight'))return;
-        var wallet=$('h-photos');
-        RDUI.balance(resourceCount(wallet,'photo_credit_pack_pair','🪙'),'photos',(state.photos||{}).credits||0,' ',wallet,
-          {amount:4,image:'/assets/photo_credit_pack_pair.webp'});
-      };
-      test.append(testButton,tokenPreview);
+      test.appendChild(testButton);
       sub.appendChild(test);
     }
 
@@ -26697,6 +26717,18 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
       info.appendChild(el('b',null,o.amount*rate+tr(' фотожетонов',' photo tokens',' Fotojetons')));
       if(s.promotions_enabled&&o.saving>0)info.appendChild(el('small','pack-unit',tr('Выгода ','Save ','Ersparnis ')+o.saving+'%'));
       info.appendChild(payRow(o.payload,{stars_label:o.stars,rub:o.rub}));
+      if(s.is_main_admin){
+        var previewPack=el('button','photo-pack-preview',tr('Просмотр','Preview','Vorschau'));
+        previewPack.type='button';
+        previewPack.setAttribute('aria-label',tr('Посмотреть анимацию · ','Preview animation · ','Animation ansehen · ')+o.amount*rate);
+        previewPack.onclick=function(){
+          if(document.querySelector('.reward-flight'))return;
+          var chip=$('h-photos');
+          RDUI.balance(resourceCount(chip,'photo_credit_pack_pair','🪙'),'photos',(state.photos||{}).credits||0,' ',chip,
+            {amount:o.amount*rate,image:o.image});
+        };
+        info.appendChild(previewPack);
+      }
       card.append(art,info);
       photoSection.appendChild(card);
     });
@@ -27565,6 +27597,7 @@ async def api_scientist_handler(request):
             payout = scientist.action(user,body)
             if payout:
                 awarded = credit_work_bucks(user,payout)
+                user['scientist_run']['awarded'] = awarded
             save_data(user_data)
         except scientist.PuzzleError as exc:
             failure = str(exc)

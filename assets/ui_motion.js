@@ -3,7 +3,7 @@
   var energyArt;
   function prepareEnergy(){
     if(energyArt)return;
-    energyArt=['charge_neon.webp','charge_nova.webp','energizer_2.png','energizer_6.png'].map(function(file){
+    energyArt=['energy_can_neon.webp','energy_can_reply.webp','energy_can_vigor.webp'].map(function(file){
       var img=new Image();
       img.src='/assets/'+file;
       if(img.decode)img.decode().catch(function(){});
@@ -74,7 +74,7 @@
     function land(){
       crest.append(copy);
       hero.remove();
-      if(overlay.isConnected)glitter(overlay,12,0,elite?'#cbfaff':'#ffe19b',crest.getBoundingClientRect());
+      if(overlay.isConnected)crest.classList.add('medal-landed');
     }
     flight.onfinish=land;
     flight.oncancel=land;
@@ -148,6 +148,24 @@
       stage.append(gleam);
     }
   }
+  function energyPackArt(amount){
+    var pack=document.createElement('span');
+    pack.className='energy-pack-art';
+    pack.dataset.size=amount;
+    pack.setAttribute('aria-hidden','true');
+    var cans=amount>=35?7:amount>=15?5:amount>=6?4:2;
+    var designs=['neon','reply','vigor'];
+    for(var i=0;i<cans;i++){
+      var can=new Image();
+      can.src='/assets/energy_can_'+designs[i%designs.length]+'.webp';
+      can.alt='';
+      can.style.setProperty('--pack-x',((i-(cans-1)/2)*(cans>4?10:17))+'%');
+      can.style.setProperty('--pack-angle',((i-(cans-1)/2)*(cans===2?21:7))+'deg');
+      can.style.setProperty('--pack-y',(i%2===0?-4:3)+'%');
+      pack.appendChild(can);
+    }
+    return pack;
+  }
   function energyPurchase(amount){
     prepareEnergy();
     var tier=amount>=35?3:amount>=15?2:amount>=6?1:0;
@@ -155,7 +173,13 @@
     f.className='charge-show charge-'+tier;
     f.setAttribute('aria-hidden','true');
     var pack=[2,6,15,35][tier],duration=[1200,2000,3200,2900][tier];
-    if(tier<2)f.innerHTML='<div class="charge-burst"><img alt="" src="/assets/energizer_'+pack+'.png"><strong>+'+pack+'</strong></div>';
+    if(tier<2){
+      var presentation=document.createElement('div'),amountLabel=document.createElement('strong');
+      presentation.className='charge-burst';
+      amountLabel.textContent='+'+pack;
+      presentation.append(energyPackArt(pack),amountLabel);
+      f.appendChild(presentation);
+    }
     document.body.appendChild(f);
     if(tier>=2){
       f.style.animationDuration=duration+'ms';
@@ -240,12 +264,25 @@
     effect.setAttribute('aria-hidden','true');
     image.src=pack&&pack.image||walletArt[kind];image.alt='';
     label.textContent='+'+amount;
-    if(pack){
+    var packSize=amount>=48?'large':amount>=20?'medium':'small';
+    if(pack)effect.dataset.packSize=packSize;
+    if(pack&&pack.caption){
       var caption=document.createElement('small');caption.textContent=pack.caption;
       label.appendChild(caption);
     }
     effect.append(image,label);document.body.appendChild(effect);
-    if(pack&&!reduce)glitter(effect,10,140,'#b6baff',image.getBoundingClientRect());
+    if(pack&&!reduce){
+      var packStyles={
+        small:{scale:.75,angle:0,hold:750},
+        medium:{scale:.48,angle:-18,hold:1030},
+        large:{scale:.35,angle:19,hold:1330}
+      };
+      var style=packStyles[packSize];
+      image.animate([{transform:'rotate('+style.angle+'deg) scale('+style.scale+')',opacity:0},
+        {transform:'rotate(0deg) scale(1.08)',opacity:1,offset:.72},{transform:'none',opacity:1}],
+        {duration:style.hold*.64,easing:'cubic-bezier(.2,.72,.22,1)',fill:'both'});
+      if(packSize!=='small')glitter(effect,packSize==='large'?24:12,140,'#b6daff',image.getBoundingClientRect());
+    }
     function after(fn,ms){timers.push(setTimeout(fn,ms));}
     entry.cancel=function(){
       timers.forEach(clearTimeout);effect.remove();
@@ -279,7 +316,7 @@
       var dx=rect.left+rect.width/2-(start.left+start.width/2);
       var dy=rect.top+rect.height/2-(start.top+start.height/2);
       effect.classList.add('reward-in-flight');
-      var particles=pack?5:3;
+      var particles=pack?({small:3,medium:5,large:8}[packSize]):3;
       for(var i=0;i<particles;i++){
         var piece=new Image();piece.className='reward-flight-piece';piece.src=walletArt[kind];piece.alt='';
         piece.style.left=(start.left+start.width/2)+'px';piece.style.top=(start.top+start.height/2)+'px';
@@ -295,7 +332,7 @@
     }
     if(pack&&window.RDSFX&&window.RDSFX.feedback)window.RDSFX.feedback('success');
     if(reduce){entry.shown=total;write(total);after(function(){arrive(null);},1000);}
-    else after(fly,pack?850:370);
+    else after(fly,pack?({small:750,medium:1030,large:1330}[packSize]):370);
   }
-  window.RDUI={medal:medal,number:number,balance:balance,purchase:purchase,prepareEnergy:prepareEnergy,energyPurchase:energyPurchase};
+  window.RDUI={medal:medal,number:number,balance:balance,purchase:purchase,prepareEnergy:prepareEnergy,energyPurchase:energyPurchase,energyPackArt:energyPackArt};
 })();

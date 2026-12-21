@@ -103,6 +103,7 @@ def hidden_colors(level):
 def snapshot(user):
     run = user.get('scientist_run') or start(0)
     result = {**{key: deepcopy(run[key]) for key in ('level', 'board', 'moves', 'revision', 'done', 'last')},
+            'awarded': run.get('awarded',0),
             'can_undo': bool(run['undo']) and not run['done'],
             'sediment': SEDIMENT, 'hidden_colors': hidden_colors(run['level']), 'locks': remaining_lock_moves(run),
             'unlocked': min(len(LEVELS), len(user.get('scientist_completed', [])) + 1),

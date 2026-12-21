@@ -46,7 +46,7 @@
     var options = {
       bucks: ["icon_bucks", tr("Баксы", "Bucks", "Bucks")],
       intim_scenes: ["icon_hot",tr("Сцена","Scene","Szene")],
-      story_winter_credits: ["icon_hot",tr("Огонёк для сцен","Scene flame","Szenenflamme")],
+      story_winter_credits: ["icon_hot",tr("Сцена","Scene","Szene")],
       energizers: [
         "energy_can",
         tr("Энергетики", "Energizers", "Energydrinks"),

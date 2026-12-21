@@ -111,7 +111,7 @@
       );
     b.dataset.job = key;
     var art = node("img", "pd-object");
-    art.src = key==="catch"?"/assets/order_crate.svg":"/assets/" + info[2] + ".webp";
+    art.src = key==="catch"?"/assets/work_parcel.webp":"/assets/" + info[2] + ".webp";
     art.alt = "";
     b.appendChild(art);
     var text = node("span", "pd-card-copy");

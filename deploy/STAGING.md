@@ -33,7 +33,7 @@ model's output policy, narrative quality, latency or price.
 
 ## Panel and publication
 
-After creating a test character, the owner opens **Profile → Team and development** in the test Mini App. Other participants open `/testapp` in the same Telegram bot. In the team panel, use a Telegram ID to assign or revoke staff access on the test service. For a first boot, `STAGING_TESTER_IDS` can provide an initial allowlist. An explicit role removal in the test panel overrides this list for that account.
+After creating a test character, the owner opens **Profile → Team and development** in the test Mini App. Other participants open `/testapp` in the same Telegram bot. In the team panel, use a Telegram ID to assign or revoke staff access on the test service. Staging admits the owner and accounts the owner assigns as developer or moderator. Assign and revoke those roles through the team panel or the owner’s `/staff` command.
 
 To enable **Опубликовать проверенную сборку**, store `RD_RELEASE_TOKEN` on the test service with repository-scoped GitHub Actions write permission. If the deployment omits `.git`, configure `RD_BUILD_SHA` from the exact checkout used for the build on every redeploy. The panel displays this revision. Leave publication disabled if the host cannot supply a reliable build SHA.
 
