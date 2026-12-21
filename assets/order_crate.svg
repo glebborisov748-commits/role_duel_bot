@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 180 100" preserveAspectRatio="none">
+ <defs>
+  <linearGradient id="body" x2=".15" y2="1">
+   <stop stop-color="#b89bff"/><stop offset=".27" stop-color="#8460cd"/><stop offset=".75" stop-color="#562f94"/><stop offset="1" stop-color="#311858"/>
+  </linearGradient>
+  <linearGradient id="rim" x2=".12" y2="1">
+   <stop stop-color="#fff6e3"/><stop offset=".24" stop-color="#f9c67c"/><stop offset=".57" stop-color="#bd632e"/><stop offset=".75" stop-color="#ffe4a0"/><stop offset="1" stop-color="#af5a27"/>
+  </linearGradient>
+  <linearGradient id="trim"><stop stop-color="#7543dc"/><stop offset=".45" stop-color="#faf6ff"/><stop offset=".75" stop-color="#af8cff"/><stop offset="1" stop-color="#7a4fad"/></linearGradient>
+  <g id="slots" stroke-linecap="round">
+   <path d="M32 43l6 29m10-28 4 29m10-28 2 28" stroke="#c29eff" stroke-width="7"/>
+   <path d="M32 41l6 29m10-28 4 29m10-28 2 28" stroke="#311954" stroke-width="7"/>
+  </g>
+ </defs>
+ <path d="M6 20Q0 6 34 5Q90 0 146 5Q180 6 174 20L157 82Q155 94 140 95H40Q25 94 23 82Z" fill="url(#body)" stroke="url(#trim)" stroke-width="3"/>
+ <path d="M10 20Q3 7 90 7T170 20Q165 27 90 27T10 20" fill="#1c1237" stroke="#9b77e9" stroke-width="4"/>
+ <path d="M7 20Q90 34 173 20L170 32Q90 43 10 32Z" fill="#301751" opacity=".7"/>
+ <path d="M6 16Q90 30 174 16L173 26Q90 39 7 26Z" fill="url(#rim)" stroke="#ffe3a0" stroke-width="1.6"/>
+ <use href="#slots"/><use href="#slots" transform="translate(180) scale(-1 1)"/>
+ <path d="M26 80Q90 87 154 80L151 89Q90 95 29 89Z" fill="url(#rim)"/>
+ <path d="M90 32 113 56 90 81 67 56Z" fill="#321957" stroke="url(#rim)" stroke-width="4"/>
+ <path d="M90 38Q92 54 106 56Q92 58 90 74Q88 58 74 56Q88 54 90 38" fill="#fff2ab"/>
+</svg>

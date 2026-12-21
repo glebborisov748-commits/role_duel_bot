@@ -2147,3 +2147,108 @@ body #game-catch #catch-field #catch-basket {bottom:13px;will-change:translate;f
 }
 #game-catch #catch-hint {position:relative}
 #game-catch #catch-hint details[open] {position:absolute;top:0;right:0;z-index:10;background:#242035;border-radius:14px;padding:8px;max-width:78%;box-shadow:0 6px 20px #0006}
+
+/* Story selector, chapters and the per-day allowance */
+body.pd-product #root #head #h-hot {display:inline-flex!important;align-items:center;gap:4px;border-color:#f781794f;background:#431e2d66!important;color:#ffddd1}
+body.pd-product #head #h-hot .resource-count {display:inline!important;font-size:13px}
+body.pd-product #head #h-hot img,.story-stock img {filter:saturate(1.8) brightness(1.12);width:20px;height:22px;object-fit:contain}
+body #view-hot {padding:0 14px 30px;background:radial-gradient(ellipse at 90% 0,#532a464f,transparent 60%),#12101b}
+#view-hot .story-head,#view-hot .story-page {width:min(100%,600px);margin-inline:auto;box-sizing:border-box}
+.story-head {display:flex;gap:10px;align-items:center;padding:12px 0;position:sticky;top:0;z-index:3;background:#14101bee;backdrop-filter:blur(16px)}
+.story-head h2 {font-size:22px;margin:0;letter-spacing:-.5px}
+.story-stock {display:flex;align-items:center;gap:7px;margin-left:auto;padding:7px 13px;border-radius:24px;background:#402333;border:1px solid #e4787659;color:#ffdbce}
+.story-page {display:grid;grid-template-columns:minmax(0,1fr);gap:12px;padding:6px 0 24px}
+.story-page h3 {font-size:17px;margin:6px 0;letter-spacing:-.25px}
+.story-grid {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+#view-hot button {appearance:none;color:#fff6ff;background:linear-gradient(160deg,#30293d,#211b2e);border:1px solid #cab9ff36;border-radius:16px;min-height:44px;padding:12px;font-weight:600;line-height:1.28;cursor:pointer;text-align:center;box-shadow:0 3px 8px #0002;white-space:normal}
+#view-hot button:disabled {opacity:.55;cursor:default}
+#view-hot button.story-back {border-radius:50%;padding:0;width:40px;min-height:40px;font-size:25px;line-height:1}
+#view-hot button.story-card {display:flex;flex-direction:column;align-items:flex-start;text-align:left;gap:6px;font-size:15px;overflow-wrap:anywhere}
+#view-hot .story-card small,.story-wallet small,.story-previous {color:#d2c6de;font-size:12px;line-height:1.45;font-weight:400}
+#view-hot button.story-type {background:radial-gradient(ellipse at 80% 0,#715d9366,transparent 80%),linear-gradient(140deg,#2c243c,#1c1826)}
+#view-hot .story-type .story-art {width:100%;height:82px;object-fit:cover;border-radius:10px;margin-bottom:4px}
+#view-hot .story-type:nth-child(n+3) .story-art {object-fit:contain}
+.story-access {color:#fac7a8;font-size:11px;margin-top:auto}
+.story-filters {display:flex;flex-wrap:wrap;gap:6px}
+#view-hot .story-filters button {flex:1 1 auto;font-size:13px;padding:9px}
+#view-hot button.story-filter[aria-pressed=true] {border-color:#cfabff;background:#503961}
+#view-hot button.story-action {background:linear-gradient(105deg,#8652b0,#ac598c);min-height:50px;font-size:16px}
+#view-hot button.story-alt {background:linear-gradient(#2d2c37,#11121a);width:100%}
+.story-text,.story-wallet {padding:16px;border:1px solid #ddc9ff30;background:#26202fbc;border-radius:20px;overflow-wrap:anywhere}
+.story-text p,.story-text blockquote {white-space:pre-wrap;font-size:16px;line-height:1.55;margin:10px 0 16px}
+.story-text blockquote {border-left:2px solid #c7a3fd;padding-left:12px;color:#dcc6f0}
+.story-text footer,.story-text small {font-size:12px;color:#dfc3ee}
+.story-note {resize:vertical;width:100%;border-radius:14px;box-sizing:border-box;background:#161320;color:white;border:1px solid #80678a;font:inherit;padding:14px}
+.story-wallet {display:grid;gap:10px;text-align:center;margin-top:6px}
+.story-wallet details {text-align:left;font-size:14px;line-height:1.55}
+.story-wallet summary,.story-previous summary {color:#dec5ff;padding:6px 0;cursor:pointer}
+@media(prefers-reduced-motion:no-preference){
+ .story-page {animation:story-entry .22s ease-out both}
+ #view-hot button,.activity-pin {transition:scale .15s,border-color .2s}
+ #view-hot button:active,.activity-pin:active {scale:.97}
+ @keyframes story-entry{from{opacity:.15;transform:translateY(6px)}to{opacity:1;transform:none}}
+}
+
+/* Shared work and games library */
+#view-activities .pd-activity-grid {gap:11px;grid-auto-flow:dense}
+.activity-tile {position:relative;min-width:0}
+.activity-tile.wide {grid-column:1/-1}
+body #view-activities .activity-tile .pd-card-arrow {display:none}
+body #view-activities .activity-tile .pd-activity-card {height:100%;border-radius:20px}
+body #view-activities .activity-tile:not(.wide) .pd-activity-card {
+ --tile:#9c7dda;display:flex;flex-direction:column;justify-content:flex-start;align-items:stretch;
+ min-height:168px;padding:10px 11px 14px;gap:8px;
+ background:radial-gradient(ellipse at 50% 24%,color-mix(in srgb,var(--tile) 26%,transparent),transparent 64%),linear-gradient(145deg,#251f30,#171621);
+ border:1px solid color-mix(in srgb,var(--tile) 33%,transparent);box-shadow:inset 0 1px #ffffff12,0 4px 9px #0003;
+}
+body #view-activities .activity-tile:nth-child(3n) .pd-activity-card {--tile:#60c6ce}
+body #view-activities .activity-tile:nth-child(3n+1) .pd-activity-card {--tile:#f59687}
+body #view-activities .activity-tile:not(.wide) .pd-object {
+ position:static;object-fit:contain;width:100%;height:84px;transform:none;filter:drop-shadow(0 6px 7px #0004)
+}
+body #view-activities .activity-tile .pd-activity-card[data-job=catch] img.pd-object {width:70%;margin:auto auto 0}
+body #view-activities .activity-tile .pd-card-copy {text-align:left;min-width:0}
+body #view-activities .activity-tile .pd-card-copy strong {font-size:16px;line-height:1.16}
+body #view-activities .activity-tile .pd-card-copy small {font-size:12px;line-height:1.3;color:#d0c4de}
+body #view-activities .activity-tile button.activity-pin {
+ width:38px;height:38px;min-height:0;display:grid;place-items:center;padding:0;position:absolute;right:3px;top:3px;
+ color:#eee6ff;line-height:1;border:none;background:radial-gradient(#201b2dc9 40%,transparent 70%);box-shadow:none;font-size:20px
+}
+body #view-activities .activity-tile button.activity-pin[aria-pressed=true]{color:#ffd77c}
+body #view-activities .activity-tile .pd-activity-card.favorite {border-color:#f1c66eaa}
+body #game-catch #catch-field #catch-basket>.sprite {position:absolute;inset:0;height:100%!important;min-height:0!important;align-self:start}
+
+/* Keep the character summary with the chat and the scene counter. */
+body:is([data-section="profile"],[data-section="places"],[data-section="activities"]) #root #head {
+  display:none;
+}
+#root #head .who .status {
+  display:flex;flex-wrap:nowrap;align-items:center;justify-content:flex-start;
+}
+#root #head .who .status #h-mood {
+  flex:0 0 auto;padding:0;border:0;background:transparent;box-shadow:none;
+}
+body .streak-flame-badge.not-lit .inactive-streak-icon {width:40px;height:46px}
+body .streak-flame-badge.not-lit .streak-flame-count {top:59%;font-size:13px}
+body[data-catalog] #stats.shop-sticky-balance {
+  position:relative!important;width:max-content!important;margin:8px 10px 8px auto!important;
+  padding:0!important;background:none!important;
+}
+#composer #hide-keyboard:active {animation:none!important;transform:none!important;transition:none!important}
+#sheet .tier[data-plan] {--term-surface:#514760;--term-edge:#b6a7c9}
+#sheet .tier[data-plan="pro"] {--term-surface:#68449d;--term-edge:#bc94f2}
+#sheet .tier[data-plan="super"] {--term-surface:#795329;--term-edge:#e6b96c}
+#sheet .tier[data-plan="elite"] {--term-surface:#31586d;--term-edge:#83d7f0}
+body #sheet .tier .rd-sub-terms button.monthly-best {
+  background:linear-gradient(155deg,var(--term-surface),#272230)!important;
+  border-color:var(--term-edge)!important;
+  box-shadow:inset 0 1px 1px #fff4,0 2px 8px color-mix(in srgb,var(--term-edge) 30%,transparent)!important;
+}
+body #sheet .tier .plan-gem-pro {opacity:1!important;visibility:visible!important;animation:none!important}
+/* Dim the can artwork on both the catalog card and purchase animation. */
+body[data-catalog="shop"] .card-energizer .card-emoji-energizer .card-img {
+  filter:brightness(.83) saturate(.92) drop-shadow(0 2px 5px #251b44);
+}
+body .charge-show :is(.charge-burst img,.pile-piece) {
+  filter:brightness(.83) saturate(.93) drop-shadow(0 5px 8px #170f2b88);
+}

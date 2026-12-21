@@ -4,6 +4,7 @@ import release_identity
 import activity_pools
 import craft_jobs
 import romantic_scenes
+import story_catalog
 import winter_event
 import fleet_game
 import scientist
@@ -2241,6 +2242,10 @@ FOOD_ITEMS = {
                   "reaction_hint": "Дорогой, чувственный жест — благодарность игривая и слегка кокетливая, ты быстро хмелеешь и становишься мягче и раскованнее."},
 }
 GIFT_ITEMS = {
+    "watch": {"emoji":"⌚","ru":"Наручные часы","en":"Watch","de":"Armbanduhr","price":950,"mood":22,"xp":10,"category":"gift","cooldown_minutes":360,"reaction_hint":"Рассмотри циферблат и поблагодари за подарок."},
+    "pearl": {"emoji":"📿","ru":"Жемчужная нить","en":"Pearl necklace","de":"Perlenkette","price":1100,"mood":24,"xp":12,"category":"gift","cooldown_minutes":360,"reaction_hint":"Отметь перламутровый блеск украшения."},
+    "flower_pin": {"emoji":"🌸","ru":"Цветочная заколка","en":"Flower clip","de":"Blumenspange","price":230,"mood":15,"xp":5,"category":"gift","cooldown_minutes":90,"reaction_hint":"Поблагодари за цветочную заколку."},
+    "lamp": {"emoji":"💡","ru":"Настольная лампа","en":"Desk lamp","de":"Tischlampe","price":430,"mood":18,"xp":7,"category":"gift","cooldown_minutes":180,"reaction_hint":"Расскажи, куда поставишь лампу."},
     "sweets": {"emoji": "🍫", "ru": "Шоколадки", "en": "Chocolates", "de": "Pralinen", "price": 125, "satiety": 6, "mood": 25, "xp": 5,
                "category": "gift", "cooldown_minutes": 45,
                "reaction_hint": "Простой милый подарок — благодарность лёгкая, с улыбкой, без надрыва."},
@@ -2377,12 +2382,12 @@ def intim_scenes_available(user):
     return total
 
 
-def consume_intim_scene(user):
+def consume_intim_scene(user, *, persist=True):
     """Списывает одну сцену. Сначала бесплатную за 8 уровень, потом подписочную,
     потом купленную. Возвращает вид списанной сцены или None, если сцен нет."""
     if user.get("intim_scene_unlocked") and not user.get("intim_scene_used"):
         user["intim_scene_used"] = True
-        save_data(user_data)
+        if persist: save_data(user_data)
         return "level"
 
     field = free_intim_field(user)
@@ -2390,12 +2395,12 @@ def consume_intim_scene(user):
         _reset_daily_quota_if_needed(user)
         if user.get(field, 0) > 0:
             user[field] = user[field] - 1
-            save_data(user_data)
+            if persist: save_data(user_data)
             return "subscription"
 
     if user.get("intim_scenes", 0) > 0:
         user["intim_scenes"] = user["intim_scenes"] - 1
-        save_data(user_data)
+        if persist: save_data(user_data)
         return "paid"
     return None
 
@@ -4149,6 +4154,19 @@ async def _save_generation(message, changes, confirmation):
     await _prompt_reply(message, confirmation)
 
 
+@dp.message(Command('scenes_list','scene_add','scene_set','scene_del'))
+async def story_admin(message: types.Message):
+    if not message.from_user or message.from_user.id != MAIN_ADMIN_ID or message.chat.type != 'private':
+        return
+    command, _, args = message.text.partition(' ')
+    try:
+        result = story_catalog.edit(command[1:].split('@')[0], args.strip())
+    except (ValueError, TypeError, OSError, RecursionError) as exc:
+        result = f'Изменения не сохранены. {exc}\n/scene_set scenes walk {{"min_level": 1}}'
+    for start in range(0,len(result),3500):
+        await message.answer(result[start:start+3500],parse_mode=None)
+
+
 @dp.message(_prompt_input)
 @dp.message(Command('set_text_prompt', 'set_image_prompt', 'show_prompts', 'reset_prompts',
                     'cancel_prompt', 'image_model', 'text_model', 'show_fixed_rules', 'set_fixed_rules'))
@@ -4648,6 +4666,7 @@ async def revive_new_character(call: types.CallbackQuery):
     user["illness_since"] = None
     user["overfeed_strikes"] = 0
     user["intim_scene_unlocked"] = False
+    user.pop("story_card", None)
     user["last_hot_scene"] = None
     save_data(user_data)
     await safe_delete(call.message)
@@ -5707,6 +5726,7 @@ def product_discount(payload, user=None):
 
 def product_stars(payload, user=None):
     """Цена товара в звёздах для этого пользователя сейчас -- одна точка правды для счетов и подписей."""
+    if payload == "story_scene":return PRODUCTS[payload]["stars"]
     if payload == "farm_fertilizer":return 5
     if payload == "subscribe_pro_welcome":return WELCOME_PRO_STARS
     if payload in ("upgrade_to_pro","upgrade_to_super","upgrade_to_elite"):
@@ -6327,6 +6347,7 @@ for _payload, (_tier, _stars, _rub) in WEEKLY_SUBSCRIPTIONS.items():
 
 for _key, (_stars,_rub) in SUBSCRIPTION_PRICES.items():
     PRODUCTS[_key].update(stars=_stars,rub=_rub,usd=round(_stars/70,2))
+PRODUCTS['story_scene']={'stars':15,'rub':round(15*RUB_PER_STAR),'usd':round(15/70,2)}
 PRODUCTS['intim_scene'].update(stars=15,rub=18,usd=round(15/70,2))
 for _key, (_stars, _rub) in {**plan_economy.ENERGIZER_PRICES, **plan_economy.EXTRA_PRICES}.items():
     PRODUCTS[_key].update(stars=_stars, rub=_rub, usd=round(_stars/70,2))
@@ -6427,6 +6448,8 @@ def product_invoice_texts(user, payload):
     if payload == "spin_luck":
         return (get_text(user, "invoice_luck_title"), get_text(user, "invoice_luck_desc"),
                 get_text(user, "invoice_luck_label"))
+    if payload == "story_scene":
+        return ("Одна сцена", "Одна часть интерактивной истории", "Сцена")
     if payload == "intim_scene":
         return (get_text(user, "invoice_intim_title"), get_text(user, "invoice_intim_desc"),
                 get_text(user, "invoice_intim_label"))
@@ -6729,7 +6752,11 @@ async def grant_product(user, payload, chat_id, *, notify=True, mark_purchase=Tr
     elif payload in ('upgrade_to_pro','upgrade_to_super','upgrade_to_elite'):
         quote=premium_rules.upgrade(user)
         if quote and quote['payload']==payload:
-            user['subscription']['level']=quote['target']
+            _reset_daily_quota_if_needed(user)
+            source, target = quote['source'], quote['target']
+            spent = FREE_INTIM_SCENES[source] - user.get(FREE_INTIM_FIELD[source], 0)
+            user[FREE_INTIM_FIELD[target]] = max(0, FREE_INTIM_SCENES[target] - max(0, spent))
+            user['subscription']['level']=target
             today = local_today().isoformat()
             paid = user.get('daily_energizers') or {}
             previous = paid.get('count',0) if paid.get('day')==today else (ENERGIZERS_DAILY_STIPEND[quote['source']] if user.get('last_daily_reset')==today else 0)
@@ -6741,6 +6768,11 @@ async def grant_product(user, payload, chat_id, *, notify=True, mark_purchase=Tr
             save_data(user_data)
             if notify:
                 await bot.send_message(chat_id,'✅ '+quote['target'].replace('_',' ').upper()+' до '+datetime.fromisoformat(quote['expires_at']).strftime('%d.%m.%Y %H:%M')+'. Срок сохранён.')
+    elif payload == "story_scene":
+        user["intim_scenes"] = user.get("intim_scenes",0)+1
+        save_data(user_data)
+        if notify:
+            await bot.send_message(chat_id,"🔥 Начислена 1 сцена")
     elif payload == "intim_scene":
         user["intim_scenes"] = user.get("intim_scenes", 0) + 1
         save_data(user_data)
@@ -6946,6 +6978,8 @@ def payment_blocked_reason(user, payload):
     if payload == "farm_fertilizer":
         return "Удобрение снято с продажи."
     if not photo_service()["available"] and payload in (set(photo_wallet.ALL_PACKS)|{"avatar_generate","scene_photo"}):return photo_service()["message"]
+    if payload=='story_scene' and (not story_catalog.load().get('scenes') or fandom_catalog.has_reference(user)):
+        return SCENES_PAUSED
     if not SCENES_ENABLED and payload in {"intim_scene", "scene_photo"}:
         return SCENES_PAUSED
     if payload in photo_wallet.LEGACY_PACKS:
@@ -7017,6 +7051,8 @@ async def pay_with_method(call: types.CallbackQuery):
 @dp.pre_checkout_query()
 async def pre_checkout(query: types.PreCheckoutQuery):
     valid = query.invoice_payload in PRODUCTS and query.currency == "XTR"
+    if valid and query.invoice_payload=='story_scene':
+        valid=query.total_amount==product_stars('story_scene') and not payment_blocked_reason(get_user(query.from_user.id),'story_scene')
     if valid and not SCENES_ENABLED and query.invoice_payload in {"intim_scene", "scene_photo"}:
         valid = False
     if valid and not photo_service()["available"] and query.invoice_payload in (set(photo_wallet.ALL_PACKS)|{"avatar_generate","scene_photo"}):valid=False
@@ -8027,6 +8063,10 @@ async def elite_free_wake_cb(call: types.CallbackQuery):
 
 
 async def show_intim_menu(chat_id, user):
+    if not SCENES_ENABLED:
+        keyboard = InlineKeyboardMarkup(inline_keyboard=[[InlineKeyboardButton(
+            text="Открыть сцены", web_app=WebAppInfo(url=f"{WEBAPP_URL}/app?tab=hot"))]]) if WEBAPP_URL else None
+        return await bot.send_message(chat_id, f"🔥 Сцены · {intim_scenes_available(user)}", reply_markup=keyboard)
     available = intim_scenes_available(user)
     if available <= 0:
         await bot.send_message(chat_id, get_text(user, "intim_none"),
@@ -14082,8 +14122,7 @@ del,.old-price,s.old-price{display:inline-block!important;width:max-content!impo
   function renderStats(s){
     var holder=document.getElementById('stats');holder.replaceChildren();
     var entries=[
-      ['bucks','icon_bucks',s.bucks,'','Баланс','Balance','Guthaben'],
-      ['photos','photo_credit_pack_pair',s.photo_tokens,'','Фотожетоны','Photo tokens','Fotojetons']
+      ['bucks','icon_bucks',s.bucks,'','Баланс','Balance','Guthaben']
     ];
     entries.forEach(function(entry){
       var tile=document.createElement('span'),count=document.createElement('span'),img=document.createElement('img');
@@ -14699,6 +14738,10 @@ def shop_item_image(category, key):
     """Картинка товара: просто положи assets/<category>_<key>.png (webp/jpg), например assets/gift_ring.png,
     assets/food_sushi.png, assets/game_movie.png, assets/medicine_light_medicine.png -- появится в магазине сама;
     нет файла -- остаётся эмодзи."""
+    gift_art = {"watch":"clean_catalog_wristwatch","pearl":"clean_catalog_pearl_necklace",
+                "flower_pin":"clean_catalog_flower_clip","lamp":"shift_lamp"}
+    if category=="gift" and key in gift_art:
+        return "/assets/"+gift_art[key]+".webp"
     if category == "gift" and key in ("date", "sea_trip", "serenade", "theater"):
         return f"/assets/outing_gift_{key}.webp"
     for ext in ("png", "webp", "jpg"):
@@ -15083,6 +15126,8 @@ def website_payment_origin():
 def website_payment_catalog():
     allowed = ("subscribe_standard", "subscribe_pro", "subscribe_super", "subscribe_elite", *WEEKLY_SUBSCRIPTIONS,
                *ENERGIZER_PACKS, *BUCKS_PACKS, *photo_wallet.PACKS)
+    if story_catalog.load().get('scenes'):
+        allowed += ('story_scene',)
     restricted = platega_restricted_products() | {"spin_paid_20", "spin_paid_webapp", "spin_luck"}
     return [key for key in allowed if key not in restricted and product_rub(key) <= 10000]
 
@@ -17761,7 +17806,11 @@ WORK_PAGE_HTML = r"""<!doctype html>
 
   function setBalance(bucks) {
     var wallet=document.getElementById("balance");
-    window.RDUI.balance(wallet,"bucks",bucks,"💵 ",wallet);
+    if (activeGame === 'catch') {
+      window.RDUI.number(wallet, "catch-bucks", bucks, "💵 ");
+    } else {
+      window.RDUI.balance(wallet, "bucks", bucks, "💵 ", wallet);
+    }
   }
 
   (function bindSoundToggle() {
@@ -18594,7 +18643,7 @@ WORK_PAGE_HTML = r"""<!doctype html>
 
   function startCatch() {
     var basket=document.getElementById('catch-basket');
-    var art=document.createElement('img');art.className='sprite';art.alt='';art.src='/assets/order_basket.webp';
+    var art=document.createElement('img');art.className='sprite';art.alt='';art.src='/assets/order_crate.svg';
     basket.replaceChildren(art);
     var mouth=document.createElement('i');mouth.className='catch-mouth';mouth.setAttribute('aria-hidden','true');
     basket.appendChild(mouth);
@@ -18751,7 +18800,10 @@ WORK_PAGE_HTML = r"""<!doctype html>
       if(complete&&step>=0){
         var entry=localPort(i,step?route[step-1]:i-1,pipeRotations[i]);
         var exit=localPort(i,step+1<route.length?route[step+1]:i+1,pipeRotations[i]);
-        var flow='M'+entry[0]+' '+entry[1]+'Q50 50 '+exit[0]+' '+exit[1];
+        var flow='M'+entry.join(' ')+'L50 50L'+exit.join(' ');
+        if (pipeJob.cells[i].kind==='elbow') {
+          flow=entry[1]===0?'M50 0V32Q50 50 68 50H100':'M100 50H68Q50 50 50 32V0';
+        }
         tile.querySelector('.pipe-water').setAttribute('d',flow);tile.querySelector('.pipe-air').setAttribute('d',flow);
         tile.style.setProperty('--flow-delay',step*Math.min(74,1050/route.length)+'ms');
         tile.classList.add('wet');
@@ -20288,7 +20340,7 @@ async def api_play_quit_handler(request):
 
 
 async def play_page_handler(request):
-    return page_response(request, PLAY_PAGE_HTML.replace("</head>", '<script src="/assets/fleet.js?v=turn3"></script><script src="/assets/dots_boxes.js?v=1"></script></head>', 1))
+    return page_response(request, PLAY_PAGE_HTML.replace("</head>", '<script src="/assets/fleet.js?v=turn4"></script><script src="/assets/dots_boxes.js?v=1"></script></head>', 1))
 
 
 # Страница игр -- статичная, всё состояние через /api/play/* (как у колеса и магазина).
@@ -20861,7 +20913,7 @@ APP_HISTORY_SHOWN = 80
 APP_MESSAGE_MAX_LEN = 2000
 APP_PENDING_STALE_SECONDS = 120
 APP_SUB_PAYLOADS = (WELCOME_PRO_PAYLOAD, "subscribe_standard", "subscribe_standard_week", "upgrade_to_pro", "subscribe_pro", "subscribe_super", "subscribe_elite", "subscribe_pro_week", "subscribe_super_week", "subscribe_elite_week", "upgrade_to_super", "upgrade_to_elite")
-APP_INVOICE_PAYLOADS = ("avatar_generate",) + APP_SUB_PAYLOADS + ("wake_now", "intim_scene", "defibrillator") + tuple(BUCKS_PACKS) + tuple(ENERGIZER_PACKS)
+APP_INVOICE_PAYLOADS = ("avatar_generate",) + APP_SUB_PAYLOADS + ("wake_now", "intim_scene", "story_scene", "defibrillator") + tuple(BUCKS_PACKS) + tuple(ENERGIZER_PACKS)
 
 APP_TEXTS = {
     "ru": {
@@ -21255,7 +21307,7 @@ def streak_reward(day):
     bonuses = {
         5: {"energizers": 1},
         10: {"photos": 1},
-        15: {"energizers": 1},
+        15: {"energizers": 1, "intim_scenes": 1},
         20: {"energizers": 1},
         25: {"photos": 1, "energizers": 1},
         30: {"photos": 1, "energizers": 1},
@@ -21307,12 +21359,12 @@ def update_chat_streak(user):
     if reward["bucks"] and not claimed.get(key):
         if reward.get("photos"):
             photo_wallet.grant(user, reward["photos"])
-        for field in ("bucks", "energizers", "defib_stock"):
+        for field in ("bucks", "energizers", "defib_stock", "intim_scenes"):
             if field in reward:
                 user[field] = user.get(field, 0) + reward[field]
         claimed[key] = today
         user.setdefault("chat_streak_receipts", {})[key] = reward
-        symbols = {"bucks": "💵", "energizers": "⚡", "photos": "📷", "defib_stock": "🔌"}
+        symbols = {"bucks": "💵", "energizers": "⚡", "photos": "📷", "defib_stock": "🔌", "intim_scenes": "🔥"}
         label = {"en": "Day", "de": "Tag"}.get(user.get("lang"), "День")
         summary = " · ".join(f"{symbols[k]} +{n}" for k,n in reward.items())
         user.setdefault("app_notices", []).append({"id": f"streak:{today}", "text": f"{label} {current} · {summary}", "kind": "streak"})
@@ -21677,7 +21729,7 @@ def serialize_app_state(user):
         "offers": app_sub_offers(user),
         "upgrade": dict(quote,stars_label=str(quote['stars'])) if (quote := premium_rules.upgrade(user)) else None,
         "sale": at(user, "sale", n=int(SUB_SALE_DISCOUNT * 100)) if sub_sale_active() else None,
-        "hot": serialize_hot(user),
+        "hot": story_snapshot(user),
         "settings": {"lang": lang, "scene": user.get("scene", "phone"), "tour_seen": bool(user.get("tour_seen")), "tour_reward_claimed": bool(user.get("tour_reward_claimed")), "muted": bool(user.get("notifications_muted")), "immunity": bool(user.get("illness_disabled")),
                      "can_mute":False,"can_initiative":sub_level in ("pro","super_pro","elite"),"needs_disabled":needs_paused(user),"can_immunity":sub_level=="elite"},
         "referral": serialize_referral(user),
@@ -22905,6 +22957,7 @@ async def api_app_reset_handler(request):
     if is_asleep(user) and not user.get("dead"):
         return web.json_response({"ok": False, "error": at(user, "asleep_no_new")})
     if user.get("dead"):
+        user.pop("story_card",None)
         user.update(dead=False,xp=0,last_level=0,relationship={},satiety=SATIETY_MAX,water=WATER_MAX,energy=ENERGY_MAX,sleep_until=None,illness=None,illness_since=None,tipsy_until=None,tipsy_level=None,water_zero_since=None,overfeed_strikes=0,intim_scene_unlocked=False,last_hot_scene=None)
     for key in ("photo_reference_description","photo_reference_draft","photo_reference_busy","photo_reference_job"):user.pop(key,None)
     for key in ('journey','journey_deferred','journey_handled_offer','last_journey','chat_location'):user.pop(key,None)
@@ -22937,7 +22990,7 @@ async def sfx_js_handler(request):
     return web.Response(text=SFX_JS, content_type="application/javascript", headers={"Cache-Control": "public, max-age=3600"})
 
 
-SURFACE_TAG = '<link rel="stylesheet" href="/assets/surfaces.css?v=garden-album1"><link rel="stylesheet" href="/assets/product.css?v=winter6"><script src="/assets/product.js?v=mobile-34"></script><script src="/assets/craft_jobs.js?v=balloons1"></script><link rel="stylesheet" href="/assets/polish.css?v=strip-36">'
+SURFACE_TAG = '<link rel="stylesheet" href="/assets/surfaces.css?v=garden-album1"><link rel="stylesheet" href="/assets/product.css?v=winter6"><script src="/assets/product.js?v=stories1"></script><script src="/assets/craft_jobs.js?v=balloons1"></script><link rel="stylesheet" href="/assets/polish.css?v=mvp1">'
 
 def with_sfx(html):
     if SFX_TAG not in html:
@@ -23222,6 +23275,53 @@ async def generate_scene_photo(user, scene, job_id):
         save_data(user_data)
 
 
+def story_snapshot(user):
+    data = story_catalog.load()
+    tier = get_subscription_level(user)
+    level = get_intimacy_level(user)
+    available = intim_scenes_available(user)
+    last = user.get('story_card')
+    if last and (last['type'] not in data.get('scenes',{}) or last['location'] not in data.get('locations',{})):
+        last = None
+    return dict(**story_catalog.catalog(data,level,tier),available=available,level=level,tier=tier,
+                allowed=not user.get('illness') and not fandom_catalog.has_reference(user),
+                daily=FREE_INTIM_SCENES.get(tier,0),limits=FREE_INTIM_SCENES,
+                remaining=user.get(FREE_INTIM_FIELD.get(tier),0),
+                last=last,revision=user.get('story_revision',0),
+                price=product_stars('story_scene'),rub=product_rub('story_scene'))
+
+
+async def api_story_handler(request):
+    _, user, body, err = await _app_request(request)
+    if err:
+        return err
+    if not user.get('personality_ready') or user.get('illness') or fandom_catalog.has_reference(user):
+        return _app_reply(user,False,'Сейчас встреча недоступна.')
+    revision = user.get('story_revision',0)
+    if type(body.get('revision')) is not int or body['revision'] != revision:
+        return _app_reply(user,False,'История уже обновилась. Проверь последнюю часть.')
+    try:
+        card = story_catalog.next_part(story_catalog.load(),user.get('story_card'),body,
+                                       get_intimacy_level(user),get_subscription_level(user),
+                                       chat_context.generation_scene(user))
+    except ValueError as exc:
+        return _app_reply(user,False,str(exc))
+    # Commit the validated chapter and its charge together, without an await in between.
+    from copy import deepcopy
+    previous = deepcopy(user)
+    try:
+        if not consume_intim_scene(user,persist=False):
+            return _app_reply(user,False,'Нет доступных сцен.')
+        user.update(story_card=card,story_revision=revision+1)
+        save_data(user_data)
+    except Exception:
+        user.clear()
+        user.update(previous)
+        logging.exception('Could not save story')
+        return _app_reply(user,False,'Сцену не удалось сохранить.')
+    return _app_reply(user)
+
+
 def serialize_hot(user):
     """Раздел «Романтические сцены» в приложении: что доступно, варианты выбора и последняя сцена."""
     stored = user.get("last_hot_scene") if SCENES_ENABLED else None
@@ -23281,7 +23381,7 @@ async def app_hot_generate(user_id, user, kind, photo_job_id=None, **kw):
 
 async def api_app_hot_start_handler(request):
     if not SCENES_ENABLED:
-        return web.json_response({"ok": False, "error": SCENES_PAUSED})
+        return await api_story_handler(request)
     user_id, user, body, err = await _play_request(request)
     if err:
         return err
@@ -23379,7 +23479,7 @@ def serialize_referral(user):
 
 
 async def app_page_handler(request):
-    html = with_sfx(APP_PAGE_HTML.replace("</head>", SURFACE_TAG + '<script src="/assets/reactions.js?v=1"></script><link rel="stylesheet" href="/assets/winter.css?v=winter16"><script src="/assets/winter.js?v=calendar20"></script><link rel="stylesheet" href="/assets/chat.css?v=glass13"><script src="/assets/weather.js?v=scene-weather5"></script></head>', 1))
+    html = with_sfx(APP_PAGE_HTML.replace("</head>", SURFACE_TAG + '<script src="/assets/story_ui.js?v=1"></script><script src="/assets/reactions.js?v=1"></script><link rel="stylesheet" href="/assets/winter.css?v=winter16"><script src="/assets/winter.js?v=calendar21"></script><link rel="stylesheet" href="/assets/chat.css?v=glass13"><script src="/assets/weather.js?v=scene-weather5"></script></head>', 1))
     html = release_identity.add_version_bar(html, staging=STAGING_MODE, mock_ai=STAGING_MOCK_AI)
     headers = {
         'Cache-Control': 'no-store',
@@ -24652,9 +24752,7 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
     photoPackReward=null;
     var scenes=$("h-hot"), scenesLabel=tr('Сцены','Scenes','Szenen');
     withIcon(scenes, "icon_hot", "✦", s.hot.available);
-    var sceneCaption=scenes.querySelector('.scene-chip-label');
-    if(!sceneCaption){sceneCaption=el('small','scene-chip-label');scenes.appendChild(sceneCaption);}
-    sceneCaption.textContent='+';scenes.classList.toggle('has-scene-stock',s.hot.available>0);
+    scenes.classList.add('has-scene-stock');
     scenes.setAttribute('aria-label',scenesLabel+' · '+s.hot.available);
     withIcon($("h-en"), "icon_energy", "⚡", s.stats.energy);
 
@@ -25369,7 +25467,9 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
     if(!mood||(badge.dataset.mood===mood.key&&badge.title===mood.label))return;
     badge.dataset.mood=mood.key;badge.title=mood.label;
     var face=el('span','mood-face',mood.emoji||'');face.setAttribute('aria-hidden','true');
-    badge.replaceChildren(face,el('span','mood-label',mood.label));
+    badge.setAttribute('aria-label',mood.label);
+    badge.replaceChildren(face);
+    if (badge.id!=='h-mood') badge.append(el('span','mood-label',mood.label));
   }
   function updatePresence(){
     if(!state||state.onboarding||!state.character)return;
@@ -25526,6 +25626,7 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
       bucks:['icon_bucks',tr('Баксы','Bucks','Bucks')],
       energizers:['ui_energizer',tr('Энергетики','Energy drinks','Energydrinks')],
       photos:['photo_credit_pack_pair',tr('Фотожетоны','Photo tokens','Fotojetons')],
+      intim_scenes:['icon_hot',tr('Сцены','Scenes','Szenen')],
       defib_stock:['exchange_defib',tr('Дефибриллятор','Defibrillator','Defibrillator')]
     };
     Object.keys(names).forEach(function(key){
@@ -26116,8 +26217,6 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
       step('#nav [data-tab="activities"]',tr('Занятия','Activities','Aktivitäten'),tr('Открой «Развлечения», чтобы выбрать занятие.','Work and games are here. Open Activities.','Arbeit und Spiele sind hier. Öffne Aktivitäten.'),'click'),
       step('#view-activities .pd-segment',tr('Работа и игры','Daily work and games','Tägliche Arbeit und Spiele'),tr('На вкладке «Работа» выбирай мастерскую или сад. В мастерских выполняют короткие заказы за баксы. На вкладке «Игры» можно выбрать партию с персонажем или другом.','Choose a workshop or garden under Work. Games offers a match with a companion or friend.','Wähle Werkstatt oder Garten. Unter Spiele findest du gemeinsame Partien.')),
       step('#nav [data-tab="shop"]',tr('Магазин и гардероб','Shop and wardrobe','Shop und Garderobe'),tr('Открой магазин. Гардероб находится в верхней панели.','Open the shop. The wardrobe is in the top bar.','Die Garderobe findest du oben im Shop.'),'click'),
-      step('#section-shortcuts [data-destination="wardrobe"]',tr('Примерка и фотография','Fitting and a photo','Anprobe und Foto'),tr('Примерка купленных вещей бесплатна. Создание фото запускается отдельно — стоимость видна на кнопке.','Trying on owned clothes is free. Photo generation is separate; its cost is on the button.','Eigene Kleidung anzuprobieren ist kostenlos. Der Fotopreis steht auf der Taste.'),'click'),
-      step('#section-shortcuts [data-destination="shop"]',tr('Магазин рядом','The shop is nearby','Der Shop ist nah'),tr('Открой магазин этой кнопкой.','Open the shop using this button.','Öffne den Shop mit dieser Taste.'),'click'),
       step('[data-category="gift"]',tr('Подарки','Gifts','Geschenke'),tr('Открой «Подарки». Здесь можно выбрать подарок для персонажа.','Open Gifts to choose a present.','Öffne Geschenke, um ein Geschenk auszuwählen.'),'click','shop'),
       step('#items .card:first-child',tr('Эффект и стоимость','Effect and price','Wirkung und Preis'),tr('На карточке товара указано, что он даёт и сколько стоит.','The item card shows its effects and price.','Auf der Karte siehst du Wirkung und Preis.'),null,'shop'),
       step('#nav [data-tab="profile"]',tr('Профиль и настройки','Profile and settings','Profil und Einstellungen'),tr('Здесь состояние персонажа, задания, настройки и поддержка. Открой профиль.','Open Profile for status, quests, settings and support.','Öffne das Profil für Status, Aufgaben, Einstellungen und Hilfe.'),'click'),
@@ -26288,8 +26387,8 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
     }
     feature('profile-premium','premium-store-entry','icon_star',tr('Премиум-магазин','Premium store','Premium-Shop'),
       tr('Подписки и фото','Subscriptions and photos','Abos und Fotos'),openPurchases);
-    feature('profile-romance','profile-romance','icon_hot',tr('Горячие сцены','Romantic scenes','Romantische Szenen'),
-      tr('Выбрать историю','Choose a story','Geschichte wählen'),function(){setTab('hot');});
+    feature('profile-romance','profile-romance','icon_hot',tr('Сцены и встречи','Stories','Geschichten'),
+      tr('Выбрать историю','Choose a story','Geschichte wählen'),function(){storyReturn='profile';setTab('hot');});
     if(s.winter&&window.RDWinter) featured.appendChild(RDWinter.entry(s.winter,tr,function(){setTab('winter');}));
     v.appendChild(featured);
     if(s.winter_badge&&window.RDWinter) identity.classList.add('winter-avatar-frame');
@@ -26484,6 +26583,7 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
     });
 
     if(s.is_main_admin){
+      var planPayload={standard:'subscribe_standard',pro:'subscribe_pro',super_pro:'subscribe_super',elite:'subscribe_elite'};
       var test=el('div','admin-subscription-test');
       test.appendChild(el('strong',null,tr('Проверка анимации подписки','Subscription animation preview','Abo-Animation testen')));
       test.appendChild(el('p','note',tr('Просмотр не меняет тариф. Активация на неделю меняет подписку.','Chief admin only: free test activation for 7 days.','Nur Hauptadministrator: kostenlose Testaktivierung für 7 Tage.')));
@@ -26506,7 +26606,15 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
           showSubscriptionCelebration(selected,payload,state);
         }).catch(function(){toastError(tr('Не удалось активировать тестовую подписку','Could not activate the test subscription','Test-Abo konnte nicht aktiviert werden'));}).finally(function(){testButton.disabled=false;});
       };
-      test.appendChild(testButton);sub.appendChild(test);
+      var tokenPreview=el('button','btn ghost',tr('Проверить анимацию фотожетонов','Preview photo token animation','Fotojeton-Animation testen'));
+      tokenPreview.onclick=function(){
+        if(document.querySelector('.reward-flight'))return;
+        var wallet=$('h-photos');
+        RDUI.balance(resourceCount(wallet,'photo_credit_pack_pair','🪙'),'photos',(state.photos||{}).credits||0,' ',wallet,
+          {amount:4,image:'/assets/photo_credit_pack_pair.webp'});
+      };
+      test.append(testButton,tokenPreview);
+      sub.appendChild(test);
     }
 
 
@@ -26592,84 +26700,22 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
   }
 
   // ---- романтические сцены ----
-  var hot = { type: null, location: "any", dominant: "any" }, hotBusy=false;
-  function renderHot() {
-    var h = state.hot, ui = state.ui, v = $("view-hot");
-    v.innerHTML = "";
-    var back=el('button','pd-button romance-back',tr('Назад в профиль','Back to profile','Zurück zum Profil'));back.onclick=function(){setTab('profile');};v.appendChild(back);
-    var hero=el('div','card hot-hero');
-    hero.appendChild(icon('icon_hot','','scene-hero-art'));
-    hero.appendChild(el('div','t',tr('Романтические сцены','Romantic scenes','Romantische Szenen')));
-    hero.appendChild(el('div','scene-balance',tr('Сцен в запасе: ','Scenes available: ','Verfügbare Szenen: ')+h.available));
-    v.appendChild(hero);
-    var photoOption=h.photo_option||{};
-    function photoChoice(card){
-      if(!photoOption.enabled)return;
-      var label=el('label','rd-field'),check=el('input');check.type='checkbox';check.style.width='auto';
-      check.checked=h.photo_pending||hot.photo!==false&&photoOption.can_afford;check.disabled=!photoOption.can_afford||h.photo_pending||h.pending;
-      check.onchange=function(){hot.photo=check.checked;};label.appendChild(check);
-      label.appendChild(document.createTextNode(' '+tr('Фото в одежде после текста · 1 фото','Clothed portrait after the text · 1 photo','Bekleidetes Porträt nach dem Text · 1 Foto')));card.appendChild(label);
-      if(!photoOption.can_afford&&!h.photo_pending)card.appendChild(el('p','note',tr('Фото закончились. Можно продолжить сцену без изображения.','A photo requires 1 photo. You can continue without it.','Ein Foto benötigt 1 Foto. Du kannst ohne Foto fortfahren.')));
-    }
-    if(h.presentation_only){
-      hero.appendChild(el('p','note',tr('Запуск сцен временно недоступен','Scenes are temporarily unavailable','Szenen sind vorübergehend nicht verfügbar')));
-      var preview=el('div','card');
-      preview.appendChild(el('h4',null,ui.hot_new));
-      var previewGrid=el('div','hgrid');
-      h.types.forEach(function(item){var category=el('button','hopt',item.label);category.disabled=true;previewGrid.appendChild(category);});
-      preview.appendChild(previewGrid);v.appendChild(preview);return;
-    }
-    photoChoice(hero);
-    if (h.pending) {
-      var w = el("div", "card writing"); w.appendChild(el("div", null, ui.hot_writing)); v.appendChild(w); return;
-    }
-    if (h.sick) { v.appendChild(el("div", "card sick", ui.hot_sick)); return; }
-    if (h.last) {
-      var sc = el("div", "card"); sc.appendChild(el("h4", null, ui.hot_last + (h.last.parts > 1 ? " · " + h.last.parts : "")));
-      var t = el("div", "scene"); richText(t, h.last.text); sc.appendChild(t);
-      sc.appendChild(el("div", "scene-foot", h.last.footer));
-      if(h.last.photo){var image=el('img','rd-scene-photo');image.src=h.last.photo;image.onclick=function(){openPhoto(h.last.photo);};image.alt=tr('Портрет персонажа по обстановке сцены','Character portrait in the scene setting','Charakterporträt in der Umgebung der Szene');image.style.cssText='display:block;width:100%;max-width:512px;margin:16px auto;border-radius:18px';sc.appendChild(image);}
-      if(h.last.photo_status==='pending')sc.appendChild(el('p','note',tr('📷 Готовлю фото… Текст уже можно читать.','📷 Preparing the photo… You can read the text now.','📷 Foto wird erstellt… Du kannst den Text schon lesen.')));
-      if(h.last.photo_status==='error')sc.appendChild(el('p','note',tr('Фото не получилось. Оно возвращено на баланс.','Photo generation failed. The photo was restored to your balance.','Die Erstellung ist fehlgeschlagen. Das Foto ist wieder im Guthaben.')+' '+(h.last.photo_error||'')));
-      if (h.available > 0 && h.last.can_continue) { var c = el("button", "btn", ui.hot_continue); c.disabled=!!h.photo_pending;c.onclick = function () { hotStart(true); }; sc.appendChild(c); }
-      v.appendChild(sc);
-    }
-    var pick = el("div", "card"); pick.appendChild(el("h4", null, h.last ? ui.hot_new : ui.hot_type));
-    if (h.available <= 0) {
-      pick.appendChild(el("div", "note", ui.hot_none));
-      var buy = el("button", "btn", ui.hot_buy.replace("{price}", h.price)); buy.onclick = function () { pay("intim_scene", "stars"); };
-      pick.appendChild(buy); v.appendChild(pick); return;
-    }
-    function grid(items, key, title) {
-      if (title) pick.appendChild(el("div", "hq", title));
-      var g = el("div", "hgrid");
-      items.forEach(function (it) { var b = el("button", "hopt" + (hot[key] === it.key ? " on" : ""), it.label);
-        if(key==='type'){
-          b.dataset.sceneKind=it.key;
-          var art={date:'gift_date',walk:'location_park',movie:'outing_pass_cinema',surprise:'gift_flowers',morning:'location_visit',kiss:'icon_heart',random:'icon_star'}[it.key];
-          if(art)b.prepend(icon(art,'','scene-option-art'));
-        }b.type="button";b.setAttribute("aria-pressed",hot[key]===it.key?"true":"false");
-        b.onclick = function () { hot[key] = it.key; if (key === "type") hot.location = "any"; haptic("select"); renderHot(); }; g.appendChild(b); });
-      pick.appendChild(g);
-    }
-    grid(h.types, "type", h.last ? ui.hot_type : null);
-    if (hot.type) { grid(h.locations[hot.type] || [], "location", ui.hot_place); grid(h.dominants, "dominant", ui.hot_lead); }
-    var go = el("button", "btn", ui.hot_go); go.disabled = !hot.type||h.photo_pending; go.onclick = function () { hotStart(false); };
-    pick.appendChild(go); v.appendChild(pick);
+  var storyReturn='chat';
+  function renderHot(){
+    var host=$('view-hot');
+    if(!window.renderStory){host.textContent='Не удалось загрузить сцены.';return;}
+    renderStory(host,state.hot,{el:el,icon:icon,toast:toast,plans:openPurchases,
+      exit:function(){setTab(storyReturn);},
+      buy:function(button){submitStarsPayment('story_scene','stars',button);},
+      submit:async function(body){
+        var res=await api('/api/app/hot/start',body);
+        if(!res.ok)toast(res.error||'Не удалось открыть сцену');
+        if(res.state)state=receiveChatState(res.state);
+        setTimeout(function(){render();if(res.ok)host.scrollTop=0;},0);
+      }
+    });
   }
-  function hotStart(cont) {
-    if(hotBusy)return;hotBusy=true;
-    haptic("medium");
-    var body = cont ? { "continue": true } : { type: hot.type, location: hot.location, dominant: hot.dominant };
-    var option=state.hot.photo_option||{};body.photo=!!(hot.photo!==false&&option.enabled&&option.can_afford);
-    api("/api/app/hot/start", body).then(function (res) {
-      hotBusy=false;
-      if (res.state) state = receiveChatState(res.state);
-      if (!res.ok) { toast(res.error || "Error"); if (res.need_buy) pay("intim_scene", "stars"); }
-      render(); $("view-hot").scrollTop = 0; schedulePoll();
-    }).catch(function () { hotBusy=false;toast("Network error"); });
-  }
-  $("h-hot").onclick = function () { haptic("select"); setTab("hot"); };
+  $("h-hot").onclick = function () { haptic("select"); storyReturn="chat"; setTab("hot"); };
 
   // ---- настройки: тихий режим, иммунитет, звук ----
   function sndOn() { try{return localStorage.getItem('rd_sound')==='on';}catch(e){return false;} }
@@ -27726,7 +27772,7 @@ def clear_staff_character(account):
     for key in ('journey','journey_deferred','journey_handled_offer','last_journey','chat_location','meeting_until',
                 'meeting_rest_until','avatar','char_name','appearance','custom_character','character_template',
                 'photo_reference_description','photo_reference_draft','chat_streak_last_day','chat_streak_current',
-                'chat_streak_best','meeting_background','starter_story','last_hot_scene'):
+                'chat_streak_best','meeting_background','starter_story','last_hot_scene','story_card'):
         account.pop(key,None)
     account.update(personality_ready=False,history=[],relationship={},xp=0,last_level=0,scene='phone',
                    dead=False,illness=None,sleep_until=None,energy=ENERGY_MAX)
@@ -28224,47 +28270,7 @@ async def check_notifications():
                                                    reply_markup=get_wake_kb(user))
                         except Exception:
                             pass
-                    # Раньше здесь был continue -- из-за него у персонажей, которые регулярно
-                    # засыпают, напоминание про бесплатный прокрут колеса (ниже) почти никогда не
-                    # доходило: пока персонаж спит, этот continue перехватывал тик раньше. Сон не
-                    # должен блокировать напоминание о спине — оно не завязано на то, спит ли
-                    # персонаж (прокрутить колесо можно и спящему).
 
-                # 3) Бесплатный прокрут: редкое дневное напоминание недавним посетителям, пока он
-                # реально не использован, и только если напоминание не отключено тумблером в
-                # Mini App колеса (см. serialize_spin_state/api_spin_reminder_handler).
-                if free_spins_left(user) > 0 and notification_pacing.wheel_due(user,now):
-                    last_spin_reminder = user.get("last_spin_reminder")
-                    due = True
-                    if last_spin_reminder:
-                        try:
-                            due = (now - datetime.fromisoformat(last_spin_reminder)).days >= SPIN_REMINDER_INTERVAL_DAYS
-                        except Exception:
-                            due = True
-                    if due:
-                        user["last_spin_reminder"] = now.isoformat();notification_pacing.mark(user,now)
-                        save_data(user_data)
-                        try:
-                            # Открыть без полного "🎰 Колесо фортуны" — такая кнопка уже есть на
-                            # клавиатуре, дублировать подпись в самом напоминании незачем. Текст
-                            # напоминания — случайный вариант из списка, а не одна и та же фраза
-                            # каждый день (по фидбэку).
-                            if WEBAPP_URL:
-                                spin_reminder_btn = InlineKeyboardButton(
-                                    text=get_text(user, "open_btn"),
-                                    web_app=WebAppInfo(url=f"{WEBAPP_URL}/spin"), style="success")
-                            else:
-                                spin_reminder_btn = InlineKeyboardButton(
-                                    text=get_text(user, "open_btn"),
-                                    callback_data="spin_free", style="success")
-                            kb = InlineKeyboardMarkup(inline_keyboard=[[spin_reminder_btn]])
-                            await bot.send_message(int(user_id), notification_pacing.reminder(user), reply_markup=kb)
-                        except Exception:
-                            pass
-                        # continue только если напоминание реально ушло в этом тике — раньше он
-                        # срабатывал всегда, пока есть неиспользованный прокрут, и тем самым
-                        # глушил все напоминания ниже (вода/еда/ферма) на весь день.
-                        continue
 
                 # 6) Ферма созрела (см. CROPS/farm_state) — в отличие от остальных напоминаний
                 # выше это не интервальный повтор, а разовое событие за цикл: один пуш на любую
@@ -28434,7 +28440,7 @@ async def api_app_winter_handler(request):
         delivered = []
         for kind, amount in rewards:
             delivered.append((kind, amount))
-            if kind in ("bucks", "energizers"):
+            if kind in ("bucks", "energizers", "intim_scenes"):
                 user[kind] = user.get(kind, 0) + amount
             elif kind == "photos":
                 photo_wallet.ensure(user)

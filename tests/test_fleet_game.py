@@ -26,13 +26,24 @@ class FleetGameTests(unittest.TestCase):
 
     def test_same_shot_and_stale_request_do_not_advance_the_opponent(self):
         self.move("start")
-        self.move("fire", cell=0)
+        enemy = set(sum(self.game["enemy"], []))
+        miss = next(cell for cell in range(fleet_game.CELLS) if cell not in enemy)
+        self.move("fire", cell=miss)
+        shots = self.game["received"][:]
+        self.assertTrue(shots)
         with self.assertRaises(ValueError):
-            self.move("fire", cell=0)
+            self.move("fire", cell=miss)
         with self.assertRaises(ValueError):
             fleet_game.action(self.user, {"action": "fire", "revision": 0, "cell": 1})
-        self.assertEqual(len(self.game["received"]), 1)
+        self.assertEqual(self.game["received"], shots)
         self.assertEqual(fleet_game.view(json.loads(json.dumps(self.game)))["fired"], fleet_game.view(self.game)["fired"])
+
+    def test_hit_and_sink_keep_the_players_turn(self):
+        self.move("start")
+        for cell in self.game["enemy"][0]:
+            self.move("fire", cell=cell)
+            self.assertEqual(self.game["received"], [])
+        self.assertEqual(self.game["last_round"]["player"], "sunk")
 
     def test_all_opponent_ships_down_ends_the_game_before_the_opponent_moves(self):
         self.move("start")

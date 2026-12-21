@@ -174,17 +174,17 @@
       rules.open=setup;
       rules.append(el("summary",null,tr("Правила партии","Match rules","Spielregeln")),
         el("p",null,tr(
-          "У каждого по четыре корабля. На поле соперника выбери одну клетку. После твоего выстрела соперник отвечает, даже если ты попал. Точка означает промах, крест — попадание. Побеждает тот, кто первым потопит весь флот. После каждого хода можно проверить своё поле.",
-          "Each side has four ships. Choose one square on the opponent’s board. The opponent fires back even after a hit. A dot marks a miss and a cross marks a hit. Sink the entire fleet to win. Check your own board after any turn.",
-          "Beide Seiten haben vier Schiffe. Wähle ein Feld. Auch nach einem Treffer feuert der Gegner zurück. Ein Punkt bedeutet Fehlschuss, ein Kreuz bedeutet Treffer. Versenke alle Schiffe, um zu gewinnen."
+          "У каждого по четыре корабля. На поле соперника выбери одну клетку. После попадания стреляй снова. При промахе ход переходит сопернику. Точка означает промах, крест — попадание. Побеждает тот, кто первым потопит весь флот. После каждого хода можно проверить своё поле.",
+          "Each side has four ships. Choose one square on the opponent’s board. A hit lets you shoot again. A miss passes the turn. A dot marks a miss and a cross marks a hit. Sink the entire fleet to win. Check your own board after any turn.",
+          "Beide Seiten haben vier Schiffe. Wähle ein Feld. Nach einem Treffer schießt du weiter. Bei einem Fehlschuss wechselt der Zug. Ein Punkt bedeutet Fehlschuss, ein Kreuz bedeutet Treffer. Versenke alle Schiffe, um zu gewinnen."
         )));
       shell.appendChild(rules);
       if(game.last_round){
         var round=game.last_round;
         var resultText={
           miss:tr("Мимо. Попробуй другой участок.","Miss. Try another sector.","Daneben. Versuche ein anderes Feld."),
-          hit:tr("Попадание. Проверь соседние клетки.","Hit. Check the nearby squares.","Treffer. Prüfe benachbarte Felder."),
-          sunk:tr("Корабль потоплен.","Ship sunk.","Schiff versenkt.")
+          hit:tr("Попадание. Твой ход продолжается.","Hit. Check the nearby squares.","Treffer. Prüfe benachbarte Felder."),
+          sunk:tr("Корабль потоплен. Стреляй снова, если партия продолжается.","Ship sunk.","Schiff versenkt.")
         };
         var response=opponentTurn==="aim"?tr("Теперь мой ход…","My turn now…","Jetzt bin ich dran…"):round.opponent==="sunk"?tr("Мой выстрел потопил твой корабль.","My shot sank your ship.","Mein Schuss versenkte dein Schiff."):
           round.opponent==="hit"?tr("Мой выстрел попал.","My shot hit.","Mein Schuss traf."):
@@ -236,7 +236,7 @@
         board.appendChild(coordinate);
         for (var x = 0; x < limit; x++) {
           var id = row * limit + x,
-            hasShot = own ? game.received.includes(id) && !(opponentTurn === "aim" && id === game.last_round?.opponent_cell) : fires.has(id);
+            hasShot = own ? game.received.includes(id) && !(opponentTurn === "aim" && (game.last_round?.opponent_shots || [game.last_round?.opponent_cell]).includes(id)) : fires.has(id);
           var hit = own ? ownShips.has(id) && hasShot : !!fires.get(id);
           var cell = el(own || done ? "div" : "button", "fleet-cell");
           cell.classList.toggle(hit ? "fleet-hit" : "fleet-miss", hasShot);

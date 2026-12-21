@@ -81,7 +81,7 @@ def action(user, body, rng=None):
         game["last_round"] = last_round
         if all(set(ship).issubset(game["fired"]) for ship in game["enemy"]):
             game.update(phase="done", result="win")
-        else:
+        while not hit_ship and game["phase"] == "playing":
             hits = set(game["received"])
             afloat = [ship for ship in game["own"] if not hits.issuperset(ship)]
             neighbors = set()
@@ -95,8 +95,11 @@ def action(user, body, rng=None):
             target_ship = next((ship for ship in game["own"] if target in ship), None)
             last_round["opponent"] = "sunk" if target_ship and set(target_ship).issubset(game["received"]) else "hit" if target_ship else "miss"
             last_round["opponent_cell"] = target
+            last_round.setdefault("opponent_shots", []).append(target)
             if all(set(ship).issubset(game["received"]) for ship in game["own"]):
                 game.update(phase="done", result="lose")
+            if not target_ship:
+                break
     elif game["phase"] == "playing" and kind == "leave":
         game.update(phase="done", result="leave")
     else:

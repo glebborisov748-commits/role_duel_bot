@@ -111,7 +111,7 @@
       );
     b.dataset.job = key;
     var art = node("img", "pd-object");
-    art.src = "/assets/" + info[2] + ".webp";
+    art.src = key==="catch"?"/assets/order_crate.svg":"/assets/" + info[2] + ".webp";
     art.alt = "";
     b.appendChild(art);
     var text = node("span", "pd-card-copy");
@@ -218,7 +218,7 @@
       );
     } else {
       grid.classList.add("games-activity-grid");
-      ["dots"].concat(data.active || []).forEach(function (key) {
+      Array.from(new Set(["dots"].concat(data.active || []))).forEach(function (key) {
         var names = {
             chess: "Шахматы",
             connect4: "Четыре в ряд",
@@ -239,6 +239,7 @@
             "pd-activity-card",
           );
         var art = node("img","pd-object");
+        b.dataset.game=key;
         art.src="/assets/game_menu_"+key+".webp";
         art.alt="";
         if(key==="cities")art.classList.add("pd-city-cover");
@@ -252,6 +253,41 @@
       });
 
     }
+    const key="rd-favorites-"+selected;
+    let pins=[];
+    try {
+      const saved=JSON.parse(localStorage.getItem(key));
+      if(Array.isArray(saved))pins=saved;
+    }catch(_){}
+    const cards=Array.from(grid.children);
+    cards.forEach(card=>{
+      const id=card.dataset.job||card.dataset.game;
+      const label=card.querySelector("strong").textContent;
+      const pin=button("",()=>{
+        pins=pins.includes(id)?pins.filter(p=>p!==id):pins.concat(id);
+        try{localStorage.setItem(key,JSON.stringify(pins));}catch(_){}
+        mark();arrange();
+      },"activity-pin");
+      function mark(){
+        const on=pins.includes(id);
+        card.classList.toggle("favorite",on);
+        pin.setAttribute("aria-pressed",String(on));
+        pin.setAttribute("aria-label",(on?"Убрать из избранного · ":"В избранное · ")+label);
+        pin.textContent=on?"★":"☆";
+      }
+      const holder=node("div","activity-tile");
+      if(id==="farm")holder.classList.add("wide");
+      grid.append(holder);
+      holder.append(card,pin);
+      mark();
+    });
+    const allTiles=Array.from(grid.children);
+    function arrange(){
+      const tiles=allTiles.slice();
+      tiles.sort((a,b)=>Number(b.firstChild.classList.contains("favorite"))-Number(a.firstChild.classList.contains("favorite")))
+        .forEach(tile=>grid.append(tile));
+    }
+    arrange();
   }
   function duration(seconds, lang) {
     return (

@@ -11,7 +11,7 @@ REWARDS = (
     (("bucks", 900),), (("energizers", 2), ("bucks", 500)),
     (("energizers", 4),), (("bucks", 1200),), (("photos", 2),),
     (("energizers", 3),), (("bucks", 750),), (("museum", 1),),
-    (("surprise", 1),), (("photos", 1),), (("elite", 3),),
+    (("surprise", 1),), (("photos", 1), ("intim_scenes", 1)), (("elite", 3),),
 )
 # Existing saves keep their event key and the final box keeps its original claim ID.
 KEY = '2026-12-11'

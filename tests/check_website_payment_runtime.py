@@ -150,6 +150,13 @@ async def run():
             assert (await callback('transaction-3')).ok
             assert user['subscription']['level']=='elite' and user['subscription']['expires_at']==expiry
             assert not (await submit(upgrade_order)).ok
+            assert app.product_stars('story_scene') == 15 and app.product_rub('story_scene') == 18
+            before = user.get('intim_scenes', 0)
+            assert (await submit({**order,'product':'story_scene','amount':18})).ok
+            invoices['transaction-4']['status'] = 'CONFIRMED'
+            for _ in range(2):
+                assert (await callback('transaction-4')).ok
+            assert user['intim_scenes'] == before + 1
 
     print("Website checkout passed: signed login, price checks, card and SBP, pending reuse, verified callback, exactly-once grants.")
 
