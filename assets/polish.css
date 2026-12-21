@@ -2034,23 +2034,46 @@ body #root #head .chips :is(#h-photos,#h-bucks){display:none!important}
 
 body.pd-product #message-menu {background:#100c1e30!important;backdrop-filter:blur(1.5px)!important;transition:opacity .14s}
 body.pd-product #message-menu.leaving {opacity:0;pointer-events:none}
+body.pd-product #message-menu:has(.rd-reactions) {
+ background:#0b09161c!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;
+}
 body.pd-product #message-menu #message-menu-box:has(.rd-reactions) {
-  padding:10px;box-sizing:border-box;border-radius:22px;border:1px solid #fff3;
-  background:linear-gradient(140deg,#382f4799,#141121b0)!important;
-  backdrop-filter:blur(18px) saturate(135%);-webkit-backdrop-filter:blur(18px) saturate(135%);
-  box-shadow:0 8px 26px #07051047;transform-origin:50% 70%;transition:scale .14s;
+ width:min(304px,calc(100vw - 24px));padding:4px;box-sizing:border-box;border-radius:27px;border:1px solid #ffffff38;
+ background:linear-gradient(150deg,#39334d99,#141223a6)!important;
+ backdrop-filter:blur(18px) saturate(145%);-webkit-backdrop-filter:blur(18px) saturate(145%);
+ box-shadow:0 6px 22px #08061b38,inset 0 1px #ffffff14;transform-origin:left center;transition:scale .14s;
 }
 #message-menu.leaving #message-menu-box {scale:.97}
-#message-menu #message-menu-box .rd-reactions {display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:2px}
-#message-menu #message-menu-box .rd-premium-picker {grid-template-columns:repeat(4,42px);justify-content:center;margin:3px 0}
-body.pd-product #root #message-menu-box:has(.rd-reactions) button.btn,
-body.pd-product #message-menu #message-menu-box:has(.rd-reactions) button.btn {
-  padding:0!important;margin:0!important;border:none!important;box-shadow:none!important;
-  background:transparent!important;min-width:0!important;min-height:40px!important;
-  display:grid;place-items:center;line-height:1;width:100%;transition:scale .15s;
+#message-menu #message-menu-box .rd-reactions {
+ display:flex;flex-wrap:nowrap;gap:0;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;
+ overscroll-behavior-x:contain;touch-action:pan-x;scroll-snap-type:x proximity;border-radius:24px;
+ --start:black;--end:black;
+ mask-image:linear-gradient(to right,var(--start),black 16px,black calc(100% - 20px),var(--end));
+ -webkit-mask-image:linear-gradient(to right,var(--start),black 16px,black calc(100% - 20px),var(--end));
 }
-#message-menu-box .rd-reactions .btn:active {scale:1.18}
-body #message-menu #message-menu-box:has(.rd-reactions)>button.btn {color:#eee9fc;font-size:13px;border-top:1px solid #fff2!important;border-radius:0}
+#message-menu-box .rd-reactions::-webkit-scrollbar {display:none}
+#message-menu-box .more-left {--start:transparent!important}
+#message-menu-box .more-right {--end:transparent!important}
+#message-menu #message-menu-box .reaction-choice,
+#message-menu #message-menu-box .reaction-pin-action {
+ position:relative;display:grid;place-items:center;min-width:0;min-height:0;height:44px;padding:0;margin:0;
+ background:transparent!important;border:0;box-shadow:none!important;border-radius:50%;line-height:1;
+ user-select:none;-webkit-touch-callout:none;-webkit-user-select:none;cursor:pointer;
+}
+#message-menu #message-menu-box .reaction-choice {
+ flex:0 0 44px;width:44px;font-size:24px;scroll-snap-align:start;transition:scale .14s;
+}
+#message-menu #message-menu-box .reaction-choice[aria-pressed=true] {background:#c6b2ff40!important}
+#message-menu-box .reaction-choice.locked {opacity:.53}
+#message-menu-box .reaction-choice.pinned::before {
+ content:"";position:absolute;bottom:2px;left:calc(50% - 2px);width:4px;height:4px;border-radius:50%;background:#ffe0a4;
+}
+#message-menu #message-menu-box .reaction-pin-action {width:100%;color:white;font-size:14px;font-weight:600;border-radius:20px;background:#ffffff14!important}
+#message-menu #message-menu-box .reaction-pin-action[hidden] {display:none}
+@media(prefers-reduced-motion:no-preference){
+ #message-menu-box .reaction-choice:active {scale:1.15}
+ #message-menu-box .reaction-pin-action {animation:reactionPanelIn .16s ease-out both}
+}
 @keyframes reactionPanelIn {from{opacity:0;transform:translateY(7px) scale(.95)}to{opacity:1;transform:none}}
 @media(prefers-reduced-motion:no-preference){
  body #message-menu:not(.leaving) #message-menu-box:has(.rd-reactions){animation:reactionPanelIn .24s cubic-bezier(.2,.8,.25,1) both}

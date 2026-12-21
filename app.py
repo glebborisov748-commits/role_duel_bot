@@ -22937,7 +22937,7 @@ async def sfx_js_handler(request):
     return web.Response(text=SFX_JS, content_type="application/javascript", headers={"Cache-Control": "public, max-age=3600"})
 
 
-SURFACE_TAG = '<link rel="stylesheet" href="/assets/surfaces.css?v=garden-album1"><link rel="stylesheet" href="/assets/product.css?v=winter6"><script src="/assets/product.js?v=mobile-34"></script><script src="/assets/craft_jobs.js?v=balloons1"></script><link rel="stylesheet" href="/assets/polish.css?v=mobile-35">'
+SURFACE_TAG = '<link rel="stylesheet" href="/assets/surfaces.css?v=garden-album1"><link rel="stylesheet" href="/assets/product.css?v=winter6"><script src="/assets/product.js?v=mobile-34"></script><script src="/assets/craft_jobs.js?v=balloons1"></script><link rel="stylesheet" href="/assets/polish.css?v=strip-36">'
 
 def with_sfx(html):
     if SFX_TAG not in html:
@@ -25877,6 +25877,14 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
     var top=(vv?vv.offsetTop:0)+Math.max(8,((tg&&tg.contentSafeAreaInset&&tg.contentSafeAreaInset.top)||0)+((tg&&tg.safeAreaInset&&tg.safeAreaInset.top)||0));
     var bottom=(vv?vv.offsetTop+vv.height:innerHeight)-Math.max(12,(tg&&tg.contentSafeAreaInset&&tg.contentSafeAreaInset.bottom)||0);
     box.style.maxHeight=Math.max(120,bottom-top-16)+'px';
+    if(menuMessage?.role==='assistant'){
+      var above=rect.top-box.offsetHeight-8;
+      var below=rect.bottom+8;
+      var preferred=above>=top?above:below+box.offsetHeight<=bottom?below:(menuPoint?.y||bottom)-box.offsetHeight-14;
+      box.style.top=Math.max(top,Math.min(bottom-box.offsetHeight,preferred))+'px';
+      box.style.left=Math.max(8,Math.min(innerWidth-box.offsetWidth-8,rect.left))+'px';
+      return;
+    }
     var y=menuPoint && menuPoint.y>top ? menuPoint.y : Math.min(bottom-120,Math.max(top,rect.bottom));
     box.style.top=Math.max(top,Math.min(bottom-box.offsetHeight,y+12))+'px';
     box.style.left=Math.max(8,Math.min(innerWidth-box.offsetWidth-8,rect.left+(menuMessage&&menuMessage.role==='user'?-24:24)))+'px';
@@ -25891,6 +25899,106 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
   }
   $('message-menu').onclick=function(e){if(e.target===$('message-menu'))closeMessageMenu();};
   document.addEventListener('keydown',function(e){if(e.key==='Escape')closeMessageMenu();});
+  var reactionPins = null;
+  function reactionStrip(box,m){
+    var premium=['💖','✨','🔥','🎉'];
+    var choices=['❤️','👍','😂','😮','😢','👎'].concat(premium);
+    var key='rd:reaction-pins:'+(tg?.initDataUnsafe?.user?.id||'local');
+    if(!reactionPins){
+      var saved;
+      try{saved=JSON.parse(localStorage.getItem(key));}catch(_){}
+      reactionPins=Array.isArray(saved)?[...new Set(saved.filter(e=>choices.includes(e)))]:[];
+    }
+    var strip=el('div','rd-reactions'),action=el('button','reaction-pin-action');
+    strip.setAttribute('role','group');
+    strip.setAttribute('aria-label',tr('Реакции','Reactions','Reaktionen'));
+    action.hidden=true;
+    // A touch release can synthesize a click on the newly revealed pin button.
+    var consumeRelease=false;
+    strip.onpointerdown=action.onpointerdown=function(){consumeRelease=false;};
+    strip.addEventListener('click',function(e){
+      if(consumeRelease&&e.detail){e.preventDefault();e.stopPropagation();}
+      consumeRelease=false;
+    },true);
+    box.append(strip,action);
+    function edges(){
+      strip.classList.toggle('more-left',strip.scrollLeft>2);
+      strip.classList.toggle('more-right',strip.scrollWidth-strip.clientWidth-strip.scrollLeft>2);
+    }
+    strip.onscroll=edges;
+    strip.onwheel=function(e){
+      if(e.deltaY&&!e.deltaX){e.preventDefault();strip.scrollLeft+=e.deltaY;}
+    };
+    function draw(){
+      strip.replaceChildren();
+      reactionPins.concat(choices.filter(e=>!reactionPins.includes(e))).forEach(function(emoji){
+        var pinned=reactionPins.includes(emoji),animated=premium.includes(emoji);
+        var locked=animated&&!state.animated_reactions;
+        var button=el('button','reaction-choice',emoji);
+        if(animated)reactionArt(button,emoji,{preview:true});
+        button.classList.toggle('locked',locked);
+        button.classList.toggle('pinned',pinned);
+        button.setAttribute('aria-pressed',String(m.user_reaction===emoji));
+        var label=pinned?tr('Открепить','Unpin','Loslösen'):tr('Закрепить','Pin','Anheften');
+        button.setAttribute('aria-label',emoji+(animated?' PRO':'')+' · '+label);
+        button.title=label;
+        var timer,downX,downY,startScroll,skip=false;
+        function stop(){clearTimeout(timer);timer=null;}
+        function offerPin(){
+          stop();skip=true;
+          if(!button.isConnected||$('message-menu').hidden)return;
+          consumeRelease=true;
+          haptic('medium');
+          action.textContent=emoji+'  '+label;
+          action.hidden=false;
+          action.onclick=function(e){
+            if(consumeRelease&&e.detail)return;
+            reactionPins=pinned?reactionPins.filter(e=>e!==emoji):[emoji].concat(reactionPins);
+            try{localStorage.setItem(key,JSON.stringify(reactionPins));}catch(_){}
+            action.hidden=true;
+            draw();placeMessageMenu();haptic('light');
+          };
+          placeMessageMenu();
+        }
+        button.onpointerdown=function(e){
+          if(e.button!==0||!e.isPrimary)return;
+          stop();skip=false;
+          downX=e.clientX;downY=e.clientY;startScroll=strip.scrollLeft;
+          button.setPointerCapture(e.pointerId);
+          timer=setTimeout(offerPin,460);
+        };
+        button.onpointermove=function(e){
+          if(!button.hasPointerCapture(e.pointerId))return;
+          if(Math.hypot(e.clientX-downX,e.clientY-downY)>8){
+            stop();skip=true;
+            if(e.pointerType==='mouse')strip.scrollLeft=startScroll+downX-e.clientX;
+          }
+        };
+        button.onpointerup=button.onlostpointercapture=stop;
+        button.onpointercancel=function(){stop();skip=true;};
+        button.oncontextmenu=function(e){e.preventDefault();if(!skip)offerPin();};
+        button.onkeydown=function(e){
+          if(e.key==='ContextMenu'||(e.shiftKey&&e.key==='F10')){
+            e.preventDefault();offerPin();action.focus();
+          }
+        };
+        button.onclick=function(e){
+          if(skip&&e.detail)return;
+          if(!action.hidden){action.hidden=true;placeMessageMenu();return;}
+          if(locked){
+            closeMessageMenu();
+            toast(tr('Анимированные реакции доступны с PRO.','Animated reactions require PRO.','Animierte Reaktionen ab PRO.'));
+            return;
+          }
+          closeMessageMenu();
+          messageAction(m,'react',{emoji:emoji});
+        };
+        strip.appendChild(button);
+      });
+      strip.scrollLeft=0;requestAnimationFrame(edges);
+    }
+    draw();
+  }
   function messageMenu(m, anchor, point) {
     if (m.card || (liveDialogue(state) && m.role !== 'user')) return;
     if (state.pending) { toast(tr('Дождись ответа персонажа', 'Wait for the reply')); return; }
@@ -25913,22 +26021,11 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
         else done(confirm(tr('Удалить сообщение и всю переписку после него?', 'Delete this message and everything after it?')));
       };
       box.appendChild(del);
+      var close = el('button', 'btn ghost', tr('Отмена', 'Cancel', 'Abbrechen'));
+      close.onclick = closeMessageMenu; box.appendChild(close);
     } else if (m.role === 'assistant') {
-      var reactions = el('div', 'rd-reactions');
-      ['❤️', '👍', '😂', '😮', '😢', '👎'].forEach(function (emoji) {
-        var button = el('button', 'btn ghost', emoji); button.setAttribute('aria-label', emoji);
-        button.onclick = function () { messageAction(m, 'react', {emoji: emoji}); }; reactions.appendChild(button);
-      }); box.appendChild(reactions);
-      var premium=el('div','rd-reactions rd-premium-picker');
-      ['💖','✨','🔥','🎉'].forEach(function(emoji){
-        var b=el('button','btn ghost',emoji);reactionArt(b,emoji,{preview:true});b.title='PRO';b.setAttribute('aria-label',emoji+' PRO');
-        b.classList.toggle('locked',!state.animated_reactions);
-        b.onclick=function(){if(state.animated_reactions)messageAction(m,'react',{emoji:emoji});else (closeMessageMenu(),toast(tr('Анимированные реакции доступны с PRO. Подписки — в профиле.','Animated reactions require PRO. See subscriptions in Profile.','Animierte Reaktionen ab PRO. Abos im Profil.')));};
-        premium.appendChild(b);
-      });box.appendChild(premium);
+      reactionStrip(box,m);
     }
-    var close = el('button', 'btn ghost', tr('Отмена', 'Cancel'));
-    close.onclick = function () { closeMessageMenu(); }; box.appendChild(close);
     var menu=$('message-menu');clearTimeout(menu.closeTimer);menu.classList.remove('leaving');menu.hidden=false;
     menuAnchor=anchor;menuPoint=point;menuMessage=m;placeMessageMenu();
     haptic('medium');
