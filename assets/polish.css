@@ -1024,7 +1024,7 @@ details[open]:not(.closing) .offer-arrow { transform:rotate(180deg); }
 }
 @keyframes pro-focus { from{opacity:0;transform:translateX(-20px)} to{opacity:1;transform:none} }
 @keyframes ice-focus { from{opacity:0;letter-spacing:.22em} to{opacity:1;letter-spacing:.02em;text-shadow:0 0 20px #9edfff7a} }
-@keyframes charge-light { 0%,100%{opacity:0} 23%,75%{opacity:1;box-shadow:inset 0 0 45px #9445ff99} }
+@keyframes charge-light { 0%,100%{opacity:0} 23%,75%{opacity:1;box-shadow:inset 0 0 36px #9445ff66} }
 @keyframes prism-ring { to{transform:rotate(360deg)} }
 @keyframes sunrise { from{opacity:0;transform:translateY(36px) scale(.4)} to{opacity:.96;transform:none} }
 @keyframes diamond-light { to{background-position:-30% 0} }
@@ -1949,3 +1949,37 @@ body[data-catalog] {overflow-x:clip!important;overflow-y:visible!important}
 .streak-flame-badge.not-lit {animation:none!important}
 .streak-flame-badge.not-lit .inactive-streak-icon {width:22px;height:24px;filter:grayscale(1);opacity:.75;animation:none!important}
 .streak-flame-badge.not-lit .streak-flame-count {color:#b6b5c3}
+
+/* Keep the pack artwork and motion, with softer light around the products. */
+.card.card-energizer {
+  border-color:#818cf845!important;
+  box-shadow:0 6px 18px #37307726,0 12px 30px #0005!important;
+}
+body[data-catalog="shop"] .card-energizer .card-emoji-energizer .card-img {
+  filter:brightness(.95) saturate(.9) drop-shadow(0 2px 6px #7c3aed42);
+}
+.charge-show.charge-0 {background:radial-gradient(ellipse at center,#ac62ff54,transparent 62%)}
+.charge-show.charge-1 {background:radial-gradient(ellipse,#653ca4,#281641eb 46%,#0b081bf2 85%)}
+.charge-show.pack-stage.charge-2 {background:radial-gradient(ellipse at 50% 45%,#3b3789,#1b1446 39%,#09081a 78%)}
+.charge-show.pack-stage.charge-3 {background:radial-gradient(ellipse at 50% 43%,#214885,#251454 38%,#08091c 78%)}
+.charge-show :is(.charge-burst img,.pile-piece) {
+  filter:brightness(.96) saturate(.93) drop-shadow(0 5px 8px #170f2b88);
+}
+.charge-show .charge-glint {filter:saturate(.9) brightness(.9)}
+.charge-show .charge-emblem::after {box-shadow:0 0 12px #ece2ff34,inset 0 0 20px #ece2ff36}
+
+.photo-credit-reveal {
+  position:fixed;z-index:2147483645;top:44%;left:50%;translate:-50% -50%;
+  display:flex;align-items:center;gap:12px;min-width:144px;box-sizing:border-box;padding:9px 16px 9px 9px;
+  pointer-events:none;border:1px solid #bba2db88;border-radius:17px;
+  background:linear-gradient(145deg,#392950,#211a30);box-shadow:0 10px 24px #10091b95,inset 0 1px #ffffff18;
+}
+.photo-credit-reveal img {width:51px;height:51px;object-fit:contain}
+.photo-credit-reveal strong {font:850 24px/1 system-ui;color:#faf3ff}
+.photo-credit-reveal small {display:block;margin-top:5px;color:#d9c6ed;font:650 13px/1.1 system-ui;white-space:nowrap}
+@media(prefers-reduced-motion:no-preference){
+ .photo-credit-reveal {animation:photo-credit-arrive 1.4s ease both}
+ .photo-credit-reveal img {animation:photo-credit-tilt .48s cubic-bezier(.18,.8,.29,1) both}
+}
+@keyframes photo-credit-arrive {0%{opacity:0;transform:translateY(10px)} 20%,78%{opacity:1;transform:none} to{opacity:0;transform:translateY(-10px)}}
+@keyframes photo-credit-tilt {from{transform:translateY(5px) rotate(-13deg)} 72%{transform:rotate(4deg)} to{transform:none}}

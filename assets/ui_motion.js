@@ -199,5 +199,17 @@
     if(window.RDSFX&&window.RDSFX.energyPurchase)window.RDSFX.energyPurchase(amount);
     else if(window.RDSFX&&window.RDSFX.feedback)window.RDSFX.feedback('reward');
   }
-  window.RDUI={medal:medal,number:number,purchase:purchase,prepareEnergy:prepareEnergy,energyPurchase:energyPurchase};
+  function photoPurchase(amount,caption){
+    var reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+    var card=document.createElement('div'),image=new Image(),label=document.createElement('strong'),text=document.createElement('small');
+    card.className='photo-credit-reveal';
+    card.setAttribute('aria-hidden','true');
+    image.src='/assets/photo_credit_pack_pair.webp';image.alt='';
+    label.textContent='+'+amount;
+    text.textContent=caption;
+    label.append(text);card.append(image,label);document.body.append(card);
+    setTimeout(function(){card.remove();},reduce?1050:1400);
+    if(window.RDSFX&&window.RDSFX.feedback)window.RDSFX.feedback('success');
+  }
+  window.RDUI={medal:medal,number:number,purchase:purchase,prepareEnergy:prepareEnergy,energyPurchase:energyPurchase,photoPurchase:photoPurchase};
 })();
