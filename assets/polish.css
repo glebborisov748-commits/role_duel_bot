@@ -2084,10 +2084,9 @@ body.pd-product .subscription-celebration .subscription-celebration-done {
  animation:none!important;background:radial-gradient(closest-side,#ffffff20,transparent)!important;
 }
 .subscription-celebration.medal-intro .plan-gem {position:relative;z-index:1;opacity:1!important;animation:none!important;object-fit:contain}
-body.tier-standard {--orbit:#c4cbd8;--orbit3:#f0f3ff}
 body.tier-pro {--orbit:#b984fc;--orbit3:#f5b0ed}
 @media(prefers-reduced-motion:no-preference){
- body.pd-product:is(.tier-standard,.tier-pro,.tier-super_pro,.tier-elite) #root #view-chat #composer.compact-composer .input-shell:focus-within {
+ body.pd-product:is(.tier-pro,.tier-super_pro,.tier-elite) #root #view-chat #composer.compact-composer .input-shell:focus-within {
   animation:planHalo 2.8s ease-in-out infinite!important;
   border-color:var(--orbit)!important;
   box-shadow:0 0 0 1px var(--orbit),0 0 13px color-mix(in srgb,var(--orbit) 24%,transparent)!important;
