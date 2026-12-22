@@ -14052,7 +14052,7 @@ del,.old-price,s.old-price{display:inline-block!important;width:max-content!impo
 .collection-favorite{font-size:11px!important;width:100%}.card-footer:has(.collection-favorite){flex-wrap:wrap}
 .wardrobe-photo{width:100%;min-width:0;box-sizing:border-box;padding:14px;border:1px solid #59466a;border-radius:18px;margin:14px 0;background:#161524}.wardrobe-photo h3{margin:0 0 12px}.wardrobe-photo .wardrobe-result{display:block;width:100%;height:auto;max-height:420px;object-fit:contain;margin:0 auto 12px;border-radius:14px;cursor:zoom-in}.wardrobe-photo button{position:static!important;width:100%!important;max-width:100%;min-width:0;white-space:normal!important;overflow-wrap:anywhere;box-sizing:border-box}.card-footer{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:auto;min-width:0}.card-footer .buy-btn{min-width:0;max-width:100%;flex:1 1 92px;white-space:normal;overflow-wrap:anywhere}.card-footer .price{white-space:nowrap;flex:0 0 auto}.card{min-width:0}.card-name{overflow-wrap:anywhere}.card-effects{min-width:0}
 </style>
-<script src="/assets/photo_viewer.js"></script><script src="/assets/ui_motion.js?v=reward4"></script></head>
+<script src="/assets/photo_viewer.js"></script><script src="/assets/ui_motion.js?v=medal5"></script></head>
 <body>
   <div id="stats" class="shop-sticky-balance"></div>
   <nav id="tabs" class="shop-category-bar" aria-label="Shop categories"></nav>
@@ -15875,7 +15875,7 @@ del{position:relative;text-decoration:none!important;opacity:.8}del:after{conten
 #wheel-wrap:before{content:'';position:absolute;inset:-12px;border-radius:50%;pointer-events:none;opacity:0;border:1px solid #cfb5f044;background:conic-gradient(transparent 0deg,#bba3e529 50deg,transparent 90deg,transparent 180deg,#bba3e529 230deg,transparent 270deg);filter:blur(3px);transition:opacity .3s}#wheel-wrap.wheel-moving:before{opacity:1;animation:wheel-air 1.8s linear infinite}.action-btn{background-size:180% 100%!important;transition:filter .2s,transform .2s}.action-btn:not(:disabled):hover{filter:brightness(1.08)}@keyframes wheel-air{to{transform:rotate(360deg)}}@media(prefers-reduced-motion:reduce){#wheel-wrap.wheel-moving:before{animation:none}}
 .action-btn:not(.secondary):not(:disabled){position:relative;overflow:hidden}.action-btn:not(.secondary):not(:disabled):after{content:'';position:absolute;inset:0;background:linear-gradient(110deg,transparent 30%,#ffffff17 48%,transparent 65%);transform:translateX(-110%);animation:soft-button-sheen 7s ease-in-out infinite;pointer-events:none}@keyframes soft-button-sheen{0%,55%{transform:translateX(-110%)}75%,100%{transform:translateX(110%)}}@media(prefers-reduced-motion:reduce){.action-btn:after{animation:none!important;display:none}}
 </style>
-<script src="/assets/ui_motion.js?v=reward4"></script></head>
+<script src="/assets/ui_motion.js?v=medal5"></script></head>
 <body>
   <div id="stats"></div>
   <button id="sound-toggle" type="button">🔊</button>
@@ -17301,7 +17301,7 @@ WORK_PAGE_HTML = r"""<!doctype html>
 #game-farm{position:relative;padding-bottom:72px}#farm-plots{grid-template-columns:repeat(2,minmax(0,1fr));align-items:stretch;gap:12px}.farm-plot,.farm-plot.has-bed{height:auto!important;min-height:265px;display:flex;flex-direction:column;align-items:stretch;padding:10px;overflow:visible!important}.farm-scene,.farm-scene.has-bed{position:relative!important;top:auto!important;left:auto!important;right:auto!important;bottom:auto!important;flex:0 0 120px;height:120px!important;width:100%!important;margin:6px 0 12px}.farm-status,.farm-preview,.farm-actions,.farm-watered-pips{position:relative!important;inset:auto!important;transform:none!important;width:100%!important;height:auto!important;box-sizing:border-box}.farm-watered-pips{display:flex;justify-content:center;min-height:8px}.farm-status{font-size:13px!important;line-height:1.45;min-height:38px;white-space:normal!important;margin:0 0 6px;padding:5px!important}.farm-preview{font-size:11px!important;line-height:1.45;opacity:.8;margin:0 0 8px;padding:0!important}.farm-actions{margin-top:auto;display:flex;justify-content:flex-end;align-items:center;min-height:42px;gap:6px}.farm-action-btn{position:static!important;max-width:100%;min-width:0;white-space:normal;line-height:1.3;padding:9px!important;box-sizing:border-box}.farm-plot-empty,.farm-plot-buy{justify-content:center}.farm-plot-empty{position:static!important;margin:auto}@media(min-width:600px){#farm-plots{grid-template-columns:repeat(3,minmax(0,1fr))}}
 .farm-plot-buy{min-height:180px!important;align-self:start}.farm-plot-buy button{width:100%;margin:auto 0}
 </style>
-<script src="/assets/ui_motion.js?v=reward4"></script></head>
+<script src="/assets/ui_motion.js?v=medal5"></script></head>
 <body>
   <div id="topbar">
     <button id="work-back" type="button" aria-label="Назад к развлечениям">←</button><div id="title"></div>
@@ -23074,7 +23074,7 @@ async def sfx_js_handler(request):
     return web.Response(text=SFX_JS, content_type="application/javascript", headers={"Cache-Control": "public, max-age=3600"})
 
 
-SURFACE_TAG = '<link rel="stylesheet" href="/assets/surfaces.css?v=garden-album1"><link rel="stylesheet" href="/assets/product.css?v=winter6"><script src="/assets/product.js?v=placefix1"></script><script src="/assets/craft_jobs.js?v=balloons1"></script><link rel="stylesheet" href="/assets/polish.css?v=lotus1">'
+SURFACE_TAG = '<link rel="stylesheet" href="/assets/surfaces.css?v=garden-album1"><link rel="stylesheet" href="/assets/product.css?v=winter6"><script src="/assets/product.js?v=placefix1"></script><script src="/assets/craft_jobs.js?v=balloons1"></script><link rel="stylesheet" href="/assets/polish.css?v=medal5">'
 
 def with_sfx(html):
     if SFX_TAG not in html:
@@ -24443,7 +24443,7 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
   @keyframes lotus-spark {20%{opacity:1}to{opacity:0;transform:translate(var(--x),var(--y)) scale(.5)}}
   @media(prefers-reduced-motion:reduce){.startup::before,.startup::after,.startup-mark::after,.startup-petal.lit,.startup.settled .startup-mark,.startup.ready,.startup.ready .startup-mark{animation:none}.startup-petal.lit{opacity:1}.startup-sparks{display:none}}
 </style>
-<script src="/assets/photo_viewer.js"></script><script src="/assets/ui_motion.js?v=reward4"></script></head>
+<script src="/assets/photo_viewer.js"></script><script src="/assets/ui_motion.js?v=medal5"></script></head>
 <body>
 <div id="startup" class="startup">
   <div class="startup-mark" aria-hidden="true"><i class="startup-petal"></i><i class="startup-petal"></i><i class="startup-petal"></i><i class="startup-petal"></i><i class="startup-petal"></i></div>
@@ -25789,7 +25789,7 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
         item.classList.add('shown');followItem(item);
         try{if(window.RDSFX&&localStorage.getItem('rd_sound')==='on')RDSFX.tone(390,.12,'sine',.006,0);}catch(e){}
         if(reduced)reveal();
-        else setTimeout(reveal,620);
+        else setTimeout(reveal,350);
       }
       reveal();
     };
@@ -25810,14 +25810,24 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
       if(event.shiftKey&&(document.activeElement===first||document.activeElement===overlay)){event.preventDefault();last.focus();}
       else if(!event.shiftKey&&document.activeElement===last){event.preventDefault();first.focus();}
     };
-    var fly=jeweled&&crest&&window.RDUI&&RDUI.medal&&!matchMedia('(prefers-reduced-motion: reduce)').matches;
-    var wait=matchMedia('(prefers-reduced-motion: reduce)').matches?0:(fly?1650:720);
+    var staticMotion=matchMedia('(prefers-reduced-motion: reduce)').matches;
+    var fly=jeweled&&crest&&window.RDUI?.medal&&!staticMotion;
+    function enablePerks(){
+      if(!overlay.isConnected || overlay.classList.contains('closing'))return;
+      perksButton.disabled=false;
+      perksButton.classList.add('ready');
+    }
     if(fly)overlay.classList.add('medal-intro');
     requestAnimationFrame(function(){
       overlay.classList.add('on');overlay.tabIndex=-1;overlay.focus({preventScroll:true});
-      if(fly)RDUI.medal(overlay,crest,level==='elite');
-      else if(crest)setTimeout(function(){if(overlay.isConnected)crest.classList.add('medal-landed');},wait);
-      setTimeout(function(){perksButton.disabled=false;perksButton.classList.add('ready');},wait);
+      if(fly){
+        RDUI.medal(overlay,crest,level==='elite',enablePerks);
+      }else{
+        setTimeout(function(){
+          if(crest&&overlay.isConnected)crest.classList.add('medal-landed');
+          enablePerks();
+        },staticMotion?0:720);
+      }
     });
   }
   function flameStage(count){

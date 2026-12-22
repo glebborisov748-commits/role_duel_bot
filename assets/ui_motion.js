@@ -49,39 +49,64 @@
     }
   }
 
-  // Fly a copy outside the scrolling card so it can't be cropped by the rim.
-  function medal(overlay,crest,elite){
-    if(reduced)return;
-    var rect=crest.getBoundingClientRect(),width=rect.width;
-    var hero=document.createElement('div');
-    hero.className='medal-flight';
+  // Draw the enlarged gem above the scrollable card.
+  function medal(overlay,crest,elite,onLanded){
+    if(reduced){onLanded?.();return;}
+    const rect=crest.getBoundingClientRect();
+    const width=rect.width;
+    if(!width){onLanded?.();return;}
+
+    const hero=document.createElement('div');
+    hero.className='medal-flight gem-shine';
     hero.setAttribute('aria-hidden','true');
     hero.style.width=width+'px';
     hero.style.left=rect.left+'px';
     hero.style.top=rect.top+'px';
-    var copy=crest.firstChild;
-    crest.style.setProperty('--gem-mask','url('+copy.src+')');
-    hero.append(copy);
+    const badge=crest.firstElementChild;
+    const mask='url('+badge.src+')';
+    crest.style.setProperty('--gem-mask',mask);
+    hero.style.setProperty('--gem-mask',mask);
+    hero.append(badge.cloneNode());
     overlay.append(hero);
-    hero.style.setProperty('--gem-mask','url('+copy.src+')');
-    var size=Math.min(innerWidth*.70,innerHeight*.42,300)/width;
-    var start=innerHeight*.48-rect.top-width/2;
+    crest.style.visibility='hidden';
 
-    var flight=hero.animate([
+    const size=Math.min(innerWidth*.70,innerHeight*.42,300)/width;
+    const start=innerHeight*.48-rect.top-width/2;
+    const apex=Math.max(-innerHeight*.135,54-rect.top);
+    const flight=hero.animate([
       {opacity:0,transform:'translateY('+start+'px) rotate('+(elite?45:-26)+'deg) scale(.3)'},
-      {opacity:1,transform:'translateY('+start+'px) rotate(3deg) scale('+size+')',offset:.22},
-      {transform:'translateY('+start+'px) scale('+size+')',offset:.53,easing:'cubic-bezier(.36,.02,.15,1)'},
-      {transform:'translateY(-24px) scale(.93)',filter:'brightness(1)',offset:.84,easing:'ease-in'},
+      {opacity:1,transform:'translateY('+start+'px) rotate(3deg) scale('+size+')',offset:.27},
+      {transform:'translateY('+(start-12)+'px) scale('+(size*.94)+')',offset:.53,easing:'cubic-bezier(.44,0,.32,1)'},
+      {transform:'translateY('+apex+'px) scale(.83)',offset:.79,easing:'ease-in'},
+      {transform:'translateY(4px) scale(1.09)',offset:.94},
       {transform:'none',opacity:1}
-    ],{duration:elite?1560:1510,fill:'both'});
-    hero.classList.add('gem-shine');
-    function land(){
-      crest.append(copy);
+    ],{duration:1650,fill:'both'});
+
+    function restoreCrest(){
       hero.remove();
-      if(overlay.isConnected)crest.classList.add('medal-landed');
+      crest.style.visibility='';
     }
-    flight.onfinish=land;
-    flight.oncancel=land;
+    flight.oncancel=restoreCrest;
+    flight.onfinish=function(){
+      restoreCrest();
+      if(!overlay.isConnected||overlay.classList.contains('closing'))return;
+
+      const landing=crest.getBoundingClientRect();
+      const area=overlay.getBoundingClientRect();
+      const local={left:landing.left-area.left,top:landing.top-area.top,width:landing.width,height:landing.height};
+      overlay.style.setProperty('--impact-x',(local.left+local.width/2)+'px');
+      overlay.style.setProperty('--impact-y',(local.top+local.height/2)+'px');
+      const flash=document.createElement('i');
+      flash.className='medal-impact-light';
+      flash.setAttribute('aria-hidden','true');
+      flash.addEventListener('animationend',()=>flash.remove(),{once:true});
+      overlay.append(flash);
+      crest.classList.add('medal-landed');
+      overlay.classList.add('medal-impact');
+      glitter(overlay,elite?23:17,15,elite?'#aff9ff':'#ffdc8e',local);
+      window.RDSFX?.feedback?.('medium');
+      onLanded?.();
+    };
   }
 
   function energyPackArt(amount){
