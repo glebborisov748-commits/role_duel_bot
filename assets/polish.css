@@ -1768,12 +1768,12 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 .checkout-overlay .checkout-panel {overflow:auto}
 @media(prefers-reduced-motion:no-preference) {
  .checkout-overlay {animation:checkout-backdrop-in .23s ease-out both}
- .checkout-overlay .checkout-panel {animation:checkout-sheet-in .33s cubic-bezier(.18,.8,.23,1) both}
- .checkout-overlay .checkout-choice {animation:checkout-choice-in .25s ease-out both;animation-delay:calc(68ms + 34ms * var(--method-order,0))}
+ .checkout-overlay .checkout-panel {animation:checkout-sheet-in .49s cubic-bezier(.17,.82,.21,1) both}
+ .checkout-overlay .checkout-choice {animation:checkout-choice-in .41s cubic-bezier(.15,.75,.22,1) both;animation-delay:calc(112ms + 56ms * var(--method-order,0))}
 }
 @keyframes checkout-backdrop-in {from {opacity:0} to {opacity:1}}
-@keyframes checkout-sheet-in {from {transform:translate3d(0,22%,0) scale(.98);opacity:.15} to {transform:translate3d(0,0,0) scale(1);opacity:1}}
-@keyframes checkout-choice-in {from {transform:translateY(8px);opacity:0} to {transform:translateY(0);opacity:1}}
+@keyframes checkout-sheet-in {from {transform:translate3d(0,30%,0) scale(.97);opacity:.15} to {transform:translate3d(0,0,0) scale(1);opacity:1}}
+@keyframes checkout-choice-in {from {transform:translate3d(0,19px,0) scale(.985);opacity:0} to {transform:translateY(0);opacity:1}}
 
 
 body[data-catalog] #stats.shop-sticky-balance {
@@ -2286,46 +2286,71 @@ body .charge-show :is(.charge-burst img,.pile-piece) {
 .pd-place-tile .place-admission {max-width:calc(100% - 58px);padding:3px 6px;font-size:.67rem}
 .pd-place-tile .place-mood {color:#ffdfa4;font-weight:700}
 body[data-catalog="wardrobe"] .fitting-stage {
- max-width:min(258px,100%)!important;max-height:none;height:auto!important;
- aspect-ratio:320/512!important;margin-inline:auto;
+ width:100%!important;max-width:420px!important;max-height:none;height:auto!important;
+ aspect-ratio:1 / 1.17!important;margin-inline:auto;
 }
-body[data-catalog="wardrobe"] .fitting-stage .tailor-base,
-body[data-catalog="wardrobe"] .fitting-stage .fitting-detail {visibility:visible;opacity:1!important}
-body .fitting-stage button.mannequin-hotspot {
- position:absolute;inset:0;min-height:0!important;min-width:0!important;
- width:100%;height:100%;padding:0;border:0;border-radius:0;box-shadow:none!important;
- color:#fff;background:transparent!important;transform:none!important;z-index:6;cursor:pointer;
+body[data-catalog="wardrobe"] .fitting-stage :is(.tailor-base,.fitting-detail) {
+ visibility:visible;opacity:1!important;pointer-events:none;
 }
-body .fitting-stage .mannequin-hotspot:not([data-slot="body"]):is(:focus-visible,[aria-pressed="true"])::after {
- content:"";position:absolute;inset:0;
- background:radial-gradient(ellipse,#ffffffcf,#e8d9ff82);
- mask:var(--fitting-mask) center / 100% 100% no-repeat;
- pointer-events:none;
+body[data-catalog="wardrobe"] #stats.shop-sticky-balance {pointer-events:none}
+body .fitting-stage .fitting-callout {
+ position:absolute;top:calc(var(--callout-y) - 18px);z-index:6;width:26%;max-width:29%;min-height:36px!important;
+ padding:5px 4px;border:1px solid #c9afd66e;border-radius:11px;background:#231a31;color:#fff5fe;
+ font:650 clamp(10px,3vw,13px)/1.1 system-ui;text-align:center;pointer-events:auto;transform:none!important;
+ box-shadow:0 2px 7px #120b22a0;
 }
-.mannequin-hotspot[data-slot="head"] {clip-path:polygon(38% 3%,59% 3%,61% 16%,54% 18%,43% 18%,38% 15%)}
-.mannequin-hotspot[data-slot="neck"] {clip-path:polygon(43% 16%,55% 16%,58% 19%,66% 20%,70% 25%,57% 23%,42% 23%,29% 25%,34% 20%,41% 19%)}
-.mannequin-hotspot[data-slot="top"] {clip-path:polygon(41% 23%,57% 23%,65% 26%,64% 35%,63% 42%,66% 47%,34% 47%,37% 36%,34% 26%)}
-.mannequin-hotspot[data-side="left"] {
- clip-path:polygon(28% 30%,36% 29%,38% 32%,35% 43%,33% 48%,34% 57%,27% 59%,23% 54%,25% 41%);
+.fitting-callout[data-zone="head"] {--callout-y:11%;--line-width:clamp(12px,calc(13.9vw - 8px),60px)}
+.fitting-callout[data-zone="neck"] {--callout-y:27%;--line-width:clamp(12px,calc(13.9vw - 8px),60px)}
+.fitting-callout[data-zone="top"] {--callout-y:37%;--line-width:clamp(12px,calc(13.9vw - 8px),60px)}
+.fitting-callout[data-zone="wrist"] {--callout-y:57%;--line-width:clamp(12px,calc(7.4vw - 8px),28px)}
+.fitting-callout[data-zone="lower"] {--callout-y:77%;--line-width:clamp(12px,calc(14.8vw - 8px),64px)}
+.fitting-callout[data-zone="body"] {--callout-y:89%}
+.fitting-callout[data-zone="body"]::before,.fitting-callout[data-zone="body"]::after {display:none}
+.fitting-controls .wardrobe-photo {grid-column:1/-1}
+.fitting-callout:is([data-zone="head"],[data-zone="top"],[data-zone="body"]) {right:8px}
+.fitting-callout:is([data-zone="neck"],[data-zone="wrist"],[data-zone="lower"]) {left:8px}
+.fitting-callout::after {
+ content:"";position:absolute;top:50%;height:1px;width:var(--line-width);pointer-events:none;
+ background:#e1c7fa;box-shadow:0 0 4px #dbc2fc66;
 }
-.mannequin-hotspot[data-side="right"] {
- clip-path:polygon(62% 29%,72% 30%,75% 40%,77% 54%,72% 59%,65% 56%,66% 49%,65% 42%);
+.fitting-callout:is([data-zone="head"],[data-zone="top"],[data-zone="body"])::after {right:100%}
+.fitting-callout:is([data-zone="neck"],[data-zone="wrist"],[data-zone="lower"])::after {left:100%}
+.fitting-callout::before {
+ content:"";position:absolute;top:calc(50% - 2px);width:5px;height:5px;pointer-events:none;
+ border-radius:50%;background:#f3e1ff;box-shadow:0 0 7px #c894f9;
 }
-.mannequin-hotspot[data-slot="lower"] {clip-path:polygon(34% 47%,65% 47%,68% 62%,65% 77%,60% 92%,63% 99%,50% 99%,49% 88%,45% 99%,32% 99%,35% 92%,34% 78%,31% 63%)}
-body .fitting-stage button.mannequin-hotspot[data-slot="body"] {
- inset:12px 10px auto auto;display:grid;place-items:center;width:40px;height:40px;z-index:7;
- background:#292235!important;border:1px solid #ddccec75;border-radius:14px;
+.fitting-callout:is([data-zone="head"],[data-zone="top"],[data-zone="body"])::before {right:calc(100% + var(--line-width) - 2px)}
+.fitting-callout:is([data-zone="neck"],[data-zone="wrist"],[data-zone="lower"])::before {left:calc(100% + var(--line-width) - 2px)}
+body .fitting-stage .fitting-callout[data-zone="body"] {background:#4a305b;border-color:#d6a9ef}
+.fitting-picker {
+ box-sizing:border-box;color:#fff3ff;background:linear-gradient(152deg,#30243a,#201827);
+ width:min(440px,calc(100% - 20px));max-width:none;max-height:min(82dvh,680px);
+ border:1px solid #af8fc177;border-radius:22px;padding:0 14px 12px;overflow:auto;
+ box-shadow:0 13px 45px #0e071f9e;
 }
-body .fitting-stage .mannequin-hotspot[data-slot="body"][aria-pressed="true"],
-body .fitting-stage .mannequin-hotspot[data-slot="body"]:focus-visible {background:#67517d!important}
-.mannequin-hotspot[data-slot="body"] svg {width:22px;height:22px}
-
-.fitting-controls .fitting-zone-heading {font-size:.9rem;margin:10px 0 0;color:#f2e5fb}
-.fitting-controls .fitting-hint {font-size:.84rem;color:#cfc2de;margin:6px 0}
-.fitting-controls :is(.fitting-zone-heading,.fitting-hint)[hidden] {display:none!important}
-.mannequin-slots label:not([hidden]) {display:grid;gap:6px;margin:8px 0 12px}
-.mannequin-slots,.fitting-controls .wardrobe-photo {grid-column:1/-1}
-.mannequin-slots select {width:100%}
+.fitting-picker::backdrop {background:#110a1bc9;backdrop-filter:blur(4px)}
+.fitting-picker > header {
+ display:flex;align-items:center;justify-content:space-between;gap:8px;position:sticky;top:0;z-index:1;
+ padding:12px 0 9px;background:#2b2134;
+}
+.fitting-picker > header h3 {margin:0;font-size:1.03rem}
+body .fitting-picker .fitting-picker-close {width:36px;min-height:36px;padding:0;border-radius:50%;font-size:21px}
+.fitting-picker-list h4 {margin:12px 0 7px;color:#ead4ff;font-size:.85rem}
+.fitting-picker-grid {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+body .fitting-picker .fitting-picker-item {
+ min-height:96px;min-width:0;display:grid;align-content:start;justify-items:center;gap:4px;
+ padding:9px 6px;border:1px solid #bd9bcc59;border-radius:13px;background:#3a2a46;
+ color:#f6ecfb;font-size:.75rem;overflow-wrap:anywhere;text-align:center;
+}
+body .fitting-picker .fitting-picker-item[aria-pressed="true"] {border-color:#dab3ff;background:#523664}
+.fitting-picker-item small {color:#e6bcff;font-size:.65rem}
+.fitting-picker-thumb {display:grid;place-items:center;width:64px;height:58px;background:#21172c;border-radius:10px;font-size:24px}
+.fitting-picker-thumb img {max-width:100%;width:100%;height:100%;object-fit:contain}
+.fitting-picker-message,.fitting-picker-grid > p,.fitting-picker-list > p {grid-column:1/-1;color:#dfcce8;font-size:.8rem}
+@media(prefers-reduced-motion:no-preference){
+ .fitting-picker[open] {animation:fitting-picker-in .28s cubic-bezier(.17,.75,.29,1) both}
+ @keyframes fitting-picker-in {from{opacity:0;transform:translateY(20px)}to{opacity:1;transform:none}}
+}
 .wardrobe-catalog-heading {grid-column:1/-1;margin:12px 0 0}
 .mannequin-slots [data-fitting-slot][hidden] {display:none!important}
 
@@ -2455,7 +2480,7 @@ body[data-catalog="shop"] .card-energizer .card-emoji-energizer {background:none
 @media(prefers-reduced-motion:no-preference){
  .subscription-celebration.medal-intro .medal-flight.gem-shine::after {
   display:block!important;mask:var(--gem-mask) center/contain no-repeat;
-  animation:intro-gem-reflection .46s .21s linear both;
+  animation:intro-gem-reflection .52s .53s linear both;
  }
  @keyframes intro-gem-reflection {from{background-position:110% 50%}to{background-position:-10% 50%}}
  .medal-intro .subscription-celebration-crest.medal-landed .plan-gem {
@@ -2524,7 +2549,6 @@ body.pd-product #root.tier-elite #view-chat.view:not(.comic) #msgs .row.me .bub:
  --facet:linear-gradient(113deg,#48e9ff35 0 12%,transparent 12% 43%,#8c93ff40 43% 61%,transparent 61% 78%,#c396f72e 78%),linear-gradient(112deg,#1c6277,#323b70 54%,#513881);
  --edge:#98e9ff;
 }
-.checkout-overlay .checkout-choice[data-method="card"],.checkout-overlay .checkout-choice[data-method="stars"] {animation:none!important}
 .winter-receipt-item.energy-reward {gap:14px}
 .winter-receipt-item.energy-reward img {
  width:clamp(115px,25vh,188px);height:clamp(115px,25vh,188px);
@@ -2553,12 +2577,33 @@ body.pd-product #root.tier-elite #view-chat.view:not(.comic) #msgs .row.me .bub:
  .subscription-celebration.medal-impact {
   animation:medal-screen-sway 1.65s ease-out both;
  }
- .medal-impact-light {
-  position:absolute;inset:0;z-index:2;pointer-events:none;opacity:0;
-  background:radial-gradient(ellipse at var(--impact-x,50%) var(--impact-y,40%),
-    color-mix(in srgb,var(--sub-a) 48%,white),color-mix(in srgb,var(--sub-a) 25%,transparent) 24%,transparent 70%);
-  animation:medal-screen-light 1.85s ease-out both;
+ .medal-impact-fx {position:absolute;inset:0;z-index:3;pointer-events:none;isolation:isolate}
+ .medal-impact-wave {
+  position:absolute;left:var(--impact-x);top:var(--impact-y);width:var(--impact-diameter);height:var(--impact-diameter);
+  border-radius:50%;background:radial-gradient(circle closest-side,
+    transparent 70%,color-mix(in srgb,var(--sub-a) 20%,transparent) 84%,
+    color-mix(in srgb,var(--sub-a) 64%,white) 93%,transparent 100%);
+  animation:medal-wave 1.26s cubic-bezier(.17,.69,.23,1) both;
  }
+ @keyframes medal-wave {
+  0%{transform:translate(-50%,-50%) scale(.027);opacity:0}
+  15%{opacity:.83} 80%{opacity:.36}
+  100%{transform:translate(-50%,-50%) scale(1.12);opacity:0}
+ }
+ .medal-cracks {
+  position:absolute;left:var(--impact-x);top:var(--impact-y);
+  animation:medal-crack-fade 1.82s ease-out both;
+ }
+ .medal-cracks i {
+  position:absolute;height:1.5px;transform-origin:left;
+  background:#e1f9ff;box-shadow:0 0 6px 1px #8884ff;
+  animation:medal-crack-draw .28s var(--crack-delay) ease-out both;
+ }
+ @keyframes medal-crack-draw {
+  from{transform:rotate(var(--crack-angle)) scaleX(0)}
+  to{transform:rotate(var(--crack-angle)) scaleX(1)}
+ }
+ @keyframes medal-crack-fade {0%,60%{opacity:.94}100%{opacity:0}}
  @keyframes medal-screen-sway {
   0%,100%{transform:none}
   8%{transform:translate(-4px,3px) rotate(-.4deg) scale(1.025)}
@@ -2567,7 +2612,5 @@ body.pd-product #root.tier-elite #view-chat.view:not(.comic) #msgs .row.me .bub:
   58%{transform:translate(1px,0) rotate(.07deg) scale(1.008)}
   76%{transform:scale(1.003)}
  }
- @keyframes medal-screen-light {
-  0%{opacity:0} 9%{opacity:.58} 32%{opacity:.23} 100%{opacity:0}
- }
+
 }

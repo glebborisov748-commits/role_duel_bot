@@ -96,13 +96,39 @@
       const local={left:landing.left-area.left,top:landing.top-area.top,width:landing.width,height:landing.height};
       overlay.style.setProperty('--impact-x',(local.left+local.width/2)+'px');
       overlay.style.setProperty('--impact-y',(local.top+local.height/2)+'px');
-      const flash=document.createElement('i');
-      flash.className='medal-impact-light';
-      flash.setAttribute('aria-hidden','true');
-      flash.addEventListener('animationend',()=>flash.remove(),{once:true});
-      overlay.append(flash);
+      const reach=Math.hypot(Math.max(local.left,area.width-local.left),Math.max(local.top,area.height-local.top));
+      overlay.style.setProperty('--impact-diameter',Math.ceil(reach*2.16)+'px');
+      const effects=document.createElement('div');
+      effects.className='medal-impact-fx';
+      effects.setAttribute('aria-hidden','true');
+      const wave=document.createElement('i');
+      wave.className='medal-impact-wave';
+      effects.append(wave);
+      if(elite){
+        const cracks=document.createElement('span');
+        cracks.className='medal-cracks';
+        const branches=[
+          [[0,0],[-27,26],[-44,30],[-73,63],[-141,86]],
+          [[-44,30],[-69,26],[-96,39],[-151,35]],
+          [[0,0],[28,26],[57,29],[79,49],[153,68]],
+          [[57,29],[83,15],[118,19],[145,-4]],
+          [[0,0],[13,-28],[34,-48],[56,-96]],
+          [[0,0],[-17,-37],[-34,-46],[-49,-87]],
+        ];
+        branches.forEach(points=>{
+          points.slice(1).forEach(([x,y],index)=>{
+            const [fromX,fromY]=points[index];
+            const segment=document.createElement('i');
+            segment.style.cssText='left:'+fromX+'px;top:'+fromY+'px;width:'+Math.hypot(x-fromX,y-fromY)+'px;--crack-angle:'+Math.atan2(y-fromY,x-fromX)+'rad;--crack-delay:'+index*74+'ms';
+            cracks.append(segment);
+          });
+        });
+        effects.append(cracks);
+        overlay.classList.add('medal-impact');
+      }
+      overlay.append(effects);
+      setTimeout(()=>effects.remove(),1870);
       crest.classList.add('medal-landed');
-      overlay.classList.add('medal-impact');
       glitter(overlay,elite?23:17,15,elite?'#aff9ff':'#ffdc8e',local);
       window.RDSFX?.feedback?.('medium');
       onLanded?.();
