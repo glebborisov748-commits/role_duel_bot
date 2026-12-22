@@ -18,7 +18,20 @@ OPTIONS={
 }
 OPTIONS['species']=[('human','Человек','Human','Mensch','human'),('cat','Кошачьи уши','Cat ears','Katzenohren','human with cat ears, human face'),('elf','Эльфийские уши','Elf ears','Elfenohren','human with pointed elf ears')]
 OPTIONS['eyes'].append(('red','Красные','Red','Rot','red eyes'))
-VISUAL_KEYS=('hair_style','hair_color','skin','eyes','accessory','species')
+OPTIONS['body_build'] = [
+ ('average','Среднее','Average','Durchschnittlich','an average build'),
+ ('slender','Стройное','Slender','Schlank','a slender overall build'),
+ ('athletic','Атлетическое','Athletic','Athletisch','an athletic overall build'),
+ ('broad','Широкое','Broad','Kräftig','a broad overall build'),
+ ('full','Плотное','Full','Füllig','a full overall build'),
+]
+OPTIONS['height'] = [
+ ('average','Средний','Average','Mittelgroß','average adult height'),
+ ('short','Невысокий','Short','Klein','short adult stature'),
+ ('tall','Высокий','Tall','Groß','tall adult stature'),
+]
+BODY_VISUAL_KEYS = ('body_build', 'height')
+VISUAL_KEYS=('hair_style','hair_color','skin','eyes','accessory','species')+BODY_VISUAL_KEYS
 MALE_HAIR=[('short','Короткая','Short','Kurz','short textured hair'),('undercut','Андеркат','Undercut','Undercut','an undercut hairstyle'),('fade','Фейд','Fade','Fade','a clean fade haircut'),('crop','Кроп','Crop','Crop','a short crop haircut'),('sidepart','С пробором','Side part','Seitenscheitel','a short side-part haircut'),('slicked','Зачёс назад','Slicked back','Zurückgekämmt','slicked-back short hair'),('curls_short','Короткие кудри','Short curls','Kurze Locken','short curly hair'),('medium','Средняя длина','Medium','Mittellang','medium-length masculine layered hair')]
 OPTIONS['hair_style']+= [r for r in MALE_HAIR if r[0] not in {v[0] for v in OPTIONS['hair_style']}]
 OPTIONS['accessory'] += [('sunglasses','Тёмные очки','Sunglasses','Sonnenbrille','dark sunglasses'),('stud','Серьга-гвоздик','Ear stud','Ohrstecker','a small ear stud'),('chain','Цепочка','Chain','Kette','a simple chain necklace'),('scarf','Шарф','Scarf','Schal','a soft scarf'),('headband','Ободок','Headband','Haarreif','a subtle headband'),('ribbon','Лента','Ribbon','Haarband','a hair ribbon')]
@@ -26,6 +39,10 @@ FEMALE_HAIR={'long','waves','bob','short','curls','ponytail','braid','pixie'}
 MALE_ACCESSORIES={'none','glasses','sunglasses','stud','chain','scarf'}
 DEFAULT={'species':'human','hair_style':'waves','hair_color':'brown','skin':'light','eyes':'brown','accessory':'none','interest':'music','pace':'balanced','detail':'balanced'}
 FIELDS={'species':('Образ','Character type','Figurtyp'),'hair_style':('Причёска','Hair style','Frisur'),'hair_color':('Цвет волос','Hair color','Haarfarbe'),'skin':('Цвет кожи','Skin tone','Hautton'),'eyes':('Глаза','Eyes','Augen'),'accessory':('Аксессуар','Accessory','Accessoire'),'interest':('Увлечение','Interest','Interesse'),'pace':('Темп общения','Conversation pace','Gesprächstempo'),'detail':('Длина ответов','Reply length','Antwortlänge')}
+
+DEFAULT.update(body_build='average', height='average')
+FIELDS.update(body_build=('Телосложение','Build','Körperbau'), height=('Рост','Height','Körpergröße'))
+
 
 def validate(raw,gender=None):
  if not isinstance(raw,dict):raise ValueError('Invalid character options')
@@ -52,7 +69,7 @@ def appearance(user,lang='en'):
  o=validate(raw,user.get('gender'))
  if lang=='ru':
   race=user.get('race','human');kind=profile_options.race_kind(race)
-  labels={k:FIELDS[k][0] for k in VISUAL_KEYS if k!='species'}
+  labels={k:FIELDS[k][0] for k in VISUAL_KEYS if k!='species' and (k not in BODY_VISUAL_KEYS or k in raw)}
   if kind in ('mechanical','alien'):labels={k:v for k,v in labels.items() if k not in ('hair_style','hair_color')}
   if kind=='mechanical':labels.update(skin='Покрытие корпуса',eyes='Цвет оптики')
   elif kind=='furry':labels['skin']='Цвет шерсти'
@@ -75,6 +92,7 @@ def appearance(user,lang='en'):
   if kind=='furry':surface=surface.replace('skin','fur')
   elif kind=='scaled':surface=surface.replace('skin','scales')
   facts += [surface,selected(o,'eyes')[4],selected(o,'accessory')[4]]
+ facts.extend(selected(o,k)[4] for k in BODY_VISUAL_KEYS if k in raw)
  return ', '.join(facts)
 
 

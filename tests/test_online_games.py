@@ -76,9 +76,19 @@ class OnlineGamesTests(unittest.TestCase):
         with self.assertRaises(games.GameError):self.play(room,0,{'column':0})
         for col in (1,0,1,0,1,0):self.play(room,room['turn'],{'column':col})
         self.assertEqual(room['winner'],0)
+        self.assertEqual(games.view(room,'2')['winning_line'],[(2,0),(3,0),(4,0),(5,0)])
         before=copy.deepcopy(room)
         with self.assertRaises(games.GameError):self.play(room,0,{'column':2},seq)
         self.assertEqual(before,room)
+
+    def test_connect_four_highlights_a_line_through_the_final_disc(self):
+        board = [[0]*7 for _ in range(6)]
+        for row, col in [(1,5),(2,4),(3,3),(4,2),(5,1)]:
+            board[row][col]=2
+        self.assertEqual(games.c4_line(board,1,(5,1)),[(2,4),(3,3),(4,2),(5,1)])
+        room=self.pair('connect4',0)
+        games.finish(room,0,self.accounts,'timeout')
+        self.assertNotIn('winning_line',games.view(room,'2'))
 
     def test_chess_legal_moves_and_checkmate(self):
         room=self.pair('chess')

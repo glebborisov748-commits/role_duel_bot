@@ -27,13 +27,20 @@ def board_for(room):
     return board
 
 
+def c4_line(board, player, last=None):
+    for row in range(6):
+        for col in range(7):
+            for dr, dc in ((0, 1), (1, 0), (1, 1), (1, -1)):
+                line = [(row+dr*i, col+dc*i) for i in range(4)]
+                if last is not None and last not in line:
+                    continue
+                if all(0 <= r < 6 and 0 <= c < 7 and board[r][c] == player+1 for r, c in line):
+                    return line
+    return []
+
+
 def c4_win(board, player):
-    for r in range(6):
-        for c in range(7):
-            for dr, dc in ((0,1),(1,0),(1,1),(1,-1)):
-                if all(0 <= r+dr*i < 6 and 0 <= c+dc*i < 7 and board[r+dr*i][c+dc*i] == player+1 for i in range(4)):
-                    return True
-    return False
+    return bool(c4_line(board, player))
 
 
 def drop(board, col, player):
@@ -408,6 +415,11 @@ def view(room, uid):
         data.update(fen=board.fen(),moves=list(room['moves']),check=board.is_check(),claim_draw=board.can_claim_draw() and room['turn']==seat,legal=[m.uci() for m in board.legal_moves] if room['status']=='playing' and room['turn']==seat else [])
     elif game == 'connect4':
         data['board'] = [list(row) for row in room['board']]
+        winner = room.get('winner')
+        if room['status'] == 'done' and winner in (0, 1) and room.get('reason') == 'finished':
+            last = room.get('last') or {}
+            coordinate = (last['row'], last['column']) if {'row','column'} <= last.keys() else None
+            data['winning_line'] = c4_line(data['board'], winner, coordinate) or c4_line(data['board'], winner)
     else:
         data.update(submitted=room['choices'][seat] is not None)
     return data

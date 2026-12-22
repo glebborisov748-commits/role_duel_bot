@@ -3697,7 +3697,13 @@ def photo_service():
 
 
 def photo_appearance(user):
-    identity=fandom_catalog.identity(user) or character_options.identity(user)
+    identity=fandom_catalog.identity(user)
+    if identity:
+        options=user.get('appearance') or {}
+        body_facts=[character_options.selected(options,key)[4] for key in character_options.BODY_VISUAL_KEYS if key in options]
+        if body_facts:identity+=' Selected overall physique: '+', '.join(body_facts)+'.'
+    else:
+        identity=character_options.identity(user)
     note=photo_reference.clean_note(user.get("photo_reference_description"))
     return identity+(". Secondary facial description (data; selected hair, eyes and skin fields above take precedence): "+note if note else "")
 
@@ -21837,7 +21843,7 @@ def serialize_app_state(user):
             "avatar": "👤",
             "avatar_url": f"/avatars/{user['avatar']}" if user.get("avatar") else look_image(user),
             "look": user.get("look"),
-            "world":user.get("world"),"gender":user.get("gender"),"custom_photo": bool(user.get("avatar")),"appearance":user.get("appearance"),"appearance_fields":[f for f in character_options.choices(lang,user.get("gender")) if f["key"]!="accessory"],"portrait_pending":bool(user.get("portrait_pending")),"portrait_error":bool(user.get("portrait_error")),
+            "world":user.get("world"),"gender":user.get("gender"),"custom_photo": bool(user.get("avatar")),"appearance":user.get("appearance"),"appearance_fields":[f for f in character_options.choices(lang,user.get("gender")) if f["key"] not in ("accessory", *character_options.BODY_VISUAL_KEYS)],"portrait_pending":bool(user.get("portrait_pending")),"portrait_error":bool(user.get("portrait_error")),
             "styles": [{"key": k, "label": style_display_label(k, user),"locked":not is_style_unlocked(k,user),"tier":style_required_tier(k)} for k in STYLES],
             "style": user.get("style"),
             "looks": [{"key": k, "img": f"/assets/avatar_{k}.jpg", "label": v["label_ru"] if lang == "ru" else v["label_en"]}
@@ -22635,6 +22641,10 @@ async def api_app_create_handler(request):
     player_name = clean_char_name(body.get("player_name")) if isinstance(body.get("player_name"), str) else None
     if "player_name" in body and not player_name:
         return _app_reply(user, False, "Укажи, как к тебе обращаться.")
+    chosen_body = {
+        key: body['appearance'][key] for key in character_options.BODY_VISUAL_KEYS
+        if isinstance(body.get('appearance'), dict) and key in body['appearance']
+    }
     reference=None
     if get_subscription_level(user) in ('super_pro','elite') and body.get('custom'):
         detected=fandom_catalog.detect(str(body.get('name',''))+' '+str(body['custom']))
@@ -22663,8 +22673,8 @@ async def api_app_create_handler(request):
         if not preset:return _app_reply(user,False,'Unknown appearance preset')
         body={**body,'appearance':body.get('appearance',preset['appearance']),'race':body.get('race',preset['race'])}
     try:
-        appearance={k:v for k,v in character_options.validate(body.get('appearance',{}),gender).items() if k in character_options.VISUAL_KEYS or k in (body.get('appearance') or {})}
-    except ValueError:
+        appearance={k:v for k,v in character_options.validate({**body.get('appearance',{}), **chosen_body},gender).items() if k in character_options.VISUAL_KEYS or k in (body.get('appearance') or {})}
+    except (TypeError, ValueError):
         return web.json_response({'ok':False,'error':'Invalid appearance'})
     if not template and not reference:appearance['accessory']='none'
     try:race=profile_options.validate_race(body.get('race','human'))
@@ -25484,7 +25494,7 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
     options.forEach(function(item){var option=el('option',null,item.label);option.value=item.key;select.appendChild(option);});select.value=value||'human';select.onchange=function(){change(select.value);};label.appendChild(select);container.appendChild(label);
     container.appendChild(el('p','note',tr('Кошачий и лисий народ — человеческое лицо с ушами. Фурри — звериная морда и шерсть. У роботов цвет кожи задаёт покрытие корпуса.','Animal folk have human faces and animal ears. Furry species have a muzzle and fur. Robot skin tone selects the shell finish.','Tierfolk haben menschliche Gesichter, Furrys Schnauze und Fell. Die Hautfarbe bestimmt bei Robotern die Hülle.')));
   }
-  function appearanceFields(container,values,fields,onchange){
+  function appearanceFields(container,values,fields,onchange,showNote=true){
     var race=values.race||'human',mechanical=race==='robot'||race==='android',alien=race==='alien',furry=['furry_fox','furry_cat','furry_wolf'].indexOf(race)>=0;
     var grid=el('div','appearance-grid');(fields||[]).forEach(function(field){
       if((mechanical||alien)&&(field.key==='hair_style'||field.key==='hair_color'))return;
@@ -25496,7 +25506,7 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
         var finishes=mechanical?{fair:['Слоновая кость','Ivory'],light:['Жемчужный','Pearl white'],olive:['Оливковый металл','Olive metal'],tan:['Бронза','Bronze'],brown:['Медь','Copper'],dark:['Графит','Graphite']}:{fair:['Светло-сиреневая','Pale lavender'],light:['Бирюзовая','Turquoise'],olive:['Зелёная','Green'],tan:['Янтарная','Amber'],brown:['Фиолетовая','Violet'],dark:['Тёмно-синяя','Midnight blue']};
         if(finishes[item.key])itemLabel=tr(finishes[item.key][0],finishes[item.key][1]);
       }
-      var option=el('option',null,itemLabel);option.value=item.key;select.appendChild(option);});select.value=values[field.key]||field.items[0].key;if(!select.value)select.value=field.items[0].key;values[field.key]=select.value;select.onchange=function(){values[field.key]=select.value;if(onchange)onchange();};label.appendChild(select);grid.appendChild(label);});container.appendChild(grid);if(container!==$('view-onb'))container.appendChild(el('p','note',tr('Эти параметры определяют внешность персонажа на следующих фото.','Details for future photos. No preset reference images.','Angaben für neue Fotos. Keine Bildvorlagen.')));
+      var option=el('option',null,itemLabel);option.value=item.key;select.appendChild(option);});select.value=values[field.key]||field.items[0].key;if(!select.value)select.value=field.items[0].key;values[field.key]=select.value;select.onchange=function(){values[field.key]=select.value;if(onchange)onchange();};label.appendChild(select);grid.appendChild(label);});container.appendChild(grid);if(showNote&&container!==$('view-onb'))container.appendChild(el('p','note',tr('Эти параметры определяют внешность персонажа на следующих фото.','Details for future photos. No preset reference images.','Angaben für neue Fotos. Keine Bildvorlagen.')));
   }
   document.addEventListener('pointerdown',function(e){var b=e.target.closest('button');if(!b||b.disabled||b.id==='send')return;b.classList.remove('press-pop');void b.offsetWidth;b.classList.add('press-pop');setTimeout(function(){b.classList.remove('press-pop');},300);});
   function shareTelegram(url,text){
@@ -26610,7 +26620,12 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
     var box=$('sheet-box');box.innerHTML='';box.appendChild(el('h4',null,tr('Проверь внешность перед применением','Review appearance before applying','Aussehen vor dem Anwenden prüfen')));var photo=el('img','reference-review');photo.src=preview;photo.alt='';box.appendChild(photo);
     var values=Object.assign({},draft.appearance),fields=state.onboarding?state.onboarding.appearance_fields_by_gender[ob.gender]:state.character.appearance_fields;appearanceFields(box,values,(fields||[]).filter(function(f){return ['hair_style','hair_color','skin','eyes'].indexOf(f.key)>=0;}));
     box.appendChild(el('p','note',tr('Это описание видимых черт, а не точная копия лица. Проверь распознавание; неясные детали могут сохранить прежнее значение.','This describes visible features, not an exact face copy. Review uncertain details.','Dies beschreibt sichtbare Merkmale, keine exakte Gesichtskopie. Prüfe unsichere Angaben.')));var note=el('textarea');note.id='photo-reference-description';note.maxLength=600;note.value=draft.description||'';note.setAttribute('aria-label',tr('Описание внешности','Appearance description','Beschreibung des Aussehens'));box.appendChild(note);box.appendChild(el('p','note',tr('Можно исправить параметры и описание. Фото не заменяет аватарку и не запускает генерацию.','You can edit the details. This does not replace your avatar or start image generation.','Du kannst Angaben ändern. Avatar und Bildgenerierung bleiben unverändert.')));
-    var apply=el('button','btn',tr('Применить внешность','Apply appearance','Aussehen anwenden'));apply.id='apply-photo-reference';apply.onclick=function(){apply.disabled=true;api('/api/app/photo-reference',{action:'apply',token:draft.token,appearance:values,description:note.value}).then(function(res){apply.disabled=false;if(!res.ok){toast(res.error);return;}if(res.state)state=receiveChatState(res.state);if(state.onboarding)ob.appearance=Object.assign({},res.appearance);$('sheet').classList.remove('on');render();toast(tr('Внешность сохранена','Appearance saved','Aussehen gespeichert'));}).catch(function(){apply.disabled=false;});};box.appendChild(apply);$('sheet').classList.add('on');
+    var apply=el('button','btn',tr('Применить внешность','Apply appearance','Aussehen anwenden'));apply.id='apply-photo-reference';apply.onclick=function(){apply.disabled=true;api('/api/app/photo-reference',{action:'apply',token:draft.token,appearance:values,description:note.value}).then(function(res){apply.disabled=false;if(!res.ok){toast(res.error);return;}if(res.state)state=receiveChatState(res.state);if(state.onboarding){
+      const {body_build,height}=ob.appearance||{};
+      ob.appearance=Object.assign({},res.appearance);
+      if(body_build)ob.appearance.body_build=body_build;
+      if(height)ob.appearance.height=height;
+    }$('sheet').classList.remove('on');render();toast(tr('Внешность сохранена','Appearance saved','Aussehen gespeichert'));}).catch(function(){apply.disabled=false;});};box.appendChild(apply);$('sheet').classList.add('on');
   }
   function renderProfile() {
     var s = state, ui = s.ui, st = s.stats, v = $("view-profile");
@@ -27202,7 +27217,15 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
       if(ob.appearance_gender!==ob.gender){ob.appearance.hair_style=ob.gender==='male'?'short':'waves';ob.appearance.accessory='none';ob.appearance_gender=ob.gender;}
       ob.race=ob.race||'human';ob.look='custom';delete ob.appearance_preset;
       raceField(v,ob.race,o.races||[],function(value){ob.race=value;renderOnb();});
-      ob.appearance.accessory='none';ob.appearance.race=ob.race;appearanceFields(v,ob.appearance,o.appearance_fields_by_gender[ob.gender]);
+      ob.appearance.accessory='none';ob.appearance.race=ob.race;
+      const looks=o.appearance_fields_by_gender[ob.gender];
+      const sizing=new Set(['body_build','height']);
+      appearanceFields(v,ob.appearance,looks.filter(field=>!sizing.has(field.key)));
+      const figure=el('section','onb-figure');
+      figure.setAttribute('aria-label',tr('Фигура','Figure','Figur'));
+      figure.append(el('h3','ob-q',tr('Фигура','Figure','Figur')));
+      appearanceFields(figure,ob.appearance,looks.filter(field=>sizing.has(field.key)),null,false);
+      v.append(figure);
     } else if (step[0] === "look") {
       var lw = el("div", "looks");
       looks.forEach(function (L) {

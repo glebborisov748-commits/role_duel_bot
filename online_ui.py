@@ -15,6 +15,18 @@ body .exit-game button:active{transform:translateY(2px);box-shadow:0 1px 0 #0c0a
 .board.chess .square{overflow:visible;opacity:1;transition:none}
 .board.chess .square img.captured{position:absolute;inset:0;margin:auto;pointer-events:none;z-index:3}
 #arena .card>.turn-comment{min-height:3em;margin:4px 0}
+ .rd-disc-board{position:relative}
+.c4-winning-line{position:absolute;height:4px;z-index:3;pointer-events:none;transform-origin:left center;
+ border-radius:10px;background:#fff2c1;box-shadow:0 0 5px #151222,0 0 11px 2px #ffb963;
+ transform:translateY(-50%) rotate(var(--win-angle));}
+.rd-disc-board .cell.c4-winning-cell{opacity:1;outline:1px solid #fff1c77e}
+@media (prefers-reduced-motion:no-preference){
+ .c4-winning-line{animation:c4-line-reveal .29s .35s ease-out both}
+ @keyframes c4-line-reveal{
+  from{opacity:0;transform:translateY(-50%) rotate(var(--win-angle)) scaleX(0)}
+  to{opacity:1;transform:translateY(-50%) rotate(var(--win-angle)) scaleX(1)}
+ }
+}
 </style></head><body><main><div class="row online-top"><button id="back" class="secondary"></button><span id="balance" class="badge"></span><button id="sound" class="secondary" aria-label="Sound"></button></div><div id="error" class="error" role="status"></div><section id="lobby"></section><section id="arena" hidden></section></main>
 <script>
 (function(){
@@ -159,7 +171,9 @@ if(g.status==='waiting'){
   }
 }
 else{var done=g.status==='done',my=g.turn===g.seat;if(done){card.appendChild(e('h2','status',g.winner===null?t('draw'):g.winner===g.seat?t('win'):t('lose')));if(g.reason==='timeout')card.appendChild(e('p',null,t('timeout')));}else if(!g.game.startsWith('rps'))card.appendChild(e('p','status',my?t('your'):t('other')));
-if(g.game==='connect4'){var grid=e('div','board c4 rd-disc-board');g.board.forEach(function(row,r){row.forEach(function(piece,c){var cell=btn('',function(){move({column:c});},'cell '+(piece===1?'red':piece===2?'yellow':''));if(piece&&newDiscs&&newDiscs[r][c]===0){cell.classList.add('disc-falling');cell.style.setProperty('--fall-distance',(r+1)*-100+'%');}cell.setAttribute('aria-label',(r+1)+','+(c+1));cell.disabled=done||!my||!!g.board[0][c];grid.appendChild(cell);});});card.appendChild(grid);}
+if(g.game==='connect4'){var grid=e('div','board c4 rd-disc-board');g.board.forEach(function(row,r){row.forEach(function(piece,c){var cell=btn('',function(){move({column:c});},'cell '+(piece===1?'red':piece===2?'yellow':''));if(piece&&newDiscs&&newDiscs[r][c]===0){cell.classList.add('disc-falling');cell.style.setProperty('--fall-distance',(r+1)*-100+'%');}cell.setAttribute('aria-label',(r+1)+','+(c+1));cell.disabled=done||!my||!!g.board[0][c];grid.appendChild(cell);});});card.appendChild(grid);
+  if(done&&g.winner!==null&&g.winner!==g.seat&&g.winning_line?.length===4)drawConnectFourLine(grid,g.winning_line);
+}
 else if(g.game==='chess'){
   var grid=e('div','board chess');
   grid.dataset.room=g.id;
@@ -169,6 +183,29 @@ else if(g.game==='chess'){
 else if(g.game==='dice'){card.appendChild(e('p',null,t('round')+' '+g.round+' · '+g.counts[g.seat]+' / '+g.counts[1-g.seat]));card.appendChild(e('p','hint',t('pieces')));card.appendChild(diceHand(g.dice||[]));if(g.bid)card.appendChild(e('p','status',g.bid.count+' × '+['⚀','⚁','⚂','⚃','⚄','⚅'][g.bid.face-1]));if(!done&&my){var row=e('div','row'),count=e('select'),face=e('select');count.setAttribute('aria-label',t('count'));face.setAttribute('aria-label',t('face'));for(var i=1;i<=g.counts[0]+g.counts[1];i++){var o=e('option',null,i);o.value=i;count.appendChild(o);}for(var f=1;f<=6;f++){var o=e('option',null,['⚀','⚁','⚂','⚃','⚄','⚅'][f-1]);o.value=f;face.appendChild(o);}count.value=g.bid?g.bid.count:1;face.value=g.bid&&g.bid.face<6?g.bid.face+1:1;if(g.bid&&g.bid.face===6)count.value=Math.min(g.counts[0]+g.counts[1],g.bid.count+1);row.appendChild(count);row.appendChild(face);card.appendChild(row);card.appendChild(btn(t('bid'),function(){move({type:'bid',count:Number(count.value),face:Number(face.value)});}));if(g.bid)card.appendChild(btn(t('challenge'),function(){sound('reveal');move({type:'challenge'});},'secondary'));}if(g.reveal){var reveal=e('div','card reveal');reveal.appendChild(e('b',null,t('reveal')));g.reveal.dice.forEach(function(hand,i){reveal.append(e('p','hint',i===g.seat?t('pieces'):g.opponent==='bot'?t('computer'):t('player')),diceHand(hand));});reveal.appendChild(e('p','hint',g.reveal.actual+' × '+g.reveal.bid.face));card.appendChild(reveal);}}
 else{card.appendChild(e('p','status',t('score')+' '+g.scores[g.seat]+' : '+g.scores[1-g.seat]));if(g.game==='rps18'){var clothes=['🧥','👟','🧦','👕','👖'];card.appendChild(e('p','wardrobe',clothes.slice(Math.min(5,g.scores[1-g.seat])).join(' ')));card.appendChild(e('p','wardrobe',clothes.slice(Math.min(5,g.scores[g.seat])).join(' ')));card.appendChild(e('p','hint',t('layers')));}if(g.last){card.appendChild(e('h3','reveal',g.last.choices.map(function(_,index){return rpsName(g.last.choices[(index+g.seat)%2]);}).join(' / ')));}if(!done){card.appendChild(e('p',null,g.submitted?t('submit'):t('choose')));var row=e('div','rd-rps-actions');['rock','paper','scissors'].forEach(function(choice){var b=btn(rpsName(choice),function(){move({choice:choice});},'rd-rps-choice '+choice);var token=e('i','rps-token');token.setAttribute('aria-hidden','true');b.prepend(token);b.disabled=g.submitted;row.appendChild(b);});card.appendChild(row);}}}
 if(g.status!=='done'){var clock=e('p','hint');clock.id='clock';card.appendChild(clock);}card.appendChild(btn(g.status==='waiting'?(g.kind==='friend'?(state.lang==='ru'?'Закрыть комнату':state.lang==='de'?'Raum schließen':'Close room'):t('cancel')):g.status==='done'?t('again'):t('leave'),function(){var go=function(ok){if(ok){selected=null;send('leave',{room:g.id});}};if(g.status==='playing'&&['chess','connect4'].includes(g.game)){confirmExit(g);return;}if(g.status==='playing'){if(tg&&tg.showConfirm)tg.showConfirm(t('leave')+'? '+g.bet+bucksUnit(),go);else go(confirm(t('leave')+'? '+g.bet+bucksUnit()));}else go(true);},g.status==='playing'?'danger':'secondary'));box.appendChild(card);tickClock();}
+function drawConnectFourLine(grid,points){
+  const cells=points.map(([row,col])=>grid.children[row*7+col]);
+  if(cells.some(cell=>!cell))return;
+  cells.forEach(cell=>cell.classList.add('c4-winning-cell'));
+  const line=e('span','c4-winning-line');
+  line.setAttribute('aria-hidden','true');
+  grid.append(line);
+  requestAnimationFrame(()=>{
+    if(!grid.isConnected)return;
+    const board=grid.getBoundingClientRect();
+    const first=cells[0].getBoundingClientRect(), last=cells[3].getBoundingClientRect();
+    const scale=board.width/grid.offsetWidth;
+    if(!scale||!grid.clientWidth||!grid.clientHeight)return;
+    const x=(first.left+first.width/2-board.left)/scale-grid.clientLeft;
+    const y=(first.top+first.height/2-board.top)/scale-grid.clientTop;
+    const dx=(last.left+last.width/2-first.left-first.width/2)/scale;
+    const dy=(last.top+last.height/2-first.top-first.height/2)/scale;
+    line.style.left=100*x/grid.clientWidth+'%';
+    line.style.top=100*y/grid.clientHeight+'%';
+    line.style.width=100*Math.hypot(dx,dy)/grid.clientWidth+'%';
+    line.style.setProperty('--win-angle',Math.atan2(dy,dx)+'rad');
+  });
+}
 function tickClock(){var n=document.getElementById('clock');if(!n||!state||!state.room)return;if(state.room.paused){n.textContent=state.lang==='ru'?'Партия на паузе · техработы':'Match paused · maintenance';return;}var seconds=Math.max(0,Math.ceil(state.room.deadline-(Date.now()/1000+(state.offset||0))));n.textContent=t('time')+': '+Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0');}
 var roomPanel=null;
 var roomPanelId=null;

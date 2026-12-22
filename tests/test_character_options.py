@@ -15,6 +15,15 @@ class CharacterOptionsTests(unittest.TestCase):
         self.assertIn('pastel pink',options.appearance(user))
         self.assertIn('green eyes',options.appearance(user))
         self.assertIn('очки',options.appearance(user,'ru'))
+    def test_creation_build_and_height_are_retained_in_portrait_identity(self):
+        selection = options.visual_from_description({'body_build':'athletic','height':'tall'}, 'silver hair')
+        self.assertEqual((selection['body_build'],selection['height']), ('athletic','tall'))
+        user = {'gender':'male','appearance':selection}
+        self.assertIn('athletic overall build', options.identity(user))
+        self.assertIn('tall adult stature', options.identity(user))
+        self.assertNotEqual(options.signature(user), options.signature({**user, 'appearance':{**selection,'height':'short'}}))
+        with self.assertRaises(ValueError):options.validate({'body_build':'unknown'})
+
     def test_traits_do_not_change_portrait_identity(self):
         a={'world':'anime','gender':'female','appearance':options.validate({})}
         b={**a,'appearance':{**a['appearance'],'interest':'science','detail':'detailed'}}
