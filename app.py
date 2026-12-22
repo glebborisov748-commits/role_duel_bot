@@ -14052,7 +14052,7 @@ del,.old-price,s.old-price{display:inline-block!important;width:max-content!impo
 .collection-favorite{font-size:11px!important;width:100%}.card-footer:has(.collection-favorite){flex-wrap:wrap}
 .wardrobe-photo{width:100%;min-width:0;box-sizing:border-box;padding:14px;border:1px solid #59466a;border-radius:18px;margin:14px 0;background:#161524}.wardrobe-photo h3{margin:0 0 12px}.wardrobe-photo .wardrobe-result{display:block;width:100%;height:auto;max-height:420px;object-fit:contain;margin:0 auto 12px;border-radius:14px;cursor:zoom-in}.wardrobe-photo button{position:static!important;width:100%!important;max-width:100%;min-width:0;white-space:normal!important;overflow-wrap:anywhere;box-sizing:border-box}.card-footer{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:auto;min-width:0}.card-footer .buy-btn{min-width:0;max-width:100%;flex:1 1 92px;white-space:normal;overflow-wrap:anywhere}.card-footer .price{white-space:nowrap;flex:0 0 auto}.card{min-width:0}.card-name{overflow-wrap:anywhere}.card-effects{min-width:0}
 </style>
-<script src="/assets/photo_viewer.js"></script><script src="/assets/ui_motion.js?v=reward3"></script></head>
+<script src="/assets/photo_viewer.js"></script><script src="/assets/ui_motion.js?v=reward4"></script></head>
 <body>
   <div id="stats" class="shop-sticky-balance"></div>
   <nav id="tabs" class="shop-category-bar" aria-label="Shop categories"></nav>
@@ -14234,35 +14234,74 @@ del,.old-price,s.old-price{display:inline-block!important;width:max-content!impo
   var fittingItem=null,fittingLookGroup="all",fittingSlot="";
   function fittingRoom(s){
     var room=document.createElement('div');room.className='wardrobe-room';
-    var stage=document.createElement('div');stage.className='fitting-stage';var base=document.createElement('img');base.className='tailor-base';base.src=s.wardrobe_fitting||('/assets/fitting_'+(s.wardrobe_gender==='male'?'male':'female')+'_13.webp');base.alt='';stage.appendChild(base);(s.fitting_layers||[]).forEach(function(layer){var image=document.createElement('img');image.className='fitting-detail';image.src=layer.url;image.alt=layer.slot;image.dataset.slot=layer.slot;image.style.transform='translate('+(Number(layer.offset_x)||0)+'%,'+(Number(layer.offset_y)||0)+'%) scale('+(Number(layer.scale)||1)+')';image.style.transformOrigin='50% '+(Number(layer.origin_y)||0)+'%';stage.appendChild(image);});
+    var stage=document.createElement('div');stage.className='fitting-stage';var base=document.createElement('img');base.className='tailor-base';base.src=s.wardrobe_fitting||('/assets/fitting_'+(s.wardrobe_gender==='male'?'male':'female')+'_13.webp');base.alt='';stage.appendChild(base);
+    function updateFittingMask(){
+      stage.style.setProperty('--fitting-mask','url('+JSON.stringify(base.src)+')');
+    }
+    updateFittingMask();
+    base.addEventListener('load',updateFittingMask);
+    (s.fitting_layers||[]).forEach(function(layer){var image=document.createElement('img');image.className='fitting-detail';image.src=layer.url;image.alt=layer.slot;image.dataset.slot=layer.slot;image.style.transform='translate('+(Number(layer.offset_x)||0)+'%,'+(Number(layer.offset_y)||0)+'%) scale('+(Number(layer.scale)||1)+')';image.style.transformOrigin='50% '+(Number(layer.origin_y)||0)+'%';stage.appendChild(image);});
     var controls=document.createElement('div');controls.className='fitting-controls';var title=document.createElement('h3');title.textContent=s.lang==='ru'?'Примерочная':'Fitting room';controls.appendChild(title);
     var items=s.categories.filter(function(c){return c.key==='wardrobe';}).reduce(function(all,c){return all.concat(c.items);},[]),active=s.active_outfit||{};
-    var cabinet=document.createElement('button');cabinet.type='button';cabinet.className='cabinet-doors';cabinet.setAttribute('aria-label',s.lang==='ru'?'Открыть шкаф':'Open wardrobe');cabinet.setAttribute('aria-expanded','false');
-    var cabinetLabel=document.createElement('span');cabinetLabel.textContent=s.lang==='ru'?'Открыть шкаф':'Open wardrobe';cabinet.appendChild(cabinetLabel);stage.classList.add('cabinet-open');cabinet.hidden=true;
-    var cabinetKey='rd-cabinet-open';try{if(sessionStorage.getItem(cabinetKey)==='1'){stage.classList.add('cabinet-open');cabinet.setAttribute('aria-expanded','true');cabinetLabel.textContent='×';}}catch(e){}
-    cabinet.onclick=function(){var open=stage.classList.toggle('cabinet-open');cabinet.setAttribute('aria-expanded',String(open));cabinetLabel.textContent=open?'×':(s.lang==='ru'?'Открыть шкаф':'Open wardrobe');try{sessionStorage.setItem(cabinetKey,open?'1':'0');}catch(e){}};
     room.appendChild(stage);
     var slotsBox=document.createElement('div');
     slotsBox.className='mannequin-slots';
     controls.appendChild(slotsBox);
-    var slotButtons={};
+    const slotGroups={
+      head:['head','face','ears'], neck:['neck'], top:['top','outerwear'],
+      wrist:['wrist'], lower:['bottom','legs','shoes'], body:['body']
+    };
+    const zoneLabels=s.lang==='ru'?{
+      head:'Головные уборы, очки и серьги',neck:'Аксессуары на шею',top:'Верхняя одежда и топы',
+      wrist:'Аксессуары на запястье',lower:'Низ и обувь',body:'Комплекты'
+    }:s.lang==='de'?{
+      head:'Kopfbedeckung, Brillen und Ohrringe',neck:'Halsschmuck',top:'Oberteile und Jacken',
+      wrist:'Armschmuck',lower:'Unterteile und Schuhe',body:'Komplette Outfits'
+    }:{
+      head:'Headwear, glasses and earrings',neck:'Neck accessories',top:'Tops and outerwear',
+      wrist:'Wrist accessories',lower:'Bottoms and footwear',body:'Full outfits'
+    };
+    const slotButtons={};
+    const hint=document.createElement('p');
+    hint.className='fitting-hint';
+    hint.textContent=({ru:'Нажми на манекен, чтобы выбрать одежду',de:'Tippe auf die Figur, um Kleidung auszuwählen'})[s.lang]||'Tap the mannequin to choose clothes';
+    const slotHeading=document.createElement('h4');
+    slotHeading.className='fitting-zone-heading';
+    slotsBox.append(hint,slotHeading);
     function showSlot(key){
       fittingSlot=key;
-      slotsBox.querySelectorAll('[data-fitting-slot]').forEach(function(label){label.hidden=label.dataset.fittingSlot!==key;});
-      Object.keys(slotButtons).forEach(function(slot){slotButtons[slot].setAttribute('aria-pressed',String(slot===key));});
-      if(ready)ready.hidden=key!=='body';
+      const chosen=slotGroups[key]||[];
+      hint.hidden=chosen.length>0;
+      slotHeading.hidden=chosen.length===0;
+      slotHeading.textContent=zoneLabels[key]||'';
+      slotsBox.querySelectorAll('[data-fitting-slot]').forEach(function(label){
+        label.hidden=!chosen.includes(label.dataset.fittingSlot);
+      });
+      Object.entries(slotButtons).forEach(function([zone,buttons]){
+        buttons.forEach(button=>button.setAttribute('aria-pressed',String(zone===key)));
+      });
+      if(ready){ready.hidden=key!=='body';ready.open=key==='body';}
     }
-    (s.outfit_slots||[]).forEach(function(slot){var label=document.createElement('label');label.textContent=slot.label;label.dataset.fittingSlot=slot.key;
-      var hotspot=document.createElement('button');hotspot.type='button';hotspot.className='mannequin-hotspot';
-      hotspot.dataset.slot=slot.key;hotspot.title=slot.label;hotspot.setAttribute('aria-label',slot.label);
-      if(slot.key==='body'){
-        hotspot.innerHTML='<svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M8 4 3 7l2 5 3-1v9h8v-9l3 1 2-5-5-3a4 4 0 0 1-8 0Z"/></svg>';
-      }else{hotspot.textContent='+';}
-      slotButtons[slot.key]=hotspot;
-      hotspot.onclick=function(){showSlot(fittingSlot===slot.key?'':slot.key);};
-      stage.appendChild(hotspot);
-      var select=document.createElement('select');select.dataset.slot=slot.key;var blocked=(s.slot_locks||{})[slot.key];select.disabled=!!s.wardrobe_pending||!!blocked;var empty=document.createElement('option');empty.value='';var owner=items.find(function(i){return i.key===blocked;});empty.textContent=owner?('Занято: '+owner.name):(s.lang==='ru'?'Не выбрано':'None');select.appendChild(empty);items.filter(function(item){return item.slot===slot.key&&item.owned&&!item.catalog_only;}).forEach(function(item){var option=document.createElement('option');option.value=item.key;option.textContent=item.name;option.disabled=!!item.locked_level;select.appendChild(option);});select.value=active[slot.key]||'';select.onchange=function(){select.disabled=true;api('/api/wardrobe',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({outfit:select.value||null,slot:slot.key})}).then(function(res){if(res.state)state=res.state;if(!res.ok)alert(res.error);else if(window.parent!==window)window.parent.postMessage({type:'rd-tutorial-equipped'},location.origin);render();});};if(blocked){label.classList.add('slot-occupied');label.title=owner?owner.name:'';}label.appendChild(select);slotsBox.appendChild(label);});
-    showSlot(fittingSlot);
+    Object.keys(slotGroups).forEach(function(zone){
+      slotButtons[zone]=(zone==='wrist'?['left','right']:['']).map(function(side){
+        const hotspot=document.createElement('button');
+        hotspot.type='button';
+        hotspot.className='mannequin-hotspot';
+        hotspot.dataset.slot=zone;
+        if(side)hotspot.dataset.side=side;
+        if(side==='right')hotspot.tabIndex=-1;
+        hotspot.setAttribute('aria-label',zoneLabels[zone]);
+        if(zone==='body')hotspot.append(RDProduct.icon('wardrobe'));
+        hotspot.onclick=function(){showSlot(fittingSlot===zone?'':zone);};
+        stage.appendChild(hotspot);
+        return hotspot;
+      });
+    });
+    (s.outfit_slots||[]).forEach(function(slot){
+      var label=document.createElement('label');
+      label.textContent=slot.label;
+      label.dataset.fittingSlot=slot.key;
+      var select=document.createElement('select');select.dataset.slot=slot.key;var blocked=(s.slot_locks||{})[slot.key];select.disabled=!!s.wardrobe_pending||!!blocked;var empty=document.createElement('option');empty.value='';var owner=items.find(function(i){return i.key===blocked;});empty.textContent=owner?('Занято: '+owner.name):(s.lang==='ru'?'Не выбрано':'None');select.appendChild(empty);items.filter(function(item){return item.slot===slot.key&&item.owned&&!item.catalog_only&&!item.adult;}).forEach(function(item){var option=document.createElement('option');option.value=item.key;option.textContent=item.name;option.disabled=!!item.locked_level;select.appendChild(option);});select.value=active[slot.key]||'';select.onchange=function(){select.disabled=true;api('/api/wardrobe',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({outfit:select.value||null,slot:slot.key})}).then(function(res){if(res.state)state=res.state;if(!res.ok)alert(res.error);else if(window.parent!==window)window.parent.postMessage({type:'rd-tutorial-equipped'},location.origin);render();});};if(blocked){label.classList.add('slot-occupied');label.title=owner?owner.name:'';}label.appendChild(select);slotsBox.appendChild(label);});
     var note=document.createElement('p');note.className='fitting-note';note.textContent=s.lang==='ru'?'Примерка бесплатна. Комплекты занимают несколько мест. Чтобы изменить занятую деталь, сначала сними комплект. На стойке — пример сочетания одежды. Фото учитывает все выбранные детали, расу и внешность. Изображения остаются неоткровенными.':'Free fitting. The stand shows the main outfit. Character photos include all equipped details.';controls.appendChild(note);
     var generate=document.createElement('button');generate.type='button';generate.id='wardrobe-generate';generate.textContent=s.wardrobe_pending?'Создаю образ…':(s.wardrobe_generation_credits>0?'Показать на персонаже · оплачено':s.photo_balance>0?'Показать на персонаже · 1 фото':'Показать на персонаже · '+s.avatar_price_stars+' ⭐');generate.disabled=!!s.wardrobe_pending||!!(s.photo_service&&s.photo_service.available===false);
     generate.onclick=function(){
@@ -14273,21 +14312,21 @@ del,.old-price,s.old-price{display:inline-block!important;width:max-content!impo
       api('/api/app/invoice',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({payload:'avatar_generate',method:'stars'})}).then(function(res){if(!res.ok){alert(res.error);generate.disabled=false;return;}if(!tg||!tg.openInvoice){location.href=res.invoice_url;return;}tg.openInvoice(res.invoice_url,function(status){generate.disabled=false;if(status!=='paid'&&status!=='pending')return;var tries=0;function check(){api('/api/app/state').then(function(reply){var c=reply.state&&reply.state.character;if(c&&c.avatar_credits>0){run();return;}if(++tries<12)setTimeout(check,900);else load();});}check();});}).catch(function(){generate.disabled=false;});
     };controls.appendChild(generate);
     controls.appendChild(wardrobePhotoCard(s,generate));
-    var ready=document.createElement('details');ready.className='complete-looks';var summary=document.createElement('summary');summary.textContent=(s.lang==='ru'?'Мои образы на манекене · ':'My mannequin looks · ')+(s.complete_looks||[]).filter(function(l){return l.owned;}).length;ready.appendChild(summary);
+    var ready=document.createElement('details');ready.className='complete-looks';var summary=document.createElement('summary');summary.textContent=(s.lang==='ru'?'Мои образы на манекене · ':'My mannequin looks · ')+(s.complete_looks||[]).filter(function(l){return l.owned&&!l.adult;}).length;ready.appendChild(summary);
     var lookGrid=document.createElement('div');lookGrid.className='complete-look-grid';var status=document.createElement('p');status.className='fitting-note';var wear=document.createElement('button');wear.type='button';wear.className='btn';wear.hidden=true;
-    var available=(s.complete_looks||[]).filter(function(l){return l.owned;}),lookGroup=fittingLookGroup,visibleLooks=8,filters=document.createElement('div');filters.className='look-filters';
+    var available=(s.complete_looks||[]).filter(function(l){return l.owned&&!l.adult;}),lookGroup=fittingLookGroup,visibleLooks=8,filters=document.createElement('div');filters.className='look-filters';
     var groupLabels=s.lang==='ru'?{all:'Всё',clothes:'Одежда',hats:'Головные уборы',accessories:'Аксессуары',sets:'Комплекты'}:{all:'All',clothes:'Clothing',hats:'Headwear',accessories:'Accessories',sets:'Sets'};
     function inLookGroup(look,group){return group==='all'||(look.group||'sets')===group;}
     var more=document.createElement('button');more.type='button';more.className='btn ghost look-more';more.onclick=function(){visibleLooks+=8;drawLooks();};
     function drawLooks(){filters.textContent='';lookGrid.textContent='';
       Object.keys(groupLabels).forEach(function(g){var count=available.filter(function(l){return inLookGroup(l,g);}).length;if(!count)return;var filter=document.createElement('button');filter.type='button';filter.dataset.lookGroup=g;filter.className='look-filter'+(lookGroup===g?' selected':'');filter.textContent=groupLabels[g]+' · '+count;filter.onclick=function(){lookGroup=g;fittingLookGroup=g;visibleLooks=8;drawLooks();};filters.appendChild(filter);});
       var matches=available.filter(function(l){return inLookGroup(l,lookGroup);});
-      matches.slice(0,visibleLooks).forEach(function(look){var card=document.createElement('button');card.type='button';card.className='complete-look';card.dataset.lookKey=look.key;card.title=look.label;card.disabled=!look.owned;if(!look.owned)card.title='🔒 '+look.label;var art=document.createElement('img');art.src=look.image;art.loading='lazy';art.alt=look.label;card.appendChild(art);var caption=document.createElement('span');caption.textContent=look.label;card.appendChild(caption);card.onclick=function(){base.src=look.image;generate.disabled=true;generate.textContent=s.lang==='ru'?'Сначала надень выбранный образ':'Wear this look first';try{sessionStorage.setItem(cabinetKey,'1');}catch(e){}stage.querySelectorAll('.fitting-detail').forEach(function(i){i.hidden=true;i.style.setProperty('display','none','important');});stage.classList.add('cabinet-open');cabinet.setAttribute('aria-expanded','true');cabinetLabel.textContent='×';status.textContent=(s.lang==='ru'?'Предпросмотр: ':'Preview: ')+look.label;wear.hidden=false;wear.disabled=!look.owned||s.wardrobe_pending;wear.textContent=look.owned?(s.lang==='ru'?(look.kind==='item'?'Надеть вещь':'Надеть образ'):(look.kind==='item'?'Equip item':'Wear this look')):(s.lang==='ru'?'Сначала купи вещи этого комплекта':'Buy the items first');wear.onclick=function(){wear.disabled=true;api('/api/wardrobe',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({look:look.key})}).then(function(res){if(res.state)state=res.state;if(!res.ok)alert(res.error);else if(window.parent!==window)window.parent.postMessage({type:'rd-tutorial-equipped'},location.origin);render();});};stage.scrollIntoView({block:'center',behavior:'smooth'});};lookGrid.appendChild(card);});
+      matches.slice(0,visibleLooks).forEach(function(look){var card=document.createElement('button');card.type='button';card.className='complete-look';card.dataset.lookKey=look.key;card.title=look.label;card.disabled=!look.owned;if(!look.owned)card.title='🔒 '+look.label;var art=document.createElement('img');art.src=look.image;art.loading='lazy';art.alt=look.label;card.appendChild(art);var caption=document.createElement('span');caption.textContent=look.label;card.appendChild(caption);card.onclick=function(){base.src=look.image;generate.disabled=true;generate.textContent=s.lang==='ru'?'Сначала надень выбранный образ':'Wear this look first';stage.querySelectorAll('.fitting-detail').forEach(function(i){i.hidden=true;i.style.setProperty('display','none','important');});status.textContent=(s.lang==='ru'?'Предпросмотр: ':'Preview: ')+look.label;wear.hidden=false;wear.disabled=!look.owned||s.wardrobe_pending;wear.textContent=look.owned?(s.lang==='ru'?(look.kind==='item'?'Надеть вещь':'Надеть образ'):(look.kind==='item'?'Equip item':'Wear this look')):(s.lang==='ru'?'Сначала купи вещи этого комплекта':'Buy the items first');wear.onclick=function(){wear.disabled=true;api('/api/wardrobe',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({look:look.key})}).then(function(res){if(res.state)state=res.state;if(!res.ok)alert(res.error);else if(window.parent!==window)window.parent.postMessage({type:'rd-tutorial-equipped'},location.origin);render();});};stage.scrollIntoView({block:'center',behavior:'smooth'});};lookGrid.appendChild(card);});
       more.hidden=matches.length<=visibleLooks;more.textContent=(s.lang==='ru'?'Показать ещё · ':'Show more · ')+Math.max(0,matches.length-visibleLooks);
       if(!available.length){var empty=document.createElement('p');empty.className='fitting-note';empty.textContent=s.lang==='ru'?'Здесь появятся образы твоих вещей. Базовая одежда остаётся на манекене.':'Your owned items will appear here. The mannequin keeps its base clothing.';lookGrid.appendChild(empty);}
     }
     ready.appendChild(filters);drawLooks();
-    ready.appendChild(lookGrid);ready.appendChild(more);slotsBox.appendChild(ready);ready.hidden=fittingSlot!=='body';var previewActions=document.createElement('div');previewActions.className='preview-actions';previewActions.appendChild(status);previewActions.appendChild(wear);room.appendChild(previewActions);room.appendChild(controls);return room;
+    ready.appendChild(lookGrid);ready.appendChild(more);slotsBox.appendChild(ready);showSlot(fittingSlot);var previewActions=document.createElement('div');previewActions.className='preview-actions';previewActions.appendChild(status);previewActions.appendChild(wear);room.appendChild(previewActions);room.appendChild(controls);return room;
   }
 
   function alert(message){
@@ -15836,7 +15875,7 @@ del{position:relative;text-decoration:none!important;opacity:.8}del:after{conten
 #wheel-wrap:before{content:'';position:absolute;inset:-12px;border-radius:50%;pointer-events:none;opacity:0;border:1px solid #cfb5f044;background:conic-gradient(transparent 0deg,#bba3e529 50deg,transparent 90deg,transparent 180deg,#bba3e529 230deg,transparent 270deg);filter:blur(3px);transition:opacity .3s}#wheel-wrap.wheel-moving:before{opacity:1;animation:wheel-air 1.8s linear infinite}.action-btn{background-size:180% 100%!important;transition:filter .2s,transform .2s}.action-btn:not(:disabled):hover{filter:brightness(1.08)}@keyframes wheel-air{to{transform:rotate(360deg)}}@media(prefers-reduced-motion:reduce){#wheel-wrap.wheel-moving:before{animation:none}}
 .action-btn:not(.secondary):not(:disabled){position:relative;overflow:hidden}.action-btn:not(.secondary):not(:disabled):after{content:'';position:absolute;inset:0;background:linear-gradient(110deg,transparent 30%,#ffffff17 48%,transparent 65%);transform:translateX(-110%);animation:soft-button-sheen 7s ease-in-out infinite;pointer-events:none}@keyframes soft-button-sheen{0%,55%{transform:translateX(-110%)}75%,100%{transform:translateX(110%)}}@media(prefers-reduced-motion:reduce){.action-btn:after{animation:none!important;display:none}}
 </style>
-<script src="/assets/ui_motion.js?v=reward3"></script></head>
+<script src="/assets/ui_motion.js?v=reward4"></script></head>
 <body>
   <div id="stats"></div>
   <button id="sound-toggle" type="button">🔊</button>
@@ -17262,7 +17301,7 @@ WORK_PAGE_HTML = r"""<!doctype html>
 #game-farm{position:relative;padding-bottom:72px}#farm-plots{grid-template-columns:repeat(2,minmax(0,1fr));align-items:stretch;gap:12px}.farm-plot,.farm-plot.has-bed{height:auto!important;min-height:265px;display:flex;flex-direction:column;align-items:stretch;padding:10px;overflow:visible!important}.farm-scene,.farm-scene.has-bed{position:relative!important;top:auto!important;left:auto!important;right:auto!important;bottom:auto!important;flex:0 0 120px;height:120px!important;width:100%!important;margin:6px 0 12px}.farm-status,.farm-preview,.farm-actions,.farm-watered-pips{position:relative!important;inset:auto!important;transform:none!important;width:100%!important;height:auto!important;box-sizing:border-box}.farm-watered-pips{display:flex;justify-content:center;min-height:8px}.farm-status{font-size:13px!important;line-height:1.45;min-height:38px;white-space:normal!important;margin:0 0 6px;padding:5px!important}.farm-preview{font-size:11px!important;line-height:1.45;opacity:.8;margin:0 0 8px;padding:0!important}.farm-actions{margin-top:auto;display:flex;justify-content:flex-end;align-items:center;min-height:42px;gap:6px}.farm-action-btn{position:static!important;max-width:100%;min-width:0;white-space:normal;line-height:1.3;padding:9px!important;box-sizing:border-box}.farm-plot-empty,.farm-plot-buy{justify-content:center}.farm-plot-empty{position:static!important;margin:auto}@media(min-width:600px){#farm-plots{grid-template-columns:repeat(3,minmax(0,1fr))}}
 .farm-plot-buy{min-height:180px!important;align-self:start}.farm-plot-buy button{width:100%;margin:auto 0}
 </style>
-<script src="/assets/ui_motion.js?v=reward3"></script></head>
+<script src="/assets/ui_motion.js?v=reward4"></script></head>
 <body>
   <div id="topbar">
     <button id="work-back" type="button" aria-label="Назад к развлечениям">←</button><div id="title"></div>
@@ -23035,7 +23074,7 @@ async def sfx_js_handler(request):
     return web.Response(text=SFX_JS, content_type="application/javascript", headers={"Cache-Control": "public, max-age=3600"})
 
 
-SURFACE_TAG = '<link rel="stylesheet" href="/assets/surfaces.css?v=garden-album1"><link rel="stylesheet" href="/assets/product.css?v=winter6"><script src="/assets/product.js?v=places1"></script><script src="/assets/craft_jobs.js?v=balloons1"></script><link rel="stylesheet" href="/assets/polish.css?v=places1">'
+SURFACE_TAG = '<link rel="stylesheet" href="/assets/surfaces.css?v=garden-album1"><link rel="stylesheet" href="/assets/product.css?v=winter6"><script src="/assets/product.js?v=placefix1"></script><script src="/assets/craft_jobs.js?v=balloons1"></script><link rel="stylesheet" href="/assets/polish.css?v=lotus1">'
 
 def with_sfx(html):
     if SFX_TAG not in html:
@@ -23551,7 +23590,7 @@ def serialize_referral(user):
 
 
 async def app_page_handler(request):
-    html = with_sfx(APP_PAGE_HTML.replace("</head>", SURFACE_TAG + '<script src="/assets/story_ui.js?v=places1"></script><script src="/assets/reactions.js?v=1"></script><link rel="stylesheet" href="/assets/winter.css?v=winter16"><script src="/assets/winter.js?v=reward3"></script><link rel="stylesheet" href="/assets/chat.css?v=glass13"><script src="/assets/weather.js?v=scene-weather5"></script></head>', 1))
+    html = with_sfx(APP_PAGE_HTML.replace("</head>", SURFACE_TAG + '<link rel="preload" as="image" href="/assets/payment_card_clean.svg"><link rel="preload" as="image" href="/assets/payment_stars_clean.svg"><script src="/assets/story_ui.js?v=places1"></script><script src="/assets/reactions.js?v=1"></script><link rel="stylesheet" href="/assets/winter.css?v=winter16"><script src="/assets/winter.js?v=receipt-reward3"></script><link rel="stylesheet" href="/assets/chat.css?v=glass13"><script src="/assets/weather.js?v=scene-weather5"></script></head>', 1))
     html = release_identity.add_version_bar(html, staging=STAGING_MODE, mock_ai=STAGING_MOCK_AI)
     headers = {
         'Cache-Control': 'no-store',
@@ -24359,21 +24398,48 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
 
   .startup {position:fixed;inset:0;z-index:2147483646;display:grid;place-content:center;justify-items:center;gap:12px;
     text-align:center;color:#fff4ff;background:radial-gradient(ellipse at 50% 42%,#37264e,#131021 64%);font-family:system-ui}
-  .startup-mark {display:grid;place-items:center;width:92px;height:92px;border-radius:25px;background:#291f3b;
-    box-shadow:0 0 0 1px #b9a0db72,0 14px 34px #080611b3;animation:startup-glow 1.5s ease-in-out infinite alternate}
-  .startup-mark img {border-radius:18px;object-fit:cover}
-  .startup strong {font-size:26px;letter-spacing:.02em}
-  .startup p {font-size:13px;color:#e3d7ef;margin:0}
-  .startup progress {width:min(200px,65vw);height:7px;accent-color:#c19afb}
+  .startup {overflow:hidden;isolation:isolate;--lotus-light:#dbb4ff}
+  .startup::before,.startup::after {content:"";position:absolute;inset:0;pointer-events:none;z-index:-1;
+    background:radial-gradient(circle at 12% 21%,#c8acfa 0 1px,transparent 2px),radial-gradient(circle at 77% 74%,#b1b8ff 0 1px,transparent 2px),radial-gradient(circle at 63% 14%,#fff 0 .7px,transparent 2px),radial-gradient(circle at 25% 80%,#a991e6 0 1px,transparent 2px);
+    background-size:210px 280px;animation:lotus-stars 3.8s alternate infinite ease-in-out}
+  .startup::after {background-position:78px 96px;animation-delay:-1.6s}
+  .startup-mark {position:relative;width:min(210px,60vw);aspect-ratio:1.35;
+    filter:drop-shadow(0 0 13px #ac60fe88);isolation:isolate}
+  .startup-mark::after {content:"";position:absolute;left:48%;top:76%;width:4%;aspect-ratio:1;border-radius:50%;
+    background:#fff;box-shadow:0 0 18px 5px #c579fa;animation:lotus-heart 1.8s ease-in-out infinite alternate}
+  .startup-petal {position:absolute;inset:0;background:#b98fed;
+    clip-path:var(--shape);transform-origin:50% 77%;animation:lotus-outline .7s calc(var(--petal) * 90ms) both}
+  .startup-petal::after {content:"";position:absolute;inset:0;clip-path:var(--facet);
+    background:linear-gradient(155deg,#eacbff 4%,#b977ff 32%,#6f3bad 52%,#291842 54%,#864ad7 77%,#d19cff);
+    opacity:.13;transition:opacity .42s ease,filter .42s ease}
+  .startup-petal.lit::after {opacity:1;filter:saturate(1.14) brightness(1.22)}
+  .startup-petal:nth-child(1) {--petal:0;--shape:polygon(50% 4%,68% 32%,59% 61%,50% 80%,41% 61%,32% 32%);--facet:polygon(50% 7%,66% 32%,57% 61%,50% 77%,43% 61%,34% 32%)}
+  .startup-petal:nth-child(2) {--petal:1;--shape:polygon(17% 21%,32% 27%,41% 61%,50% 80%,23% 68%,13% 48%);--facet:polygon(18% 24%,31% 29%,39% 61%,47% 77%,24% 66%,15% 48%)}
+  .startup-petal:nth-child(3) {--petal:2;--shape:polygon(83% 21%,87% 48%,77% 68%,50% 80%,59% 61%,68% 27%);--facet:polygon(82% 24%,85% 48%,76% 66%,53% 77%,61% 61%,69% 29%)}
+  .startup-petal:nth-child(4) {--petal:3;--shape:polygon(2% 55%,23% 68%,50% 80%,31% 92%,11% 81%);--facet:polygon(4% 58%,22% 70%,47% 80%,31% 89%,13% 79%)}
+  .startup-petal:nth-child(5) {--petal:4;--shape:polygon(98% 55%,89% 81%,69% 92%,50% 80%,77% 68%);--facet:polygon(96% 58%,87% 79%,69% 89%,53% 80%,78% 70%)}
+  .startup strong {font:600 clamp(25px,7vw,34px)/1.15 system-ui;letter-spacing:.075em}
+  .startup p {font-size:13px;color:#ded0ef;margin:0}
+  .startup progress {position:absolute;width:1px;height:1px;clip-path:inset(50%);overflow:hidden}
   .startup button {min-height:40px;padding:0 16px;border:1px solid #bc99e7;border-radius:12px;background:#493465;color:#fff;font:inherit}
   .startup [hidden] {display:none}
-  @keyframes startup-glow {to{box-shadow:0 0 0 1px #e1c8fc,0 0 32px #bc83f971;transform:translateY(-3px)}}
-  @media(prefers-reduced-motion:reduce){.startup-mark{animation:none}}
+  .startup.ready {animation:lotus-exit .55s both;pointer-events:none}
+  .startup.ready .startup-mark {animation:lotus-dissolve .55s both}
+  @keyframes lotus-stars {from{opacity:.24}to{opacity:.68}}
+  @keyframes lotus-heart {from{opacity:.38;scale:.7}to{opacity:1;scale:1.28}}
+  @keyframes lotus-outline {from{opacity:0;scale:.48}to{opacity:1;scale:1}}
+  @keyframes lotus-exit {0%,30%{opacity:1}100%{opacity:0}}
+  @keyframes lotus-dissolve {to{opacity:0;scale:1.18;filter:blur(8px) brightness(2)}}
+  .startup-sparks {position:absolute;inset:0;pointer-events:none}
+  .startup-sparks i {position:absolute;left:50%;top:43%;width:3px;height:3px;border-radius:50%;opacity:0;background:#eed7ff;box-shadow:0 0 8px #db96ff}
+  .startup.ready .startup-sparks i {animation:lotus-spark .52s ease-out both}
+  @keyframes lotus-spark {20%{opacity:1}to{opacity:0;transform:translate(var(--x),var(--y)) scale(.5)}}
+  @media(prefers-reduced-motion:reduce){.startup::before,.startup::after,.startup-mark::after,.startup-petal,.startup.ready,.startup.ready .startup-mark{animation:none}.startup-sparks{display:none}}
 </style>
-<script src="/assets/photo_viewer.js"></script><script src="/assets/ui_motion.js?v=reward3"></script></head>
+<script src="/assets/photo_viewer.js"></script><script src="/assets/ui_motion.js?v=reward4"></script></head>
 <body>
 <div id="startup" class="startup">
-  <div class="startup-mark"><img src="/assets/channel_avatar.webp" alt="" width="68" height="68"></div>
+  <div class="startup-mark" aria-hidden="true"><i class="startup-petal"></i><i class="startup-petal"></i><i class="startup-petal"></i><i class="startup-petal"></i><i class="startup-petal"></i></div>
   <strong>RoleDuel</strong>
   <p id="startup-status" role="status">Подключаемся…</p>
   <progress id="startup-progress" aria-label="Загрузка" max="100"></progress>
@@ -24678,7 +24744,7 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
   function renderNav() {
     var current={games:'activities',work:'activities',spin:'activities',wardrobe:'shop',hot:'profile',winter:'profile'}[tab]||tab;
     document.body.dataset.section=tab;
-    $('head').hidden=['profile','places','activities','hot'].includes(tab);
+    $('head').hidden=['profile','places','activities','hot','winter'].includes(tab);
     var nav=$('nav');
     nav.style.setProperty('--tab-index',Math.max(0,TABS.findIndex(function(t){return t[0]===current;})));
     var account=tg&&tg.initDataUnsafe&&tg.initDataUnsafe.user||{};
@@ -25385,7 +25451,7 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
     });
   }
 
-  var seenReplies=new Set(),chatInitialized=false,firstChatSuggestions=false;
+  var seenReplies=new Set(),chatInitialized=false,firstChatSuggestions=false,firstChatPack=0;
   function renderChat() {
     var s = state, box = $("msgs"), previousScroll=box.scrollTop;
     var stick = nearBottom() || lastCount < 0;
@@ -25398,17 +25464,37 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
       starters.open=firstChatSuggestions;
       starters.ontoggle=function(){if(starters.isConnected)firstChatSuggestions=starters.open;};
       starters.append(el('summary',null,tr('Не знаешь, что написать?','Need an idea?','Keine Idee?')));
-      [
-        tr('Привет, как дела?','Hi, how are you?','Hi, wie geht’s?'),
-        tr('Чем любишь заниматься?','What do you enjoy doing?','Was machst du gern?'),
-        tr('Что тебя сегодня порадовало?','What made you happy today?','Was hat dich heute gefreut?'),
-        tr('Давай познакомимся поближе.','Let’s get to know each other.','Lass uns besser kennenlernen.')
-      ].forEach(function(text){
-        var choice=el('button','btn ghost',text);
-        choice.type='button';
-        choice.onclick=function(){$('input').value=text;$('input').dispatchEvent(new Event('input'));$('input').focus();};
-        starters.appendChild(choice);
-      });
+      const packs=[
+        [tr('Привет, как дела?','Hi, how are you?','Hi, wie geht’s?'),
+         tr('Чем любишь заниматься?','What do you enjoy doing?','Was machst du gern?'),
+         tr('Что тебя сегодня порадовало?','What made you happy today?','Was hat dich heute gefreut?'),
+         tr('Какой фильм посоветуешь?','What movie would you recommend?','Welchen Film empfiehlst du?')],
+        [tr('Какая музыка у тебя сейчас на повторе?','What song is on repeat for you?','Welches Lied hörst du gerade oft?'),
+         tr('Как выглядит твой идеальный выходной?','What’s your ideal day off?','Wie sieht dein idealer freier Tag aus?'),
+         tr('Что интересного ты недавно узнал?','What interesting thing did you learn lately?','Was hast du kürzlich Interessantes gelernt?'),
+         tr('Сыграем в викторину?','Want to play a quiz?','Lust auf ein Quiz?')],
+        [tr('Какое место ты хотел бы посетить?','Where would you like to visit?','Welchen Ort möchtest du besuchen?'),
+         tr('Что бы ты приготовил на ужин?','What would you cook for dinner?','Was würdest du zum Abendessen kochen?'),
+         tr('Расскажи смешную историю.','Tell me a funny story.','Erzähl mir eine lustige Geschichte.'),
+         tr('Что почитать на выходных?','What should I read this weekend?','Was soll ich am Wochenende lesen?')]
+      ];
+      const ideas=el('div','first-chat-ideas');
+      function drawIdeas(animate){
+        ideas.replaceChildren();
+        ideas.classList.remove('reveal-ideas');
+        packs[firstChatPack].forEach(function(text){
+          const choice=el('button','btn ghost',text);
+          choice.type='button';
+          choice.onclick=function(){$('input').value=text;$('input').dispatchEvent(new Event('input'));$('input').focus();};
+          ideas.append(choice);
+        });
+        if(animate)requestAnimationFrame(()=>ideas.classList.add('reveal-ideas'));
+      }
+      const moreIdeas=el('button','first-chat-shuffle',tr('↻ Другие фразы','↻ More ideas','↻ Weitere Ideen'));
+      moreIdeas.type='button';
+      moreIdeas.onclick=()=>{firstChatPack=(firstChatPack+1)%packs.length;drawIdeas(true);};
+      drawIdeas(false);
+      starters.append(ideas,moreIdeas);
       first.append(starters,el('span','first-chat-arrow','↓'));
       box.appendChild(first);
     }
@@ -25718,7 +25804,7 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
       else if(!event.shiftKey&&document.activeElement===last){event.preventDefault();first.focus();}
     };
     var fly=jeweled&&crest&&window.RDUI&&RDUI.medal&&!matchMedia('(prefers-reduced-motion: reduce)').matches;
-    var wait=matchMedia('(prefers-reduced-motion: reduce)').matches?0:(fly?1320:720);
+    var wait=matchMedia('(prefers-reduced-motion: reduce)').matches?0:(fly?1650:720);
     if(fly)overlay.classList.add('medal-intro');
     requestAnimationFrame(function(){
       overlay.classList.add('on');overlay.tabIndex=-1;overlay.focus({preventScroll:true});
@@ -25955,7 +26041,7 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
     [['sbp','СБП'],['card',tr('Банковская карта','Bank card','Bankkarte')],['stars','Telegram Stars'],['crypto',tr('Криптовалюта','Cryptocurrency','Kryptowährung')]].forEach(function(item){
       if(payload.startsWith('upgrade_to_')&&item[0]!=='stars')return;
       var choice=el('button','checkout-choice');choice.type='button';choice.dataset.method=item[0];choice.style.setProperty('--method-order', choices.length);
-      var image=el('img','checkout-method-icon');image.src='/assets/payment_'+item[0]+(item[0]==='crypto'?'.png':item[0]==='stars'||item[0]==='card'?'_clean.svg':item[0]==='sbp'?'.svg?v=mark2':'.svg');image.alt='';image.decoding='async';
+      var image=el('img','checkout-method-icon');image.src='/assets/payment_'+item[0]+(item[0]==='crypto'?'.png':item[0]==='stars'||item[0]==='card'?'_clean.svg':item[0]==='sbp'?'.svg?v=mark2':'.svg');image.alt='';image.decoding='sync';image.loading='eager';
       choice.append(image,el('span','checkout-method-name',item[1]),el('strong','checkout-method-price',item[0]==='stars'?product.stars+' ⭐':product.rub+' ₽'));
       choice.onclick=function(){selected=item[0];update();};methods.appendChild(choice);choices.push(choice);
     });
@@ -27202,6 +27288,15 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
     return image.decode().catch(function(){});
   }
 
+  const startupMotion=matchMedia('(prefers-reduced-motion: reduce)');
+  function setLotusProgress(value){
+    const progress=$('startup-progress');
+    progress.value=value;
+    $('startup').querySelectorAll('.startup-petal').forEach((petal,index)=>{
+      petal.classList.toggle('lit',index<Math.floor(5*value/progress.max));
+    });
+  }
+
   async function preloadStartup(initial, targetTab) {
     const active=initial.journey?.active;
     const backdrop=active?'/assets/location_'+(active.transport||'street')+'.webp':initial.conversation?.background;
@@ -27211,13 +27306,14 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
     const pictures=targetTab==='places'
       ? (initial.destinations||[]).slice(0,6).map(place=>place.background)
       : [initial.character?.avatar_url,backdrop,initial.winter&&!backdrop?'/assets/winter_courtyard.webp':null,'/assets/ui_energizer.webp'];
+    pictures.push('/assets/payment_card_clean.svg','/assets/payment_stars_clean.svg');
     const jobs=Array.from(new Set(pictures.filter(Boolean))).map(path=>preloadImage(path,'high'));
     if(document.fonts)jobs.push(document.fonts.ready);
-    progress.max=jobs.length+1;
-    progress.value=1;
+    progress.max=jobs.length+2;
+    setLotusProgress(1);
     let timeout;
     await Promise.race([
-      Promise.allSettled(jobs.map(job=>job.finally(()=>{progress.value+=1;}))),
+      Promise.allSettled(jobs.map(job=>job.finally(()=>{if($('startup')?.isConnected&&!$('startup').classList.contains('ready'))setLotusProgress(progress.value+1);}))),
       new Promise(resolve=>{timeout=setTimeout(resolve,3200);})
     ]);
     clearTimeout(timeout);
@@ -27232,9 +27328,28 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
     setTimeout(function(){void warm();void warm();},700);
   }
 
-  function finishStartup() {
+  async function finishStartup(started) {
+    const startup=$('startup');
+    const progress=$('startup-progress');
+    if(!startupMotion.matches)await new Promise(resolve=>setTimeout(resolve,Math.max(0,1250-(performance.now()-started))));
+    setLotusProgress(progress.max);
+    if(!startupMotion.matches){
+      const sparks=el('span','startup-sparks');
+      sparks.setAttribute('aria-hidden','true');
+      for(let index=0;index<16;index++){
+        const angle=index*Math.PI/8, distance=72+(index%5)*20;
+        const spark=el('i');
+        spark.style.setProperty('--x',Math.cos(angle)*distance+'px');
+        spark.style.setProperty('--y',Math.sin(angle)*distance+'px');
+        sparks.append(spark);
+      }
+      startup.append(sparks);
+      await new Promise(resolve=>setTimeout(resolve,180));
+      startup.classList.add('ready');
+      await new Promise(resolve=>setTimeout(resolve,550));
+    }
     $('root').inert=false;
-    $('startup').remove();
+    startup.remove();
   }
 
   function load(quiet, startupTab) {
@@ -27337,6 +27452,7 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
   var startTab = "chat", startGame = (location.search.match(/[?&]game=(\w+)/) || [])[1];
   try { startTab = (location.search.match(/tab=(\w+)/) || [])[1] || sessionStorage.getItem("rd_tab") || "chat"; } catch (e) {}
   async function launch() {
+    const started=performance.now();
     const retry=$('startup-retry');
     const progress=$('startup-progress');
     const lang=(tg?.initDataUnsafe?.user?.language_code||'ru').slice(0,2);
@@ -27356,7 +27472,7 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
         if(!state.onboarding&&FRAME_PATH[startTab])setTab(startTab,startTab==="games"&&startGame?"/play?game="+startGame:null);
         else if(!state.onboarding&&['profile','activities','places','hot','winter'].includes(startTab))setTab(startTab);
       }
-      finishStartup();
+      await finishStartup(started);
       if(!state)return;
       if(new URLSearchParams(location.search).get('staff')==='1'&&state.staff?.role)requestAnimationFrame(function(){RDProduct.staff(productContext());});
       if(!state.onboarding)preloadPlaces(state);

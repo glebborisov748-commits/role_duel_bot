@@ -415,10 +415,14 @@
       img.loading = "lazy";
       b.appendChild(img);
       var caption = node("span");
-      caption.appendChild(node("strong", "", place.label));
-      caption.appendChild(node("small", "", current
+      caption.append(node("strong", "", place.label));
+      const meta = node("span", "place-meta");
+      meta.append(node("small", "", current
         ? label("Вернуться в чат", "Return to chat", "Zurück zum Chat")
         : duration(place.seconds, lang)));
+      const privacy = placePrivacyIcon(place.privacy, privacyLabels[place.privacy]);
+      if (privacy) meta.append(privacy);
+      caption.append(meta);
       var status = current ? label("Вы здесь", "You’re here", "Ihr seid hier")
         : place.has_ticket ? label("Билет есть", "Ticket ready", "Ticket vorhanden")
         : place.ticket_price ? place.ticket_price + label(" баксов", " bucks", " Bucks")
@@ -430,8 +434,6 @@
         caption.append(node("small", "place-mood", label("Настроение ×2", "Mood ×2", "Stimmung ×2")));
       }
       const tile = node("div", "pd-place-tile" + (place.featured ? " featured" : ""));
-      const privacy = placePrivacyIcon(place.privacy, privacyLabels[place.privacy]);
-      if (privacy) b.append(privacy);
       const pinned = pins.has(place.key);
       const pin = button(pinned ? "★" : "☆", function () {
         if (pinned) pins.delete(place.key);

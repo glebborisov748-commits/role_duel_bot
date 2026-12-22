@@ -69,11 +69,11 @@
 
     var flight=hero.animate([
       {opacity:0,transform:'translateY('+start+'px) rotate('+(elite?45:-26)+'deg) scale(.3)'},
-      {opacity:1,transform:'translateY('+start+'px) rotate(3deg) scale('+size+')',offset:.18},
-      {transform:'translateY('+start+'px) scale('+size+')',offset:.56,easing:'cubic-bezier(.36,.02,.15,1)'},
-      {transform:'translateY(-24px) scale(.93)',filter:'brightness(1)',offset:.85,easing:'ease-in'},
+      {opacity:1,transform:'translateY('+start+'px) rotate(3deg) scale('+size+')',offset:.22},
+      {transform:'translateY('+start+'px) scale('+size+')',offset:.53,easing:'cubic-bezier(.36,.02,.15,1)'},
+      {transform:'translateY(-24px) scale(.93)',filter:'brightness(1)',offset:.84,easing:'ease-in'},
       {transform:'none',opacity:1}
-    ],{duration:elite?1230:1160,fill:'both'});
+    ],{duration:elite?1560:1510,fill:'both'});
     hero.classList.add('gem-shine');
     function land(){
       crest.append(copy);
@@ -89,14 +89,6 @@
     art.className='energy-pack-art';
     art.alt='';
     art.src='/assets/energizer_'+amount+'.png';
-    if(amount===2){
-      // Reuse the horizontal foreground can from the original shop artwork.
-      const pair=document.createElement('span');
-      pair.className='energy-pack-art can-pair';
-      art.className='';
-      pair.append(art,art.cloneNode());
-      return pair;
-    }
     return art;
   }
   function energyPurchase(amount){

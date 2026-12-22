@@ -99,16 +99,17 @@
     render(state);
     return true;
   }
-  function showRefresh() {
+  function showRefresh(message=localized().connection) {
     needsRefresh = true;
     if (state) render(state);
     const wording = localized();
-    show(wording.connection + ' ');
+    show(message + ' ');
     byId('status').appendChild(button(wording.refresh, () => send('state')));
   }
   async function send(action, fields = {}, preview) {
     if (busy || (needsRefresh && action !== 'state')) return;
     busy = true;
+    byId('board').setAttribute('aria-busy','true');
     show('');
     const previousRevision = state?.revision;
     const previousScope = scope;
@@ -122,7 +123,7 @@
       if (!receive(data)) {
         if (!data.error) throw new Error('Missing lab board');
         if (state) render(state);
-        show(localized()[data.error] || data.message || word(11));
+        showRefresh(localized()[data.error] || data.message || word(11));
         return;
       }
       if (!data.ok) {
@@ -152,6 +153,7 @@
       showRefresh();
     } finally {
       busy = false;
+      byId('board').removeAttribute('aria-busy');
     }
   }
 
@@ -227,6 +229,7 @@
         if (busy || state.done || !available || needsRefresh) return;
         if (selected === null) {
           if (!lockedFor && tube.length && top !== sediment) {
+            show('');
             selectFlask(index);
             feedback('select');
           }
@@ -236,8 +239,11 @@
         const from = state.board[source];
         const color = from[from.length - 1];
         selectFlask(null);
-        if (source === index || lockedFor || tube.length === 4 ||
-            (tube.length && top !== sediment && top !== color)) return;
+        if (source === index) return;
+        if (lockedFor || tube.length === 4 || (tube.length && top !== sediment && top !== color)) {
+          show(lockedFor ? text.locked(lockedFor) : word(10));
+          return;
+        }
 
         send('pour', {source, target: index}, predictPour(source, index));
       });
@@ -323,6 +329,9 @@
     byId('reset').onclick = () => send('restart');
     byId('next').onclick = () => send('level',{level:state.level+1});
     send('state');
+    document.addEventListener('visibilitychange',()=>{
+      if(!document.hidden&&needsRefresh&&!busy)send('state');
+    });
   }
   window.__tgTryBoot = boot;
   if (window.__tgSdkSettled) boot();

@@ -319,7 +319,10 @@
       }
       var reward = el("div", "winter-receipt-item");
       var image = art(kind === "gift" ? "gift_" + amount : info.art);
-      if (kind === "energizers") image.src = "/assets/charge_nova.webp";
+      if (kind === "energizers") {
+        reward.classList.add("energy-reward");
+        image.src = "/assets/energy_can_neon.webp";
+      }
       reward.append(image, el("strong", null, info.text));
       card.appendChild(reward);
     });
