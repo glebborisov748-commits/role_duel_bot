@@ -23590,7 +23590,7 @@ def serialize_referral(user):
 
 
 async def app_page_handler(request):
-    html = with_sfx(APP_PAGE_HTML.replace("</head>", SURFACE_TAG + '<link rel="preload" as="image" href="/assets/payment_card_clean.svg"><link rel="preload" as="image" href="/assets/payment_stars_clean.svg"><script src="/assets/story_ui.js?v=places1"></script><script src="/assets/reactions.js?v=1"></script><link rel="stylesheet" href="/assets/winter.css?v=winter16"><script src="/assets/winter.js?v=receipt-reward3"></script><link rel="stylesheet" href="/assets/chat.css?v=glass13"><script src="/assets/weather.js?v=scene-weather5"></script></head>', 1))
+    html = with_sfx(APP_PAGE_HTML.replace("</head>", SURFACE_TAG + '<link rel="preload" as="image" href="/assets/startup_crystal_lotus.webp" fetchpriority="high"><link rel="preload" as="image" href="/assets/payment_card_clean.svg"><link rel="preload" as="image" href="/assets/payment_stars_clean.svg"><script src="/assets/story_ui.js?v=places1"></script><script src="/assets/reactions.js?v=1"></script><link rel="stylesheet" href="/assets/winter.css?v=winter16"><script src="/assets/winter.js?v=receipt-reward3"></script><link rel="stylesheet" href="/assets/chat.css?v=glass13"><script src="/assets/weather.js?v=scene-weather5"></script></head>', 1))
     html = release_identity.add_version_bar(html, staging=STAGING_MODE, mock_ai=STAGING_MOCK_AI)
     headers = {
         'Cache-Control': 'no-store',
@@ -24403,38 +24403,45 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
     background:radial-gradient(circle at 12% 21%,#c8acfa 0 1px,transparent 2px),radial-gradient(circle at 77% 74%,#b1b8ff 0 1px,transparent 2px),radial-gradient(circle at 63% 14%,#fff 0 .7px,transparent 2px),radial-gradient(circle at 25% 80%,#a991e6 0 1px,transparent 2px);
     background-size:210px 280px;animation:lotus-stars 3.8s alternate infinite ease-in-out}
   .startup::after {background-position:78px 96px;animation-delay:-1.6s}
-  .startup-mark {position:relative;width:min(210px,60vw);aspect-ratio:1.35;
-    filter:drop-shadow(0 0 13px #ac60fe88);isolation:isolate}
-  .startup-mark::after {content:"";position:absolute;left:48%;top:76%;width:4%;aspect-ratio:1;border-radius:50%;
-    background:#fff;box-shadow:0 0 18px 5px #c579fa;animation:lotus-heart 1.8s ease-in-out infinite alternate}
-  .startup-petal {position:absolute;inset:0;background:#b98fed;
-    clip-path:var(--shape);transform-origin:50% 77%;animation:lotus-outline .7s calc(var(--petal) * 90ms) both}
-  .startup-petal::after {content:"";position:absolute;inset:0;clip-path:var(--facet);
-    background:linear-gradient(155deg,#eacbff 4%,#b977ff 32%,#6f3bad 52%,#291842 54%,#864ad7 77%,#d19cff);
-    opacity:.13;transition:opacity .42s ease,filter .42s ease}
-  .startup-petal.lit::after {opacity:1;filter:saturate(1.14) brightness(1.22)}
-  .startup-petal:nth-child(1) {--petal:0;--shape:polygon(50% 4%,68% 32%,59% 61%,50% 80%,41% 61%,32% 32%);--facet:polygon(50% 7%,66% 32%,57% 61%,50% 77%,43% 61%,34% 32%)}
-  .startup-petal:nth-child(2) {--petal:1;--shape:polygon(17% 21%,32% 27%,41% 61%,50% 80%,23% 68%,13% 48%);--facet:polygon(18% 24%,31% 29%,39% 61%,47% 77%,24% 66%,15% 48%)}
-  .startup-petal:nth-child(3) {--petal:2;--shape:polygon(83% 21%,87% 48%,77% 68%,50% 80%,59% 61%,68% 27%);--facet:polygon(82% 24%,85% 48%,76% 66%,53% 77%,61% 61%,69% 29%)}
-  .startup-petal:nth-child(4) {--petal:3;--shape:polygon(2% 55%,23% 68%,50% 80%,31% 92%,11% 81%);--facet:polygon(4% 58%,22% 70%,47% 80%,31% 89%,13% 79%)}
-  .startup-petal:nth-child(5) {--petal:4;--shape:polygon(98% 55%,89% 81%,69% 92%,50% 80%,77% 68%);--facet:polygon(96% 58%,87% 79%,69% 89%,53% 80%,78% 70%)}
+  .startup-mark {position:relative;width:min(246px,66vw);aspect-ratio:var(--lotus-ratio,1);
+    isolation:isolate;filter:drop-shadow(0 5px 25px #ac60fe70)}
+  .startup-mark::after {content:"";position:absolute;left:49%;top:78%;width:2%;aspect-ratio:1;border-radius:50%;
+    background:#fff;box-shadow:0 0 16px 4px #bc7dfd;animation:lotus-heart 2.5s ease-in-out infinite alternate}
+  .startup-petal {position:absolute;inset:0;opacity:0;background:url("/assets/startup_crystal_lotus.webp") center/100% 100% no-repeat;
+    clip-path:var(--petal-shape);transform-origin:50% 80%;will-change:transform,opacity}
+  .startup-petal.lit {animation:lotus-open .85s cubic-bezier(.18,.68,.23,1) both}
+  .startup.settled .startup-mark {animation:lotus-breathe 2.5s ease-in-out infinite alternate}
+  /* Follow the natural gaps in the generated crystal so each petal can open independently. */
+  .startup-petal:nth-child(1) {--petal-tilt:0deg;--petal-shape:polygon(25.12% 0.00%,74.96% 0.00%,67.38% 45.45%,66.75% 49.04%,65.71% 52.39%,64.04% 55.74%,61.56% 59.49%,58.77% 63.64%,55.66% 67.86%,53.11% 71.77%,51.28% 75.60%,50.00% 80.78%,48.41% 75.60%,46.57% 71.77%,44.02% 67.86%,40.91% 63.64%,38.12% 59.49%,35.65% 55.74%,33.97% 52.39%,32.93% 49.04%,32.30% 45.45%)}
+  .startup-petal:nth-child(2) {--petal-tilt:13deg;--petal-shape:polygon(0.00% 23.13%,31.90% 23.13%,32.30% 45.45%,32.93% 49.04%,33.97% 52.39%,35.65% 55.74%,38.12% 59.49%,40.91% 63.64%,44.02% 67.86%,46.57% 71.77%,48.41% 75.60%,49.68% 80.78%,47.61% 77.67%,45.53% 75.60%,43.06% 73.44%,40.27% 71.53%,37.16% 69.78%,33.73% 68.34%,30.30% 67.46%,26.63% 66.99%,23.05% 66.99%,19.86% 67.46%,15.15% 68.50%,0.00% 68.50%)}
+  .startup-petal:nth-child(3) {--petal-tilt:-13deg;--petal-shape:polygon(99.68% 23.13%,67.78% 23.13%,67.38% 45.45%,66.75% 49.04%,65.71% 52.39%,64.04% 55.74%,61.56% 59.49%,58.77% 63.64%,55.66% 67.86%,53.11% 71.77%,51.28% 75.60%,50.00% 80.78%,52.07% 77.67%,54.15% 75.60%,56.62% 73.44%,59.41% 71.53%,62.52% 69.78%,65.95% 68.34%,69.38% 67.46%,73.05% 66.99%,76.63% 66.99%,79.82% 67.46%,84.53% 68.50%,99.68% 68.50%)}
+  .startup-petal:nth-child(4) {--petal-tilt:21deg;--petal-shape:polygon(0.00% 68.50%,15.15% 68.50%,19.86% 67.46%,23.05% 66.99%,26.63% 66.99%,30.30% 67.46%,33.73% 68.34%,37.16% 69.78%,40.27% 71.53%,43.06% 73.44%,45.53% 75.60%,47.61% 77.67%,49.68% 80.78%,49.84% 100.00%,0.00% 100.00%)}
+  .startup-petal:nth-child(5) {--petal-tilt:-21deg;--petal-shape:polygon(99.68% 68.50%,84.53% 68.50%,79.82% 67.46%,76.63% 66.99%,73.05% 66.99%,69.38% 67.46%,65.95% 68.34%,62.52% 69.78%,59.41% 71.53%,56.62% 73.44%,54.15% 75.60%,52.07% 77.67%,50.00% 80.78%,49.84% 100.00%,99.68% 100.00%)}
+  .startup-mark::before {content:"";position:absolute;inset:0;opacity:0;
+    background:url("/assets/startup_crystal_lotus.webp") center/100% 100% no-repeat}
+  .startup.settled .startup-mark::before {opacity:1}
+  .startup.settled .startup-petal {visibility:hidden}
   .startup strong {font:600 clamp(25px,7vw,34px)/1.15 system-ui;letter-spacing:.075em}
   .startup p {font-size:13px;color:#ded0ef;margin:0}
   .startup progress {position:absolute;width:1px;height:1px;clip-path:inset(50%);overflow:hidden}
   .startup button {min-height:40px;padding:0 16px;border:1px solid #bc99e7;border-radius:12px;background:#493465;color:#fff;font:inherit}
   .startup [hidden] {display:none}
-  .startup.ready {animation:lotus-exit .55s both;pointer-events:none}
-  .startup.ready .startup-mark {animation:lotus-dissolve .55s both}
+  .startup.ready {animation:lotus-exit .78s ease-in-out both;pointer-events:none}
+  .startup.ready .startup-mark {animation:lotus-dissolve .78s ease-in-out both}
   @keyframes lotus-stars {from{opacity:.24}to{opacity:.68}}
   @keyframes lotus-heart {from{opacity:.38;scale:.7}to{opacity:1;scale:1.28}}
-  @keyframes lotus-outline {from{opacity:0;scale:.48}to{opacity:1;scale:1}}
+  @keyframes lotus-open {
+    from {opacity:0;transform:translateY(8px) rotate(var(--petal-tilt)) scale(.76)}
+    to {opacity:1;transform:none}
+  }
+  @keyframes lotus-breathe {from{scale:1}to{scale:1.04}}
   @keyframes lotus-exit {0%,30%{opacity:1}100%{opacity:0}}
   @keyframes lotus-dissolve {to{opacity:0;scale:1.18;filter:blur(8px) brightness(2)}}
   .startup-sparks {position:absolute;inset:0;pointer-events:none}
   .startup-sparks i {position:absolute;left:50%;top:43%;width:3px;height:3px;border-radius:50%;opacity:0;background:#eed7ff;box-shadow:0 0 8px #db96ff}
-  .startup.ready .startup-sparks i {animation:lotus-spark .52s ease-out both}
+  .startup.ready .startup-sparks i {animation:lotus-spark .73s ease-out both}
   @keyframes lotus-spark {20%{opacity:1}to{opacity:0;transform:translate(var(--x),var(--y)) scale(.5)}}
-  @media(prefers-reduced-motion:reduce){.startup::before,.startup::after,.startup-mark::after,.startup-petal,.startup.ready,.startup.ready .startup-mark{animation:none}.startup-sparks{display:none}}
+  @media(prefers-reduced-motion:reduce){.startup::before,.startup::after,.startup-mark::after,.startup-petal.lit,.startup.settled .startup-mark,.startup.ready,.startup.ready .startup-mark{animation:none}.startup-petal.lit{opacity:1}.startup-sparks{display:none}}
 </style>
 <script src="/assets/photo_viewer.js"></script><script src="/assets/ui_motion.js?v=reward4"></script></head>
 <body>
@@ -27289,15 +27296,34 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
   }
 
   const startupMotion=matchMedia('(prefers-reduced-motion: reduce)');
-  function setLotusProgress(value){
+  function startLotus(){
     const progress=$('startup-progress');
-    progress.value=value;
-    $('startup').querySelectorAll('.startup-petal').forEach((petal,index)=>{
-      petal.classList.toggle('lit',index<Math.floor(5*value/progress.max));
-    });
+    const petals=Array.from($('startup').querySelectorAll('.startup-petal'));
+    let opened=0, available=1, finish;
+    const complete=new Promise(resolve=>{finish=resolve;});
+    let timer;
+    petals.forEach(petal=>petal.classList.remove('lit'));
+
+    function reveal(){
+      if(available<=opened)return;
+      const next=startupMotion.matches?available:opened+1;
+      for(;opened<next;opened++)petals[opened].classList.add('lit');
+      if(opened===petals.length){
+        clearInterval(timer);
+        finish();
+      }
+    }
+    function update(value){
+      progress.value=value;
+      available=Math.max(1,Math.floor(petals.length*value/progress.max));
+      if(startupMotion.matches)reveal();
+    }
+    reveal();
+    timer=setInterval(reveal,490);
+    return {update,complete,stop:()=>clearInterval(timer)};
   }
 
-  async function preloadStartup(initial, targetTab) {
+  async function preloadStartup(initial, targetTab, lotus) {
     const active=initial.journey?.active;
     const backdrop=active?'/assets/location_'+(active.transport||'street')+'.webp':initial.conversation?.background;
     const lang=initial.settings?.lang||initial.onboarding?.lang||'ru';
@@ -27310,12 +27336,13 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
     const jobs=Array.from(new Set(pictures.filter(Boolean))).map(path=>preloadImage(path,'high'));
     if(document.fonts)jobs.push(document.fonts.ready);
     progress.max=jobs.length+2;
-    setLotusProgress(1);
-    let timeout;
+    lotus.update(1);
+    let pending=true, timeout;
     await Promise.race([
-      Promise.allSettled(jobs.map(job=>job.finally(()=>{if($('startup')?.isConnected&&!$('startup').classList.contains('ready'))setLotusProgress(progress.value+1);}))),
+      Promise.allSettled(jobs.map(job=>job.finally(()=>{if(pending)lotus.update(progress.value+1);}))),
       new Promise(resolve=>{timeout=setTimeout(resolve,3200);})
     ]);
+    pending=false;
     clearTimeout(timeout);
   }
 
@@ -27328,11 +27355,11 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
     setTimeout(function(){void warm();void warm();},700);
   }
 
-  async function finishStartup(started) {
+  async function finishStartup(lotus) {
     const startup=$('startup');
     const progress=$('startup-progress');
-    if(!startupMotion.matches)await new Promise(resolve=>setTimeout(resolve,Math.max(0,1250-(performance.now()-started))));
-    setLotusProgress(progress.max);
+    lotus.update(progress.max);
+    await lotus.complete;
     if(!startupMotion.matches){
       const sparks=el('span','startup-sparks');
       sparks.setAttribute('aria-hidden','true');
@@ -27344,22 +27371,24 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
         sparks.append(spark);
       }
       startup.append(sparks);
-      await new Promise(resolve=>setTimeout(resolve,180));
+      await new Promise(resolve=>setTimeout(resolve,850));
+      startup.classList.add('settled');
+      await new Promise(resolve=>setTimeout(resolve,450));
       startup.classList.add('ready');
-      await new Promise(resolve=>setTimeout(resolve,550));
+      await new Promise(resolve=>setTimeout(resolve,780));
     }
     $('root').inert=false;
     startup.remove();
   }
 
-  function load(quiet, startupTab) {
+  function load(quiet, startupTab, lotus) {
     var requestVersion=chatMutation;
     return api("/api/app/state", null, startupTab?10000:30000).then(async function (res) {
       if(requestVersion!==chatMutation)return;
       if(res.error==='preview_agreement'){previewAgreement();return;}
       if (!res.state) { if(res.error==='maintenance')maintenanceScreen(res.lang,res.message);else full(res.message || res.error || "Error", res.error === "not_ready" ? "✨" : "⚠️"); return; }
       if(maintenanceVisible){if($("full")._stopMaintenance)$("full")._stopMaintenance();$("full").style.display="none";}
-      if(startupTab)await preloadStartup(res.state,startupTab);
+      if(startupTab)await preloadStartup(res.state,startupTab,lotus);
       var wasOnboarding = !!(state && state.onboarding), wasDead = !!(state && state.dead);
       var before = viewStateKey(state),previousMessages=state&&state.messages||[];
       state = receiveChatState(res.state);
@@ -27452,7 +27481,6 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
   var startTab = "chat", startGame = (location.search.match(/[?&]game=(\w+)/) || [])[1];
   try { startTab = (location.search.match(/tab=(\w+)/) || [])[1] || sessionStorage.getItem("rd_tab") || "chat"; } catch (e) {}
   async function launch() {
-    const started=performance.now();
     const retry=$('startup-retry');
     const progress=$('startup-progress');
     const lang=(tg?.initDataUnsafe?.user?.language_code||'ru').slice(0,2);
@@ -27466,13 +27494,14 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
     progress.setAttribute('aria-label',copy[3]);
     progress.removeAttribute('value');
     progress.hidden=false;
+    const lotus=startLotus();
     try {
-      await load(false,startTab);
+      await load(false,startTab,lotus);
       if(state){
         if(!state.onboarding&&FRAME_PATH[startTab])setTab(startTab,startTab==="games"&&startGame?"/play?game="+startGame:null);
         else if(!state.onboarding&&['profile','activities','places','hot','winter'].includes(startTab))setTab(startTab);
       }
-      await finishStartup(started);
+      await finishStartup(lotus);
       if(!state)return;
       if(new URLSearchParams(location.search).get('staff')==='1'&&state.staff?.role)requestAnimationFrame(function(){RDProduct.staff(productContext());});
       if(!state.onboarding)preloadPlaces(state);
@@ -27481,6 +27510,8 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
       $('startup-status').textContent=copy[1];
       progress.hidden=true;
       retry.hidden=false;
+    } finally {
+      lotus.stop();
     }
   }
   $('startup-retry').onclick=launch;
