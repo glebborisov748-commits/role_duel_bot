@@ -5,10 +5,12 @@ Production continues running its current release while a separate deployment run
 1. Deploy the `staging` branch to a second service and HTTPS origin. Mount a separate `data-staging` volume and use `deploy/staging.env.example`.
 2. In the staging service, set the existing bot's `BOT_TOKEN` in the secret store. `staging-web` serves HTTP only. The production process continues to handle Telegram messages and menus.
 3. Set `RD_TEST_MINIAPP_URL` to the staging origin in the production service. Redeploy it from `main`. In the same bot, run `/testapp` or open the test entry from `/admin_preview`.
-4. Use `STAGING_AI=mock` for interface checks without an AI key. For real chat, set `STAGING_AI=live` and store `PROVOD_API_KEY` on the test service. Real requests are billable. The test service blocks payments and outbound Telegram messages.
+4. Use `STAGING_AI=mock` for interface checks without an AI key. For real chat, set `STAGING_AI=live` and store `PROVOD_API_KEY` on the test service. Real requests are billable. The test service blocks payments and outbound Telegram messages apart from the private deployment notice to the chief administrator.
 5. In the test panel, grant access and resources. Use the publishing button once the running revision has been tested. The publisher moves code only.
 
 For the current repository, pushing `main` may trigger the existing production host. To test a future candidate first, deploy its feature branch to the staging service and promote only after checking it there.
+
+After the first start with the notifier and on each new build, the service sends **Бот обновлён** privately to the chief administrator. The notice reports the deployment branch and the running commit or build ID. In shared-bot mode, staging and production notices can arrive in the same Telegram chat and are labeled separately. The persistent data volume records delivery, so restarting the same build does not repeat the message.
 
 A hosting outage cannot serve a maintenance page from the failed host. An independent status page requires another service/domain. No hosting deployment or second Telegram bot has been created by adding this configuration.
 

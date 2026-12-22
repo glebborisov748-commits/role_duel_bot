@@ -22,7 +22,8 @@ def build_id():
     """Identify the installed source, even when the host omits .git."""
     root = Path(__file__).resolve().parent
     sources = [*root.glob('*.py'), *root.glob('*.html'),
-               *root.glob('assets/*.js'), *root.glob('assets/*.css')]
+               *root.glob('config/*.json'),
+               *(path for path in (root / 'assets').rglob('*') if path.is_file())]
     digest = sha256()
     for path in sorted(sources):
         digest.update(path.relative_to(root).as_posix().encode('utf-8'))

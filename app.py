@@ -1,6 +1,7 @@
 import staff_access
 import character_mood
 import release_identity
+import release_notice
 import activity_pools
 import craft_jobs
 import romantic_scenes
@@ -1451,9 +1452,12 @@ async def staging_payment_guard(make_request, bot, method):
     return await make_request(bot,method)
 
 async def shared_bot_preview_guard(make_request, bot, method):
-    # The test server shares login credentials with production. It may read Telegram,
-    # but must not accept updates, change menus, or send messages or invoices.
-    if method.__api_method__ not in ('getMe', 'getChatMember', 'getUserProfilePhotos', 'getFile'):
+    # The shared test server is read-only except for the chief's private deployment notice.
+    operation = method.__api_method__
+    if operation == 'sendMessage' and isinstance(getattr(method, 'chat_id', None), int) and method.chat_id == MAIN_ADMIN_ID:
+        if release_notice.allows_write(method.chat_id, method.text):
+            return await make_request(bot, method)
+    if operation not in ('getMe', 'getChatMember', 'getUserProfilePhotos', 'getFile'):
         raise RuntimeError('Telegram write methods are unavailable in the test Mini App')
     return await make_request(bot, method)
 
@@ -28540,6 +28544,13 @@ async def section_maintenance_middleware(request, handler):
     return web.json_response({'ok':False,'error':'section_maintenance','section':section,'message':settings.get('maintenance_reason') or 'Этот раздел обновляется. Чат и профиль доступны.','lang':'ru'})
 
 
+async def notify_deployment_ready():
+    await release_notice.notify(
+        bot, chief=MAIN_ADMIN_ID, staging=STAGING_MODE,
+        revision=BUILD_REVISION, data_dir=DATA_DIR,
+    )
+
+
 async def run_webapp_server():
     app_web = web.Application(middlewares=[api_error_middleware,section_maintenance_middleware])
     app_web.router.add_get("/guide", guide_page_handler)
@@ -28643,6 +28654,7 @@ async def run_webapp_server():
     site = web.TCPSite(runner, "0.0.0.0", WEBAPP_PORT)
     await site.start()
     print(f"✅ Mini App готов: {release_identity.startup_line(STAGING_MODE)}", flush=True)
+    asyncio.create_task(notify_deployment_ready())
     logging.info(f"🛍 Mini App слушает на 0.0.0.0:{WEBAPP_PORT}, публичный адрес: {WEBAPP_URL}/shop")
     while True:
         await asyncio.sleep(3600)
@@ -29283,6 +29295,8 @@ async def main():
     asyncio.create_task(check_notifications())
     asyncio.create_task(check_pending_payments())
     print(f"✅ Запуск приёма команд Telegram: {release_identity.startup_line(STAGING_MODE)}", flush=True)
+    if not WEBAPP_URL:
+        asyncio.create_task(notify_deployment_ready())
     await dp.start_polling(bot)
 
 
