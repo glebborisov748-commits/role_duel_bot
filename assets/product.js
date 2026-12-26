@@ -125,30 +125,6 @@
     host.innerHTML = "";
     host.classList.add("pd-screen");
     heading(host, "Развлечения");
-    var wheel = button(
-      "",
-      function () {
-        ctx.navigate("spin");
-      },
-      "pd-wheel-feature",
-    );
-    var wheelArt = node("img");
-    wheelArt.src = "/assets/nav_wheel.webp";
-    wheelArt.alt = "";
-    wheel.appendChild(wheelArt);
-    var wheelCopy = node("span");
-    wheelCopy.appendChild(node("strong", "", "Колесо фортуны"));
-    wheelCopy.appendChild(
-      node(
-        "small",
-        "",
-        ctx.state.free_spins
-          ? "Бесплатных вращений: " + ctx.state.free_spins
-          : "Призы и вращения",
-      ),
-    );
-    wheel.appendChild(wheelCopy);
-    if (!ctx.state.platega_review) host.appendChild(wheel);
     var tabs = node("div", "pd-segment");
     tabs.style.setProperty("--pool-index", host.dataset.pool === "games" ? 1 : 0);
     [
@@ -367,7 +343,6 @@
     host.innerHTML = "";
     var group = {
       games: "activities",
-      spin: "activities",
       shop: "wardrobe",
       wardrobe: "wardrobe",
     }[tab];
@@ -394,7 +369,6 @@
     var labels = {
       work: "Мастерские",
       games: "Игровая",
-      spin: "Колесо фортуны",
       shop: "Магазин",
       wardrobe: "Примерочная",
       profile: "Профиль",
@@ -612,7 +586,6 @@
           ["games", "Игры"],
           ["wardrobe", "Гардероб"],
           ["shop", "Магазин"],
-          ["spin", "Колесо"],
         ].forEach(function (pair) {
           var label = node("label", "pd-check"),
             check = node("input");
@@ -854,9 +827,7 @@
         ? "work"
         : location.pathname === "/shop"
           ? "wardrobe"
-          : location.pathname === "/spin"
-            ? "spin"
-            : location.pathname === "/play" || location.pathname === "/online"
+          : location.pathname === "/play" || location.pathname === "/online"
               ? "games"
               : "chat");
   }

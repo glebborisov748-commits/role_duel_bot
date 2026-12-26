@@ -82,7 +82,7 @@ TEXTS = {
     "ru": {
         "main_menu": "📋 Главное меню",
         "open_app_btn": "📱 Открыть приложение",
-        "app_home": "✨ Твой персонаж ждёт тебя в приложении — там чат, игры, романтические сцены, магазин, колесо и работа.\n\nЖми «Открыть приложение» 👇",
+        "app_home": "✨ Твой персонаж ждёт тебя в приложении — там чат, игры, романтические сцены, магазин и работа.\n\nЖми «Открыть приложение» 👇",
         "app_new_message": "💬 Персонаж написал тебе — ответ ждёт в приложении",
         "app_redirect": "💬 Общение теперь в приложении — ответ персонажа уже пишется там 👇",
         "app_create_character": "✨ Почти готово! Создай своего персонажа в приложении — выбери мир, характер и как вы общаетесь 👇",
@@ -153,7 +153,6 @@ TEXTS = {
             "/games — развлечения с персонажем\n"
             "/feed — покормить персонажа\n"
             "/work — пойти на работу за баксы для персонажа\n"
-            "/spin — колесо фортуны\n"
             "/reset_character — сбросить своего кастомного персонажа\n"
             "/switch_personality — сменить мир и пол без потери истории (SUPER PRO/ELITE)\n"
             "/switch_style — сменить стиль без потери истории (SUPER PRO/ELITE)"
@@ -284,7 +283,7 @@ TEXTS = {
         "intim_menu_title": "🔥 **Романтическая сцена**\n\nДоступно сцен: {n}\nВыбери, что будет происходить:",
         "intim_choose_location": "📍 Выбери место:",
         "intim_choose_dominant": "🎭 Кто проявляет инициативу?",
-        "intim_none": "🔥 У тебя нет доступных романтических сцен.\n\nКупи сцену в профиле или испытай удачу в Колесе фортуны.",
+        "intim_none": "🔥 У тебя нет доступных романтических сцен.\n\nСцену можно купить в профиле.",
         "intim_generating": "🔥 Создаю сцену...",
         "intim_free_level": "🎁 Бесплатная сцена за 8 уровень близости!",
         "intim_free_sub": "🎁 Бесплатная сцена по подписке.",
@@ -302,7 +301,7 @@ TEXTS = {
         "already_subscribed_alert": "❌ У вас уже есть подписка.",
         "pro_only_alert": "❌ Только для PRO.",
         "subs_title": "👑 Подписки Role Duel",
-        "subs_body": "🔥 PRO (179⭐/мес)\n👉 База для тех, кто только начинает — очень сбалансированный набор.\n• 8 характеров: в том числе Игривый, Юморной, Энергичный\n• Память: 40 сообщений\n• Бонус XP: x1.8\n• Энергия и сытость персонажа тратятся медленнее (-15%)\n• +2⚡ энергетика каждый день\n• 💼 Заработок на работе x1.5\n• 🎰 2 бесплатные прокрутки колеса в день\n\n✨ SUPER PRO ✨ (399⭐/мес)\n👉 Для тех, кто хочет побольше разных фишек и возможностей.\n• 11 характеров: в том числе Разговорный с матом, Агрессивный и Циничный\n• Смена стиля без потери истории (/switch_style)\n• Память: 60 сообщений\n• Бонус XP: x2.5\n• 🎭 Создание своего уникального персонажа!\n• Энергия и сытость персонажа тратятся ещё медленнее (-25%)\n• +3⚡ энергетика каждый день\n• 💼 Заработок на работе x2\n• 🎰 3 бесплатные прокрутки колеса в день\n• 🔕 Можно отключить уведомления бота\n• 🔥 Игра на раздевание 18+ в 🎮 Играх\n\n💎 ELITE 💎 (799⭐/мес)\n👉 Для тех, кто ООЧЕНЬ много общается.\n• Всё из SUPER PRO и 12 характеров, включая Интеллектуальный\n• Память: 80 сообщений\n• Бонус XP: x3.5\n• Энергия и сытость тратятся минимально (-40%)\n• +4⚡ энергетика каждый день\n• 💼 Заработок на работе x2.8\n• 🎰 3 бесплатные прокрутки колеса в день\n• 🔥 5 бесплатных романтических сцен в день\n• 🎁 Раз в неделю — бесплатное мгновенное пробуждение персонажа без энергетика\n\n⬆️ Апгрейд до SUPER PRO (270⭐) — повысьте PRO до SUPER PRO на оставшийся срок.\n\n🎁 При первой покупке любой подписки — бонус: 300💵 баксов, 3⚡ энергетика и 1 романтическая сцена!\n\n⚠️ Подписки НЕ продлеваются автоматически.",
+        "subs_body": "🔥 PRO (179⭐/мес)\n👉 База для тех, кто только начинает — очень сбалансированный набор.\n• 8 характеров: в том числе Игривый, Юморной, Энергичный\n• Память: 40 сообщений\n• Бонус XP: x1.8\n• Энергия и сытость персонажа тратятся медленнее (-15%)\n• +2⚡ энергетика каждый день\n• 💼 Заработок на работе x1.5\n\n✨ SUPER PRO ✨ (399⭐/мес)\n👉 Для тех, кто хочет побольше разных фишек и возможностей.\n• 11 характеров: в том числе Разговорный с матом, Агрессивный и Циничный\n• Смена стиля без потери истории (/switch_style)\n• Память: 60 сообщений\n• Бонус XP: x2.5\n• 🎭 Создание своего уникального персонажа!\n• Энергия и сытость персонажа тратятся ещё медленнее (-25%)\n• +3⚡ энергетика каждый день\n• 💼 Заработок на работе x2\n• 🔕 Можно отключить уведомления бота\n• 🔥 Игра на раздевание 18+ в 🎮 Играх\n\n💎 ELITE 💎 (799⭐/мес)\n👉 Для тех, кто ООЧЕНЬ много общается.\n• Всё из SUPER PRO и 12 характеров, включая Интеллектуальный\n• Память: 80 сообщений\n• Бонус XP: x3.5\n• Энергия и сытость тратятся минимально (-40%)\n• +4⚡ энергетика каждый день\n• 💼 Заработок на работе x2.8\n• 🔥 5 бесплатных романтических сцен в день\n• 🎁 Раз в неделю — бесплатное мгновенное пробуждение персонажа без энергетика\n\n⬆️ Апгрейд до SUPER PRO (270⭐) — повысьте PRO до SUPER PRO на оставшийся срок.\n\n🎁 При первой покупке любой подписки — бонус: 300💵 баксов, 3⚡ энергетика и 1 романтическая сцена!\n\n⚠️ Подписки НЕ продлеваются автоматически.",
         "subs_btn_pro": "🔥 PRO — {price} ⭐/мес · ≈{day}⭐ в день",
         "subs_btn_super": "✨ SUPER PRO ✨ — {price} ⭐/мес · ≈{day}⭐ в день",
         "subs_btn_elite": "💎 ELITE 💎 — {price} ⭐/мес · ≈{day}⭐ в день",
@@ -384,7 +383,7 @@ TEXTS = {
         "coupon_granted": "🎁 Спасибо за первую покупку! Купон даёт −{n}% на подходящие товары и до 5% на подписку за Stars. Действует {hours} ч.",
         "coupon_used": "🎁 Персональная скидка применена — спасибо!",
         "sub_sale_part": "👑 SUPER PRO и ELITE −{n}%",
-        "subs_per_day": "💡 В день это всего ≈7⭐ за PRO, ≈17⭐ за SUPER PRO и ≈33⭐ за ELITE. Для сравнения: один энергетик — ≈{energizer}⭐, а подписка каждый день сама даёт энергетики, сцены и прокруты.",
+        "subs_per_day": "💡 В день это всего ≈7⭐ за PRO, ≈17⭐ за SUPER PRO и ≈33⭐ за ELITE. Для сравнения: один энергетик — ≈{energizer}⭐, а подписка каждый день сама даёт энергетики и сцены.",
         "energizer_sale_part": "⚡ Энергетики −{n}%",
         "pack_saving": "Выгода −{n}%",
         "gift_locked_alert": "🔒 Этот подарок откроется на {level} уровне близости. Общайся с персонажем, чтобы стать ближе 💬",
@@ -499,7 +498,7 @@ TEXTS = {
     "en": {
         "main_menu": "📋 Main menu",
         "open_app_btn": "📱 Open the app",
-        "app_home": "✨ Your companion is waiting for you in the app — chat, games, romantic scenes, shop, wheel and work are all there.\n\nTap «Open the app» 👇",
+        "app_home": "✨ Your companion is waiting for you in the app — chat, games, romantic scenes, shop and work are all there.\n\nTap «Open the app» 👇",
         "app_new_message": "💬 Your companion wrote to you — the reply is waiting in the app",
         "app_redirect": "💬 Chatting now happens in the app — your companion is already replying there 👇",
         "app_create_character": "✨ Almost done! Create your companion in the app — pick a world, a personality and how you talk 👇",
@@ -570,7 +569,6 @@ TEXTS = {
             "/games — fun and games with your character\n"
             "/feed — feed your character\n"
             "/work — go to work for bucks for your character\n"
-            "/spin — the wheel of fortune\n"
             "/reset_character — reset your custom character\n"
             "/switch_personality — change world and gender without losing history (SUPER PRO/ELITE)\n"
             "/switch_style — change style without losing history (SUPER PRO/ELITE)"
@@ -701,7 +699,7 @@ TEXTS = {
         "intim_menu_title": "🔥 **Romantic scene**\n\nScenes available: {n}\nChoose what happens:",
         "intim_choose_location": "📍 Choose a place:",
         "intim_choose_dominant": "🎭 Who takes the lead?",
-        "intim_none": "🔥 You have no romantic scenes left.\n\nBuy one in your profile or try your luck on the spin wheel.",
+        "intim_none": "🔥 You have no romantic scenes left.\n\nYou can buy one from your profile.",
         "intim_generating": "🔥 Creating the scene...",
         "intim_free_level": "🎁 A free scene for reaching closeness level 8!",
         "intim_free_sub": "🎁 A free scene from your subscription.",
@@ -719,7 +717,7 @@ TEXTS = {
         "already_subscribed_alert": "❌ You already have a subscription.",
         "pro_only_alert": "❌ PRO only.",
         "subs_title": "👑 Role Duel Subscriptions",
-        "subs_body": "🔥 PRO (179⭐ per month)\n👉 The balanced starting point for those just getting to know their companion.\n• 8 personalities, including Playful, Funny and Energetic\n• Memory: 40 messages\n• XP bonus: x1.8\n• Your companion's energy and satiety drain slower (-15%)\n• +2⚡ energizers every day\n• 💼 1.5x earnings from work\n• 🎰 2 free spins a day\n\n✨ SUPER PRO ✨ (399⭐ per month)\n👉 For those who want a lot more features and options.\n• 11 personalities, including Casual with swearing, Aggressive and Cynical\n• Switch styles without losing history (/switch_style)\n• Memory: 60 messages\n• XP bonus: x2.5\n• 🎭 Create your own unique character!\n• Energy and satiety drain even slower (-25%)\n• +3⚡ energizers every day\n• 💼 2x earnings from work\n• 🎰 3 free spins a day\n• 🔕 Mute the bot's notifications\n• 🔥 Strip game 18+ in 🎮 Games\n\n💎 ELITE 💎 (799⭐ per month)\n👉 For those who chat A LOT.\n• Everything in SUPER PRO and 12 personalities, including Intellectual\n• Memory: 80 messages\n• XP bonus: x3.5\n• Energy and satiety drain to a minimum (-40%)\n• +4⚡ energizers every day\n• 💼 2.8x earnings from work\n• 🎰 3 free spins a day\n• 🔥 5 free romantic scenes a day\n• 🎁 Once a week — a free instant wake-up, no energizer needed\n\n⬆️ Upgrade to SUPER PRO (270⭐) — upgrade PRO to SUPER PRO for the remaining time.\n\n🎁 Get a bonus on your first subscription purchase: 300💵 bucks, 3⚡ energizers and 1 romantic scene!\n\n⚠️ Subscriptions do NOT renew automatically.",
+        "subs_body": "🔥 PRO (179⭐ per month)\n👉 The balanced starting point for those just getting to know their companion.\n• 8 personalities, including Playful, Funny and Energetic\n• Memory: 40 messages\n• XP bonus: x1.8\n• Your companion's energy and satiety drain slower (-15%)\n• +2⚡ energizers every day\n• 💼 1.5x earnings from work\n\n✨ SUPER PRO ✨ (399⭐ per month)\n👉 For those who want a lot more features and options.\n• 11 personalities, including Casual with swearing, Aggressive and Cynical\n• Switch styles without losing history (/switch_style)\n• Memory: 60 messages\n• XP bonus: x2.5\n• 🎭 Create your own unique character!\n• Energy and satiety drain even slower (-25%)\n• +3⚡ energizers every day\n• 💼 2x earnings from work\n• 🔕 Mute the bot's notifications\n• 🔥 Strip game 18+ in 🎮 Games\n\n💎 ELITE 💎 (799⭐ per month)\n👉 For those who chat A LOT.\n• Everything in SUPER PRO and 12 personalities, including Intellectual\n• Memory: 80 messages\n• XP bonus: x3.5\n• Energy and satiety drain to a minimum (-40%)\n• +4⚡ energizers every day\n• 💼 2.8x earnings from work\n• 🔥 5 free romantic scenes a day\n• 🎁 Once a week — a free instant wake-up, no energizer needed\n\n⬆️ Upgrade to SUPER PRO (270⭐) — upgrade PRO to SUPER PRO for the remaining time.\n\n🎁 Get a bonus on your first subscription purchase: 300💵 bucks, 3⚡ energizers and 1 romantic scene!\n\n⚠️ Subscriptions do NOT renew automatically.",
         "subs_btn_pro": "🔥 PRO — {price} ⭐/month · ≈{day}⭐ a day",
         "subs_btn_super": "✨ SUPER PRO ✨ — {price} ⭐/month · ≈{day}⭐ a day",
         "subs_btn_elite": "💎 ELITE 💎 — {price} ⭐/month · ≈{day}⭐ a day",
@@ -801,7 +799,7 @@ TEXTS = {
         "coupon_granted": "🎁 Thanks for your first purchase! Get {n}% off eligible items and up to 5% off a subscription in Stars. Valid for {hours} h.",
         "coupon_used": "🎁 Personal discount applied — thank you!",
         "sub_sale_part": "👑 SUPER PRO and ELITE −{n}%",
-        "subs_per_day": "💡 Per day that's just ≈7⭐ for PRO, ≈17⭐ for SUPER PRO and ≈33⭐ for ELITE. For comparison: one energizer is ≈{energizer}⭐, while a subscription gives you energizers, scenes and spins every day.",
+        "subs_per_day": "💡 Per day that's just ≈7⭐ for PRO, ≈17⭐ for SUPER PRO and ≈33⭐ for ELITE. For comparison: one energizer is ≈{energizer}⭐, while a subscription gives you energizers and scenes every day.",
         "energizer_sale_part": "⚡ Energizers −{n}%",
         "pack_saving": "Save {n}%",
         "gift_locked_alert": "🔒 This gift unlocks at closeness level {level}. Chat with your companion to get closer 💬",
@@ -916,7 +914,7 @@ TEXTS = {
     "de": {
         "main_menu": "📋 Hauptmenü",
         "open_app_btn": "📱 App öffnen",
-        "app_home": "✨ Dein Begleiter wartet in der App auf dich — Chat, Spiele, romantische Szenen, Shop, Glücksrad und Arbeit.\n\nTippe auf «App öffnen» 👇",
+        "app_home": "✨ Dein Begleiter wartet in der App auf dich — Chat, Spiele, romantische Szenen, Shop und Arbeit.\n\nTippe auf «App öffnen» 👇",
         "app_new_message": "💬 Dein Begleiter hat dir geschrieben — die Antwort wartet in der App",
         "app_redirect": "💬 Gechattet wird jetzt in der App — dein Begleiter antwortet dort schon 👇",
         "app_create_character": "✨ Fast fertig! Erstelle deinen Begleiter in der App — wähle Welt, Charakter und wie ihr schreibt 👇",
@@ -987,7 +985,6 @@ TEXTS = {
             "/games — Spiele mit deinem Charakter\n"
             "/feed — deinen Charakter füttern\n"
             "/work — für Bucks für deinen Charakter arbeiten gehen\n"
-            "/spin — das Glücksrad\n"
             "/reset_character — deinen eigenen Charakter zurücksetzen\n"
             "/switch_personality — Welt und Geschlecht ändern, ohne den Verlauf zu verlieren (SUPER PRO/ELITE)\n"
             "/switch_style — Stil ändern, ohne den Verlauf zu verlieren (SUPER PRO/ELITE)"
@@ -1118,7 +1115,7 @@ TEXTS = {
         "intim_menu_title": "🔥 **Romantische Szene**\n\nVerfügbare Szenen: {n}\nWähle, was passiert:",
         "intim_choose_location": "📍 Wähle einen Ort:",
         "intim_choose_dominant": "🎭 Wer übernimmt die Führung?",
-        "intim_none": "🔥 Du hast keine romantischen Szenen mehr.\n\nKaufe eine im Profil oder versuche dein Glück am Glücksrad.",
+        "intim_none": "🔥 Du hast keine romantischen Szenen mehr.\n\nDu kannst eine im Profil kaufen.",
         "intim_generating": "🔥 Die Szene entsteht...",
         "intim_free_level": "🎁 Eine Gratis-Szene für Nähe-Level 8!",
         "intim_free_sub": "🎁 Eine Gratis-Szene aus deinem Abo.",
@@ -1136,7 +1133,7 @@ TEXTS = {
         "already_subscribed_alert": "❌ Du hast bereits ein Abo.",
         "pro_only_alert": "❌ Nur für PRO.",
         "subs_title": "👑 Role Duel Abos",
-        "subs_body": "🔥 PRO (179⭐ pro Monat)\n👉 Der ausgewogene Einstieg für alle, die ihren Begleiter gerade erst kennenlernen.\n• 8 Charaktere, darunter Verspielt, Humorvoll und Energiegeladen\n• Gedächtnis: 40 Nachrichten\n• XP-Bonus: x1.8\n• Energie und Sättigung deines Begleiters sinken langsamer (-15%)\n• +2⚡ Energydrinks jeden Tag\n• 💼 1.5x Verdienst bei der Arbeit\n• 🎰 2 Gratisdrehungen pro Tag\n\n✨ SUPER PRO ✨ (399⭐ pro Monat)\n👉 Für alle, die viele zusätzliche Features und Möglichkeiten wollen.\n• 11 Charaktere, darunter Locker mit Flüchen, Aggressiv und Zynisch\n• Stilwechsel ohne Verlust des Verlaufs (/switch_style)\n• Gedächtnis: 60 Nachrichten\n• XP-Bonus: x2.5\n• 🎭 Eigenen Charakter erstellen!\n• Energie und Sättigung sinken noch langsamer (-25%)\n• +3⚡ Energydrinks jeden Tag\n• 💼 2x Verdienst bei der Arbeit\n• 🎰 3 Gratisdrehungen pro Tag\n• 🔕 Benachrichtigungen des Bots stummschalten\n• 🔥 Strip-Spiel 18+ in 🎮 Spiele\n\n💎 ELITE 💎 (799⭐ pro Monat)\n👉 Für alle, die SEHR viel chatten.\n• Alles aus SUPER PRO und 12 Charaktere, darunter Intellektuell\n• Gedächtnis: 80 Nachrichten\n• XP-Bonus: x3.5\n• Energie und Sättigung sinken auf ein Minimum (-40%)\n• +4⚡ Energydrinks jeden Tag\n• 💼 2.8x Verdienst bei der Arbeit\n• 🎰 3 Gratisdrehungen pro Tag\n• 🔥 5 kostenlose romantische Szenen pro Tag\n• 🎁 Einmal pro Woche — kostenloses sofortiges Aufwecken, kein Energydrink nötig\n\n⬆️ Upgrade auf SUPER PRO (270⭐) — hebt PRO für die Restlaufzeit auf SUPER PRO an.\n\n🎁 Bei der ersten Abo-Buchung gibt's einen Bonus: 300💵 Bucks, 3⚡ Energydrinks und 1 romantische Szene!\n\n⚠️ Abos verlängern sich NICHT automatisch.",
+        "subs_body": "🔥 PRO (179⭐ pro Monat)\n👉 Der ausgewogene Einstieg für alle, die ihren Begleiter gerade erst kennenlernen.\n• 8 Charaktere, darunter Verspielt, Humorvoll und Energiegeladen\n• Gedächtnis: 40 Nachrichten\n• XP-Bonus: x1.8\n• Energie und Sättigung deines Begleiters sinken langsamer (-15%)\n• +2⚡ Energydrinks jeden Tag\n• 💼 1.5x Verdienst bei der Arbeit\n\n✨ SUPER PRO ✨ (399⭐ pro Monat)\n👉 Für alle, die viele zusätzliche Features und Möglichkeiten wollen.\n• 11 Charaktere, darunter Locker mit Flüchen, Aggressiv und Zynisch\n• Stilwechsel ohne Verlust des Verlaufs (/switch_style)\n• Gedächtnis: 60 Nachrichten\n• XP-Bonus: x2.5\n• 🎭 Eigenen Charakter erstellen!\n• Energie und Sättigung sinken noch langsamer (-25%)\n• +3⚡ Energydrinks jeden Tag\n• 💼 2x Verdienst bei der Arbeit\n• 🔕 Benachrichtigungen des Bots stummschalten\n• 🔥 Strip-Spiel 18+ in 🎮 Spiele\n\n💎 ELITE 💎 (799⭐ pro Monat)\n👉 Für alle, die SEHR viel chatten.\n• Alles aus SUPER PRO und 12 Charaktere, darunter Intellektuell\n• Gedächtnis: 80 Nachrichten\n• XP-Bonus: x3.5\n• Energie und Sättigung sinken auf ein Minimum (-40%)\n• +4⚡ Energydrinks jeden Tag\n• 💼 2.8x Verdienst bei der Arbeit\n• 🔥 5 kostenlose romantische Szenen pro Tag\n• 🎁 Einmal pro Woche — kostenloses sofortiges Aufwecken, kein Energydrink nötig\n\n⬆️ Upgrade auf SUPER PRO (270⭐) — hebt PRO für die Restlaufzeit auf SUPER PRO an.\n\n🎁 Bei der ersten Abo-Buchung gibt's einen Bonus: 300💵 Bucks, 3⚡ Energydrinks und 1 romantische Szene!\n\n⚠️ Abos verlängern sich NICHT automatisch.",
         "subs_btn_pro": "🔥 PRO — {price} ⭐/Monat · ≈{day}⭐ am Tag",
         "subs_btn_super": "✨ SUPER PRO ✨ — {price} ⭐/Monat · ≈{day}⭐ am Tag",
         "subs_btn_elite": "💎 ELITE 💎 — {price} ⭐/Monat · ≈{day}⭐ am Tag",
@@ -3942,13 +3939,12 @@ def _legacy_full_kb(user):
     # spin_button_handler -> send_spin_menu, work_reply -> send_work_menu), которые шлют СВЕЖЕЕ
     # сообщение с инлайн-кнопкой — у инлайн-кнопок initData приходит нормально.
     shop_button = KeyboardButton(text=get_text(user, "shop_btn"), style="success")
-    spin_button = KeyboardButton(text=get_text(user, "spin_wheel"))
     work_button = KeyboardButton(text=get_text(user, "work_btn"))
     hot_button = KeyboardButton(text=get_text(user, "hot_btn"), style="danger")
     return ReplyKeyboardMarkup(
         keyboard=[
             [KeyboardButton(text=get_text(user, "main_menu")), KeyboardButton(text=get_text(user, "my_profile"))],
-            [spin_button, shop_button, work_button],
+            [shop_button, work_button],
             [hot_button],
             [KeyboardButton(text=get_text(user, "our_channel"), style="primary"),
              KeyboardButton(text=get_text(user, "support_btn"))]
@@ -4955,106 +4951,17 @@ async def handle_edited_message(message: types.Message):
 # ============================================================
 #  КОЛЕСО ФОРТУНЫ
 # ============================================================
-async def send_spin_menu(message: types.Message, user):
-    """Общая логика для кнопки "Колесо фортуны" в клавиатуре и команды /spin — раньше у кнопки
-    команды не было вообще (набрать /spin вручную ничего не делало), и сама кнопка не смотрела
-    на WEBAPP_URL (всегда открывала старое инлайн-меню, даже когда колесо уже доступно как
-    Mini App). Теперь оба входа ведут сюда и одинаково открывают Mini App, если он настроен —
-    та же логика, что уже была у /feed -> get_feed_nudge_kb."""
-    if not user["verified"] or not user["personality_ready"]:
-        await message.answer(get_text(user, "finish_registration_spin"))
-        return
-
-    if WEBAPP_URL:
-        keyboard = InlineKeyboardMarkup(inline_keyboard=[
-            [InlineKeyboardButton(text=get_text(user, "open_btn"),
-                                  web_app=WebAppInfo(url=f"{WEBAPP_URL}/spin"), style="success")]
-        ])
-        await message.answer(get_text(user, "spin_title"), reply_markup=keyboard, parse_mode="Markdown")
-        return
-
-    left = free_spins_left(user)
-    has_free = left > 0
-
-    rows = [
-        [InlineKeyboardButton(
-            text=get_text(user, "free", left=left, total=free_spins_allowed(user)) if has_free else get_text(user, "tomorrow"),
-            callback_data="spin_free" if has_free else "spin_no",
-            style="success" if has_free else None
-        )]
-    ]
-    if not PLATEGA_REVIEW_MODE:
-        rows.append([InlineKeyboardButton(text=get_text(user, "spin_paid", price=price_label("spin_paid_20", user)), callback_data="spin_paid", style="success")])
-    rows.append([InlineKeyboardButton(text=get_text(user, "back"), callback_data="spin_back", style="danger")])
-    keyboard = InlineKeyboardMarkup(inline_keyboard=rows)
-
-    await message.answer(
-        f"{get_text(user, 'spin_title')}\n\n{get_text(user, 'spin_prizes')}\n\n{get_text(user, 'spin_choose')}",
-        reply_markup=keyboard,
-        parse_mode="Markdown"
-    )
-
-
-@dp.message(lambda m: is_button(m.text, "spin_wheel"))
-async def spin_button_handler(message: types.Message):
-    await safe_delete(message)
-    user = get_user(message.from_user.id)
-    await send_spin_menu(message, user)
-
-
 @dp.message(Command("spin"))
-async def spin_cmd(message: types.Message):
-    """/spin никогда не существовал как команда — при настроенном WEBAPP_URL кнопка в
-    клавиатуре открывает Mini App нативно, минуя любой текстовый хендлер, а вручную набранное
-    "/spin" не попадало вообще никуда (handle_message молча игнорирует любой текст с "/"),
-    так что бот просто не отвечал. Не выводим её в нативное меню "/" — так же, как /feed и
-    /work, чтобы не захламлять список: кнопка "Колесо фортуны" уже даёт тот же результат."""
+@dp.message(lambda m: is_button(m.text, "spin_wheel"))
+async def retired_spin_command(message: types.Message):
     user = get_user(message.from_user.id)
-    await send_spin_menu(message, user)
+    await message.answer({"ru": "Колесо больше недоступно.", "de": "Das Glücksrad ist nicht mehr verfügbar."}.get(
+        user.get("lang"), "The wheel is no longer available."))
 
 
-@dp.callback_query(lambda c: c.data == "spin_free")
-async def spin_free(call: types.CallbackQuery):
-    user = get_user(call.from_user.id)
-    if free_spins_left(user) <= 0:
-        await call.answer(get_text(user, "spin_already"), show_alert=True)
-        return
-    consume_free_spin(user)
-    save_data(user_data)
-    await safe_delete(call.message)
-    await spin_result(call.message.chat.id, user, free=True)
-    await call.answer()
-
-
-@dp.callback_query(lambda c: c.data == "spin_paid")
-async def spin_paid(call: types.CallbackQuery):
-    if PLATEGA_REVIEW_MODE:
-        await call.answer("Платные вращения временно недоступны", show_alert=True)
-        return
-    """Платная прокрутка идёт через тот же выбор способа оплаты, что и подписки."""
-    user = get_user(call.from_user.id)
-    methods = available_payment_methods("spin_paid_20")
-    if len(methods) == 1:
-        await start_payment(call, user, methods[0], "spin_paid_20")
-    else:
-        await call.message.answer(get_text(user, "choose_payment"),
-                                  reply_markup=get_payment_methods_kb(user, "spin_paid_20"),
-                                  parse_mode="Markdown")
-    await call.answer()
-
-
-@dp.callback_query(lambda c: c.data == "spin_no")
-async def spin_no(call: types.CallbackQuery):
-    user = get_user(call.from_user.id)
-    await call.answer(get_text(user, "spin_tomorrow_alert"), show_alert=True)
-
-
-@dp.callback_query(lambda c: c.data == "spin_back")
-async def spin_back(call: types.CallbackQuery):
-    user = get_user(call.from_user.id)
-    await safe_delete(call.message)
-    await send_main_menu(call.message.chat.id, user)
-    await call.answer()
+@dp.callback_query(lambda c: (c.data or "").startswith("spin_"))
+async def retired_spin_button(call: types.CallbackQuery):
+    await call.answer("Колесо больше недоступно.", show_alert=True)
 
 
 SPIN_PRIZES = [
@@ -5540,8 +5447,6 @@ def promo_banner_text(user):
         item = (GIFT_ITEMS if cat == "gift" else FOOD_ITEMS)[key]
         shown = gift_effective_item(item, user) if cat == "gift" else item
         parts.append(f"{shown['emoji']} {shown.get(lang, shown['ru'])} −{int(discount * 100)}%")
-    if spin_sale_active():
-        parts.insert(0, get_text(user, "spin_sale_part", sale=SPIN_SALE_STARS, regular=SPIN_LIST_STARS))
     if energizer_sale_active():
         parts.insert(0, get_text(user, "energizer_sale_part", n=energizer_sale_percent()))
     if sub_sale_active():
@@ -5552,8 +5457,6 @@ def promo_banner_text(user):
 def promo_max_percent(user):
     """Самая большая скидка сегодня -- для бирки «Скидки до N%» в шапке магазина."""
     values = [d for d in promo_of_day().values()] + [energizer_discount_today()]
-    if spin_sale_active():
-        values.append(1 - SPIN_SALE_STARS / SPIN_LIST_STARS)
     if sub_sale_active():
         values.append(SUB_SALE_DISCOUNT)
     if coupon_active(user):
@@ -6175,7 +6078,7 @@ async def back_to_profile(call: types.CallbackQuery):
 
 @dp.callback_query(lambda c: c.data == "toggle_notifications")
 async def toggle_notifications(call: types.CallbackQuery):
-    await call.answer('Общий переключатель удалён. Напоминания колеса настраиваются в колесе.',show_alert=True)
+    await call.answer('Общий переключатель уведомлений удалён.',show_alert=True)
 
 
 @dp.callback_query(lambda c: c.data == "toggle_illness_immunity")
@@ -6883,8 +6786,13 @@ def subscription_payload_level(payload):
     return monthly.get(payload)
 
 
+RETIRED_WHEEL_PRODUCTS = {"spin_paid_20", "spin_paid_webapp", "spin_luck"}
+
+
 def payment_blocked_reason(user, payload):
     """Те же проверки, что раньше висели на каждой кнопке покупки."""
+    if payload in RETIRED_WHEEL_PRODUCTS:
+        return "Колесо больше недоступно."
     if payload == "farm_fertilizer":
         return "Удобрение снято с продажи."
     if not photo_service()["available"] and payload in (set(photo_wallet.ALL_PACKS)|{"avatar_generate","scene_photo"}):return photo_service()["message"]
@@ -6957,6 +6865,9 @@ async def pay_with_method(call: types.CallbackQuery):
 @dp.pre_checkout_query()
 async def pre_checkout(query: types.PreCheckoutQuery):
     valid = query.invoice_payload in PRODUCTS and query.currency == "XTR"
+    if valid and query.invoice_payload in RETIRED_WHEEL_PRODUCTS:
+        await bot.answer_pre_checkout_query(query.id, ok=False, error_message="Колесо больше недоступно.")
+        return
     if valid and not SCENES_ENABLED and query.invoice_payload in {"intim_scene", "scene_photo"}:
         valid = False
     if valid and not photo_service()["available"] and query.invoice_payload in (set(photo_wallet.ALL_PACKS)|{"avatar_generate","scene_photo"}):valid=False
@@ -6997,7 +6908,7 @@ async def payment_success(message: types.Message):
     if payload not in PRODUCTS or payment.currency != "XTR":
         logging.error("Unexpected successful payment payload/currency for user %s", message.from_user.id)
         return
-    if payload=='farm_fertilizer' and (payment.total_amount!=farm_upgrade.STARS or not farm_upgrade.snapshot(user)['available']):
+    if payload in RETIRED_WHEEL_PRODUCTS or (payload=='farm_fertilizer' and (payment.total_amount!=farm_upgrade.STARS or not farm_upgrade.snapshot(user)['available'])):
         charges.append(charge);user.setdefault('pending_star_refunds',[]).append(charge);save_data(user_data)
         await retry_star_refunds(user,message.from_user.id);return
     if (payload == WELCOME_PRO_PAYLOAD and payment.total_amount != WELCOME_PRO_STARS) or (subscription_payload_level(payload) or payload in ('upgrade_to_pro','upgrade_to_super','upgrade_to_elite')) and payment_blocked_reason(user,payload):
@@ -20744,7 +20655,7 @@ PLAY_PAGE_HTML = r"""<!doctype html>
 # ============================================================
 # Весь бот в одном мини-приложении (как у крупных ботов-персонажей): чат здесь работает на той же
 # логике и той же истории, что и чат в Telegram (apply_user_text + ai_chat_answer), поэтому можно
-# переписываться и там, и там -- переписка общая. Игры, магазин, колесо и работа -- свои страницы
+# переписываться и там, и там -- переписка общая. Игры, магазин и работа -- свои страницы
 # (/play, /shop, /spin, /work), на них нативная кнопка «Назад» Telegram возвращает сюда.
 APP_HISTORY_SHOWN = 80
 APP_MESSAGE_MAX_LEN = 2000
@@ -20788,11 +20699,11 @@ APP_TEXTS = {
         "paid_wait": "Проверяем подтверждение оплаты…",
         "char_female": "Твоя девушка", "char_male": "Твой парень",
         "perks_pro": ["Стили ❤️‍🔥 Страстный и ✨ Магнетический", "Память 40 сообщений", "XP x1.8, работа x1.5",
-                      "+2⚡ энергетика каждый день", "2 бесплатных прокрута колеса в день"],
+                      "+2⚡ энергетика каждый день"],
         "perks_super": ["Все стили + 😤 Грубый 18+ и 😏 Соблазн 18+", "Память 60 сообщений, XP x2.5, работа x2",
-                        "🎭 Свой уникальный персонаж", "🔥 Игра на раздевание 18+", "+3⚡ в день, 3 прокрута колеса"],
+                        "🎭 Свой уникальный персонаж", "🔥 Игра на раздевание 18+", "+3⚡ в день"],
         "perks_elite": ["Всё из SUPER PRO", "Память 80 сообщений, XP x3.5, работа x2.8", "🔥 5 романтических сцен в день",
-                        "+4⚡ в день, 3 прокрута колеса", "Раз в неделю — бесплатное пробуждение"],
+                        "+4⚡ в день", "Раз в неделю — бесплатное пробуждение"],
         "per_month": "/ мес",
         "coupon": "🎟 Твоя скидка −{n}% ещё {h} ч",
         "sale": "🔥 На 30 дней · SUPER PRO и ELITE −{n}%",
@@ -20837,7 +20748,7 @@ APP_TEXTS = {
         "hot_new": "✨ Новая сцена",
         "hot_writing": "Персонаж пишет сцену… это займёт до минуты",
         "hot_buy": "🔥 Купить сцену · {price}⭐",
-        "hot_none": "Сцены закончились — их дают подписки, колесо и уровень близости, или можно купить.",
+        "hot_none": "Сцены закончились — их дают подписки и уровни близости, или можно купить.",
         "hot_sick": "🤒 Персонаж болеет — сначала вылечи его в магазине.",
         "hot_last": "Последняя сцена",
         "hot_chip": "🔥",
@@ -20894,11 +20805,11 @@ APP_TEXTS = {
         "paid_wait": "Checking payment confirmation…",
         "char_female": "Your girlfriend", "char_male": "Your boyfriend",
         "perks_pro": ["Styles ❤️‍🔥 Passionate and ✨ Magnetic", "40-message memory", "XP x1.8, work x1.5",
-                      "+2⚡ energizers every day", "2 free wheel spins a day"],
+                      "+2⚡ energizers every day"],
         "perks_super": ["All styles + 😤 Rough 18+ and 😏 Temptation 18+", "60-message memory, XP x2.5, work x2",
-                        "🎭 Your own unique character", "🔥 Strip game 18+", "+3⚡ a day, 3 wheel spins"],
+                        "🎭 Your own unique character", "🔥 Strip game 18+", "+3⚡ a day"],
         "perks_elite": ["Everything in SUPER PRO", "80-message memory, XP x3.5, work x2.8", "🔥 5 romantic scenes a day",
-                        "+4⚡ a day, 3 wheel spins", "A free wake-up once a week"],
+                        "+4⚡ a day", "A free wake-up once a week"],
         "per_month": "/ mo",
         "coupon": "🎟 Your −{n}% discount, {h}h left",
         "sale": "🔥 30 days · SUPER PRO and ELITE −{n}%",
@@ -20943,7 +20854,7 @@ APP_TEXTS = {
         "hot_new": "✨ New scene",
         "hot_writing": "Your companion is writing the scene… up to a minute",
         "hot_buy": "🔥 Buy a scene · {price}⭐",
-        "hot_none": "No scenes left — they come with subscriptions, the wheel and closeness levels, or you can buy one.",
+        "hot_none": "No scenes left — they come with subscriptions and closeness levels, or you can buy one.",
         "hot_sick": "🤒 Your companion is sick — cure them in the shop first.",
         "hot_last": "Last scene",
         "hot_chip": "🔥",
@@ -21476,7 +21387,6 @@ def serialize_app_state(user):
         "photo_service":photo_service(),"conversation":{**chat_context.snapshot(user), "weather":scene_weather.current(user, bool(winter_event.snapshot(user, local_today())))},"journey":journeys.snapshot(user),"dialogue_actions":journeys.actions(user),"purchase_offer":context_purchase(user),
         "gift_inventory":serialize_app_gift_inventory(user),
         "travel_tickets":[{"key":key,"label":journeys.DESTINATIONS[key][0][{"ru":0,"en":1,"de":2}.get(lang,0)],"count":int(count or 0)} for key,count in (user.get("travel_tickets") or {}).items() if key in journeys.TICKET_PRICES and int(count or 0)>0],
-        "free_spins":free_spins_left(user) if user.get("spin_reminder_enabled",True) else 0,
         "chat_streak":streak_snapshot(user),
         "support":support_snapshot(user.get("_telegram_id",0)),
         "messages": [{"id": m["id"], "role": m["role"], "text": m["content"], "reaction": m.get("reaction"), "user_reaction": m.get("user_reaction"), "reaction_animated": bool(m.get("reaction_animated")), "edited": bool(m.get("edited")), "card": m.get("card"), "photo": m.get("photo")}
@@ -22497,10 +22407,8 @@ async def photo_margin_cmd(message: types.Message):
     channel = CHANNEL_PHOTO_UNITS * credit_rate
     streak = sum(streak_reward(day).get('photos', 0) for day in range(1,31)) * credit_rate
     winter = sum(amount for day in winter_event.REWARDS for kind,amount in day if kind=='photos') * credit_rate
-    photo_weight = sum(prize['value'] * prize['weight'] for prize in SPIN_PRIZES if prize['type']=='photos')
-    spin = credit_rate * photo_weight / sum(prize['weight'] for prize in SPIN_PRIZES)
     lines.extend([
-        f'\nБесплатно за первые 30 дней · старт {starter}, канал {channel}, серия {streak}, колесо в среднем {spin*30:.1f} фотожетона при 30 вращениях без удачи.',
+        f'\nБесплатно за первые 30 дней · старт {starter}, канал {channel}, серия {streak}.',
         f'Зимний календарь · ещё {winter} фотожетонов в фиксированных наградах за весь сезон, плюс подарочные подписки и сюрпризы.',
         f'Сценарий расходов · {free:f} бесплатных кредитов на продажу ({free*unit_cost:.2f} ₽). Среднее по всем игрокам зависит от доли покупающих и расхода наград.',
         'Каналы · Stars / НСПК / СБП / крипто. Крипто — расчёт с той же рублёвой ценой, без подключения. Stars рассчитаны по ставке вознаграждения Telegram.',
@@ -22710,7 +22618,7 @@ async def sfx_js_handler(request):
     return web.Response(text=SFX_JS, content_type="application/javascript", headers={"Cache-Control": "public, max-age=3600"})
 
 
-SURFACE_TAG = '<link rel="stylesheet" href="/assets/surfaces.css?v=garden-album1"><link rel="stylesheet" href="/assets/product.css?v=winter6"><script src="/assets/product.js?v=team17"></script><script src="/assets/craft_jobs.js?v=balloons1"></script><link rel="stylesheet" href="/assets/polish.css?v=review16">'
+SURFACE_TAG = '<link rel="stylesheet" href="/assets/surfaces.css?v=garden-album1"><link rel="stylesheet" href="/assets/product.css?v=winter6"><script src="/assets/product.js?v=team18"></script><script src="/assets/craft_jobs.js?v=balloons1"></script><link rel="stylesheet" href="/assets/polish.css?v=review16">'
 
 def with_sfx(html):
     if SFX_TAG not in html:
@@ -23101,7 +23009,7 @@ async def api_app_toggle_handler(request):
         return err
     what, level = body.get("what"), get_subscription_level(user)
     if what == 'mute':
-        return _app_reply(user,False,'Общий переключатель уведомлений удалён. Напоминания колеса настраиваются в колесе.')
+        return _app_reply(user,False,'Общий переключатель уведомлений удалён.')
     elif what == "immunity":
         if level != "elite":
             return web.json_response({"ok": False, "error": get_text(user, "illness_immunity_elite_only")})
@@ -23975,7 +23883,6 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
     <div class="view pd-screen" id="view-places"></div>
     <div class="view frame" id="view-games"></div>
     <div class="view frame" id="view-shop"></div><div class="view frame" id="view-wardrobe"></div>
-    <div class="view frame" id="view-spin"></div>
     <div class="view frame" id="view-work"></div>
     <div class="view" id="view-onb"></div>
     <div class="view" id="view-hot"></div>
@@ -24174,7 +24081,7 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
 
   // ---- навигация ----
   var TABS = [['chat','Чат','Chat','Chat'],['places','Места','Places','Orte'],['activities','Развлечения','Activities','Unterhaltung'],['shop','Магазин','Shop','Shop'],['profile','Профиль','Profile','Profil']];
-  var FRAME_PATH = { games: "/play", shop: "/shop", spin: "/spin", work: "/work", wardrobe:"/shop?wardrobe=1" };
+  var FRAME_PATH = { games: "/play", shop: "/shop", work: "/work", wardrobe:"/shop?wardrobe=1" };
   var frames = {};
   // Раздел грузится один раз во вкладку (iframe) и дальше просто показывается -- без нового мини-приложения.
   function showFrame(name, path) {
@@ -24207,10 +24114,6 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
       safe(function () { var w = frames[tab] && frames[tab].contentWindow; if (w && w.__rdPause) w.__rdPause(); });
     }
     tab = name;
-    if(name==='spin' && state && state.free_spins>0){
-      var day=new Date().toLocaleDateString('en-CA');
-      try{if(localStorage.getItem('rd-spin-note')!==day){localStorage.setItem('rd-spin-note',day);toast(tr('Бесплатные вращения сегодня','Free spins today','Kostenlose Drehungen heute')+' · '+state.free_spins);}}catch(e){}
-    }
     try { sessionStorage.setItem("rd_tab", FRAME_PATH[name] ? "chat" : name); } catch (e) {}
     if (FRAME_PATH[name]) showFrame(name, path || (name==='shop'?FRAME_PATH[name]:null));
     render();
@@ -24234,7 +24137,7 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
     },storySetting:openStorySetting,navigate:setTab,premium:openPurchases,go:function(place){setTab('chat');return journeyAction('catalog','catalog',place);},receive:function(next){state=receiveChatState(next);renderHead();},propose:function(text){setTab('chat');$('input').value=text;send();}};
   }
   function renderNav() {
-    var current={games:'activities',work:'activities',spin:'activities',wardrobe:'shop',hot:'profile',winter:'profile'}[tab]||tab;
+    var current={games:'activities',work:'activities',wardrobe:'shop',hot:'profile',winter:'profile'}[tab]||tab;
     document.body.dataset.section=tab;
     var nav=$('nav');
     nav.style.setProperty('--tab-index',Math.max(0,TABS.findIndex(function(t){return t[0]===current;})));
@@ -26467,7 +26370,7 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
     if(tab==='winter'&&(!state.winter||!window.RDWinter)) tab='profile';
     if(state.dead){renderRecovery();return;}if(!maintenanceVisible)$("full").style.display="none";
     root.classList.toggle("onb", !!state.onboarding);
-    ["chat", "profile", "games", "shop", "spin", "work", "wardrobe", "onb", "hot", "places", "activities", "winter"].forEach(function (n) { $("view-" + n).classList.toggle("on", n === (state.onboarding ? "onb" : tab)); });
+    ["chat", "profile", "games", "shop", "work", "wardrobe", "onb", "hot", "places", "activities", "winter"].forEach(function (n) { $("view-" + n).classList.toggle("on", n === (state.onboarding ? "onb" : tab)); });
     if (state.onboarding) { $("view-onb").classList.add("on"); renderOnb(); return; }
     root.classList.toggle("framed", !!FRAME_PATH[tab]);
     if (FRAME_PATH[tab]) { renderNav(); $("view-" + tab).classList.add("on"); renderHead(); return; }
@@ -26614,7 +26517,7 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
 
 
 async def spin_page_handler(request):
-    return page_response(request, SPIN_PAGE_HTML)
+    raise web.HTTPFound("/app?tab=activities")
 
 
 async def api_spin_state_handler(request):
@@ -27471,12 +27374,6 @@ async def run_webapp_server():
     app_web.router.add_post("/api/play/remove", api_play_remove_handler)
     app_web.router.add_post("/api/play/quit", api_play_quit_handler)
     app_web.router.add_post("/api/play/talk", api_play_talk_handler)
-    app_web.router.add_get("/api/spin/state", api_spin_state_handler)
-    app_web.router.add_post("/api/spin/free", api_spin_free_handler)
-    app_web.router.add_post("/api/spin/paid/invoice", api_spin_paid_invoice_handler)
-    app_web.router.add_post("/api/spin/luck/invoice", api_spin_luck_invoice_handler)
-    app_web.router.add_get("/api/spin/paid/result", api_spin_paid_result_handler)
-    app_web.router.add_post("/api/spin/reminder", api_spin_reminder_handler)
     app_web.router.add_post("/api/work/dig", api_work_dig_handler)
     app_web.router.add_post("/api/work/mine", api_work_mine_handler)
     app_web.router.add_post("/api/work/workshop", api_work_workshop_handler)
@@ -27510,7 +27407,6 @@ async def run_webapp_server():
 MISS_YOU_INACTIVITY_DAYS = 2  # с какого дня без сообщений начинаем напоминать
 MISS_YOU_INTERVAL_DAYS = 2  # не чаще чем раз в столько дней после предыдущего напоминания
 SLEEP_REMINDER_INTERVAL_HOURS = 12  # раз в сколько часов мягко напоминаем, что персонаж всё ещё спит
-SPIN_REMINDER_INTERVAL_DAYS = 1  # раз в сколько дней мягко напоминаем про доступный бесплатный прокрут
 THIRST_REMINDER_WATER_THRESHOLD = 20  # тот же порог, что у "сильной жажды" в build_thirst_rule
 THIRST_REMINDER_INTERVAL_HOURS = 10  # было 4 — если вода весь день не пополняется, это напоминание
                                        # каждые 4 часа само по себе становится назойливым (жалоба
@@ -27628,47 +27524,6 @@ async def check_notifications():
                                                    reply_markup=get_wake_kb(user))
                         except Exception:
                             pass
-                    # Раньше здесь был continue -- из-за него у персонажей, которые регулярно
-                    # засыпают, напоминание про бесплатный прокрут колеса (ниже) почти никогда не
-                    # доходило: пока персонаж спит, этот continue перехватывал тик раньше. Сон не
-                    # должен блокировать напоминание о спине — оно не завязано на то, спит ли
-                    # персонаж (прокрутить колесо можно и спящему).
-
-                # 3) Бесплатный прокрут: редкое дневное напоминание недавним посетителям, пока он
-                # реально не использован, и только если напоминание не отключено тумблером в
-                # Mini App колеса (см. serialize_spin_state/api_spin_reminder_handler).
-                if free_spins_left(user) > 0 and notification_pacing.wheel_due(user,now):
-                    last_spin_reminder = user.get("last_spin_reminder")
-                    due = True
-                    if last_spin_reminder:
-                        try:
-                            due = (now - datetime.fromisoformat(last_spin_reminder)).days >= SPIN_REMINDER_INTERVAL_DAYS
-                        except Exception:
-                            due = True
-                    if due:
-                        user["last_spin_reminder"] = now.isoformat();notification_pacing.mark(user,now)
-                        save_data(user_data)
-                        try:
-                            # Открыть без полного "🎰 Колесо фортуны" — такая кнопка уже есть на
-                            # клавиатуре, дублировать подпись в самом напоминании незачем. Текст
-                            # напоминания — случайный вариант из списка, а не одна и та же фраза
-                            # каждый день (по фидбэку).
-                            if WEBAPP_URL:
-                                spin_reminder_btn = InlineKeyboardButton(
-                                    text=get_text(user, "open_btn"),
-                                    web_app=WebAppInfo(url=f"{WEBAPP_URL}/spin"), style="success")
-                            else:
-                                spin_reminder_btn = InlineKeyboardButton(
-                                    text=get_text(user, "open_btn"),
-                                    callback_data="spin_free", style="success")
-                            kb = InlineKeyboardMarkup(inline_keyboard=[[spin_reminder_btn]])
-                            await bot.send_message(int(user_id), notification_pacing.reminder(user), reply_markup=kb)
-                        except Exception:
-                            pass
-                        # continue только если напоминание реально ушло в этом тике — раньше он
-                        # срабатывал всегда, пока есть неиспользованный прокрут, и тем самым
-                        # глушил все напоминания ниже (вода/еда/ферма) на весь день.
-                        continue
 
                 # 6) Ферма созрела (см. CROPS/farm_state) — в отличие от остальных напоминаний
                 # выше это не интервальный повтор, а разовое событие за цикл: один пуш на любую
