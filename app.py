@@ -24490,11 +24490,11 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
     background:#fff;box-shadow:0 0 16px 4px #bc7dfd;animation:lotus-heart 2.5s ease-in-out infinite alternate}
   .startup-petal {position:absolute;inset:0;opacity:0;background:url("/assets/startup_crystal_lotus.webp") center/100% 100% no-repeat;
     clip-path:var(--petal-shape);transform-origin:50% 80%;will-change:transform,opacity}
-  .startup-petal.lit {animation:lotus-open .71s cubic-bezier(.18,.68,.23,1) both}
+  .startup-petal.lit {animation:lotus-open .79s cubic-bezier(.2,.72,.24,1) both}
   .startup-petal.lit::after {content:"";position:absolute;inset:0;
-    background:linear-gradient(112deg,transparent 36%,#f8ebffa8 49%,transparent 61%) 115% 0 / 270% 100%;
+    background:linear-gradient(112deg,transparent 33%,#f9eeffc4 47%,#eed6ff64 55%,transparent 65%) 88% 0 / 270% 100%;
     mask:url("/assets/startup_crystal_lotus.webp") center/100% 100%;
-    animation:lotus-petal-shine .63s .13s ease-in-out both}
+    animation:lotus-petal-shine .69s ease-out both}
   @keyframes lotus-petal-shine {to{background-position:-18% 0}}
   .startup.settled .startup-mark {animation:lotus-breathe 2.5s ease-in-out infinite alternate}
   /* Follow the natural gaps in the generated crystal so each petal can open independently. */
@@ -24519,13 +24519,12 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
   .startup progress {position:absolute;width:1px;height:1px;clip-path:inset(50%);overflow:hidden}
   .startup button {min-height:40px;padding:0 16px;border:1px solid #bc99e7;border-radius:12px;background:#493465;color:#fff;font:inherit}
   .startup [hidden] {display:none}
-  .startup.ready {pointer-events:none}
-  .startup.ready .startup-sky {animation:lotus-sky-out .87s ease-in-out both}
-  .startup.ready::before,.startup.ready::after,.startup.ready .startup-copy {animation:lotus-exit .57s ease-in-out both}
-  .startup.ready .startup-soft-light {animation:lotus-soft-flash .65s .22s ease-in-out both}
-  @keyframes lotus-sky-out {0%{opacity:1}36%{opacity:1;filter:brightness(.36)}100%{opacity:0;filter:brightness(.18)}}
-  @keyframes lotus-soft-flash {0%,100%{opacity:0}40%{opacity:.35}}
-  .startup.ready .startup-mark {animation:lotus-dissolve .70s .20s ease-in-out both}
+  .startup.ready {pointer-events:none;animation:lotus-exit 1.05s cubic-bezier(.42,0,.24,1) both}
+  .startup.ready .startup-sky {animation:lotus-sky-out 1.05s ease-out both}
+  .startup.ready .startup-soft-light {animation:lotus-soft-flash .75s .09s ease-in-out both}
+  .startup.ready .startup-mark {animation:lotus-dissolve 1.05s ease-out both}
+  @keyframes lotus-sky-out {from{filter:brightness(1)}to{filter:brightness(.64)}}
+  @keyframes lotus-soft-flash {0%,100%{opacity:0}36%{opacity:.32}}
   @keyframes lotus-stars {from{opacity:.24}to{opacity:.68}}
   @keyframes lotus-heart {from{opacity:.38;scale:.7}to{opacity:1;scale:1.28}}
   @keyframes lotus-open {
@@ -24533,8 +24532,12 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
     to {opacity:1;transform:none}
   }
   @keyframes lotus-breathe {from{scale:1}to{scale:1.04}}
-  @keyframes lotus-exit {0%,30%{opacity:1}100%{opacity:0}}
-  @keyframes lotus-dissolve {to{opacity:0;scale:1.18;filter:blur(8px) brightness(2)}}
+  @keyframes lotus-exit {0%{opacity:1}30%{opacity:.86}70%{opacity:.23}100%{opacity:0}}
+  @keyframes lotus-dissolve {
+    0% {transform:none;filter:drop-shadow(0 5px 25px #ac60fe70)}
+    24% {transform:scale(1.035);filter:drop-shadow(0 0 24px #d5abffb3) brightness(1.14)}
+    100% {transform:translateY(-5px) scale(1.08);filter:blur(4px) brightness(1.05)}
+  }
   .startup-sparks {position:absolute;inset:0;pointer-events:none}
   .startup-sparks i {position:absolute;left:50%;top:43%;width:3px;height:3px;border-radius:50%;opacity:0;background:#eed7ff;box-shadow:0 0 8px #db96ff}
   .startup.ready .startup-sparks i {animation:lotus-spark .73s ease-out both}
@@ -27443,7 +27446,7 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
       if(startupMotion.matches)reveal();
     }
     reveal();
-    timer=setInterval(reveal,365);
+    timer=setInterval(reveal,425);
     return {update,complete,stop:()=>clearInterval(timer)};
   }
 
@@ -27493,11 +27496,13 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
         sparks.append(spark);
       }
       startup.append(sparks);
-      await new Promise(resolve=>setTimeout(resolve,710));
+      await new Promise(resolve=>setTimeout(resolve,790));
       startup.classList.add('settled');
       await new Promise(resolve=>setTimeout(resolve,240));
       startup.classList.add('ready');
-      await new Promise(resolve=>setTimeout(resolve,900));
+      const fade=startup.getAnimations?.().find(animation=>animation.animationName==='lotus-exit');
+      if(fade)await fade.finished.catch(()=>{});
+      else await new Promise(resolve=>setTimeout(resolve,1050));
     }
     $('root').inert=false;
     startup.remove();
