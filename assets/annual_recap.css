@@ -1,0 +1,142 @@
+.rd-recap-entry,
+.rd-recap-shell {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  color: #fbf5ff;
+  background:
+    radial-gradient(ellipse at 86% 85%, #503271 0%, transparent 57%),
+    radial-gradient(ellipse at 32% 100%, #263767 3%, transparent 63%),
+    #171325;
+}
+
+.rd-recap-entry {
+  width: 100%;
+  min-height: 118px;
+  padding: 20px;
+  margin: 0 0 14px;
+  display: grid;
+  align-content: center;
+  text-align: start;
+  border: 1px solid #b9a3ec50;
+  border-radius: 22px;
+  cursor: pointer;
+}
+
+.rd-recap-entry-copy { display: grid; gap: 5px; }
+.rd-recap-entry-copy strong { font-size: 21px; }
+.rd-recap-entry-copy small { color: #e0d4f5; font-variant-numeric: tabular-nums; }
+
+.rd-recap-orbs { position: relative; width: 100%; aspect-ratio: 1.45; pointer-events: none; }
+.rd-recap-entry .rd-recap-orbs { position: absolute; inset: -10% -5% -14% auto; width: 54%; z-index: -1; }
+.rd-recap-orb {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background:
+    radial-gradient(ellipse at 27% 21%, #e3fcff 0%, #8bd9ff 6%, #8171e55c 19%, transparent 41%),
+    radial-gradient(ellipse at 74% 76%, #f18ce2 0%, #a965d6af 16%, transparent 51%),
+    radial-gradient(ellipse at 28% 80%, #9eceda 0%, transparent 45%),
+    conic-gradient(from 25deg, #263157, #8a6fdf, #272c68, #cfadfd, #405fab, #263157);
+  box-shadow: inset 0 0 0 1px #dddeff9e, inset -7px -8px 17px #1713359c, 0 8px 28px #a797ff3b;
+  animation: rd-recap-float var(--speed, 7s) var(--delay, 0s) ease-in-out infinite alternate;
+}
+
+.rd-recap-orb i {
+  width: 54%;
+  height: 54%;
+  display: block;
+  background: url("/assets/startup_crystal_lotus.webp") center / contain no-repeat;
+  filter: brightness(1.35) saturate(.76) drop-shadow(0 0 9px #e2c3fe);
+  animation: rd-recap-turn 8s ease-in-out infinite alternate;
+}
+.rd-recap-orb-focus { width: 44%; left: 32%; top: 16%; z-index: 1; }
+.rd-recap-orb-distant { width: 19%; left: 17%; top: 2%; opacity: .65; filter: blur(4px); --speed: 9s; --delay: -2s; }
+.rd-recap-orb-near { width: 35%; left: 75%; top: 54%; opacity: .62; filter: blur(7px); --speed: 8s; --delay: -4s; }
+.rd-recap-orb-far { width: 13%; left: 78%; top: 12%; opacity: .53; filter: blur(3px); --speed: 6s; --delay: -1s; }
+@keyframes rd-recap-float {
+  from { transform: translate(-4px, 5px) rotate(-10deg) scale(.97); }
+  to { transform: translate(4px, -8px) rotate(16deg) scale(1.035); }
+}
+@keyframes rd-recap-turn {
+  from { transform: perspective(240px) rotateY(-25deg) rotateZ(6deg); }
+  to { transform: perspective(240px) rotateY(29deg) rotateZ(-10deg); }
+}
+
+.rd-recap-dialog {
+  width: min(100% - 22px, 475px);
+  max-width: none;
+  max-height: calc(100dvh - 28px);
+  padding: 0;
+  border: 1px solid #b9a3ec62;
+  border-radius: 26px;
+  color-scheme: dark;
+  background: #171325;
+  color: #fbf5ff;
+}
+.rd-recap-dialog::backdrop { background: #0a0713ca; backdrop-filter: blur(9px); }
+.rd-recap-shell { display: grid; min-height: min(620px, 80dvh); grid-template-rows: auto 1fr auto; }
+.rd-recap-shell[data-chapter="1"] {
+  background: radial-gradient(ellipse at 70% 86%, #51417b, transparent 68%), #151126;
+}
+.rd-recap-shell[data-chapter="2"] {
+  background: radial-gradient(ellipse at 18% 36%, #2d4974, transparent 72%), #151126;
+}
+.rd-recap-header,
+.rd-recap-footer { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 18px; }
+.rd-recap-header > span { font-weight: 700; color: #e2d7f5; }
+.rd-recap-year { margin-inline-start: auto; padding: 6px 9px; border-radius: 8px; }
+
+.rd-recap-page { display: grid; align-content: center; padding: 4px 18px 12px; }
+.rd-recap-page h2 { font-size: clamp(24px, 6vw, 36px); margin: 0; color: #fbf5ff; }
+.rd-recap-page p { color: #e7daef; margin: 8px 0 14px; line-height: 1.4; }
+.rd-recap-number {
+  color: #efe4ff;
+  font-size: clamp(48px, 17vw, 90px);
+  line-height: 1.08;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -.065em;
+  text-shadow: 0 0 30px #b995fa55;
+}
+.rd-recap-control {
+  min-width: 44px;
+  min-height: 44px;
+  border: 1px solid #c7b0ea62;
+  border-radius: 50%;
+  background: #28203e;
+  color: #f9f2ff;
+  cursor: pointer;
+  font-size: 22px;
+}
+.rd-recap-forward { color: #251938; background: #ebdcfc; }
+.rd-recap-control:disabled { opacity: .42; cursor: default; }
+.rd-recap-progress { display: flex; gap: 5px; }
+.rd-recap-step { width: 33px; height: 44px; padding: 0; border: 0; background: transparent; cursor: pointer; }
+.rd-recap-step::before { content: ""; display: block; height: 4px; border-radius: 4px; background: #b9a6d777; }
+.rd-recap-step[aria-current]::before { background: #f1defe; }
+
+.rd-recap-chart { min-width: 0; display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 3px; }
+.rd-recap-column {
+  position: relative;
+  border: 0;
+  padding: 0 0 2px;
+  height: clamp(65px, 16dvh, 128px);
+  display: grid;
+  grid-template-rows: 1fr 20px;
+  align-items: end;
+  justify-items: center;
+  gap: 5px;
+  background: transparent;
+  color: #e4d4f9;
+  cursor: pointer;
+  text-transform: uppercase;
+}
+.rd-recap-bar { width: 72%; height: max(3px, var(--bar-height)); border-radius: 6px 6px 2px 2px; background: #bd9bea8c; }
+.rd-recap-column[aria-pressed="true"] .rd-recap-bar { background: linear-gradient(#f8e3ff, #b58fe9); }
+.rd-recap-column[aria-pressed="true"] span { color: white; font-weight: 700; }
+
+@media (prefers-reduced-motion: reduce) {
+  .rd-recap-orb, .rd-recap-orb i { animation: none; }
+}
