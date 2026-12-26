@@ -2614,3 +2614,47 @@ body.pd-product #root.tier-elite #view-chat.view:not(.comic) #msgs .row.me .bub:
  }
 
 }
+
+body[data-catalog] #stats.shop-sticky-balance {
+ top:7px!important;width:max-content!important;margin:8px 10px 8px auto!important;background:transparent!important;
+}
+body[data-catalog] #stats.shop-sticky-balance .store-stat {
+ background:#2019314d!important;border-color:#c3a9ed6c!important;
+ backdrop-filter:blur(8px);box-shadow:inset 0 1px #ffffff18,0 4px 11px #0e091c3b!important;
+}
+body .fitting-picker .fitting-picker-item {overflow:hidden;grid-template-rows:58px auto auto}
+body .fitting-picker .fitting-picker-thumb {position:relative;overflow:hidden;max-width:100%}
+body .fitting-picker .fitting-picker-thumb img {
+ position:absolute;inset:0;width:100%!important;height:100%!important;min-height:0;
+ max-height:100%!important;object-fit:contain;display:block;margin:0;
+}
+body .fitting-picker .fitting-picker-close:focus-visible {outline-color:#d5a5ec}
+
+.activity-loading {
+ position:fixed;inset:0;display:grid;place-content:center;justify-items:center;gap:12px;
+ z-index:90;text-align:center;padding:24px;
+ background:radial-gradient(ellipse at 50% 38%,#302347,#151122 65%);color:#e6d9f1;
+}
+.activity-loading[hidden] {display:none}
+.activity-loading::before {
+ content:"";width:24px;aspect-ratio:1;border:2px solid #c8a9e348;border-top-color:#e4b7f5;
+ border-radius:50%;animation:activity-progress 1s linear infinite;
+}
+.activity-loading.failed::before {display:none}
+@keyframes activity-progress {to{transform:rotate(360deg)}}
+body.activity-pending > :is(#topbar,#tabs,#top,#menu,.game-panel,#arena,#talkv,#work-sandbox-banner) {visibility:hidden}
+@media(prefers-reduced-motion:reduce) {
+ .activity-loading::before {animation:none}
+}
+
+body[data-catalog="shop"] .card.card-energizer .price-row {
+ display:flex;align-items:baseline;justify-content:center!important;gap:7px;
+}
+body[data-catalog="shop"] .card.card-energizer .price-row .price {
+ width:auto!important;display:inline-flex!important;align-items:center;gap:2px;white-space:nowrap;
+}
+.energy-price-rub {color:#b4adbf;font-size:.81rem;white-space:nowrap;font-weight:450}
+body[data-catalog="shop"] .card.card-energizer img:is(.energy-inline-icon,.energy-price-star) {
+ width:1em!important;height:1em!important;max-width:1em!important;max-height:1em!important;
+ display:inline-block;object-fit:contain;vertical-align:-.15em;margin:0 2px;
+}
