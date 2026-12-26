@@ -49,6 +49,69 @@
     }
   }
 
+  function prismReflection(surface, elite, mask, delay) {
+    const light = document.createElement('span');
+    light.className = elite ? 'prism-facets' : 'prism-sweep';
+    light.setAttribute('aria-hidden', 'true');
+    light.style.setProperty('--gem-mask', mask);
+    light.style.setProperty('--prism-delay', delay+'ms');
+    if (elite) {
+      [[26,42],[42,23],[52,51],[66,67],[74,42]].forEach(([x,y], index)=>{
+        const star = document.createElement('i');
+        star.style.cssText = 'left:'+x+'%;top:'+y+'%;--glint-delay:'+index*125+'ms';
+        light.append(star);
+      });
+    }
+    surface.append(light);
+  }
+
+  function medalFracture(card, crest) {
+    const fracture = document.createElement('div');
+    fracture.className = 'medal-cracks';
+    fracture.setAttribute('aria-hidden', 'true');
+    const branches = [
+      [[.40,.17],[.36,.14],[.33,.07],[.28,-.02]],
+      [[.61,.14],[.65,.10],[.67,.04],[.72,-.03]],
+      [[.34,.34],[.24,.32],[.16,.41],[-.02,.37]],
+      [[.24,.32],[.19,.24],[.09,.21],[-.02,.19]],
+      [[.64,.35],[.74,.34],[.85,.42],[1.02,.39]],
+      [[.74,.34],[.82,.25],[.92,.24],[1.02,.14]],
+      [[.42,.43],[.37,.54],[.28,.58],[.25,.68],[.14,.74],[-.02,.75]],
+      [[.57,.45],[.67,.57],[.71,.69],[.84,.77],[1.02,.82]],
+      [[.48,.46],[.51,.60],[.47,.72],[.53,.81],[.43,1.02]],
+      [[.71,.69],[.68,.78],[.72,.87],[.70,1.02]]
+    ];
+    const forks = {
+      3:{point:[.24,.32],delay:335},
+      5:{point:[.74,.34],delay:365},
+      9:{point:[.71,.69],delay:515}
+    };
+    const paths = branches.map((points, branch)=>points.map((to, step)=>{
+      const line = document.createElement('i');
+      const thickness = [3.4,2.2,3.8,1.3,2.9,1.4,3.1,2.5,1.8,1.15][branch];
+      line.style.setProperty('--crack-width', Math.max(.55,thickness*Math.pow(.68,step))+'px');
+      line.style.setProperty('--crack-delay', (step*126+(forks[branch]?.delay ?? 40+branch*18))+'ms');
+      fracture.append(line);
+      return {line,from:points[step-1]||forks[branch]?.point,to};
+    })).flat();
+    card.prepend(fracture);
+    function layout() {
+      const width = fracture.clientWidth, height = fracture.clientHeight;
+      const origin = [crest.offsetLeft+crest.offsetWidth/2,crest.offsetTop+crest.offsetHeight/2];
+      paths.forEach(({line,from,to})=>{
+        const [x,y] = from ? [from[0]*width,from[1]*height] : origin;
+        const dx = to[0]*width-x, dy = to[1]*height-y;
+        Object.assign(line.style,{left:x+'px',top:y+'px',width:Math.hypot(dx,dy)+1+'px'});
+        line.style.setProperty('--crack-angle', Math.atan2(dy,dx)+'rad');
+      });
+    }
+    layout();
+    const observer = new ResizeObserver(layout);
+    observer.observe(card);
+    observer.observe(crest);
+    return ()=>observer.disconnect();
+  }
+
   // Draw the enlarged gem above the scrollable card.
   function medal(overlay,crest,elite,onLanded){
     if(reduced){onLanded?.();return;}
@@ -57,16 +120,15 @@
     if(!width){onLanded?.();return;}
 
     const hero=document.createElement('div');
-    hero.className='medal-flight gem-shine';
+    hero.className='medal-flight';
     hero.setAttribute('aria-hidden','true');
     hero.style.width=width+'px';
     hero.style.left=rect.left+'px';
     hero.style.top=rect.top+'px';
     const badge=crest.firstElementChild;
     const mask='url('+badge.src+')';
-    crest.style.setProperty('--gem-mask',mask);
-    hero.style.setProperty('--gem-mask',mask);
     hero.append(badge.cloneNode());
+    prismReflection(hero,elite,mask,535);
     overlay.append(hero);
     crest.style.visibility='hidden';
 
@@ -105,30 +167,13 @@
       wave.className='medal-impact-wave';
       effects.append(wave);
       if(elite){
-        const cracks=document.createElement('span');
-        cracks.className='medal-cracks';
-        const branches=[
-          [[0,0],[-27,26],[-44,30],[-73,63],[-141,86]],
-          [[-44,30],[-69,26],[-96,39],[-151,35]],
-          [[0,0],[28,26],[57,29],[79,49],[153,68]],
-          [[57,29],[83,15],[118,19],[145,-4]],
-          [[0,0],[13,-28],[34,-48],[56,-96]],
-          [[0,0],[-17,-37],[-34,-46],[-49,-87]],
-        ];
-        branches.forEach(points=>{
-          points.slice(1).forEach(([x,y],index)=>{
-            const [fromX,fromY]=points[index];
-            const segment=document.createElement('i');
-            segment.style.cssText='left:'+fromX+'px;top:'+fromY+'px;width:'+Math.hypot(x-fromX,y-fromY)+'px;--crack-angle:'+Math.atan2(y-fromY,x-fromX)+'rad;--crack-delay:'+index*74+'ms';
-            cracks.append(segment);
-          });
-        });
-        effects.append(cracks);
+        overlay.stopMedalFracture=medalFracture(crest.closest('.subscription-celebration-card'),crest);
         overlay.classList.add('medal-impact');
       }
       overlay.append(effects);
       setTimeout(()=>effects.remove(),1870);
       crest.classList.add('medal-landed');
+      prismReflection(crest,elite,mask,260);
       glitter(overlay,elite?23:17,15,elite?'#aff9ff':'#ffdc8e',local);
       window.RDSFX?.feedback?.('medium');
       onLanded?.();
