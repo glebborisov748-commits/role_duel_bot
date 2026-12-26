@@ -1,5 +1,6 @@
 import staff_access
 import release_identity
+import production_release_notice
 import activity_pools
 import craft_jobs
 import romantic_scenes
@@ -28025,6 +28026,10 @@ async def main():
     asyncio.create_task(check_notifications())
     asyncio.create_task(check_pending_payments())
     print(f"✅ Запуск приёма команд Telegram: {release_identity.startup_line()}", flush=True)
+    if not STAGING_MODE:
+        asyncio.create_task(production_release_notice.notify(
+            bot, chief=MAIN_ADMIN_ID, settings=staff_settings(), data_dir=DATA_DIR,
+        ))
     await dp.start_polling(bot)
 
 
