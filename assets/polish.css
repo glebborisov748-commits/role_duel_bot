@@ -2658,3 +2658,27 @@ body[data-catalog="shop"] .card.card-energizer img:is(.energy-inline-icon,.energ
  width:1em!important;height:1em!important;max-width:1em!important;max-height:1em!important;
  display:inline-block;object-fit:contain;vertical-align:-.15em;margin:0 2px;
 }
+
+.subscription-celebration.sub-tier-standard.on .subscription-celebration-crest,
+.subscription-celebration.sub-tier-standard.on .plan-gem-standard {
+  animation: none !important;
+}
+.subscription-celebration.sub-tier-standard.on .plan-gem-standard::before {
+  animation: standard-gem-glow 8s ease-in-out infinite;
+}
+@keyframes standard-gem-glow {
+  0%, 100% { filter: brightness(1); }
+  50% { filter: brightness(1.13); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .subscription-celebration.sub-tier-standard.on .plan-gem-standard::before { animation: none; }
+}
+
+.checkout-choice:disabled {
+  opacity: .56;
+  cursor: default;
+}
+.checkout-choice:disabled .checkout-method-price {
+  color: #e8dfef;
+  font-size: .76rem;
+}

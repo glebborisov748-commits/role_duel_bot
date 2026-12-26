@@ -48,7 +48,7 @@
   width: 54%;
   height: 54%;
   display: block;
-  background: url("/assets/startup_crystal_lotus.webp") center / contain no-repeat;
+  background: url("/assets/startup_lotus_amethyst.webp") center / contain no-repeat;
   filter: brightness(1.35) saturate(.76) drop-shadow(0 0 9px #e2c3fe);
   animation: rd-recap-turn 8s ease-in-out infinite alternate;
 }
@@ -139,4 +139,102 @@
 
 @media (prefers-reduced-motion: reduce) {
   .rd-recap-orb, .rd-recap-orb i { animation: none; }
+}
+
+/* Each chapter gets its own light and composition within the full-height story. */
+.rd-recap-dialog {
+  width: min(100%, 560px);
+  height: 100dvh;
+  max-height: 100dvh;
+  margin: auto;
+  border: 0;
+  border-radius: 0;
+  overflow: auto;
+}
+.rd-recap-shell {
+  --story-glow: #6f49b4;
+  --story-accent: #ead4ff;
+  min-height: 100%;
+  grid-template-rows: auto auto 1fr auto;
+  background: #100d25;
+}
+.rd-recap-shell[data-chapter="1"] { --story-glow: #9c3d86; --story-accent: #f9d4eb; background: #180e23; }
+.rd-recap-shell[data-chapter="2"] { --story-glow: #274c92; --story-accent: #d3eaff; background: #0c1934; }
+.rd-recap-shell[data-chapter="3"] { --story-glow: #944941; --story-accent: #ffe4c9; background: #201023; }
+.rd-recap-atmosphere { position: absolute; inset: 0; z-index: -1; overflow: hidden; pointer-events: none; }
+.rd-recap-atmosphere::before {
+  content: "";
+  position: absolute;
+  inset: -28%;
+  background: radial-gradient(ellipse at 29% 42%, var(--story-glow), transparent 49%),
+              radial-gradient(ellipse at 80% 75%, color-mix(in srgb, var(--story-glow) 65%, #23285c), transparent 52%);
+  animation: rd-story-drift 12s ease-in-out infinite alternate;
+  opacity: .8;
+}
+.rd-recap-atmosphere i {
+  position: absolute;
+  left: var(--x);
+  top: var(--y);
+  width: var(--size);
+  aspect-ratio: 1;
+  background: #fff3ff;
+  border-radius: 50%;
+  box-shadow: 0 0 8px #f4ccff;
+  animation: rd-story-star 6s var(--phase) ease-in-out infinite alternate;
+}
+@keyframes rd-story-drift { from { transform: translate(-4%, 4%) rotate(-9deg); } to { transform: translate(6%, -6%) rotate(9deg); } }
+@keyframes rd-story-star { from { opacity: .23; transform: translateY(9px); } to { opacity: .76; transform: translateY(-17px); } }
+.rd-recap-progress { margin: max(12px, env(safe-area-inset-top)) 22px 0; gap: 6px; }
+.rd-recap-progress[hidden] { display: none; }
+.rd-recap-step { flex: 1; height: 24px; }
+.rd-recap-step[aria-current]::before { box-shadow: 0 0 10px var(--story-accent); }
+.rd-recap-header,.rd-recap-footer { padding-inline: 23px; }
+.rd-recap-footer { padding-bottom: max(18px, env(safe-area-inset-bottom)); }
+.rd-recap-counter { font-variant-numeric: tabular-nums; color: var(--story-accent); }
+.rd-recap-page { align-content: center; padding: 12px clamp(23px, 7vw, 42px) 25px; }
+.rd-recap-page h2 { font-size: clamp(29px, 8vw, 45px); letter-spacing: -.035em; line-height: 1.07; }
+.rd-recap-number { color: var(--story-accent); font-size: clamp(66px, 20vw, 122px); }
+.rd-recap-enter > * { animation: rd-story-enter .5s ease-out both; }
+.rd-recap-enter > :nth-child(2) { animation-delay: .08s; }
+.rd-recap-enter > :nth-child(3) { animation-delay: .14s; }
+.rd-recap-enter > :nth-child(4) { animation-delay: .19s; }
+@keyframes rd-story-enter { from { opacity: 0; transform: translateY(17px); } to { opacity: 1; transform: none; } }
+.rd-recap-cover {
+  height: min(33dvh, 290px);
+  background: url("/assets/startup_lotus_amethyst.webp") center / contain no-repeat;
+  filter: drop-shadow(0 0 32px #c474e4a0);
+}
+.rd-recap-shell[data-chapter="0"] .rd-recap-page { text-align: center; }
+.rd-recap-start {
+  margin-top: 21px;
+  min-height: 52px;
+  padding: 10px 24px;
+  border: 0;
+  border-radius: 30px;
+  background: #f6eaff;
+  color: #281536;
+  font: inherit;
+  font-weight: 750;
+  cursor: pointer;
+}
+.rd-recap-chart { border-block: 1px solid #fbebff2e; }
+.rd-recap-shell[data-chapter="1"] .rd-recap-month { margin-top: 26px; }
+.rd-recap-bar { transition: height .44s ease-out; }
+.rd-recap-days-art { color: var(--story-accent); font-size: clamp(60px, 23vw, 115px); text-shadow: 0 0 40px #94d3ffff; }
+.rd-recap-date {
+  display: grid;
+  width: min(86%, 255px);
+  margin: 20px auto;
+  text-align: center;
+  overflow: hidden;
+  border-radius: 14px;
+  background: #fff1df;
+  color: #422238;
+  box-shadow: 0 16px 27px #110c257a;
+}
+.rd-recap-date span { padding: 10px; text-transform: capitalize; background: #b94d74; color: #fff; font-weight: 700; }
+.rd-recap-date strong { padding: 9px; font-size: clamp(58px, 21vw, 110px); line-height: 1.02; }
+@media (prefers-reduced-motion: reduce) {
+  .rd-recap-atmosphere::before, .rd-recap-atmosphere i, .rd-recap-enter > * { animation: none; }
+  .rd-recap-bar { transition: none; }
 }
