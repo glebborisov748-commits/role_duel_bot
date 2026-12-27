@@ -2727,3 +2727,42 @@ body[data-catalog="shop"] .card.card-energizer img:is(.energy-inline-icon,.energ
 @media(prefers-reduced-motion:reduce) {
  .subscription-celebration .prism-sweep,.subscription-celebration .prism-facets { display:none; }
 }
+
+/* The crack keeps its geometry while the card expands. */
+.subscription-celebration.medal-intro .showing-benefits .subscription-celebration-crest {
+  width:90px;height:90px;
+}
+.subscription-celebration .subscription-perks-button.ready {
+  border:1px solid color-mix(in srgb,var(--sub-a) 50%,white)!important;
+  box-shadow:inset 0 1px #fff9,inset 0 -3px #151c3d66,0 5px 0 #0c1325,0 8px 20px #080d20a8!important;
+}
+.subscription-celebration .subscription-perks-button.ready:active {transform:translateY(3px)}
+.prism-facets i {
+  width:24%;
+  background:radial-gradient(ellipse,#e0faffb8 0,#c0e7ff81 34%,transparent 75%);
+  clip-path:polygon(0 61%,44% 45%,100% 31%,58% 56%);
+}
+.staff-profile-access,.pd-staff .staff-access-details {
+  background:#11151b;color:#eef2f8;border:1px solid #465160;
+  padding:12px 14px;border-radius:13px;
+}
+.staff-profile-access {
+  margin-bottom:12px;display:flex;align-items:center;justify-content:space-between;gap:10px;
+}
+.staff-profile-access[data-role="chief"],.pd-staff[data-role="chief"] .staff-access-details {
+  border-color:transparent;background:linear-gradient(#151922,#151922) padding-box,
+    linear-gradient(112deg,#6895cf,#bd91ca,#c59d82,#7fb6af) border-box;
+}
+.pd-staff[data-role="tester"] {color:#eef2f8;background:#101319}
+.pd-staff[data-role="tester"] :is(.staff-console-hero,.staff-tool,.staff-tool-nav) {background:#151a22;border-color:#394454}
+.staff-access-details summary {font-weight:750;cursor:pointer}
+.staff-access-details ul {padding-left:21px;line-height:1.55;margin:7px 0 0}
+
+.subscription-celebration-card > .medal-cracks {
+  overflow:clip;
+  contain:paint;
+}
+.subscription-celebration .subscription-celebration-perks {overflow-x:hidden}
+@media(min-height:520px){
+  .subscription-celebration .subscription-celebration-card.showing-benefits {overflow:clip}
+}

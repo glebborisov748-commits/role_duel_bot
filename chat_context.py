@@ -1,6 +1,7 @@
 """Conservative, explicit transitions between remote chat and an ordinary meeting."""
 import re,time
 import journeys
+import annual_recap
 import starter_scenarios
 ACQUAINTANCES={'new':('Недавно познакомились','New acquaintances','Gerade kennengelernt'),'friends':('Давние знакомые','Old acquaintances','Alte Bekannte'),'neighbors':('Соседи','Neighbors','Nachbarn'),'colleagues':('Коллеги','Colleagues','Kollegen')}
 ACQUAINTANCES.update({
@@ -28,6 +29,7 @@ def apply(user,text):
   if re.search(pattern,t):
    if place in journeys.TICKET_PRICES and user.get('chat_location')!=place:return False
    changed=user.get('chat_location')!=place
+   if changed:annual_recap.record_detail(user, journeys.place_day(), 'places', place)
    if changed or not user.get('meeting_until'):
     user['meeting_until']=time.time()+journeys.STAY_SECONDS[place]
    user.update(chat_location=place,scene='live');return changed

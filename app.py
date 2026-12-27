@@ -6054,6 +6054,8 @@ async def execute_item_purchase(chat_id, user, category, key, item, note=None, *
         entry["price"] = item.get("price", 0)
         entry["name"] = display_item.get("ru", key)
         entry["last"] = datetime.now().isoformat()
+        if key in SHOP_GIFT_KEYS:
+            annual_recap.record_detail(user, local_today(), "gifts", key)
     save_data(user_data)
     if item.get("xp"):
         await grant_gift_xp(chat_id, user, item["xp"])
@@ -10136,6 +10138,24 @@ def checkout_products(user):
     return products
 
 
+def treat_location_lock(user, key):
+    if key != 'popcorn':
+        return None
+    conversation = chat_context.snapshot(user)
+    if conversation['mode'] == 'meeting' and conversation['location'] == 'cinema':
+        return None
+    return {
+        'ru': 'Можно купить в кинотеатре',
+        'en': 'Available at the cinema',
+        'de': 'Im Kino erhältlich',
+    }.get(user.get('lang'), 'Available at the cinema')
+
+
+def outing_pass_art(key):
+    name = f'outing_pass_{key}.webp'
+    return f'/assets/{name}' if os.path.isfile(os.path.join(ASSETS_DIR, name)) else journeys.background(key)
+
+
 def serialize_shop_state(user):
     """Полный снимок магазина + статов персонажа для Mini App — JSON-сериализуемый dict.
     Названия/эффекты уже локализованы под user["lang"] (та же логика, что и в get_shop_kb),
@@ -10158,6 +10178,7 @@ def serialize_shop_state(user):
             "old_price": base_item["price"] if item_price(user, category, key, base_item) != base_item["price"] else None,
             "effects": format_item_effects(item, user),
             "ready_in": None if is_gift else cooldown_phrase(user, ready_at) if ready_at else None,
+            "location_lock": None if is_gift else treat_location_lock(user, key),
             "owned": int((user.get('gift_inventory') or {}).get(key,0)) if is_gift else 0,
             "locked_level": gift_locked_level(user, key) if is_gift else None,
             "sick_locked": bool(is_gift and user.get("illness")),
@@ -10265,7 +10286,7 @@ def serialize_shop_state(user):
         "asleep": is_asleep(user),
         "exchange_clock": {"server_time":time.time(),"reset_at":time.time()+exchange_reset_seconds(),"period":exchange_period()},
         "categories": categories + [{"key":"tickets", "name":{"ru":"Билеты","de":"Tickets"}.get(lang,"Tickets"),
-            "items":[dict(category="tickets",key=key,name=journeys.label(user,key),image="/assets/outing_pass_"+key+".webp", duration=journeys.DESTINATIONS[key][1],
+            "items":[dict(category="tickets",key=key,name=journeys.label(user,key),image=outing_pass_art(key), duration=journeys.DESTINATIONS[key][1],
                           price=price,owned_label={"ru":"Билет есть","de":"Ticket vorhanden"}.get(lang,"Ticket owned"),
                           owned=journeys.location(user,key)["has_ticket"] or (user.get("journey") or {}).get("destination")==key,
                           effects={"ru":"Одна поездка","de":"Eine Reise"}.get(lang,"One trip"))
@@ -10329,6 +10350,8 @@ async def perform_webapp_purchase(user, user_id, category, key, note=None):
         return {"ok": True, "toast": gt(user, "ex_done", name=exchange_name(user, key))}
     if category in ('food', 'drinks') and (category != 'food' or key not in SHOP_TREAT_KEYS):
         return {'ok': False, 'error': 'Этот товар недоступен.'}
+    if category == "food" and (location_lock := treat_location_lock(user, key)):
+        return {"ok": False, "error": location_lock}
     if category == "gift" and GIFT_ITEMS.get(key, {}).get("category") == "gift" and key not in SHOP_GIFT_KEYS:
         return {"ok": False, "error": "Not found"}
     catalog = {"gift": GIFT_ITEMS, "medicine": MEDICINE_ITEMS, "food": FOOD_ITEMS}.get(category)
@@ -13995,7 +14018,7 @@ del,.old-price,s.old-price{display:inline-block!important;width:max-content!impo
 .collection-favorite{font-size:11px!important;width:100%}.card-footer:has(.collection-favorite){flex-wrap:wrap}
 .wardrobe-photo{width:100%;min-width:0;box-sizing:border-box;padding:14px;border:1px solid #59466a;border-radius:18px;margin:14px 0;background:#161524}.wardrobe-photo h3{margin:0 0 12px}.wardrobe-photo .wardrobe-result{display:block;width:100%;height:auto;max-height:420px;object-fit:contain;margin:0 auto 12px;border-radius:14px;cursor:zoom-in}.wardrobe-photo button{position:static!important;width:100%!important;max-width:100%;min-width:0;white-space:normal!important;overflow-wrap:anywhere;box-sizing:border-box}.card-footer{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:auto;min-width:0}.card-footer .buy-btn{min-width:0;max-width:100%;flex:1 1 92px;white-space:normal;overflow-wrap:anywhere}.card-footer .price{white-space:nowrap;flex:0 0 auto}.card{min-width:0}.card-name{overflow-wrap:anywhere}.card-effects{min-width:0}
 </style>
-<script src="/assets/photo_viewer.js"></script><script src="/assets/ui_motion.js?v=prism2"></script></head>
+<script src="/assets/photo_viewer.js"></script><script src="/assets/ui_motion.js?v=prism3"></script></head>
 <body>
   <div id="stats" class="shop-sticky-balance"></div>
   <nav id="tabs" class="shop-category-bar" aria-label="Shop categories"></nav>
@@ -14406,7 +14429,13 @@ del,.old-price,s.old-price{display:inline-block!important;width:max-content!impo
     footer.className = "card-footer";
     var itemKey = item.category + ":" + item.key;
 
-    if (item.locked_level || item.sick_locked) {
+    if (item.location_lock) {
+      var locationBadge=document.createElement('span');
+      locationBadge.className='badge location-lock';
+      locationBadge.textContent='🔒 '+item.location_lock;
+      footer.appendChild(locationBadge);
+      card.classList.add('card-location-locked');
+    } else if (item.locked_level || item.sick_locked) {
       var lbadge = document.createElement("span");
       lbadge.className = "badge";
       lbadge.textContent = item.sick_locked ? "🤒 " + s.ui.sick_badge : "🔒 " + s.ui.locked_badge.replace("{level}", item.locked_level);
@@ -14840,7 +14869,7 @@ async def asset_image_handler(request):
 
 
 async def shop_page_handler(request):
-    return page_response(request, SHOP_PAGE_HTML)
+    return page_response(request, SHOP_PAGE_HTML.replace("</head>",'<link rel="stylesheet" href="/assets/night_edge.css?v=1"></head>',1))
 
 
 async def telegram_sdk_handler(request):
@@ -15885,7 +15914,7 @@ del{position:relative;text-decoration:none!important;opacity:.8}del:after{conten
 #wheel-wrap:before{content:'';position:absolute;inset:-12px;border-radius:50%;pointer-events:none;opacity:0;border:1px solid #cfb5f044;background:conic-gradient(transparent 0deg,#bba3e529 50deg,transparent 90deg,transparent 180deg,#bba3e529 230deg,transparent 270deg);filter:blur(3px);transition:opacity .3s}#wheel-wrap.wheel-moving:before{opacity:1;animation:wheel-air 1.8s linear infinite}.action-btn{background-size:180% 100%!important;transition:filter .2s,transform .2s}.action-btn:not(:disabled):hover{filter:brightness(1.08)}@keyframes wheel-air{to{transform:rotate(360deg)}}@media(prefers-reduced-motion:reduce){#wheel-wrap.wheel-moving:before{animation:none}}
 .action-btn:not(.secondary):not(:disabled){position:relative;overflow:hidden}.action-btn:not(.secondary):not(:disabled):after{content:'';position:absolute;inset:0;background:linear-gradient(110deg,transparent 30%,#ffffff17 48%,transparent 65%);transform:translateX(-110%);animation:soft-button-sheen 7s ease-in-out infinite;pointer-events:none}@keyframes soft-button-sheen{0%,55%{transform:translateX(-110%)}75%,100%{transform:translateX(110%)}}@media(prefers-reduced-motion:reduce){.action-btn:after{animation:none!important;display:none}}
 </style>
-<script src="/assets/ui_motion.js?v=prism2"></script></head>
+<script src="/assets/ui_motion.js?v=prism3"></script></head>
 <body>
   <div id="stats"></div>
   <button id="sound-toggle" type="button">🔊</button>
@@ -17311,7 +17340,7 @@ WORK_PAGE_HTML = r"""<!doctype html>
 #game-farm{position:relative;padding-bottom:72px}#farm-plots{grid-template-columns:repeat(2,minmax(0,1fr));align-items:stretch;gap:12px}.farm-plot,.farm-plot.has-bed{height:auto!important;min-height:265px;display:flex;flex-direction:column;align-items:stretch;padding:10px;overflow:visible!important}.farm-scene,.farm-scene.has-bed{position:relative!important;top:auto!important;left:auto!important;right:auto!important;bottom:auto!important;flex:0 0 120px;height:120px!important;width:100%!important;margin:6px 0 12px}.farm-status,.farm-preview,.farm-actions,.farm-watered-pips{position:relative!important;inset:auto!important;transform:none!important;width:100%!important;height:auto!important;box-sizing:border-box}.farm-watered-pips{display:flex;justify-content:center;min-height:8px}.farm-status{font-size:13px!important;line-height:1.45;min-height:38px;white-space:normal!important;margin:0 0 6px;padding:5px!important}.farm-preview{font-size:11px!important;line-height:1.45;opacity:.8;margin:0 0 8px;padding:0!important}.farm-actions{margin-top:auto;display:flex;justify-content:flex-end;align-items:center;min-height:42px;gap:6px}.farm-action-btn{position:static!important;max-width:100%;min-width:0;white-space:normal;line-height:1.3;padding:9px!important;box-sizing:border-box}.farm-plot-empty,.farm-plot-buy{justify-content:center}.farm-plot-empty{position:static!important;margin:auto}@media(min-width:600px){#farm-plots{grid-template-columns:repeat(3,minmax(0,1fr))}}
 .farm-plot-buy{min-height:180px!important;align-self:start}.farm-plot-buy button{width:100%;margin:auto 0}
 </style>
-<script src="/assets/ui_motion.js?v=prism2"></script><script src="/assets/activity_loading.js?v=1"></script></head>
+<script src="/assets/ui_motion.js?v=prism3"></script><script src="/assets/activity_loading.js?v=1"></script></head>
 <body class="activity-pending">
   <div id="activity-loading" class="activity-loading" role="status"><span>Загружаем раздел…</span><button type="button" class="btn" hidden>Повторить</button></div>
   <div id="topbar">
@@ -21753,7 +21782,11 @@ def serialize_app_state(user):
         "gift_inventory":serialize_app_gift_inventory(user),
         "travel_tickets":[{"key":key,"label":journeys.DESTINATIONS[key][0][{"ru":0,"en":1,"de":2}.get(lang,0)],"count":int(count or 0)} for key,count in (user.get("travel_tickets") or {}).items() if key in journeys.TICKET_PRICES and int(count or 0)>0],
         "chat_streak":streak_snapshot(user),
-        "annual_recap":annual_recap.snapshot(user, local_today()),
+        "annual_recap":annual_recap.snapshot(user, local_today(), {
+            'places': {key: journeys.label(user, key) for key in journeys.DESTINATIONS},
+            'gifts': {key: gift_effective_item(GIFT_ITEMS[key], user).get(user.get('lang'), GIFT_ITEMS[key]['ru'])
+                      for key in SHOP_GIFT_KEYS},
+        }),
         "support":support_snapshot(user.get("_telegram_id",0)),
         "messages": [{"id": m["id"], "role": m["role"], "text": m["content"], "reaction": m.get("reaction"), "user_reaction": m.get("user_reaction"), "reaction_animated": bool(m.get("reaction_animated")), "edited": bool(m.get("edited")), "card": m.get("card"), "photo": m.get("photo")}
                      for m in history],
@@ -22220,6 +22253,8 @@ async def api_app_gift_handler(request):
     mark_item_purchased(user,'gift',key)
     log=user.setdefault('gift_log',{}).setdefault(key,{'count':0})
     log.update(count=int(log.get('count',0))+1,price=item.get('price',0),name=shown.get('ru',key),last=datetime.now().isoformat())
+    if key in SHOP_GIFT_KEYS:
+        annual_recap.record_detail(user, local_today(), 'gifts', key)
     action_text={'ru':'Я дарю тебе: ','en':'I give you: ','de':'Ich schenke dir: '}.get(user.get('lang'),'I give you: ')+shown.get(user.get('lang'),shown['ru'])
     if note:action_text+='\n'+note
     user.setdefault('history',[]).append({'role':'user','content':action_text,'card':{'kind':'gift','emoji':shown['emoji'],'name':shown.get(user.get('lang'),shown['ru']),'note':note or None}})
@@ -23087,7 +23122,7 @@ async def sfx_js_handler(request):
     return web.Response(text=SFX_JS, content_type="application/javascript", headers={"Cache-Control": "public, max-age=3600"})
 
 
-SURFACE_TAG = '<link rel="stylesheet" href="/assets/surfaces.css?v=garden-album1"><link rel="stylesheet" href="/assets/product.css?v=winter6"><script src="/assets/product.js?v=year1"></script><script src="/assets/craft_jobs.js?v=balloons1"></script><link rel="stylesheet" href="/assets/polish.css?v=prism2">'
+SURFACE_TAG = '<link rel="stylesheet" href="/assets/surfaces.css?v=garden-album1"><link rel="stylesheet" href="/assets/product.css?v=winter6"><script src="/assets/product.js?v=staff5"></script><script src="/assets/craft_jobs.js?v=balloons1"></script><link rel="stylesheet" href="/assets/polish.css?v=prism3">'
 
 def with_sfx(html):
     if SFX_TAG not in html:
@@ -23603,7 +23638,7 @@ def serialize_referral(user):
 
 
 async def app_page_handler(request):
-    html = with_sfx(APP_PAGE_HTML.replace("</head>", SURFACE_TAG + '<link rel="preload" as="image" href="/assets/startup_lotus_amethyst.webp" fetchpriority="high"><link rel="preload" as="image" href="/assets/payment_card_clean.svg"><link rel="preload" as="image" href="/assets/payment_stars_clean.svg"><script src="/assets/story_ui.js?v=places1"></script><script src="/assets/reactions.js?v=1"></script><link rel="stylesheet" href="/assets/winter.css?v=winter16"><script src="/assets/winter.js?v=receipt-reward3"></script><link rel="stylesheet" href="/assets/annual_recap.css?v=stories2"><script src="/assets/annual_recap.js?v=stories2"></script><link rel="stylesheet" href="/assets/chat.css?v=glass13"><script src="/assets/weather.js?v=scene-weather5"></script></head>', 1))
+    html = with_sfx(APP_PAGE_HTML.replace("</head>", SURFACE_TAG + '<link rel="preload" as="image" href="/assets/startup_lotus_night.webp" fetchpriority="high"><link rel="preload" as="image" href="/assets/payment_card_clean.svg"><link rel="preload" as="image" href="/assets/payment_stars_clean.svg"><script src="/assets/story_ui.js?v=places1"></script><script src="/assets/reactions.js?v=1"></script><link rel="stylesheet" href="/assets/winter.css?v=winter16"><script src="/assets/winter.js?v=receipt-reward3"></script><link rel="stylesheet" href="/assets/annual_recap.css?v=scroll3"><script src="/assets/annual_recap.js?v=scroll3"></script><link rel="stylesheet" href="/assets/chat.css?v=glass13"><link rel="stylesheet" href="/assets/chat_atmosphere.css?v=2"><script src="/assets/chat_atmosphere.js?v=2"></script><link rel="stylesheet" href="/assets/night_edge.css?v=1"><script src="/assets/weather.js?v=scene-weather6"></script></head>', 1))
     html = release_identity.add_version_bar(html, staging=STAGING_MODE, mock_ai=STAGING_MOCK_AI)
     headers = {
         'Cache-Control': 'no-store',
@@ -24413,13 +24448,13 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
     text-align:center;color:#fff4ff;font-family:system-ui}
   .startup {overflow:hidden;isolation:isolate;--lotus-light:#dbb4ff}
   .startup-sky {position:absolute;inset:0;z-index:-2;pointer-events:none}
-  .startup-sky {background:radial-gradient(ellipse at 50% 45%,#221737,#100d21 63%,#090713)}
+  .startup-sky {background:radial-gradient(ellipse at 50% 45%,#111e34,#0b1527 63%,#080e19)}
   .startup-stars {position:absolute;inset:0;z-index:-1;overflow:hidden;pointer-events:none}
   .startup-stars::before {
     content:"";position:absolute;inset:-22%;
-    background:radial-gradient(ellipse at 75% 25%,#7430bd49,transparent 46%),
-       radial-gradient(ellipse at 17% 72%,#533d9e47,transparent 39%),
-       radial-gradient(ellipse at 62% 74%,#b4327629,transparent 42%);
+    background:radial-gradient(ellipse at 75% 25%,#336ab33d,transparent 46%),
+       radial-gradient(ellipse at 17% 72%,#2a4b7238,transparent 39%),
+       radial-gradient(ellipse at 62% 74%,#8967851e,transparent 42%);
     animation:startup-nebula 10s ease-in-out infinite alternate;
   }
   .startup-stars i {
@@ -24430,26 +24465,27 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
   .startup-stars i:nth-child(9n) {border-radius:0;clip-path:polygon(50% 0,58% 41%,100% 50%,58% 59%,50% 100%,42% 59%,0 50%,42% 41%)}
   @keyframes startup-nebula {from{transform:translate(-5%,3%) rotate(-5deg)}to{transform:translate(5%,-3%) rotate(5deg)}}
   @keyframes startup-star-drift {0%{opacity:.28;transform:translateY(9px)}55%{opacity:.82}100%{opacity:.42;transform:translate(var(--star-drift),-26px)}}
-  .startup-mark {position:relative;width:min(246px,66vw);aspect-ratio:3/2;
-    isolation:isolate;filter:drop-shadow(0 5px 25px #ac60fe70)}
+  .startup-mark {position:relative;width:min(284px,72vw);aspect-ratio:1.3929}
   .startup-mark::after {content:"";position:absolute;left:49%;top:87%;width:2%;aspect-ratio:1;border-radius:50%;
     background:#fff;box-shadow:0 0 16px 4px #bc7dfd;animation:lotus-heart 2.5s ease-in-out infinite alternate}
-  .startup-petal {position:absolute;inset:0;opacity:0;background:url("/assets/startup_lotus_amethyst.webp") center/100% 100% no-repeat;
+  .startup-petal {position:absolute;inset:0;opacity:0;background:url("/assets/startup_lotus_night.webp") 50% 43%/128.2% 178.6% no-repeat;
     clip-path:var(--petal-shape);transform-origin:50% 88%;will-change:transform,opacity}
-  .startup-petal.lit {animation:lotus-open .79s cubic-bezier(.2,.72,.24,1) both}
+  .startup-petal.lit {mix-blend-mode:lighten;animation:lotus-open .79s cubic-bezier(.2,.72,.24,1) both}
   .startup-petal.lit::after {content:"";position:absolute;inset:0;
     background:linear-gradient(112deg,transparent 33%,#f9eeffc4 47%,#eed6ff64 55%,transparent 65%) 88% 0 / 270% 100%;
-    mask:url("/assets/startup_lotus_amethyst.webp") center/100% 100%;
+    mask-image:linear-gradient(black,black);
     animation:lotus-petal-shine .69s ease-out both}
   @keyframes lotus-petal-shine {to{background-position:-18% 0}}
-  .startup.settled .startup-mark {animation:lotus-breathe 2.5s ease-in-out infinite alternate}
   /* Follow the natural gaps in the generated crystal so each petal can open independently. */
   .startup-petal:nth-child(1) {--petal-tilt:0deg;--petal-shape:polygon(32% 0,68% 0,64% 38%,63% 47%,63% 57%,61% 66%,57.5% 75%,50% 88.5%,42.5% 75%,39% 66%,37% 57%,37% 47%,36% 38%)}
   .startup-petal:nth-child(2) {--petal-tilt:13deg;--petal-shape:polygon(8% 30%,36% 38%,37.1% 47%,37.1% 57%,39.1% 66%,42.6% 75%,50% 88.5%,42% 81%,32% 72%,24% 69%,16% 69%,9% 51%,7% 36%)}
   .startup-petal:nth-child(3) {--petal-tilt:-13deg;--petal-shape:polygon(92% 30%,64% 38%,62.9% 47%,62.9% 57%,60.9% 66%,57.4% 75%,50% 88.5%,58% 81%,68% 72%,76% 69%,84% 69%,91% 51%,93% 36%)}
   .startup-petal:nth-child(4) {--petal-tilt:21deg;--petal-shape:polygon(0 70%,25% 68.5%,33% 70%,42% 77%,50.2% 88%,49% 100%,0 100%)}
   .startup-petal:nth-child(5) {--petal-tilt:-21deg;--petal-shape:polygon(100% 70%,75% 68.5%,67% 70%,58% 77%,49.8% 88%,51% 100%,100% 100%)}
-  .startup strong {font:600 clamp(25px,7vw,34px)/1.15 system-ui;letter-spacing:.075em}
+  .startup strong {font:780 clamp(25px,7vw,34px)/1.1 system-ui;letter-spacing:.19em}
+  .startup .startup-subtitle {color:#cad8ed;margin-top:-5px;letter-spacing:.07em}
+  .startup-mark .startup-amber {position:absolute;left:calc(50% - 8px);top:-17px;width:16px;height:16px;
+    background:radial-gradient(circle,#fff4df,#dba36d 68%);clip-path:polygon(50% 0,60% 39%,100% 50%,60% 61%,50% 100%,40% 61%,0 50%,40% 39%)}
   .startup-copy {display:grid;gap:12px;justify-items:center}
   .startup p {font-size:13px;color:#ded0ef;margin:0;min-height:1.35em}
   .startup-dots {display:inline-flex;align-items:center;gap:5px;height:7px;line-height:0}
@@ -24467,21 +24503,20 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
     from {opacity:0;transform:translateY(8px) rotate(var(--petal-tilt)) scale(.76)}
     to {opacity:1;transform:none}
   }
-  @keyframes lotus-breathe {from{scale:1}to{scale:1.04}}
   @keyframes lotus-exit {0%{opacity:1}24%{opacity:.93}58%{opacity:.39}100%{opacity:0}}
   .startup-sparks {position:absolute;inset:0;pointer-events:none}
   .startup-sparks i {position:absolute;left:50%;top:43%;width:3px;height:3px;border-radius:50%;opacity:0;background:#eed7ff;box-shadow:0 0 8px #db96ff}
   .startup.ready .startup-sparks i {animation:lotus-spark .73s ease-out both}
   @keyframes lotus-spark {20%{opacity:1}to{opacity:0;transform:translate(var(--x),var(--y)) scale(.5)}}
-  @media(prefers-reduced-motion:reduce){.startup-stars::before,.startup-stars i,.startup-mark::after,.startup-petal.lit,.startup.settled .startup-mark,.startup.ready{animation:none}.startup-petal.lit{opacity:1}.startup-petal.lit::after,.startup-dots i,#startup-status{animation:none;transition:none}.startup-sparks{display:none}}
+  @media(prefers-reduced-motion:reduce){.startup-stars::before,.startup-stars i,.startup-mark::after,.startup-petal.lit,.startup.ready{animation:none}.startup-petal.lit{opacity:1}.startup-petal.lit::after,.startup-dots i,#startup-status{animation:none;transition:none}.startup-sparks{display:none}}
 </style>
-<script src="/assets/photo_viewer.js"></script><script src="/assets/ui_motion.js?v=prism2"></script></head>
+<script src="/assets/photo_viewer.js"></script><script src="/assets/ui_motion.js?v=prism3"></script></head>
 <body>
 <div id="startup" class="startup">
   <i class="startup-sky" aria-hidden="true"></i><div id="startup-stars" class="startup-stars" aria-hidden="true"></div>
-  <div class="startup-mark" aria-hidden="true"><i class="startup-petal"></i><i class="startup-petal"></i><i class="startup-petal"></i><i class="startup-petal"></i><i class="startup-petal"></i></div>
+  <div class="startup-mark" aria-hidden="true"><i class="startup-petal"></i><i class="startup-petal"></i><i class="startup-petal"></i><i class="startup-petal"></i><i class="startup-petal"></i><i class="startup-amber"></i></div>
   <div class="startup-copy">
-    <strong>RoleDuel</strong>
+    <strong>ROLE DUEL</strong><small class="startup-subtitle" data-localized-title>Ролевая дуэль</small>
     <p><span id="startup-status" role="status">Подключаемся</span></p>
     <span id="startup-dots" class="startup-dots" aria-hidden="true"><i></i><i></i><i></i></span>
   </div>
@@ -24771,8 +24806,23 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
     var base = String(path).split("?")[0];
     for (var k in FRAME_PATH) if (FRAME_PATH[k] === base) { setTab(k, path.indexOf("?") >= 0 ? path : null); return; }
   };
+  function showStaffPreview(kind){
+    if(!state?.staff?.permissions?.includes('preview'))return;
+    if(kind==='energy'){window.RDUI?.energyPurchase(6);return;}
+    if(kind==='purchase'){window.RDUI?.purchase();return;}
+    var payloads={standard:'subscribe_standard',pro:'subscribe_pro',super_pro:'subscribe_super',elite:'subscribe_elite'};
+    if(!Object.hasOwn(payloads,kind))return;
+    var perks=[tr('Оформление сообщений','Message appearance','Nachrichtendesign'),
+      tr('Анимации интерфейса','Interface animations','Oberflächenanimationen'),
+      tr('Это демонстрационный список','This is a sample list','Dies ist eine Beispielliste')];
+    showSubscriptionCelebration(kind,payloads[kind],{offers:[{payload:payloads[kind],perks:perks}]},true);
+  }
   function productContext() {
-    return {state:state,api:api,streak:showStreakCelebration,previewRecovery:function(){
+    return {state:state,api:api,streak:showStreakCelebration,previewEffect:showStaffPreview,buyTicket:async function(key){
+      var response=await api('/api/buy',{category:'tickets',key:key});
+      if(response.ok)await load(true);
+      return response;
+    },previewRecovery:function(){
       renderRecovery();
       var panel=$('full').querySelector('.death-panel');
       panel.querySelectorAll('button').forEach(function(b){b.disabled=true;});
@@ -24849,7 +24899,8 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
     var active=state&&state.journey&&state.journey.active,conversation=state&&state.conversation;
     var wasTravelling=chat.dataset.travelling==='true';chat.dataset.travelling=String(!!active);
     var meeting=!!(conversation&&conversation.mode==='meeting');
-    var url=active?'/assets/location_'+(active.transport||'street')+'.webp':meeting?conversation.background:null;
+    var url=window.RDChatAtmosphere?.locationImage(state) || null;
+    backdrop.dataset.rdSceneWeather=window.RDChatAtmosphere?.sceneWeather(state) || 'clear';
     chat.classList.toggle('has-location',!!url);
     chat.classList.toggle('comic',liveDialogue(state));
     document.body.classList.toggle('in-meeting',liveDialogue(state));
@@ -24862,7 +24913,7 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
       conversation.outdoors);
     if(url===sceneUrl)return;
     sceneUrl=url;backdrop.classList.remove('visible');
-    if(!url||!/^\/assets\/location_[a-z]+\.webp$/.test(url))return;
+    if(!url){backdrop.style.backgroundImage='';return;}
     var picture=new Image();
     picture.onload=function(){
       if(sceneUrl!==url)return;
@@ -25757,7 +25808,7 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
   }
   function showSubscriptionCelebration(level,payload,incoming,previewOnly){
     var active=document.querySelector('.subscription-celebration');
-    if(active){active.stopMedalFracture?.();active.remove();}
+    if(active)active.remove();
     haptic('subscription-purchase');
     if(window.RDSFX&&RDSFX.subscriptionPurchase)RDSFX.subscriptionPurchase(level);
     var savedFocus=document.activeElement;
@@ -25769,7 +25820,6 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
     close.onclick=function(){
       if(overlay.classList.contains('closing'))return;
       if(perkSize)perkSize.disconnect();
-      overlay.stopMedalFracture?.();
       overlay.classList.add('closing');
       overlay.classList.remove('on');
       setTimeout(function(){
@@ -25802,6 +25852,7 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
       if(!perks.hidden)return;
       var initialHeight=card.offsetHeight;
       perks.hidden=false;perksButton.hidden=true;card.classList.add('showing-benefits');
+      card.scrollLeft=0;
       function softenEdges(){
         card.classList.toggle('perks-scrolling',card.scrollHeight>card.clientHeight+1);
       }
@@ -25824,6 +25875,7 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
       function followItem(item){
         if(!follow||reduced)return;
         const list=perks.scrollHeight>perks.clientHeight ? perks : card;
+        if(card.scrollLeft)card.scrollLeft=0;
         const bottom=item.getBoundingClientRect().bottom-list.getBoundingClientRect().bottom;
         if(bottom>0)list.scrollBy({top:bottom+8,behavior:'smooth'});
       }
@@ -27034,6 +27086,47 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
       if(window.RDWeather&&ambienceOn)RDWeather.stop();
       render();
     });
+    if(window.RDChatAtmosphere){
+      var atmosphere=el('section','rd-atmosphere-settings');
+      atmosphere.appendChild(el('h5',null,tr('Оформление чата','Chat appearance','Chatdesign')));
+      var prefs=RDChatAtmosphere.get();
+      function setAtmosphere(patch){
+        RDChatAtmosphere.update(patch);
+        RDChatAtmosphere.apply(state);
+        if(window.RDWeather)RDWeather.update(state,tab==='chat');
+      }
+      function appearanceRow(label,key){
+        var line=el('div','sw');
+        var control=el('button','tg'+(prefs[key]?' on':''));
+        control.type='button';
+        control.setAttribute('aria-label',label);
+        control.setAttribute('aria-pressed',String(prefs[key]));
+        control.onclick=function(){
+          prefs[key]=!prefs[key];
+          setAtmosphere({[key]:prefs[key]});
+          control.classList.toggle('on',prefs[key]);
+          control.setAttribute('aria-pressed',String(prefs[key]));
+        };
+        line.append(el('span',null,label),control);
+        atmosphere.appendChild(line);
+      }
+      appearanceRow(tr('Фон места встречи','Meeting backdrop','Treffen-Hintergrund'),'locationArt');
+      appearanceRow(tr('Зимний декор','Winter decorations','Winterdekoration'),'winterDecor');
+      var weatherLine=el('label','rd-atmosphere-select');
+      weatherLine.appendChild(el('span',null,tr('Погода в чате','Chat weather','Chatwetter')));
+      var weatherChoice=el('select');
+      [['auto',tr('Автоматически','Automatic','Automatisch')],
+       ['off',tr('Без эффектов','No effects','Ohne Effekte')],
+       ['snow',tr('Снег','Snow','Schnee')],
+       ['rain',tr('Дождь','Rain','Regen')]].forEach(function(item){
+        var option=el('option',null,item[1]);option.value=item[0];weatherChoice.appendChild(option);
+      });
+      weatherChoice.value=prefs.weather;
+      weatherChoice.onchange=function(){setAtmosphere({weather:weatherChoice.value});};
+      weatherLine.appendChild(weatherChoice);
+      atmosphere.append(weatherLine,el('p','note',tr('Эти настройки действуют на этом устройстве.','These settings apply on this device.','Diese Einstellungen gelten auf diesem Gerät.')));
+      c.appendChild(atmosphere);
+    }
     row(tr('Сообщения от персонажа','Companion follow-ups','Nachrichten vom Charakter'),state.initiative_enabled!==false,['pro','super_pro','elite'].indexOf(state.subscription.level)<0,'PRO',function(){updateSetting({initiative_enabled:state.initiative_enabled===false});});
     function toggle(what) { haptic("select"); api("/api/app/toggle", { what: what }).then(function (res) {
       if (res.state) state = receiveChatState(res.state); toast(res.toast || res.error || ""); render(); }); }
@@ -27288,6 +27381,7 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
       requestAnimationFrame(function(){if(firstCheckout)openCheckout(firstCheckout);else openPurchases();});
     }
     var root = $("root");
+    window.RDChatAtmosphere?.apply(state);
     var winterChat=$('winter-chat');
     winterChat.hidden=!state.winter;
     if(window.RDWinter){
@@ -27320,9 +27414,17 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
     else if(tab==='places')RDProduct.places($('view-places'),productContext());
     else if (tab === "chat") renderChat(); else if (tab === "hot") renderHot(); else {
       renderProfile();
-      if(state.staff&&(state.staff.role||(state.staff.permissions||[]).length)){
-        var staffButton=el('button','pd-button',tr('Команда и разработка','Team and development','Team und Entwicklung'));staffButton.id='staff-panel-open';staffButton.onclick=function(){RDProduct.staff(productContext());};$('view-profile').appendChild(staffButton);
-        if(RDProduct.developmentChat&&(state.staff.permissions||[]).includes('dev_chat')){
+      if(state.staff?.role){
+        var roleCard=el('section','staff-profile-access');roleCard.dataset.role=state.staff.role;
+        var roles={tester:tr('Тестер','Tester','Tester'),developer:tr('Разработчик','Developer','Entwickler'),
+          chief:tr('Главный админ','Chief admin','Hauptadministrator'),
+          moderator:tr('Модератор','Moderator','Moderator'),support:tr('Поддержка','Support','Support')};
+        var heading=el('strong',null,roles[state.staff.role]);
+        var staffButton=el('button','pd-button',tr('Панель команды','Team panel','Team-Panel'));staffButton.id='staff-panel-open';
+        staffButton.onclick=function(){RDProduct.staff(productContext());};
+        roleCard.append(heading,staffButton);
+        $('view-profile').prepend(roleCard);
+        if(RDProduct.developmentChat&&state.staff.permissions.includes('dev_chat')){
           var devChat=el('button','pd-button',tr('Чат разработки','Development chat','Entwicklerchat'));
           devChat.id='development-chat-open';devChat.onclick=function(){RDProduct.developmentChat(productContext(),tr);};
           $('view-profile').appendChild(devChat);
@@ -27403,12 +27505,11 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
   }
 
   async function preloadStartup(initial, targetTab, lotus) {
-    const active=initial.journey?.active;
-    const backdrop=active?'/assets/location_'+(active.transport||'street')+'.webp':initial.conversation?.background;
+    const backdrop=window.RDChatAtmosphere?.locationImage(initial);
     const progress=$('startup-progress');
     const pictures=targetTab==='places'
       ? (initial.destinations||[]).slice(0,6).map(place=>place.background)
-      : [initial.character?.avatar_url,backdrop,initial.winter&&!backdrop?'/assets/winter_courtyard.webp':null,'/assets/ui_energizer.webp'];
+      : [initial.character?.avatar_url,backdrop,initial.winter&&window.RDChatAtmosphere?.get().winterDecor?'/assets/chat_winter_lights.webp':null,'/assets/ui_energizer.webp'];
     pictures.push('/assets/payment_card_clean.svg','/assets/payment_stars_clean.svg');
     const jobs=Array.from(new Set(pictures.filter(Boolean))).map(path=>preloadImage(path,'high'));
     if(document.fonts)jobs.push(document.fonts.ready);
@@ -27578,6 +27679,7 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
     })[lang]||['Готовим диалог','Загружаем твоего персонажа','Открываем переписку','Подбираем свет для сцены','Готовим чат','Проверяем настройки','Почти на месте'];
     const opening=phrases.splice(Math.floor(Math.random()*phrases.length),1)[0];
     status.textContent=opening;
+    $('startup').querySelector('[data-localized-title]').textContent=({ru:'Ролевая дуэль',de:'Rollenspiel im Chat'})[lang]||'Roleplay chat';
     let phraseTimer, phraseSwap;
     function nextPhrase(){
       if(!phrases.length)return;

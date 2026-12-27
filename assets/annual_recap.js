@@ -1,221 +1,171 @@
 (function () {
-  "use strict";
+  'use strict';
 
-  function element(tag, className, text) {
-    const child = document.createElement(tag);
-    if (className) child.className = className;
-    if (text !== undefined) child.textContent = text;
-    return child;
+  function el(tag, className, text) {
+    const node = document.createElement(tag);
+    if (className) node.className = className;
+    if (text !== undefined) node.textContent = text;
+    return node;
   }
 
-  function button(className, text) {
-    const control = element("button", className, text);
-    control.type = "button";
+  function button(className, text, action) {
+    const control = el('button', className, text);
+    control.type = 'button';
+    control.onclick = action;
     return control;
   }
 
   function orbs() {
-    const scene = element("div", "rd-recap-orbs");
-    scene.setAttribute("aria-hidden", "true");
-    for (const kind of ["distant", "near", "far", "focus"]) {
-      const orb = element("span", "rd-recap-orb rd-recap-orb-" + kind);
-      orb.appendChild(element("i"));
-      scene.appendChild(orb);
-    }
-    return scene;
+    const sky = el('div', 'rd-year-orbs');
+    sky.setAttribute('aria-hidden', 'true');
+    for (let index = 0; index < 4; index++) sky.append(el('i'));
+    return sky;
   }
 
   function show(years, locale, tr, opener) {
-    const dialog = element("dialog", "rd-recap-dialog");
-    const shell = element("section", "rd-recap-shell");
-    const header = element("header", "rd-recap-header");
-    const body = element("div", "rd-recap-page");
-    const footer = element("footer", "rd-recap-footer");
-    const headingId = "rd-recap-title";
-    let selectedYear = 0;
-    let page = 0;
-    let month = 0;
-    const pageCount = () => years[selectedYear].messages ? 4 : 1;
-    const title = tr("Итоги года", "Year in review", "Jahresrückblick");
-    const labels = [
-      tr("Начало", "Overview", "Übersicht"),
-      tr("Сообщения", "Messages", "Nachrichten"),
-      tr("Дни в чате", "Chat days", "Chattage"),
-      tr("Первая дата", "First date", "Erster Tag"),
-    ];
-    dialog.setAttribute("aria-labelledby", headingId);
-
-    const yearChoice = element("select", "rd-recap-year");
-    yearChoice.setAttribute("aria-label", tr("Год", "Year", "Jahr"));
-    years.forEach(function (year, index) {
-      const option = element("option", "", year.year);
+    const dialog = el('dialog', 'rd-year-dialog');
+    const header = el('header', 'rd-year-header');
+    const scroller = el('div', 'rd-year-scroll');
+    const progress = el('output', 'rd-year-position');
+    const picker = el('select');
+    const reduce = matchMedia('(prefers-reduced-motion: reduce)');
+    const number = new Intl.NumberFormat(locale);
+    const title = tr('Итоги года','Year in review','Jahresrückblick');
+    let chapters = [];
+    let current = 0;
+    let observer;
+    dialog.setAttribute('aria-label', title);
+    picker.setAttribute('aria-label', tr('Год','Year','Jahr'));
+    years.forEach((year, index) => {
+      const option = el('option', '', year.year);
       option.value = index;
-      yearChoice.appendChild(option);
+      picker.append(option);
     });
-    yearChoice.hidden = years.length === 1;
-    yearChoice.onchange = function () {
-      selectedYear = Number(yearChoice.value);
-      page = 0;
-      render();
-    };
-    const close = button("rd-recap-control", "×");
-    close.setAttribute("aria-label", tr("Закрыть", "Close", "Schließen"));
-    close.onclick = function () { dialog.close(); };
-    header.append(element("span", "", "RoleDuel"), yearChoice, close);
+    picker.hidden = years.length < 2;
+    picker.onchange = () => render(years[Number(picker.value)]);
+    const close = button('rd-year-close','×',() => dialog.close());
+    close.setAttribute('aria-label',tr('Закрыть','Close','Schließen'));
+    header.append(el('strong','','Role Duel'),picker,progress,close);
 
-    const back = button("rd-recap-control", "←");
-    back.setAttribute("aria-label", tr("Назад", "Back", "Zurück"));
-    const forward = button("rd-recap-control rd-recap-forward", "→");
-    const progress = element("div", "rd-recap-progress");
-    progress.setAttribute("role", "group");
-    progress.setAttribute("aria-label", title);
-    const steps = labels.map(function (label, index) {
-      const step = button("rd-recap-step", "");
-      step.setAttribute("aria-label", label);
-      step.onclick = function () { go(index); };
-      progress.appendChild(step);
-      return step;
-    });
+    function activate(index) {
+      current = index;
+      progress.value = (index + 1) + ' / ' + chapters.length;
+      chapters[index]?.classList.add('rd-year-visible');
+    }
+
     function go(index) {
-      if (index < 0 || index >= pageCount()) return;
-      page = index;
-      render();
-    }
-    back.onclick = function () { go(page - 1); };
-    forward.onclick = function () {
-      if (page === pageCount() - 1) dialog.close();
-      else go(page + 1);
-    };
-    const counter = element("span", "rd-recap-counter", "");
-    footer.append(back, counter, forward);
-    const atmosphere = element("div", "rd-recap-atmosphere");
-    atmosphere.setAttribute("aria-hidden", "true");
-    for (let index = 0; index < 36; index++) {
-      const spark = element("i");
-      spark.style.setProperty("--x", Math.random() * 100 + "%");
-      spark.style.setProperty("--y", Math.random() * 100 + "%");
-      spark.style.setProperty("--phase", -Math.random() * 8 + "s");
-      spark.style.setProperty("--size", index % 8 === 0 ? "4px" : "2px");
-      atmosphere.appendChild(spark);
+      chapters[index]?.scrollIntoView({block:'start',behavior:reduce.matches?'instant':'smooth'});
+      if (!observer && chapters[index]) activate(index);
     }
 
-    function renderChart(year) {
-      const format = new Intl.DateTimeFormat(locale, { month: "long", timeZone: "UTC" });
-      const graph = element("div", "rd-recap-chart");
-      const detail = element("p", "rd-recap-month");
-      detail.setAttribute("aria-live", "polite");
-      const peak = Math.max(1, ...year.months);
-      const monthButtons = year.months.map(function (count, index) {
-        const name = format.format(new Date(Date.UTC(year.year, index, 1)));
-        const column = button("rd-recap-column", "");
-        const bar = element("i", "rd-recap-bar");
-        bar.style.setProperty("--bar-height", (count / peak * 100) + "%");
-        column.append(bar, element("span", "", name.slice(0, 1)));
-        column.setAttribute("aria-label", name + " · " + count);
-        column.onclick = function () { pick(index); };
-        graph.appendChild(column);
-        return { column, count, name };
-      });
+    function add(kind, label) {
+      const panel = el('section', 'rd-year-chapter');
+      panel.dataset.chapter = kind;
+      const heading = el('h2','',label);
+      const inner = el('div','rd-year-inner');
+      inner.append(heading);
+      panel.append(inner);
+      scroller.append(panel);
+      chapters.push(panel);
+      return inner;
+    }
+
+    function chart(year) {
+      const monthFormat = new Intl.DateTimeFormat(locale,{month:'long', timeZone:'UTC'});
+      const graph = el('div','rd-year-chart');
+      const selected = el('p','rd-year-month');
+      selected.setAttribute('aria-live','polite');
+      const top = Math.max(1, ...year.months);
       function pick(index) {
-        month = index;
-        monthButtons.forEach(function (entry, pos) {
-          entry.column.setAttribute("aria-pressed", String(pos === index));
-        });
-        detail.textContent = monthButtons[index].name + " · " + monthButtons[index].count;
+        const month = monthFormat.format(new Date(Date.UTC(year.year,index,1)));
+        selected.textContent = month+' · '+number.format(year.months[index]);
+        [...graph.children].forEach((control, pos) => control.setAttribute('aria-pressed',String(pos===index)));
       }
-      pick(month);
-      body.append(detail, graph);
-    }
-
-    function render() {
-      const year = years[selectedYear];
-      body.replaceChildren();
-      shell.dataset.chapter = page;
-      counter.textContent = (page + 1) + " / " + pageCount();
-      progress.hidden = pageCount() === 1;
-      counter.hidden = pageCount() === 1;
-      body.classList.remove("rd-recap-enter");
-      void body.offsetWidth;
-      body.classList.add("rd-recap-enter");
-      back.disabled = page === 0;
-      forward.textContent = page === pageCount() - 1 ? "✓" : "→";
-      forward.setAttribute("aria-label", page === pageCount() - 1
-        ? tr("Готово", "Done", "Fertig") : tr("Дальше", "Next", "Weiter"));
-      steps.forEach(function (step, index) {
-        step.hidden = index >= pageCount();
-        if (index === page) step.setAttribute("aria-current", "step");
-        else step.removeAttribute("aria-current");
+      year.months.forEach((count, index) => {
+        const month = monthFormat.format(new Date(Date.UTC(year.year,index,1)));
+        const control = button('rd-year-column','',() => pick(index));
+        control.setAttribute('aria-label',month+' · '+count);
+        const bar = el('i');
+        bar.style.setProperty('--height', count / top * 100 + '%');
+        control.append(bar,el('span','',month[0]));
+        graph.append(control);
       });
-      const heading = element("h2", "", page === 0 ? title : labels[page]);
-      heading.id = headingId;
-      const localNumber = new Intl.NumberFormat(locale);
-      if (page === 0) {
-        const cover = element("div", "rd-recap-cover");
-        cover.setAttribute("aria-hidden", "true");
-        body.append(cover, heading, element("strong", "rd-recap-number", year.year));
-        if (pageCount() === 1) {
-          body.append(element("p", "", tr(
-            "Как только появятся новые сообщения, здесь будет твоя история года.",
-            "Your year in review will appear here after you send new messages.",
-            "Nach neuen Nachrichten erscheint hier dein Jahresrückblick."
-          )));
-        } else {
-          const start = button("rd-recap-start", tr("Смотреть итоги", "See my year", "Rückblick ansehen") + " →");
-          start.onclick = function () { go(1); };
-          body.append(start);
-        }
-      } else if (page === 1) {
-        body.append(element("strong", "rd-recap-number", localNumber.format(year.messages)), heading);
-        month = year.months.indexOf(Math.max(...year.months));
-        renderChart(year);
-      } else if (page === 2) {
-        const daysArt = element("div", "rd-recap-days-art", "✦");
-        daysArt.setAttribute("aria-hidden", "true");
-        body.append(daysArt, element("strong", "rd-recap-number", localNumber.format(year.days)), heading);
-      } else {
-        const first = new Date(year.first_day);
-        const firstDay = new Intl.DateTimeFormat(locale, { day: "numeric", timeZone: "UTC" }).format(first);
-        const monthName = new Intl.DateTimeFormat(locale, { month: "long", timeZone: "UTC" }).format(first);
-        const dateCard = element("div", "rd-recap-date");
-        dateCard.append(element("span", "", monthName), element("strong", "", firstDay));
-        body.append(heading, dateCard, element("p", "", tr(
-          "Твоё первое учтённое сообщение в этом году.",
-          "Your first recorded message this year.",
-          "Deine erste erfasste Nachricht in diesem Jahr."
-        )));
-      }
+      pick(year.months.indexOf(Math.max(...year.months)));
+      return [selected, graph];
     }
 
-    dialog.addEventListener("keydown", function (event) {
-      if (event.target === yearChoice || event.target.closest(".rd-recap-chart")) return;
-      if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
+    function ranking(kind, heading, rows, total) {
+      if (!rows?.length) return;
+      const list = el('ol','rd-year-ranking');
+      rows.forEach(row => {
+        const li = el('li');
+        li.append(el('span','',row.label),el('strong','',number.format(row.count)));
+        list.append(li);
+      });
+      add(kind,heading).append(el('strong','rd-year-number',number.format(total)),list);
+    }
+
+    function render(year) {
+      observer?.disconnect();
+      scroller.replaceChildren();
+      chapters = [];
+      const cover = add('cover',title);
+      cover.before(orbs());
+      cover.append(el('strong','rd-year-number',number.format(year.year).replace(/[\s,.]/g,'')));
+      if (year.messages) {
+        add('messages',tr('Сообщения','Messages','Nachrichten')).append(el('strong','rd-year-number',number.format(year.messages)),...chart(year));
+        const days = add('days',tr('Дни в чате','Days in chat','Tage im Chat'));
+        days.append(el('strong','rd-year-number',number.format(year.days)));
+        if (year.first_day) {
+          const date = new Intl.DateTimeFormat(locale,{day:'numeric',month:'long',timeZone:'UTC'}).format(new Date(year.first_day));
+          days.append(el('p','',tr('Первая учтённая дата','First recorded date','Erster erfasster Tag')),el('b','rd-year-date',date));
+        }
+      }
+      ranking('places',tr('Куда вы ходили','Places you visited','Eure besuchten Orte'),year.places,year.places_total);
+      ranking('gifts',tr('Вручённые подарки','Gifts you gave','Deine überreichten Geschenke'),year.gifts,year.gifts_total);
+      if (chapters.length > 1) {
+        cover.append(button('rd-year-next',tr('Листай вниз ↓','Scroll down ↓','Nach unten ↓'),() => go(1)));
+      } else {
+        cover.append(el('p','',tr('Здесь появятся новые сообщения, поездки и подарки.','New messages, trips and gifts will appear here.','Hier erscheinen neue Nachrichten, Reisen und Geschenke.')));
+      }
+      scroller.scrollTop = 0;
+      if (window.IntersectionObserver) {
+        observer = new IntersectionObserver(entries => entries.forEach(item => {
+          if (item.isIntersecting) activate(chapters.indexOf(item.target));
+        }),{root:scroller,threshold:.55});
+        chapters.forEach(panel => observer.observe(panel));
+      } else {
+        chapters.forEach(panel => panel.classList.add('rd-year-visible'));
+      }
+      activate(0);
+    }
+
+    dialog.addEventListener('keydown',event => {
+      if (event.target.closest('select,.rd-year-chart')) return;
+      if (event.key==='ArrowDown' || event.key==='ArrowUp') {
         event.preventDefault();
-        go(page + (event.key === "ArrowLeft" ? -1 : 1));
+        go(current+(event.key==='ArrowDown'?1:-1));
       }
     });
-    dialog.addEventListener("close", function () {
+    dialog.addEventListener('close', () => {
+      observer?.disconnect();
       dialog.remove();
-      opener.focus();
-    }, { once: true });
-    shell.append(atmosphere, progress, header, body, footer);
-    dialog.appendChild(shell);
-    document.body.appendChild(dialog);
-    render();
+      if (opener.isConnected) opener.focus();
+    },{once:true});
+    dialog.append(header,scroller);
+    document.body.append(dialog);
     dialog.showModal();
-    close.focus();
+    render(years[0]);
+    close.focus({preventScroll:true});
   }
 
   function entry(years, locale, tr) {
-    const opener = button("rd-recap-entry", "");
-    const copy = element("span", "rd-recap-entry-copy");
-    copy.append(
-      element("strong", "", tr("Итоги года", "Year in review", "Jahresrückblick")),
-      element("small", "", years[0].year)
-    );
-    opener.append(orbs(), copy);
-    opener.onclick = function () { show(years, locale, tr, opener); };
-    return opener;
+    const control=button('rd-year-entry','',() => show(years,locale,tr,control));
+    const copy=el('span','rd-year-copy');
+    copy.append(el('strong','',tr('Итоги года','Year in review','Jahresrückblick')),el('small','',years[0].year));
+    control.append(orbs(),copy,el('span','rd-year-entry-arrow','↗'));
+    return control;
   }
 
-  window.RDRecap = { entry };
+  window.RDRecap = {entry};
 })();

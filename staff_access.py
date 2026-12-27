@@ -73,4 +73,5 @@ def section_open(settings, uid, chief, section):
 
 def snapshot(settings, uid, chief):
     value = role(settings, uid, chief)
-    return dict(role=value, permissions=['manage', 'preview', 'support', 'moderation', 'reports', 'pools', 'test_grants', 'dev_chat'] if value == 'chief' else sorted(PERMISSIONS.get(value, set())))
+    assigned_at = settings.get('staff_roles', {}).get(str(uid), {}).get('assigned_at') if value else None
+    return dict(role=value, assigned_at=assigned_at, permissions=['manage', 'preview', 'support', 'moderation', 'reports', 'pools', 'test_grants', 'dev_chat'] if value == 'chief' else sorted(PERMISSIONS.get(value, set())))

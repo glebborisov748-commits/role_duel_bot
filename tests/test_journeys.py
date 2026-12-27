@@ -40,14 +40,23 @@ class JourneyTests(unittest.TestCase):
   for key in j.EXTRA_PLACES.keys() - j.RETIRED_PLACES:
    with self.subTest(key=key):
     u = user()
+    ticket_price = {'zoo':650, 'aquarium':750}.get(key, 0)
+    if ticket_price:
+     u['bucks'] = ticket_price + 25
     starting_balance = u['bucks']
+    if ticket_price:
+     with self.assertRaisesRegex(ValueError, 'купи билет'):
+      j.choose(u,'catalog','catalog',key,1000)
+     j.buy_ticket(u,key)
     self.assertEqual(j.choose(u,'catalog','catalog',key,1000),'started')
     arrival = 1000 + j.DESTINATIONS[key][1]
     self.assertTrue(j.advance(u,arrival))
     self.assertEqual(chat_context.snapshot(u)['location'],key)
     self.assertEqual(chat_context.snapshot(u)['background'],j.background(key))
     self.assertEqual(chat_context.generation_scene(u)['privacy'],j.privacy(key))
-    self.assertEqual(u['bucks'],starting_balance)
+    self.assertEqual(u['bucks'],starting_balance-ticket_price)
+    if ticket_price:
+     self.assertFalse(u['travel_tickets'])
     self.assertTrue(j.advance(u,u['meeting_until']))
     self.assertEqual(u['journey']['destination'],'home')
  def test_retired_place_finishes_an_existing_trip(self):

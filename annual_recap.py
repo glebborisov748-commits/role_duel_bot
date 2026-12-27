@@ -7,7 +7,16 @@ def record_message(user, day):
     daily[key] = daily.get(key, 0) + 1
 
 
-def snapshot(user, today):
+def record_detail(user, day, kind, key):
+    if kind not in ("places", "gifts"):
+        return
+    by_year = user.setdefault("annual_chat_details", {})
+    year = by_year.setdefault(str(day.year), {})
+    counts = year.setdefault(kind, {})
+    counts[key] = counts.get(key, 0) + 1
+
+
+def snapshot(user, today, labels=None):
     current = [0] * 12
     previous = [0] * 12
     summaries = {
@@ -24,4 +33,17 @@ def snapshot(user, today):
                 summary["first_day"] = key
     for summary in summaries.values():
         summary["messages"] = sum(summary["months"])
-    return [summary for year, summary in summaries.items() if year == today.year or summary["messages"]]
+    details = user.get("annual_chat_details", {})
+    labels = labels or {}
+    for year, summary in summaries.items():
+        recorded = details.get(str(year), {})
+        for kind in ("places", "gifts"):
+            counters = recorded.get(kind, {})
+            ranking = sorted(counters.items(), key=lambda entry: (-entry[1], entry[0]))
+            summary[kind + "_total"] = sum(counters.values())
+            summary[kind] = [
+                {"label": labels.get(kind, {}).get(key, key), "count": count}
+                for key, count in ranking[:5]
+            ]
+    return [summary for year, summary in summaries.items()
+            if year == today.year or summary["messages"] or summary["places_total"] or summary["gifts_total"]]

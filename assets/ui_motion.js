@@ -56,9 +56,9 @@
     light.style.setProperty('--gem-mask', mask);
     light.style.setProperty('--prism-delay', delay+'ms');
     if (elite) {
-      [[26,42],[42,23],[52,51],[66,67],[74,42]].forEach(([x,y], index)=>{
+      [[24,41],[48,22],[72,51]].forEach(([x,y], index)=>{
         const star = document.createElement('i');
-        star.style.cssText = 'left:'+x+'%;top:'+y+'%;--glint-delay:'+index*125+'ms';
+        star.style.cssText = 'left:'+x+'%;top:'+y+'%;--glint-delay:'+index*110+'ms';
         light.append(star);
       });
     }
@@ -95,21 +95,15 @@
       return {line,from:points[step-1]||forks[branch]?.point,to};
     })).flat();
     card.prepend(fracture);
-    function layout() {
-      const width = fracture.clientWidth, height = fracture.clientHeight;
-      const origin = [crest.offsetLeft+crest.offsetWidth/2,crest.offsetTop+crest.offsetHeight/2];
-      paths.forEach(({line,from,to})=>{
-        const [x,y] = from ? [from[0]*width,from[1]*height] : origin;
-        const dx = to[0]*width-x, dy = to[1]*height-y;
-        Object.assign(line.style,{left:x+'px',top:y+'px',width:Math.hypot(dx,dy)+1+'px'});
-        line.style.setProperty('--crack-angle', Math.atan2(dy,dx)+'rad');
-      });
-    }
-    layout();
-    const observer = new ResizeObserver(layout);
-    observer.observe(card);
-    observer.observe(crest);
-    return ()=>observer.disconnect();
+    const width = fracture.clientWidth;
+    const height = Math.max(fracture.clientHeight, Math.min(innerHeight * .91, 760));
+    const origin = [crest.offsetLeft+crest.offsetWidth/2,crest.offsetTop+crest.offsetHeight/2];
+    paths.forEach(({line,from,to})=>{
+      const [x,y] = from ? [from[0]*width,from[1]*height] : origin;
+      const dx = to[0]*width-x, dy = to[1]*height-y;
+      Object.assign(line.style,{left:x+'px',top:y+'px',width:Math.hypot(dx,dy)+1+'px'});
+      line.style.setProperty('--crack-angle', Math.atan2(dy,dx)+'rad');
+    });
   }
 
   // Draw the enlarged gem above the scrollable card.
@@ -128,7 +122,7 @@
     const badge=crest.firstElementChild;
     const mask='url('+badge.src+')';
     hero.append(badge.cloneNode());
-    prismReflection(hero,elite,mask,535);
+    prismReflection(hero,elite,mask,155);
     overlay.append(hero);
     crest.style.visibility='hidden';
 
@@ -142,7 +136,7 @@
       {transform:'translateY('+apex+'px) scale(.83)',offset:.79,easing:'ease-in'},
       {transform:'translateY(4px) scale(1.09)',offset:.94},
       {transform:'none',opacity:1}
-    ],{duration:1650,fill:'both'});
+    ],{duration:1220,fill:'both'});
 
     function restoreCrest(){
       hero.remove();
@@ -167,13 +161,13 @@
       wave.className='medal-impact-wave';
       effects.append(wave);
       if(elite){
-        overlay.stopMedalFracture=medalFracture(crest.closest('.subscription-celebration-card'),crest);
+        medalFracture(crest.closest('.subscription-celebration-card'),crest);
         overlay.classList.add('medal-impact');
       }
       overlay.append(effects);
       setTimeout(()=>effects.remove(),1870);
       crest.classList.add('medal-landed');
-      prismReflection(crest,elite,mask,260);
+      prismReflection(crest,elite,mask,70);
       glitter(overlay,elite?23:17,15,elite?'#aff9ff':'#ffdc8e',local);
       window.RDSFX?.feedback?.('medium');
       onLanded?.();

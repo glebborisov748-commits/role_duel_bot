@@ -2,6 +2,7 @@
 import hashlib,re,time,uuid
 from datetime import datetime, timedelta, timezone
 import story_catalog
+import annual_recap
 DESTINATIONS={
  'street':(('Улица','Street','Straße'),45,r'улиц\w*|street'),
  'cafe':(('Кафе','Cafe','Café'),60,r'кафе|caf[eé]'),
@@ -18,7 +19,7 @@ DESTINATIONS={
  'theater':(('Театр','Theatre','Theater'),150,r'театр\w*|theatre|theater'),
  'rooftop':(('Терраса','Terrace','Terrasse'),75,r'террас\w*|крыш\w*|terrace|rooftop'),
 }
-TICKET_PRICES = {'museum': 500, 'concert': 1200, 'paris': 9500, 'cinema': 700, 'circus': 800, 'beach': 4500, 'theater': 1100}
+TICKET_PRICES = {'museum': 500, 'concert': 1200, 'paris': 9500, 'cinema': 700, 'circus': 800, 'beach': 4500, 'theater': 1100, 'zoo': 650, 'aquarium': 750}
 STAY_SECONDS = {'street':480,'cafe':1200,'park':1200,'museum':2100,'concert':3600,'paris':5400,'visit':1800,'restaurant':1500,'beach':2700,'forest':1800,'circus':2100,'cinema':2400,'theater':2700,'rooftop':900}
 REST_COOLDOWN_SECONDS = 5 * 60
 TRAVEL_STYLE = {
@@ -228,6 +229,7 @@ def advance(user,now=None):
   return True
  user.update(chat_location=destination,scene='live',meeting_until=trip['ends_at']+STAY_SECONDS.get(destination,1200))
  boost_visit_mood(user,destination,trip['ends_at'])
+ annual_recap.record_detail(user, place_day(trip['ends_at']), 'places', destination)
  user['last_journey']=dict(id=trip['id'],destination=destination,arrived_at=trip['ends_at'])
  user.setdefault('app_notices',[]).append({'id':'arrival:'+trip['id'],'text':{'ru':'Вы прибыли: ','en':'You arrived: ','de':'Angekommen: '}.get(user.get('lang'),'You arrived: ')+label(user,destination),'kind':'arrival'})
  return True

@@ -63,7 +63,8 @@
       observed=box;
       new MutationObserver(function(){messageEffects(0);}).observe(box,{childList:true,subtree:true});
     }
-    var snowy=current==='snow', rainy=current==='rain'||current==='storm';
+    var outdoors=last?.state.conversation?.outdoors && last.state.conversation.mode==='meeting';
+    var snowy=outdoors && current==='snow', rainy=outdoors && (current==='rain'||current==='storm');
     if(!snowy)messages.forEach(function(value){value.snow=0;});
     box.querySelectorAll('.row .bw').forEach(function(wrap){
       var bubble=wrap.querySelector(':scope > .bub:not(.typing-bub)');
@@ -112,11 +113,11 @@
     var conversation=state.conversation||{};
     var controlHost=conversation.mode==='meeting'?document.querySelector('#head .chips'):host;
     if(controlHost&&button.parentNode!==controlHost)controlHost.appendChild(button);
-    current=conversation.mode==='meeting' ? conversation.weather||'clear' : 'clear';
+    current=window.RDChatAtmosphere?.weatherFor(state) || (conversation.mode==='meeting' ? conversation.weather||'clear' : 'clear');
     host.dataset.weather=current;
     root.dataset.weather=current;
     layer.hidden=!active||!!state.onboarding;
-    host.dataset.seasonSnow=String(!!state.winter && conversation.mode==='chat' && !(state.journey||{}).active);
+    host.dataset.seasonSnow=String(current==='snow' && !!state.winter);
     layer.classList.toggle('weather-own-snow',current==='snow' && !document.getElementById('chat-snow'));
     var lang=(state.settings||{}).lang||'ru';
     var label={ru:'Фоновые звуки',en:'Ambient audio',de:'Hintergrundgeräusche'}[lang];
@@ -126,11 +127,11 @@
     button.setAttribute('aria-pressed',String(backgroundEnabled()));
     button.hidden=!active||!!state.onboarding||!conversation.weather;
     messageEffects(0);tickAt=performance.now();
-    sound(current);scheduleStorm();
+    sound(conversation.mode==='meeting'?current:'clear');scheduleStorm();
   }
   function resumeWeather(){
     unlocked=true;
-    if(last)sound(current);
+    if(last)sound(last.state.conversation?.mode==='meeting'?current:'clear');
   }
   ['pointerdown','touchend','click'].forEach(function(event){
     document.addEventListener(event,resumeWeather,{capture:true,passive:true});

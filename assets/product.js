@@ -372,16 +372,26 @@
                   : label("Свободный вход", "Free entry", "Freier Eintritt"),
             ),
           );
-          d.appendChild(
-            button(
-              needsTicket ? label("К билетам в магазине", "View tickets", "Zu den Tickets") : label("Поехать сейчас", "Go now", "Jetzt losfahren"),
-              function () {
-                d.close();
-                if (needsTicket) ctx.navigate("shop", "/shop?category=event");
-                else ctx.go(place.key);
-              },
-            ),
+          var departure = button(
+            needsTicket ? label("Купить билет", "Buy ticket", "Ticket kaufen") : label("Поехать сейчас", "Go now", "Jetzt losfahren"),
+            async function () {
+              if (!needsTicket) { d.close(); ctx.go(place.key); return; }
+              departure.disabled = true;
+              feedback.textContent = "";
+              try {
+                var result = await ctx.buyTicket(place.key);
+                if (!result.ok) { feedback.textContent = result.error; return; }
+                needsTicket = false;
+                departure.textContent = label("Поехать сейчас", "Go now", "Jetzt losfahren");
+                feedback.textContent = label("Билет в запасе", "Ticket ready", "Ticket vorhanden");
+              } catch (error) {
+                feedback.textContent = label("Не удалось проверить покупку", "Could not verify the purchase", "Kauf konnte nicht bestätigt werden");
+              } finally { departure.disabled = false; }
+            }
           );
+          var feedback = node("p","pd-caption");
+          feedback.setAttribute("role","status");
+          d.append(departure,feedback);
         },
         "pd-place-card",
       );
@@ -689,6 +699,37 @@
       hero.append(node("span", "staff-environment", environment),
         node("strong", "staff-console-title", "Управление Role Duel"), message);
       body.appendChild(hero);
+      body.dataset.role = data.role || '';
+      var permissions = new Set(data.permissions || []);
+      if (data.role) {
+        var access = node("details", "staff-access-details");
+        var roleNames = {tester:"тестер", developer:"разработчик", moderator:"модератор", support:"сотрудник поддержки", chief:"главный администратор"};
+        var assignmentKey = "rd_staff_role_" + data.role + "_" + data.assigned_at;
+        var newRole = false;
+        if (data.assigned_at) {
+          try {
+            newRole = localStorage.getItem(assignmentKey) !== "seen";
+            localStorage.setItem(assignmentKey,"seen");
+          } catch (error) {}
+        }
+        access.open = newRole;
+        access.append(node("summary", "", newRole ? "Теперь вы " + roleNames[data.role] : "Ваши права"));
+        var help = node("ul");
+        var descriptions = {
+          preview:"Проверять интерфейс, эффекты и тестовые экраны",
+          reports:"Отправлять отчёты об ошибках",
+          dev_chat:"Участвовать в чате разработки",
+          test_grants:"Использовать разрешённые тестовые инструменты",
+          moderation:"Обрабатывать жалобы",
+          support:"Отвечать на обращения",
+          manage:"Управлять командой"
+        };
+        Object.keys(descriptions).forEach(function (permission) {
+          if (permissions.has(permission)) help.append(node("li","",descriptions[permission]));
+        });
+        access.append(help);
+        body.append(access);
+      }
       var service = node(
         "div",
         "pd-service-state",
@@ -700,6 +741,14 @@
       );
       body.appendChild(service);
       sections=[];toolNav=node("nav","staff-tool-nav");toolNav.setAttribute("aria-label","Инструменты");body.appendChild(toolNav);
+      if (permissions.has("preview") && ctx.previewEffect) {
+        var animationPanel = group("Анимации");
+        animationPanel.append(node("p","pd-caption","Предпросмотр не списывает средства и не меняет подписку."));
+        [["standard","STANDARD"],["pro","PRO"],["super_pro","SUPER PRO"],["elite","ELITE"],
+          ["energy","Энергетики"],["purchase","Покупка"]].forEach(function(item){
+          animationPanel.append(button(item[1],function(){d.close();ctx.previewEffect(item[0]);}));
+        });
+      }
       if (data.role === "chief" && data.environment === "staging") {
         var release = group("Публикация");
         release.appendChild(node("p", "pd-caption",

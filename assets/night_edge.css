@@ -1,0 +1,221 @@
+html {
+  --night-base: #131923;
+  --night-top: #111823;
+  --night-surface: #1b2534;
+  --night-button: #1b2637;
+  --night-edge: #45566e;
+  --night-ink: #edf2fb;
+  --night-muted: #b6c4d7;
+  --night-copper: #dbab81;
+  --night-rim: linear-gradient(110deg,#3e5878 5%,#738cbb 36%,#a08bb7 56%,#bf8fa7 64%,#667da4 85%,#3e5878 98%);
+  background:#101620!important;
+}
+html :is(body,#root,#views) {color:var(--night-ink)}
+html body {background:var(--night-base)!important}
+html body #bgfx {
+  background:radial-gradient(ellipse at 75% 6%,#25364a55,transparent 58%),linear-gradient(180deg,#141c29,#111721)!important
+}
+html body.pd-product #root :is(#head,#nav) {
+  background:var(--night-top)!important;border-color:#51678360!important;box-shadow:none!important
+}
+html body.pd-product[data-section="chat"] #head .name,
+html body #h-name {color:#ebf3ff!important;text-shadow:none!important;background:none!important;-webkit-text-fill-color:currentColor!important}
+html body #head .status {color:var(--night-muted)!important}
+html body.pd-product #head .ava {
+  border-color:#7190b1!important;box-shadow:0 0 0 2px #31435b!important;background:#222f44!important
+}
+html body.pd-product #head .chip {
+  background:#1c2736!important;border-color:#485c77!important;color:#e3edf8!important;box-shadow:none!important
+}
+html #h-closeness .closeness-heart {color:var(--night-copper)!important}
+html body.pd-product #root #nav button {color:#a7b9d1!important}
+html body.pd-product #root #nav button.on {
+  color:#e4edff!important;border:1px solid transparent!important;box-shadow:none!important;
+  background:linear-gradient(#1d2b3d,#233148) padding-box,var(--night-rim) border-box!important
+}
+html #view-chat .location-backdrop {filter:saturate(.6) brightness(.77) hue-rotate(2deg)}
+html body.pd-product #root #view-chat #msgs .row.ai .bub:not(:has(img.photo)) {
+  background:#1b2737ee!important;color:var(--night-ink)!important;
+  border:1px solid #5c7495a0!important;box-shadow:0 8px 18px #0b101840!important
+}
+html body.pd-product #root #view-chat.view #msgs .row.me .bub:not(:has(img.photo)),
+html body.pd-product #root #view-chat #composer.compact-composer #send {
+  background:linear-gradient(135deg,#25344a,#243247) padding-box,var(--night-rim) border-box!important;
+  border:1px solid transparent!important;color:var(--night-ink)!important;box-shadow:0 5px 12px #0b111c55!important;position:relative
+}
+html body #root #view-chat #msgs .row.me .bub::before {display:none!important}
+html body.pd-product #root #view-chat #composer.compact-composer {
+  background:#131b27!important;border-top:1px solid #354c67!important
+}
+html body.pd-product #root #view-chat #composer.compact-composer :is(.input-shell,.composer-action) {
+  background:#1c2838!important;border:1px solid #405675!important;color:#dce7f7!important;box-shadow:none!important
+}
+html body.pd-product #root #view-chat #composer.compact-composer :is(#input,#input-ghost) {color:#ecf0f8!important}
+html body.pd-product #winter-chat,
+html body.pd-product #root #view-chat .first-chat-starters {
+  background:#182536ee!important;border-color:#516983!important;color:#e5edf9!important;box-shadow:none!important
+}
+html body.pd-product #root #view-places {background:#151e2b!important}
+html body.pd-product #root #view-places :is(.pd-place-card,.pd-place-preview) {
+  background:#1d293a!important;border-color:#4b617c!important;box-shadow:0 9px 18px #0c111d4d!important
+}
+html body.pd-product #root #view-places .pd-place-card > span {
+  background:linear-gradient(transparent,#172234f5)!important
+}
+html body[data-catalog="shop"] :is(#tabs,#stats,#promo-banner,#items) {background-color:transparent!important}
+html body[data-catalog="shop"] #stats.shop-sticky-balance .store-stat {
+  background:#192537da!important;border-color:#5b708d!important;box-shadow:none!important
+}
+html body[data-catalog="shop"] :is(#tabs,.shop-section-tabs) button {
+  background:#1b2738!important;color:#dce7f6!important;border-color:#4b6080!important;box-shadow:none!important
+}
+html body[data-catalog="shop"] :is(#tabs,.shop-section-tabs) button:is(.active,.on) {
+  color:#eaf1ff!important;background:linear-gradient(#26354b,#1d293b) padding-box,var(--night-rim) border-box!important;
+  border:1px solid transparent!important
+}
+html body[data-catalog="shop"] #items .store-item {
+  background:linear-gradient(155deg,#26354a,#192434 80%)!important;
+  border-color:#455a77!important;box-shadow:0 8px 16px #0b111a66!important
+}
+html body[data-catalog="shop"] #items .store-item :is(.card-effects,.energy-price-rub) {color:#b4c3d6!important}
+html body[data-catalog="shop"] #items .store-item .buy-btn {
+  color:#eaf1ff!important;background:linear-gradient(#26364e,#1c293c) padding-box,var(--night-rim) border-box!important;
+  border:1px solid transparent!important;box-shadow:none!important
+}
+@media (prefers-reduced-motion:no-preference) {
+  html body.pd-product #root #view-chat.view #msgs .row.me .bub:not(:has(img.photo))::after {
+    content:"";position:absolute;inset:-1px;border-radius:inherit;padding:1px;pointer-events:none;
+    background:linear-gradient(110deg,transparent 37%,#a8c8ed74 46%,#dad3efbc 50%,#dbabca6b 56%,transparent 65%) 130% 0 / 280% 100% no-repeat;
+    -webkit-mask:linear-gradient(#fff 0 0) content-box,linear-gradient(#fff 0 0);
+    -webkit-mask-composite:xor;mask-composite:exclude;
+    animation:night-rim-glint 6s ease-in-out infinite;
+  }
+}
+@keyframes night-rim-glint {
+  0%,7% {background-position:130% 0;opacity:0}
+  13%,24% {opacity:.72}
+  33%,100% {background-position:-30% 0;opacity:0}
+}
+html body.pd-product #root #nav button.on {border-radius:13px!important}
+html body.pd-product #root #view-places .pd-place-filters > button,
+html body.pd-product #root #section-shortcuts > :is(button,a) {
+  border:1px solid #485b76!important;background:#202c3e!important;
+  color:#e4edf9!important;box-shadow:none!important;border-radius:11px!important
+}
+html body.pd-product #root #view-places .pd-place-filters > button[aria-pressed="true"],
+html body.pd-product #root #section-shortcuts > button.on {
+  background:linear-gradient(#26354b,#1d293b) padding-box,var(--night-rim) border-box!important;
+  border:1px solid transparent!important
+}
+html body.pd-product #root #section-shortcuts {
+  background:#141c29!important;border-color:#485b76!important
+}
+html body[data-catalog="shop"] #exchange-feature details {
+  background:linear-gradient(145deg,#222f43,#182335)!important;border-color:#4e6483!important;
+  color:#e9f1fb!important;box-shadow:none!important
+}
+
+/* The composer remains in the chat's flex flow, with the scene visible around it. */
+html {
+  --night-base:#0e141e;--night-top:#0c131e;--night-surface:#182335;--night-ink:#f4f7ff;
+}
+html body #bgfx {
+  background:radial-gradient(ellipse at 75% 4%,#293a5352,transparent 58%),linear-gradient(180deg,#111b29,#0c131e)!important
+}
+html #view-chat .location-backdrop {filter:saturate(.6) brightness(.66) contrast(1.09)}
+html body.pd-product #root #view-chat #msgs .row.ai .bub:not(:has(img.photo)) {
+  background:#101a29f0!important;border-color:#607fa0c0!important;color:#f5f8ff!important
+}
+html body.pd-product #root #view-chat.view #msgs .row.me .bub:not(:has(img.photo)) {
+  background:linear-gradient(135deg,#152235,#1b2b42) padding-box,var(--night-rim) border-box!important;
+  color:#f8faff!important
+}
+html body.pd-product #root #view-chat #composer.compact-composer {
+  --composer-button-size:37px;
+  --composer-input-pad:8px;
+  position:relative;
+  width:auto!important;
+  flex:0 0 auto;
+  min-height:53px;
+  margin:4px 11px 9px!important;
+  padding:6px 7px!important;
+  gap:5px!important;
+  align-items:flex-end;
+  border:1px solid #7690b77d!important;
+  border-radius:20px!important;
+  background:linear-gradient(145deg,#17263beF,#101927f2 63%,#141c2bed)!important;
+  box-shadow:inset 0 1px #e6ecff13,0 11px 26px #050a13bd,0 2px 6px #05091080!important;
+  backdrop-filter:blur(15px) saturate(.8);
+}
+html body.pd-product #root #view-chat #composer.compact-composer:focus-within {
+  border-color:#a1a7c8!important;
+  box-shadow:inset 0 1px #e4d7ff21,0 11px 26px #050a13bd,0 0 17px #849fca28!important;
+}
+html body.pd-product #root #view-chat #composer.compact-composer::after {
+  content:"";inset:-1px 14% auto;position:absolute;pointer-events:none;height:1px;
+  background:linear-gradient(105deg,transparent 4%,#8ca9d593 42%,#c6a9c591 62%,transparent 91%)
+}
+html body.pd-product #root #view-chat #composer.compact-composer .input-shell {
+  min-width:0!important;min-height:37px!important;flex:1 1 0;align-items:center;margin:0!important;
+  border-radius:13px!important;background:#0d162582!important;border-color:#4861806e!important;
+}
+html body.pd-product #root #view-chat #composer.compact-composer .input-shell:focus-within {
+  border-color:#a4a0c48c!important;box-shadow:none!important;
+}
+html body.pd-product #root #view-chat #composer.compact-composer .input-shell :is(#input,#input-ghost) {
+  font-size:15px!important;line-height:20px!important;padding:var(--composer-input-pad) 10px!important;
+}
+html body.pd-product #root #view-chat #composer.compact-composer #input::placeholder {
+  color:#b0bfd5!important;opacity:1!important
+}
+html body.pd-product #root #view-chat #composer.compact-composer :is(#photo-action,#voice-action,#energy-action,#inventory-action) {
+  flex:0 0 var(--composer-button-size);
+  width:var(--composer-button-size)!important;min-width:var(--composer-button-size)!important;
+  height:var(--composer-button-size)!important;min-height:var(--composer-button-size)!important;
+  border-radius:12px!important;background:#1a293c!important;border-color:#4963829c!important;
+}
+html body.pd-product #root #view-chat #composer.compact-composer :is(#photo-action,#voice-action,#send) svg {
+  width:18px!important;height:18px!important
+}
+html body.pd-product #root #view-chat #composer.compact-composer #energy-action img {
+  max-width:76%;max-height:80%;object-fit:contain
+}
+html body.pd-product #root #view-chat #composer.compact-composer #send {
+  background:linear-gradient(140deg,#b5d3ff,#919ec8 65%,#b49bbd)!important;
+  border:1px solid #d5daf8c2!important;color:#17233b!important;box-shadow:0 3px 8px #0811209e!important;
+  border-radius:12px!important;
+}
+html body.pd-product #root #view-chat #composer.compact-composer #send:hover {filter:brightness(1.07)}
+html body.pd-product #root #view-chat #composer.compact-composer #jump-latest {color:#ebf4ff}
+@media (max-width:350px) {
+  html body.pd-product #root #view-chat #composer.compact-composer {
+    --composer-button-size:32px;margin-inline:7px!important;padding-inline:5px!important;gap:4px!important
+  }
+  html body.pd-product #root #view-chat #composer.compact-composer .input-shell :is(#input,#input-ghost) {
+    padding-inline:7px!important
+  }
+}
+
+#composer .rd-composer-snow {
+  position:absolute;inset:-3px 12% auto;height:5px;pointer-events:none;z-index:3;
+  background:linear-gradient(180deg,#f2f7ffdb,#a8c4ec99);
+  clip-path:polygon(0 83%,9% 51%,15% 64%,26% 32%,34% 45%,45% 15%,56% 37%,66% 23%,79% 60%,87% 43%,100% 82%,100% 100%,0 100%);
+  opacity:.8;
+  transition:opacity .3s ease;
+}
+#composer:focus-within .rd-composer-snow {opacity:0}
+#composer .rd-snow-flake {
+  position:absolute;top:-3px;left:var(--flake-x);width:var(--flake-size);height:var(--flake-size);
+  border-radius:50%;background:#e5eeff;z-index:4;pointer-events:none;
+  filter:drop-shadow(0 0 2px #e2eeffaa);
+  animation:rd-composer-shedding .8s var(--flake-delay) cubic-bezier(.23,.62,.39,1) both;
+}
+@keyframes rd-composer-shedding {
+  0% {opacity:.85;transform:translate(0,-2px)}
+  26% {opacity:1}
+  100% {opacity:0;transform:translate(var(--flake-drift),var(--flake-fall)) scale(.52)}
+}
+@media (prefers-reduced-motion: reduce) {
+  #composer .rd-composer-snow {transition:none}
+  #composer .rd-snow-flake {display:none}
+}

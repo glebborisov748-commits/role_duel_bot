@@ -1,0 +1,72 @@
+/* The seasonal art adds a soft light at the top without depicting a location. */
+body.winter-season:not(.rd-winter-decor) #bgfx::before,
+body.winter-season:not(.rd-winter-decor) #bgfx::after {
+  content: none;
+}
+body.rd-winter-decor #bgfx::before {
+  inset: 0;
+  background: linear-gradient(180deg,#0d131b0a,#101621e8 41%,#0d131d 100%),
+              url("/assets/chat_winter_lights.webp") center 48px / cover no-repeat;
+  animation: none;
+}
+body.rd-winter-decor #bgfx::after {
+  inset: 0;
+  background: radial-gradient(ellipse at 29% 0%, #f8c89213, transparent 46%);
+  animation: rd-winter-glow 8s ease-in-out infinite alternate;
+}
+@keyframes rd-winter-glow {
+  from { opacity: .46; }
+  to { opacity: .82; }
+}
+body.rd-winter-decor #root:not(.onb) #nav {
+  box-shadow: inset 0 1px #e1ad7959 !important;
+}
+body.rd-winter-decor #root :is(.pd-place-card,.pd-activity-card,.profile-feature) {
+  border-top-color: #dfb17b62 !important;
+}
+body.winter-season:not(.rd-winter-decor) #root :is(#nav,.pd-place-card,.pd-activity-card,.profile-feature) {
+  border-top-color: #8190a437 !important;
+}
+body.winter-season:not(.rd-winter-decor) #root :is(#view-places,#view-activities,#view-profile) {
+  background: none;
+}
+body.rd-winter-decor #chat-snow {
+  opacity: .51;
+}
+#weather-layer.weather-own-snow > i:nth-of-type(n+37) { display:none; }
+#weather-layer.weather-own-snow { opacity:.62; }
+.rd-atmosphere-settings {
+  display:grid;
+  gap: 8px;
+  margin-block: 12px;
+}
+.rd-atmosphere-settings h5 { margin: 0; }
+.rd-atmosphere-select {
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  flex-wrap:wrap;
+  gap:8px;
+  padding:7px 0;
+}
+.rd-atmosphere-select select {
+  max-width:100%;
+  color:#edf1fb;
+  background:#1b2635;
+  border:1px solid #71829e70;
+  padding:7px 9px;
+  border-radius:9px;
+}
+.rd-atmosphere-settings p { margin: 0; }
+@media(prefers-reduced-motion:reduce) {
+  body.rd-winter-decor #bgfx::after { animation:none; }
+}
+#view-chat .location-backdrop:is([data-rd-scene-weather="rain"],[data-rd-scene-weather="storm"]) {
+  filter:brightness(.69) saturate(.66) contrast(1.14)!important;
+}
+#view-chat .location-backdrop[data-rd-scene-weather="fog"] {
+  filter:brightness(.81) saturate(.46) contrast(.84)!important;
+}
+#view-chat .location-backdrop[data-rd-scene-weather="snow"] {
+  filter:brightness(.81) saturate(.58) contrast(1.06)!important;
+}
