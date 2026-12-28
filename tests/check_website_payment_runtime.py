@@ -53,8 +53,9 @@ async def run():
         web.post("/api/app/invoice", app.api_app_invoice_handler),
         web.post("/api/shop/energizer/invoice", app.api_shop_energizer_invoice_handler),
         web.post("/api/platega/callback", app.platega_callback_handler),
-        web.post("/api/shop/energizer/platega", app.api_shop_energizer_platega_handler),
-        web.get("/api/shop/energizer/platega/{order_id}", app.api_shop_energizer_platega_status_handler),
+        web.post("/api/app/platega", app.api_app_platega_handler),
+        web.get("/api/app/platega/{order_id}", app.api_app_platega_status_handler),
+        web.post("/api/shop/energizer/platega", app.api_app_platega_handler),
     ])
 
     private = rsa.generate_private_key(public_exponent=65537, key_size=2048)
@@ -152,20 +153,20 @@ async def run():
             assert len(receipt)==1 and receipt[0]["product"]==product
             assert receipt[0]["channel"]=="platega" and receipt[0]["confirmed_epoch"]>0
 
-            checkout = "/api/shop/energizer/platega"
+            checkout = "/api/app/platega"
             owner_headers = mini_app_headers(UID)
-            purchase = {"pack": product, "method": "sbp"}
+            purchase = {"product": product, "method": "sbp", "amount": app.product_rub(product, user)}
             assert (await browser.post(checkout, json=purchase)).status == 401
             with patch.object(app, "PLATEGA_REVIEW_MODE", True):
                 assert (await browser.post(checkout, json=purchase, headers=owner_headers)).status == 400
             with patch.object(app, "STAGING_MODE", True), patch.object(app, "STAGING_TESTER_IDS", {UID}):
                 assert (await browser.post(checkout, json=purchase, headers=owner_headers)).status == 400
-            assert (await browser.post(checkout, json={**purchase, "pack": "subscribe_elite"}, headers=owner_headers)).status == 400
+            assert (await browser.post(checkout, json={**purchase, "product": "intim_scene"}, headers=owner_headers)).status == 400
             assert (await browser.post(checkout, json={**purchase, "method": "stars"}, headers=owner_headers)).status == 400
             assert len(provider_posts) == 2
 
             async def create_energizer_order(method):
-                response = await browser.post(checkout, json={**purchase, "method": method, "amount": 1}, headers=owner_headers)
+                response = await browser.post(checkout, json={**purchase, "method": method}, headers=owner_headers)
                 assert response.ok, await response.text()
                 return await response.json()
 
@@ -208,9 +209,74 @@ async def run():
             assert app.load_data()[str(UID)]["energizers"] == before + 2
             assert (await (await order_status(sbp)).json())["status"] == "paid"
             assert (await (await order_status(crypto)).json())["status"] == "pending"
+
+            legacy = await browser.post("/api/shop/energizer/platega", json={"pack": product, "method": "crypto"}, headers=owner_headers)
+            assert await legacy.json() == crypto
+            legacy_bucks = await browser.post("/api/shop/energizer/platega", json={"pack": "bucks_5000", "method": "crypto"}, headers=owner_headers)
+            assert legacy_bucks.status == 400
+
+            async def submit_catalog(product_key, method, amount=None):
+                item = app.checkout_products(user)[product_key]
+                assert method in item["platega_methods"]
+                return await browser.post(checkout, json={"product": product_key, "method": method,
+                    "amount": item["rub"] if amount is None else amount}, headers=owner_headers)
+
+            async def confirm_catalog(product_key, method):
+                response = await submit_catalog(product_key, method)
+                assert response.ok, await response.text()
+                new_order = await response.json()
+                invoice_id = new_order["order_id"]
+                assert (await (await order_status(new_order)).json())["status"] == "pending"
+                invoices[invoice_id]["status"] = "CONFIRMED"
+                assert (await callback(invoice_id)).ok
+                assert (await (await order_status(new_order)).json())["status"] == "paid"
+                return new_order
+
+            assert (await submit_catalog("bucks_5000", "card", amount=1)).status == 409
+            previous_bucks = user["bucks"]
+            bucks_order = await confirm_catalog("bucks_5000", "card")
+            assert (await callback(bucks_order["order_id"])).ok
+            assert user["bucks"] == previous_bucks + 5000
+
+            user["subscription"].update(active=False, level=None, expires_at=None)
+            app.save_data(app.user_data)
+            await confirm_catalog("subscribe_standard", "sbp")
+            expiry = user["subscription"]["expires_at"]
+            assert user["subscription"]["level"] == "standard"
+            assert (await submit_catalog("subscribe_pro", "sbp")).status == 409
+            await confirm_catalog("upgrade_to_pro", "card")
+            assert user["subscription"]["level"] == "pro" and user["subscription"]["expires_at"] == expiry
+
+            photo_pack = next(iter(app.photo_wallet.PACKS))
+            with patch.object(app, "photo_service", return_value={"available": True}):
+                previous_photos = app.photo_wallet.balance(user)
+                await confirm_catalog(photo_pack, "crypto")
+                assert app.photo_wallet.balance(user) == previous_photos + app.photo_wallet.PACKS[photo_pack][0]
+
+            user["energy"] = 0
+            user["sleep_until"] = (app.datetime.now() + app.timedelta(hours=1)).isoformat()
+            app.save_data(app.user_data)
+            await confirm_catalog("wake_now", "sbp")
+            assert user["energy"] == app.ENERGY_MAX and user["sleep_until"] is None
+            user["dead"] = True
+            app.save_data(app.user_data)
+            assert (await submit_catalog("bucks_5000", "card")).status == 409
+            await confirm_catalog("defibrillator", "card")
+            assert not user["dead"]
+
+            with patch.object(app, "platega_restricted_products", return_value={"bucks_5000", "upgrade_to_super"}):
+                catalog = app.checkout_products(user)
+                assert "platega_methods" not in catalog["bucks_5000"]
+                assert "platega_methods" not in catalog["upgrade_to_super"]
+                count = len(provider_posts)
+                for key in ("bucks_5000", "upgrade_to_super"):
+                    response = await browser.post(checkout, headers=owner_headers,
+                        json={"product": key, "method": "sbp", "amount": catalog[key]["rub"]})
+                    assert response.status == 400
+                assert len(provider_posts) == count
             assert app.available_payment_methods(product) == ["stars"]
 
-    print("Website and Mini App checkout passed: order ownership, price checks, card/SBP/crypto, cancellation and exactly-once grants.")
+    print("Website and Mini App checkout passed: catalog eligibility, order ownership, pricing, cancellation, upgrades and exactly-once grants.")
 
 
 asyncio.run(run())
