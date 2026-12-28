@@ -131,8 +131,9 @@ async def run():
 
             callback_headers = {"X-MerchantId": app.PLATEGA_MERCHANT_ID, "X-Secret": app.PLATEGA_SECRET}
 
-            async def callback(key, status="CONFIRMED", **headers):
-                return await browser.post("/api/platega/callback", json={"id": key, "status": status},
+            async def callback(key, status="CONFIRMED", *, payment=None, **headers):
+                event = {"id": key, "status": status, **(payment or {})}
+                return await browser.post("/api/platega/callback", json=event,
                                           headers={**callback_headers, **headers})
 
             assert (await callback("transaction-1", **{"X-Secret": "wrong"})).status == 403
@@ -285,9 +286,36 @@ async def run():
             assert not (await native.json())["ok"]
             assert (await submit_catalog(trial, "sbp", amount=3)).status == 409
             previous_energy = user["energizers"]
-            trial_order = await confirm_catalog(trial, "sbp")
+            response = await submit_catalog(trial, "sbp")
+            assert response.ok
+            trial_order = await response.json()
+            trial_id = trial_order["order_id"]
             assert provider_posts[-1]["paymentDetails"] == {"amount": 2, "currency": "RUB"}
-            assert (await callback(trial_order["order_id"])).ok and user["energizers"] == previous_energy + 1
+            invoices[trial_id]["status"] = "CONFIRMED"
+            invoices[trial_id]["paymentDetails"] = {"amount": "2.28", "currency": "RUB"}
+            invoices[trial_id].pop("payload")
+            confirmation = {"amount": 2, "currency": "RUB", "payload": f"{UID}:{trial}"}
+            await app.poll_mini_app_platega_orders({})
+            assert user["energizers"] == previous_energy
+            for invalid in ({"amount": 2.28}, {"currency": "USD"}, {"payload": f"{UID + 1}:{trial}"}):
+                assert (await callback(trial_id, payment={**confirmation, **invalid})).status == 503
+                assert user["energizers"] == previous_energy
+            assert (await callback(trial_id, payment=confirmation, **{"X-Secret": "wrong"})).status == 403
+            invoices[trial_id]["paymentDetails"]["amount"] = "1.99"
+            assert (await callback(trial_id, payment=confirmation)).status == 503
+            assert user["energizers"] == previous_energy
+            stored_trial = next(row for row in app.load_data()[str(UID)]["pending_payments"] if row["invoice_id"] == trial_id)
+            assert stored_trial["original_price_confirmed"] is True
+            invoices[trial_id]["paymentDetails"]["amount"] = "2.28"
+            invoices[trial_id]["payload"] = f"{UID + 1}:{trial}"
+            await app.poll_mini_app_platega_orders({})
+            assert user["energizers"] == previous_energy
+            invoices[trial_id].pop("payload")
+            await asyncio.gather(app.poll_mini_app_platega_orders({}), callback(trial_id, payment=confirmation))
+            assert (await (await order_status(trial_order)).json())["status"] == "paid"
+            assert (await callback(trial_id, payment=confirmation)).ok and user["energizers"] == previous_energy + 1
+            trial_receipt = next(receipt for receipt in app.payment_receipts(user) if receipt["product"] == trial)
+            assert trial_receipt["energizers"] == 1
             with patch.object(app, "PLATEGA_REVIEW_MODE", True):
                 assert not any(pack["key"] == trial for pack in app.serialize_shop_state(user)["energizer_packs"])
                 assert not app.checkout_products(user)[trial]["platega_methods"]
@@ -318,7 +346,7 @@ async def run():
             assert saved["mini_app_canceled_payments"] == [mismatch_id]
             assert app.available_payment_methods(product) == ["stars"]
 
-    print("Website and Mini App checkout passed: catalog eligibility, order ownership, pricing, cancellation, background reconciliation, upgrades and exactly-once grants.")
+    print("Website and Mini App checkout passed: catalog eligibility, order ownership, pricing, cancellation, original-price validation, background reconciliation and exactly-once grants.")
 
 
 asyncio.run(run())
