@@ -1379,7 +1379,8 @@ BUILD_REVISION = release_control.build_revision()
 def staging_allowed(uid):
     if not STAGING_MODE or uid == MAIN_ADMIN_ID:
         return True
-    return staff_access.staging_member(staff_settings(),uid,MAIN_ADMIN_ID)
+    sync_data()
+    return staff_access.staging_member(staff_settings(), uid, MAIN_ADMIN_ID, allow_tester=not STAGING_WEB_ONLY)
 
 
 BOT_TOKEN = os.getenv("BOT_TOKEN")
@@ -1438,8 +1439,10 @@ async def remember_username_middleware(handler, event, data):
     )
     if from_user and not staging_allowed(from_user.id):
         message = getattr(event, 'message', None)
-        if message and message.chat.type == 'private' and (message.text or '').strip().split(' ', 1)[0] == '/start':
-            await message.answer('RoleDuel TEST доступен только приглашённым тестерам.')
+        if message and message.chat.type == 'private':
+            command = (message.text or '').strip().split(' ', 1)[0].split('@', 1)[0]
+            if command == '/start':
+                await message.answer('RoleDuel TEST доступен только приглашённым тестерам.')
         return
     if from_user and from_user.username:
         user = get_user(from_user.id)

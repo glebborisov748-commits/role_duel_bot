@@ -92,3 +92,48 @@ class StagingMembershipTests(unittest.TestCase):
         self.assertFalse(staff_access.staging_member(settings, 7, 1))
         staff_access.assign(settings, 1, 1, 3, 'none')
         self.assertFalse(staff_access.staging_member(settings, 3, 1))
+
+    def test_polling_test_bot_admits_owner_assigned_testers_only(self):
+        settings = {'staff_roles': {'22': {'role': 'tester', 'assigned_by': 9}}}
+        self.assertFalse(staff_access.staging_member(settings, 22, 1, allow_tester=True))
+        staff_access.assign(settings, 1, 1, 22, 'tester')
+        self.assertTrue(staff_access.staging_member(settings, 22, 1, allow_tester=True))
+        self.assertFalse(staff_access.staging_member(settings, 22, 1))
+        staff_access.assign(settings, 1, 1, 22, 'support')
+        self.assertFalse(staff_access.staging_member(settings, 22, 1, allow_tester=True))
+
+
+class StagingBotAccessTests(unittest.IsolatedAsyncioTestCase):
+    async def test_vibesort_start_after_grant_and_after_revoke(self):
+        settings = {}
+        user_data = {'__settings__': settings}
+        namespace = {
+            'MAIN_ADMIN_ID': 1, 'STAGING_MODE': True, 'STAGING_WEB_ONLY': False,
+            'staff_access': staff_access, 'staff_settings': lambda: settings,
+            'sync_data': lambda: None, 'save_data': lambda data: None, 'user_data': user_data,
+        }
+        load_functions({'staging_allowed', 'remember_username_middleware', 'staff_role_cmd'}, namespace)
+        bot_handler = AsyncMock()
+        private = SimpleNamespace(type='private')
+        tester = SimpleNamespace(id=22, username=None)
+        start = SimpleNamespace(from_user=tester, chat=private, text='/start@VibeSort', answer=AsyncMock())
+        update = SimpleNamespace(message=start)
+        gate = namespace['remember_username_middleware']
+        await gate(bot_handler, update, {})
+        bot_handler.assert_not_awaited()
+        start.answer.assert_awaited_once()
+
+        grant = namespace['staff_role_cmd']
+        chief = SimpleNamespace(from_user=SimpleNamespace(id=1), chat=private, text='/staff 22 tester', answer=AsyncMock())
+        await grant(chief)
+        start.answer.reset_mock()
+        await gate(bot_handler, update, {})
+        bot_handler.assert_awaited_once_with(update, {})
+        start.answer.assert_not_awaited()
+
+        chief.text = '/staff 22 none'
+        await grant(chief)
+        bot_handler.reset_mock()
+        await gate(bot_handler, update, {})
+        bot_handler.assert_not_awaited()
+        start.answer.assert_awaited_once()

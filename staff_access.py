@@ -15,9 +15,10 @@ def role(settings, uid, chief):
     return 'chief' if int(uid) == chief else settings.get('staff_roles', {}).get(str(uid), {}).get('role')
 
 
-def staging_member(settings, uid, chief):
+def staging_member(settings, uid, chief, *, allow_tester=False):
     entry = settings.get('staff_roles', {}).get(str(uid), {})
-    return uid == chief or (entry.get('role') in ('developer', 'moderator') and entry.get('assigned_by') == chief)
+    allowed_roles = ('tester', 'developer', 'moderator') if allow_tester else ('developer', 'moderator')
+    return uid == chief or (entry.get('role') in allowed_roles and entry.get('assigned_by') == chief)
 
 
 def can(settings, uid, chief, permission):

@@ -14,6 +14,12 @@ After the first start with the notifier and on each new build, the service sends
 
 A hosting outage cannot serve a maintenance page from the failed host. An independent status page requires another service/domain. No hosting deployment or second Telegram bot has been created by adding this configuration.
 
+## Отдельный Telegram-бот VibeSort
+
+Разворачивай ветку `staging` с `RD_DEPLOYMENT=staging` и отдельным постоянным каталогом `STAGING_DATA_DIR`. Секреты тестового бота задаются через `STAGING_BOT_TOKEN` или через выданный хостингом `BOT_TOKEN` вместе с числовым `STAGING_BOT_ID`. Адрес `STAGING_WEBAPP_URL` должен указывать на HTTPS-домен тестовой службы.
+
+В личном чате с самим VibeSort главный администратор выдаёт доступ командой `/staff TELEGRAM_ID tester`. После этого участник может открыть VibeSort и отправить `/start`. В том же боте команда `/staff TELEGRAM_ID none` отзывает доступ. Роли записываются в данные тестового бота. Если роль выдали в обычном Role Duel, назначь её в VibeSort отдельной командой.
+
 ## Live model selection
 
 On the first deployment of model routing, normal chat is pinned to the tested
