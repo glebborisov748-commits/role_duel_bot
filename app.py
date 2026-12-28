@@ -6391,6 +6391,8 @@ def _platega_headers():
 
 
 PLATEGA_METHODS = {"card": 11, "sbp": 2}
+PLATEGA_MINI_APP_METHODS = {**PLATEGA_METHODS, "crypto": 13}
+_PLATEGA_ENERGIZER_IN_FLIGHT = set()
 
 
 async def create_platega_invoice(user, user_id, payload, description, *, method=None, amount=None, return_url=None):
@@ -6400,19 +6402,21 @@ async def create_platega_invoice(user, user_id, payload, description, *, method=
         "return": return_url or PLATEGA_RETURN_URL,
         "failedUrl": return_url or PLATEGA_RETURN_URL,
         "payload": f"{user_id}:{payload}",
-        "metadata": {"userId": str(user_id), "userName": str(user.get("username") or user_id)},
     }
     path = "/v2/transaction/process"
     if method:
-        body["paymentMethod"] = PLATEGA_METHODS[method]
+        body["paymentMethod"] = PLATEGA_MINI_APP_METHODS[method]
+        body["metadata"] = {"user_email": f"{user_id}@telegram.org"}
         path = "/transaction/process"
+    else:
+        body["metadata"] = {"userId": str(user_id), "userName": str(user.get("username") or user_id)}
     async with httpx.AsyncClient(timeout=20) as client:
         response = await client.post(f"{PLATEGA_API.rstrip('/')}{path}", json=body, headers=_platega_headers())
         response.raise_for_status()
     data = response.json()
     transaction_id, url = data.get("transactionId"), data.get("redirect") or data.get("url")
     parsed_url = urlparse(url or "")
-    if not transaction_id or parsed_url.scheme != "https" or not parsed_url.netloc:
+    if not transaction_id or parsed_url.scheme != "https" or not parsed_url.hostname or parsed_url.username is not None:
         raise RuntimeError("Platega response has no usable checkout link")
     return str(transaction_id), url
 
@@ -6453,13 +6457,19 @@ async def platega_callback_handler(request):
         return web.Response(status=400)
     transaction_id = body["id"]
     status = str(body.get("status") or "").lower()
+    sync_data()
     for user_id, user in list(user_data.items()):
         for item in list(user.get("pending_payments") or []):
             if item.get("provider") != "platega" or item.get("invoice_id") != transaction_id:
                 continue
-            if item.get("website"):
+            if item.get("website") or item.get("mini_app"):
                 try:
-                    await settle_website_payment(user, int(user_id), item, await platega_transaction(transaction_id))
+                    transaction = await platega_transaction(transaction_id)
+                    sync_data()
+                    await settle_website_payment(user, int(user_id), item, transaction)
+                    if (item.get("mini_app") and status in PAID_STATUSES | DEAD_STATUSES
+                            and item in (user.get("pending_payments") or [])):
+                        return web.Response(status=503)
                 except Exception:
                     logging.exception("Could not reconcile Platega order %s", transaction_id)
                     return web.Response(status=503)
@@ -6656,6 +6666,8 @@ async def check_pending_payments():
                         elif provider == "lava":
                             status = await check_lava_invoice(item["invoice_id"])
                         elif provider == "platega":
+                            if item.get("mini_app"):
+                                continue  # Mini App fulfillment is triggered only by a callback.
                             if item.get("website"):
                                 await settle_website_payment(user, int(user_id), item, await platega_transaction(item["invoice_id"]))
                                 continue
@@ -14424,25 +14436,6 @@ del,.old-price,s.old-price{display:inline-block!important;width:max-content!impo
   // бота и открываем её openInvoice() (та же схема, что у платного прокрута в SPIN_PAGE_HTML).
   // Начисление идёт через successful_payment на сервере асинхронно, поэтому после "paid" просто
   // переcчитываем состояние с небольшой задержкой — тут нет анимации, которую нужно синхронизировать.
-  // Картой/СБП (Platega): ссылка на оплату открывается в браузере, энергетики придут сами после оплаты.
-  function buyEnergizerCard(key) {
-    var itemKey = "energizer:" + key;
-    if (busyKeys[itemKey]) return;
-    busyKeys[itemKey] = true;
-    render();
-    api("/api/shop/energizer/platega", {
-      method: "POST",
-      headers: {"Content-Type": "application/json"},
-      body: JSON.stringify({pack: key})
-    }).then(function (res) {
-      delete busyKeys[itemKey];
-      render();
-      if (!res.ok) { shopError(res.error || state.ui.webapp_shop_invoice_error); return; }
-      safe(function () { tg.openLink(res.url); });
-      setTimeout(function(){refreshState(key);}, 15000);
-    }).catch(function () { delete busyKeys[itemKey]; render(); });
-  }
-
   function playEnergyPurchase(key){
     var amount=Number(String(key).split('_').pop())||2;
     if(window.parent!==window)window.parent.postMessage({type:'rd-energy-purchase',amount:amount},location.origin);
@@ -14593,29 +14586,69 @@ async def api_buy_handler(request):
     return web.json_response(result)
 
 
+def mini_app_platega_methods(payload):
+    if (STAGING_MODE or PLATEGA_REVIEW_MODE or not is_method_enabled("platega") or payload not in ENERGIZER_PACKS
+            or payload in platega_restricted_products()):
+        return []
+    return list(PLATEGA_MINI_APP_METHODS)
+
+
 async def api_shop_energizer_platega_handler(request):
-    """Энергетики картой/СБП через Platega: ссылка на оплату открывается из Mini App (tg.openLink),
-    энергетики приходят по колбэку/опросу -- так же, как и любые другие оплаты Platega."""
-    init_data = request.headers.get("X-Telegram-Init-Data", "")
-    user_id, user, error = resolve_webapp_user(init_data)
+    user_id, user, body, error = await _app_request(request)
+    if error is not None:
+        return error
+    payload, method = body.get("pack"), body.get("method")
+    if (not user.get("personality_ready") or not isinstance(payload, str)
+            or not isinstance(method, str) or method not in mini_app_platega_methods(payload)):
+        return web.json_response({"ok": False, "error": "payment_unavailable"}, status=400)
+    amount = product_rub(payload, user)
+    now = datetime.now()
+    if user_id in _PLATEGA_ENERGIZER_IN_FLIGHT:
+        return web.json_response({"ok": False, "error": "payment_busy"}, status=409)
+    for order in reversed(user.get("pending_payments") or []):
+        if (order.get("mini_app") and order["payload"] == payload and order["method"] == method
+                and order["amount"] == amount and now.isoformat() < order["reuse_until"]):
+            return web.json_response({"ok": True, "order_id": order["invoice_id"], "url": order["url"]})
+    _PLATEGA_ENERGIZER_IN_FLIGHT.add(user_id)
+    try:
+        _, description, _ = product_invoice_texts(user, payload)
+        order_id, url = await create_platega_invoice(user, user_id, payload, description, method=method, amount=amount)
+        sync_data()
+        pending = user.setdefault("pending_payments", [])
+        order = {
+            "mini_app": True, "provider": "platega", "invoice_id": order_id, "payload": payload,
+            "method": method, "amount": amount, "url": url, "created_at": now.isoformat(),
+            "reuse_until": (now + timedelta(minutes=5)).isoformat(),
+        }
+        pending.append(order)
+        try:
+            save_data(user_data)
+        except Exception:
+            pending.remove(order)
+            raise
+        return web.json_response({"ok": True, "order_id": order_id, "url": url})
+    except Exception as exc:
+        logging.warning("Platega energizer invoice failed (%s)", type(exc).__name__)
+        return web.json_response({"ok": False, "error": "payment_failed"}, status=502)
+    finally:
+        _PLATEGA_ENERGIZER_IN_FLIGHT.discard(user_id)
+
+
+async def api_shop_energizer_platega_status_handler(request):
+    _, user, error = app_request_user(request.headers.get("X-Telegram-Init-Data", ""))
     if error:
-        return web.json_response(error, status=401 if error["error"] == "auth" else 200)
-    try:
-        body = await request.json()
-    except (json.JSONDecodeError, ValueError):
-        body = {}
-    payload = body.get("pack") if isinstance(body, dict) else None
-    if payload not in ENERGIZER_PACKS or "platega" not in available_payment_methods(payload):
-        return web.json_response({"ok": False, "error": "Bad request"}, status=400)
-    _, description, _ = product_invoice_texts(user, payload)
-    try:
-        invoice_id, url = await create_platega_invoice(user, user_id, payload, description)
-    except Exception as e:
-        logging.error(f"Platega ({payload}) для {user_id}: {e}")
-        return web.json_response({"ok": False, "error": get_text(user, "webapp_shop_invoice_error")})
-    add_pending_payment(user, "platega", invoice_id, payload,
-                        coupon=coupon_active(user) and product_stars(payload, user) < product_stars(payload))
-    return web.json_response({"ok": True, "url": url})
+        return web.json_response(error, status=401 if error["error"] == "auth" else 403)
+    order_id = request.match_info["order_id"]
+    receipt = (user.get("website_payment_receipts") or {}).get(order_id)
+    if receipt and receipt.get("mini_app"):
+        status = "paid"
+    elif order_id in (user.get("mini_app_canceled_payments") or []):
+        status = "canceled"
+    elif any(order.get("mini_app") and order["invoice_id"] == order_id for order in user.get("pending_payments") or []):
+        status = "pending"
+    else:
+        return web.json_response({"ok": False, "error": "order_not_found"}, status=404)
+    return web.json_response({"ok": True, "status": status}, headers={"Cache-Control": "no-store"})
 
 
 async def api_shop_energizer_invoice_handler(request):
@@ -15129,18 +15162,23 @@ async def settle_website_payment(user, uid, item, transaction):
         return
     status = str(transaction.get("status", "")).lower()
     if status in DEAD_STATUSES:
+        canceled = user.get("mini_app_canceled_payments", [])
         pending.remove(item)
+        if item.get("mini_app"):
+            user["mini_app_canceled_payments"] = (canceled + [item["invoice_id"]])[-40:]
         try:
             save_data(user_data)
         except Exception:
             pending.append(item)
+            if item.get("mini_app"):
+                user["mini_app_canceled_payments"] = canceled
             raise
         return
     if status not in PAID_STATUSES:
         return
     details = transaction.get("paymentDetails") or {}
-    if (details.get("currency") != "RUB" or details.get("amount") != item["amount"]
-            or transaction.get("payload") != f"{uid}:{item['payload']}"):
+    if (not isinstance(details, dict) or details.get("currency") != "RUB"
+            or details.get("amount") != item["amount"] or transaction.get("payload") != f"{uid}:{item['payload']}"):
         logging.error("Platega order %s does not match the stored order", item["invoice_id"])
         return
     from copy import deepcopy
@@ -15152,6 +15190,8 @@ async def settle_website_payment(user, uid, item, transaction):
             "product": item["payload"], "amount": item["amount"], "currency": "RUB",
             "method": item["method"], "confirmed_at": datetime.now().isoformat(),
         }
+        if item.get("mini_app"):
+            user["website_payment_receipts"][item["invoice_id"]]["mini_app"] = True
         if first:
             user["first_purchase_done"] = True
             if PROMOTIONS_ENABLED:
@@ -21397,6 +21437,7 @@ def serialize_app_state(user):
         "initiative_enabled":user.get("initiative_enabled",True),"ever_subscribed":bool(user.get("ever_subscribed")),
         "has_purchased":bool(user.get("has_purchased")),
         "checkout_products":checkout_products(user),
+        "platega_energizer_methods": {key: mini_app_platega_methods(key) for key in ENERGIZER_PACKS},
         "promotions_enabled": PROMOTIONS_ENABLED,
         "payment_receipts":payment_receipts(user),
         "content_settings":profile_options.state(user),"avatar_presets":[],
@@ -25234,6 +25275,7 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
   var seenWebsiteReceipts = [];
   try { var savedReceipts=JSON.parse(localStorage.getItem('rd-payment-receipts')||'[]');if(Array.isArray(savedReceipts))seenWebsiteReceipts=savedReceipts; } catch(e) {}
   function confirmPurchaseReceipts(incoming){
+    if (plategaOrders.size && !plategaPollUntil) resumePlategaOrders();
     var queue=0;
     (incoming.payment_receipts||[]).forEach(function(receipt){
       var age=Date.now()/1000-receipt.confirmed_epoch;
@@ -25259,6 +25301,50 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
       },queue++*3100);
     });
   }
+  var plategaOrders = new Map(), plategaPollTimer = null, plategaPolling = false, plategaPollUntil = 0;
+  try {
+    var savedPlategaOrders = JSON.parse(localStorage.getItem('rd-platega-orders') || '[]');
+    if (Array.isArray(savedPlategaOrders)) savedPlategaOrders.forEach(function (id) {
+      if (typeof id === 'string') plategaOrders.set(id, null);
+    });
+  } catch (e) {}
+  function savePlategaOrders() {
+    try { localStorage.setItem('rd-platega-orders', JSON.stringify(Array.from(plategaOrders.keys()))); } catch (e) {}
+  }
+  function resumePlategaOrders() {
+    if (!plategaOrders.size || !initData() || document.hidden) return;
+    plategaPollUntil = Date.now() + 120000;
+    checkPlategaOrders();
+  }
+  async function checkPlategaOrders() {
+    clearTimeout(plategaPollTimer);
+    if (plategaPolling || document.hidden || !plategaOrders.size) return;
+    plategaPolling = true;
+    try {
+      await Promise.all(Array.from(plategaOrders, async function ([id, status]) {
+        var result;
+        try { result = await api('/api/shop/energizer/platega/' + encodeURIComponent(id), null, 8000); }
+        catch (e) { return; }
+        if ((!result.ok && result.error !== 'order_not_found') || result.status === 'pending') return;
+        plategaOrders.delete(id);
+        savePlategaOrders();
+        if (result.status === 'paid') load(true);
+        if (result.status === 'canceled') {
+          var message = tr('Оплата отменена','Payment canceled','Zahlung abgebrochen');
+          if (status && status.isConnected) status.textContent = message;
+          else toast(message);
+        }
+      }));
+    } finally {
+      plategaPolling = false;
+      if (!document.hidden && plategaOrders.size && Date.now() < plategaPollUntil) {
+        plategaPollTimer = setTimeout(checkPlategaOrders, 3000);
+      }
+    }
+  }
+  document.addEventListener('visibilitychange', resumePlategaOrders);
+  window.addEventListener('focus', resumePlategaOrders);
+
   function pay(payload){openCheckout(payload);}
   function openCheckout(payload){
     if(payload==='subscribe_pro'&&state.welcome_pro&&state.welcome_pro.redeemed)payload='subscribe_pro_welcome';
@@ -25280,19 +25366,54 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
     panel.appendChild(head);
     var methods=el('div','checkout-methods');methods.setAttribute('role','group');methods.setAttribute('aria-label',tr('Способ оплаты','Payment method','Zahlungsart'));
     var selected='stars',choices=[];
+    var externalMethods=(state.platega_energizer_methods||{})[payload]||[];
     [['sbp','СБП'],['card',tr('Банковская карта','Bank card','Bankkarte')],['stars','Telegram Stars'],['crypto',tr('Криптовалюта','Cryptocurrency','Kryptowährung')]].forEach(function(item){
+      var unavailable=item[0]!=='stars'&&!externalMethods.includes(item[0]);
       var choice=el('button','checkout-choice');choice.type='button';choice.dataset.method=item[0];
+      choice.disabled=unavailable;
       var image=el('img','checkout-method-icon');image.src='/assets/payment_'+item[0]+(item[0]==='crypto'?'.png':item[0]==='stars'||item[0]==='card'?'_clean.svg':item[0]==='sbp'?'.svg?v=mark2':'.svg');image.alt='';image.decoding='async';
-      choice.append(image,el('span','checkout-method-name',item[1]),el('strong','checkout-method-price',item[0]==='stars'?product.stars+' ⭐':product.rub+' ₽'));
-      choice.onclick=function(){selected=item[0];update();};methods.appendChild(choice);choices.push(choice);
+      var amount=unavailable?tr('Недоступно','Unavailable','Nicht verfügbar'):(item[0]==='stars'?product.stars+' ⭐':product.rub+' ₽');
+      choice.append(image,el('span','checkout-method-name',item[1]),el('strong','checkout-method-price',amount));
+      if(!unavailable){
+        choice.onclick=function(){selected=item[0];update();};
+        choices.push(choice);
+      }
+      methods.appendChild(choice);
     });
     panel.appendChild(methods);
     var status=el('p','checkout-status');status.setAttribute('role','status');status.setAttribute('aria-live','polite');status.hidden=true;
     var submit=el('button','btn checkout-submit');submit.type='button';
     function update(){choices.forEach(function(choice){var active=choice.dataset.method===selected;choice.classList.toggle('selected',active);choice.setAttribute('aria-pressed',String(active));});submit.textContent=tr('Оплатить ','Pay ','Bezahlen ')+(selected==='stars'?product.stars+' ⭐':product.rub+' ₽');status.hidden=true;}
-    submit.onclick=function(){
+    submit.onclick=async function(){
       if(selected==='stars'){submitStarsPayment(payload,'stars',submit);return;}
-      status.hidden=false;status.textContent=tr('Оплата пока недоступна.','Payment is temporarily unavailable.','Zahlung ist vorübergehend nicht verfügbar.');
+      var errorMessage=tr('Не удалось создать счёт. Попробуй ещё раз.','Could not create an invoice. Try again.','Rechnung konnte nicht erstellt werden. Versuche es erneut.');
+      submit.disabled=true;
+      choices.forEach(function(choice){choice.disabled=true;});
+      status.hidden=false;
+      status.textContent=tr('Создаём счёт…','Creating invoice…','Rechnung wird erstellt…');
+      try {
+        var result=await api('/api/shop/energizer/platega',{pack:payload,method:selected});
+        if(!result.ok)throw new Error(result.error);
+        if(!overlay.isConnected)return;
+        plategaOrders.set(result.order_id,status);
+        savePlategaOrders();
+        status.textContent=tr('Ждём подтверждения оплаты.','Waiting for payment confirmation.','Zahlungsbestätigung steht aus.');
+        var reopen=el('a',null,tr('Открыть страницу оплаты','Open payment page','Zahlungsseite öffnen'));
+        reopen.href=result.url;reopen.target='_blank';reopen.rel='noopener noreferrer';
+        function openPaymentLink(){tg.openLink(result.url,{try_instant_view:false,try_browser:'chrome'});}
+        reopen.addEventListener('click',function(event){
+          if(!tg||!tg.openLink)return;
+          try {openPaymentLink();event.preventDefault();} catch(e) {}
+        });
+        status.append(document.createElement('br'),reopen);
+        resumePlategaOrders();
+        if(tg&&tg.openLink){try{openPaymentLink();}catch(e){}}
+      } catch(e) {
+        status.textContent=errorMessage;
+      } finally {
+        submit.disabled=false;
+        choices.forEach(function(choice){choice.disabled=false;});
+      }
     };
     var s=state;
     if(state.promotions_enabled){
@@ -27321,6 +27442,7 @@ async def run_webapp_server():
     app_web.router.add_post("/api/buy", api_buy_handler)
     app_web.router.add_post("/api/shop/energizer/invoice", api_shop_energizer_invoice_handler)
     app_web.router.add_post("/api/shop/energizer/platega", api_shop_energizer_platega_handler)
+    app_web.router.add_get("/api/shop/energizer/platega/{order_id}", api_shop_energizer_platega_status_handler)
     app_web.router.add_post("/api/platega/callback", platega_callback_handler)
     app_web.router.add_post("/api/shop/custom", api_custom_gift_handler)
     app_web.router.add_get("/spin", spin_page_handler)
