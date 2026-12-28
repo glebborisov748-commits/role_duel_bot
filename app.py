@@ -34,6 +34,7 @@ import avatar_preview
 import character_options
 import scene_photos
 import time
+from decimal import Decimal, InvalidOperation
 import copy
 import online_games
 import online_ui
@@ -6540,10 +6541,43 @@ async def check_platega_invoice(transaction_id):
     return (await platega_transaction(transaction_id)).get("status")
 
 
-async def reconcile_mini_app_platega(user, uid, order_id):
+def platega_rub_amount(value):
+    if not isinstance(value, (int, float, str)) or isinstance(value, bool):
+        return None
+    try:
+        amount = Decimal(str(value))
+    except InvalidOperation:
+        return None
+    return amount if amount.is_finite() and amount >= 0 else None
+
+
+def platega_confirms_original_price(callback, order, uid):
+    if not callback or callback.get("id") != order["invoice_id"]:
+        return False
+    original_amount = platega_rub_amount(order["amount"])
+    return (original_amount is not None and original_amount > 0
+            and str(callback.get("status") or "").lower() in PAID_STATUSES
+            and callback.get("currency") == "RUB"
+            and platega_rub_amount(callback.get("amount")) == original_amount
+            and callback.get("payload") in (None, "", f"{uid}:{order['payload']}"))
+
+
+async def reconcile_mini_app_platega(user, uid, order_id, *, authenticated_callback=None):
+    if authenticated_callback:
+        order = next((item for item in user.get("pending_payments", [])
+                      if item.get("mini_app") and item["invoice_id"] == order_id), None)
+        if (order and not order.get("original_price_confirmed")
+                and platega_confirms_original_price(authenticated_callback, order, uid)):
+            order["original_price_confirmed"] = True
+            try:
+                save_data(user_data)
+            except Exception:
+                order.pop("original_price_confirmed", None)
+                raise
     transaction = await platega_transaction(order_id)
     sync_data()
     if str(transaction.get("id")) != order_id:
+        logging.warning("Platega order %s transaction ID mismatch", order_id)
         return
     if order := next((item for item in user.get("pending_payments", [])
                       if item.get("mini_app") and item["invoice_id"] == order_id), None):
@@ -6556,17 +6590,16 @@ async def reconcile_mini_app_platega(user, uid, order_id):
 
     # Old cancellations kept only the order ID. Recover fixed-price bucks using the
     # merchant-scoped transaction, the original user and the unchanged catalog price.
-    uid_text, _, product = str(transaction.get("payload") or "").partition(":")
+    payload = transaction.get("payload") or (authenticated_callback or {}).get("payload")
+    uid_text, _, product = str(payload or "").partition(":")
     if uid_text != str(uid) or product not in BUCKS_PACKS:
         logging.warning("Legacy Platega order %s requires manual reconciliation", order_id)
         return
     amount = product_rub(product)
-    details = transaction.get("paymentDetails")
-    if not isinstance(details, dict) or details.get("amount") != amount or details.get("currency") != "RUB":
-        logging.warning("Legacy Platega order %s has an unmatched amount or currency", order_id)
-        return
     order = {"mini_app": True, "provider": "platega", "invoice_id": order_id, "payload": product,
              "method": transaction.get("paymentMethod"), "amount": amount}
+    if platega_confirms_original_price(authenticated_callback, order, uid):
+        order["original_price_confirmed"] = True
     user.setdefault("pending_payments", []).append(order)
     try:
         await settle_website_payment(user, uid, order, transaction)
@@ -6649,7 +6682,7 @@ async def platega_callback_handler(request):
             if item.get("website") or item.get("mini_app"):
                 try:
                     if item.get("mini_app"):
-                        await reconcile_mini_app_platega(user, int(user_id), transaction_id)
+                        await reconcile_mini_app_platega(user, int(user_id), transaction_id, authenticated_callback=body)
                         current = next((order for order in user.get("pending_payments", [])
                                         if order["invoice_id"] == transaction_id), None)
                         if current and (status in PAID_STATUSES or
@@ -6676,7 +6709,7 @@ async def platega_callback_handler(request):
             return web.Response(text="ok")
         if status in PAID_STATUSES and transaction_id in (user.get("mini_app_canceled_payments") or []):
             try:
-                await reconcile_mini_app_platega(user, int(user_id), transaction_id)
+                await reconcile_mini_app_platega(user, int(user_id), transaction_id, authenticated_callback=body)
             except Exception:
                 logging.exception("Could not recover legacy Platega order %s", transaction_id)
                 return web.Response(status=503)
@@ -10219,6 +10252,8 @@ def payment_receipts(user):
                    "channel":channel}
             if product in photo_wallet.ALL_PACKS:
                 entry["photo_tokens"]=photo_wallet.ALL_PACKS[product][0]*photo_wallet.CREDITS_PER_PHOTO
+            if product == TRIAL_ENERGIZER or product in ENERGIZER_PACKS:
+                entry["energizers"] = 1 if product == TRIAL_ENERGIZER else ENERGIZER_PACKS[product]["amount"]
             receipts.append(entry)
     return sorted(receipts,key=lambda receipt:receipt["confirmed_at"])[-40:]
 
@@ -14919,7 +14954,7 @@ del,.old-price,s.old-price{display:inline-block!important;width:max-content!impo
     });
   }
 
-  window.addEventListener('message',function(e){if(e.origin===location.origin&&e.source===window.parent&&e.data&&e.data.type==='rd-wardrobe-refresh')load();});
+  window.addEventListener('message',function(e){if(e.origin===location.origin&&e.source===window.parent&&e.data&&['rd-wardrobe-refresh','rd-shop-refresh'].includes(e.data.type))load();});
   setInterval(function(){if(state&&state.wardrobe_pending)load();},2500);
   load();
   }
@@ -15658,10 +15693,29 @@ async def settle_website_payment(user, uid, item, transaction):
         return
     if status not in PAID_STATUSES:
         return
-    details = transaction.get("paymentDetails") or {}
-    if (not isinstance(details, dict) or details.get("currency") != "RUB"
-            or details.get("amount") != item["amount"] or transaction.get("payload") != f"{uid}:{item['payload']}"):
-        logging.error("Platega order %s does not match the stored order", item["invoice_id"])
+    details = transaction.get("paymentDetails")
+    if not isinstance(details, dict):
+        logging.warning("Platega order %s paymentDetails missing or malformed", item["invoice_id"])
+        return
+    if details.get("currency") != "RUB":
+        logging.warning("Platega order %s currency mismatch", item["invoice_id"])
+        return
+    expected_amount = platega_rub_amount(item["amount"])
+    reported_amount = platega_rub_amount(details.get("amount"))
+    # The authenticated CONFIRMED callback reports the original price. The status
+    # response may carry a higher amount including a fee. Never infer the fee rate.
+    price_confirmed = item.get("mini_app") and item.get("original_price_confirmed")
+    if (expected_amount is None or reported_amount is None
+            or (reported_amount != expected_amount and not (price_confirmed and reported_amount > expected_amount))):
+        logging.warning("Platega order %s amount mismatch: expected %s RUB, API reported %s RUB, original price verified: %s",
+                        item["invoice_id"], expected_amount, reported_amount, bool(price_confirmed))
+        return
+    payload = transaction.get("payload")
+    expected_payload = f"{uid}:{item['payload']}"
+    # The authenticated status lookup is by a merchant transaction ID we saved
+    # from invoice creation. An omitted payload is optional for that stored order.
+    if payload != expected_payload and not (item.get("mini_app") and payload in (None, "")):
+        logging.warning("Platega order %s payload mismatch", item["invoice_id"])
         return
     if item.get('upgrade_expiry'):
         quote = premium_rules.upgrade(user)
@@ -26328,9 +26382,17 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
           if(subscriptionPendingTimer){clearTimeout(subscriptionPendingTimer);subscriptionPendingTimer=null;}
           showSubscriptionCelebration(level,receipt.product,incoming);
         }
-        else if(receipt.product.indexOf('energizer_')===0){window.RDUI.energyPurchase(Number(receipt.product.split('_').pop()));}
+        else if(receipt.energizers>0){window.RDUI.energyPurchase(receipt.energizers);}
         else if(!receipt.photo_tokens){window.RDUI.purchase();}
-        toast(tr('Покупка начислена','Purchase credited','Kauf gutgeschrieben'));
+        if(frames.shop)frames.shop.contentWindow.postMessage({type:'rd-shop-refresh'},location.origin);
+        var message=tr('Покупка начислена','Purchase credited','Kauf gutgeschrieben');
+        if(receipt.energizers>0){
+          var amount=receipt.energizers;
+          var form=new Intl.PluralRules('ru').select(amount);
+          var name=({one:'энергетик',few:'энергетика',many:'энергетиков'})[form]||'энергетика';
+          message=tr('Куплено · +'+amount+' '+name,'Purchased · +'+amount+(amount===1?' energizer':' energizers'),'Gekauft · +'+amount+(amount===1?' Energydrink':' Energydrinks'));
+        }
+        toast(message);
       },queue++*3100);
     });
   }
