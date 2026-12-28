@@ -6187,6 +6187,9 @@ PRODUCTS['scene_photo']={'stars':25,'rub':30,'usd':round(25/70,2)}
 PRODUCTS['upgrade_to_elite']={'stars':1000,'rub':1200,'usd':round(1000/70,2)}
 for _key,(_amount,_stars) in photo_wallet.ALL_PACKS.items():PRODUCTS[_key]={'stars':_stars,'rub':round(_stars*RUB_PER_STAR),'usd':round(_stars/70,2)}
 
+TRIAL_ENERGIZER = "energizer_1"
+TRIAL_ENERGIZER_RUB = 2
+
 ENERGIZER_PACKS = {
     # emoji растёт по ощущению объёма вместе с количеством -- пара банок, потом упаковка,
     # потом большая упаковка, а дальше уже целая гора (см. просьбу "2 валяется, 6 как пачка,
@@ -6286,6 +6289,9 @@ def product_invoice_texts(user, payload):
     if payload == "defibrillator":
         return (get_text(user, "invoice_defib_title"), get_text(user, "invoice_defib_desc"),
                 get_text(user, "invoice_defib_label"))
+    if payload == TRIAL_ENERGIZER:
+        title = {"ru": "Пробный набор · 1 энергетик", "de": "Probierpaket · 1 Energydrink"}.get(user.get("lang"), "Trial pack · 1 energizer")
+        return title, title, title
     if payload in ENERGIZER_PACKS:
         amount = ENERGIZER_PACKS[payload]["amount"]
         return (get_text(user, "invoice_energizer_title", amount=amount),
@@ -6642,8 +6648,9 @@ async def grant_product(user, payload, chat_id, *, notify=True, mark_purchase=Tr
     elif payload in BUCKS_PACKS:
         user["bucks"] = user.get("bucks", 0) + BUCKS_PACKS[payload]
         save_data(user_data)
-    elif payload in ENERGIZER_PACKS:
-        user["energizers"] = user.get("energizers", 0) + ENERGIZER_PACKS[payload]["amount"]
+    elif payload == TRIAL_ENERGIZER or payload in ENERGIZER_PACKS:
+        amount = 1 if payload == TRIAL_ENERGIZER else ENERGIZER_PACKS[payload]["amount"]
+        user["energizers"] = user.get("energizers", 0) + amount
         save_data(user_data)
     elif payload in WEEKLY_SUBSCRIPTIONS or payload in ("subscribe_standard", "subscribe_pro", "subscribe_super", "subscribe_elite"):
         tiers = {
@@ -10086,6 +10093,10 @@ def checkout_products(user):
     products={}
     upgrade = premium_rules.upgrade(user)
     external_prices = mini_app_platega_prices(user, upgrade)
+    products[TRIAL_ENERGIZER] = {
+        "stars": None, "rub": TRIAL_ENERGIZER_RUB,
+        "platega_methods": list(PLATEGA_MINI_APP_METHODS) if TRIAL_ENERGIZER in external_prices else [],
+    }
     keys=(*SUBSCRIPTION_PRICES, *photo_wallet.PACKS, *ENERGIZER_PACKS, *BUCKS_PACKS,
           "avatar_generate", "wake_now", "defibrillator",
           *((WELCOME_PRO_PAYLOAD,) if PROMOTIONS_ENABLED else ()))
@@ -10194,6 +10205,13 @@ def serialize_shop_state(user):
          "restore_hint": get_text(user, "energizer_restore_hint", amount=ENERGIZER_RESTORE_AMOUNT)}
         for key, pack in ENERGIZER_PACKS.items()
     ]
+    if trial_energizer_available():
+        energizer_packs.insert(0, {
+            "key": TRIAL_ENERGIZER, "amount": 1, "emoji": "🧃", "image": "/assets/energy_can.webp",
+            "name": product_invoice_texts(user, TRIAL_ENERGIZER)[0], "stars": None, "rub": TRIAL_ENERGIZER_RUB,
+            "restore_hint": get_text(user, "energizer_restore_hint", amount=ENERGIZER_RESTORE_AMOUNT),
+        })
+
 
     ui = {k: get_text(user, k) for k in (
         "webapp_title", "webapp_buy_btn", "webapp_buy_stars_btn", "webapp_note_placeholder",
@@ -14267,6 +14285,14 @@ del,.old-price,s.old-price{display:inline-block!important;width:max-content!impo
       rbadge.className = "badge";
       rbadge.textContent = "🙅 " + s.ui.webapp_refuse_badge;
       footer.appendChild(rbadge);
+    } else if (item.category === "energizer" && item.stars === null) {
+      footer.classList.add("footer-col");
+      var trialButton = document.createElement("button");
+      trialButton.type = "button";
+      trialButton.className = "buy-btn buy-btn-wide";
+      trialButton.textContent = s.ui.webapp_buy_btn + " · " + item.rub + " ₽";
+      trialButton.onclick = function () { buyEnergizer(item.key); };
+      footer.appendChild(trialButton);
     } else if (item.category === "energizer") {
       var starsPrice = document.createElement("span");
       starsPrice.className = "price";
@@ -14683,12 +14709,19 @@ async def api_buy_handler(request):
     return web.json_response(result)
 
 
+def trial_energizer_available():
+    return (not STAGING_MODE and not PLATEGA_REVIEW_MODE and is_method_enabled("platega")
+            and TRIAL_ENERGIZER not in platega_restricted_products())
+
+
 def mini_app_platega_prices(user, upgrade):
     if STAGING_MODE or PLATEGA_REVIEW_MODE or not is_method_enabled("platega"):
         return {}
     restricted = platega_restricted_products()
     products = set(website_payment_catalog()) | {"avatar_generate", "wake_now", "defibrillator"}
     prices = {payload: product_rub(payload, user) for payload in products - restricted}
+    if trial_energizer_available():
+        prices[TRIAL_ENERGIZER] = TRIAL_ENERGIZER_RUB
     if upgrade and upgrade['payload'] not in restricted:
         prices[upgrade['payload']] = upgrade['rub']
     return {payload: amount for payload, amount in prices.items() if 0 < amount <= 10000}
@@ -25487,6 +25520,11 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
     if(payload==='subscribe_pro'&&state.welcome_pro&&state.welcome_pro.redeemed)payload='subscribe_pro_welcome';
     var product=(state.checkout_products||{})[payload];
     if(!product){submitStarsPayment(payload);return;}
+    var externalMethods=product.platega_methods||[];
+    if(product.stars===null&&!externalMethods.length){
+      toastError(tr('Оплата пока недоступна','Payment is unavailable','Zahlung ist derzeit nicht verfügbar'));
+      return;
+    }
     var previous=document.querySelector('.checkout-overlay');if(previous)previous.remove();
     var overlay=el('div','checkout-overlay');overlay.setAttribute('role','dialog');overlay.setAttribute('aria-modal','true');overlay.setAttribute('aria-label',tr('Выбор оплаты','Payment options','Zahlungsarten'));
     var sky=el('div','checkout-sky');sky.setAttribute('aria-hidden','true');
@@ -25502,9 +25540,9 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
     head.append(back,el('h3',null,tr('Выбери способ оплаты','Choose payment method','Zahlungsart wählen')));
     panel.appendChild(head);
     var methods=el('div','checkout-methods');methods.setAttribute('role','group');methods.setAttribute('aria-label',tr('Способ оплаты','Payment method','Zahlungsart'));
-    var selected='stars',choices=[];
-    var externalMethods=product.platega_methods||[];
+    var selected=product.stars===null?(externalMethods.includes('sbp')?'sbp':externalMethods[0]):'stars',choices=[];
     [['sbp','СБП'],['card',tr('Банковская карта','Bank card','Bankkarte')],['stars','Telegram Stars'],['crypto',tr('Криптовалюта','Cryptocurrency','Kryptowährung')]].forEach(function(item){
+      if(item[0]==='stars'&&product.stars===null)return;
       var unavailable=item[0]!=='stars'&&!externalMethods.includes(item[0]);
       var choice=el('button','checkout-choice');choice.type='button';choice.dataset.method=item[0];
       choice.disabled=unavailable;
