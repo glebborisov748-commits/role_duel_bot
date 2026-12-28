@@ -9681,6 +9681,106 @@ def _support_settings():
     return user_data.setdefault('__settings__', {})
 
 
+SUPPORT_TOPICS = {"account": "Профиль и доступ", "chat": "Чат и персонаж", "shop": "Магазин и покупки",
+                  "payment": "Оплата", "bug": "Ошибка приложения", "general": "Другое"}
+
+
+def support_order_details(user, order_id):
+    receipt = (user.get("website_payment_receipts") or {}).get(order_id)
+    if receipt:
+        product, record, status = receipt["product"], receipt, "credited"
+    else:
+        record = next((order for order in user.get("pending_payments", [])
+                       if order.get("provider") == "platega" and order["invoice_id"] == order_id), None)
+        if not record:
+            if order_id in (user.get("mini_app_canceled_payments") or []):
+                return {"id": order_id, "title": "Платёж Platega", "status": "canceled"}
+            return None
+        product = record["payload"]
+        status = record.get("support_payment_status") or ("canceled" if record.get("canceled_at") else "pending")
+    return {"id": order_id, "product": product, "title": product_invoice_texts(user, product)[0],
+            "amount": record.get("amount"), "currency": "RUB", "method": record.get("method"), "status": status}
+
+
+def support_elite_payment(order):
+    product = order and order.get("product")
+    return (product in {"subscribe_elite", "subscribe_elite_week", "upgrade_to_elite"}
+            and order["status"] in {"confirmed", "credited"})
+
+
+def record_support_payment_status(user, uid, order_id, transaction):
+    if str(transaction.get("id")) != order_id:
+        return
+    order = next((item for item in user.get("pending_payments", [])
+                  if item.get("provider") == "platega" and item["invoice_id"] == order_id), None)
+    if not order or transaction.get("payload") not in (None, "", f"{uid}:{order['payload']}"):
+        return
+    provider_status = str(transaction.get("status") or "").lower()
+    status = "confirmed" if provider_status in PAID_STATUSES else (
+        "refunded" if provider_status == "chargebacked" else "canceled" if provider_status in DEAD_STATUSES else None)
+    if status and status != order.get("support_payment_status"):
+        old = order.get("support_payment_status")
+        order["support_payment_status"] = status
+        try:
+            save_data(user_data)
+        except Exception:
+            if old:
+                order["support_payment_status"] = old
+            else:
+                order.pop("support_payment_status", None)
+            raise
+
+
+async def refresh_support_order_from_provider(user, uid, order):
+    if (STAGING_MODE or not is_method_enabled("platega")
+            or order["status"] in {"confirmed", "credited", "refunded"}):
+        return order
+    order_id = order["id"]
+    pending = next((item for item in user.get("pending_payments", [])
+                    if item.get("provider") == "platega" and item["invoice_id"] == order_id), None)
+    now = time.time()
+    if not pending or pending.get("support_check_after", 0) > now:
+        return order
+    pending["support_check_after"] = now + 30
+    try:
+        transaction = await asyncio.wait_for(platega_transaction(order_id), timeout=4)
+        sync_data()
+        if isinstance(transaction, dict):
+            record_support_payment_status(user, uid, order_id, transaction)
+    except (TimeoutError, httpx.HTTPError, ValueError, RuntimeError):
+        logging.info("Support status lookup unavailable for Platega order %s", order_id)
+    return support_order_details(user, order_id) or order
+
+
+def serialize_support_ticket(ticket, user, *, position=None, staff_uid=None):
+    order_id = ticket.get("order_id")
+    result = {"id": ticket["id"], "status": ticket["status"], "position": position,
+              "priority": ticket["priority"], "elite_payment": bool(ticket.get("elite_payment")),
+              "topic": ticket.get("topic") or "general", "order_id": order_id,
+              "order": support_order_details(user, order_id) if order_id else None,
+              "messages": ticket["messages"], "conversation": support_queue.conversation(ticket),
+              "can_reopen": ticket["status"] == "resolved" and not (ticket.get("reopened_as") or ticket.get("order_reopened"))}
+    if staff_uid is not None:
+        admin = ticket.get("admin")
+        operator = user_data.get(str(admin), {})
+        result.update(user_id=ticket["user_id"], username=user.get("username"), player_name=user.get("player_name"),
+                      plan=get_subscription_level(user), admin=admin, admin_username=operator.get("username"),
+                      assigned_to_me=admin == staff_uid)
+    return result
+
+
+def support_center_state(uid, user):
+    refresh_support_priorities()
+    settings = _support_settings()
+    positions = {t["id"]: i for i, t in enumerate(support_queue.active(settings), 1)}
+    ids = list(reversed(list(user.get("website_payment_receipts") or {})))[:6]
+    ids.extend(order["invoice_id"] for order in reversed(user.get("pending_payments", [])) if order.get("provider") == "platega")
+    ids.extend(reversed(user.get("mini_app_canceled_payments") or []))
+    return {"tickets": [serialize_support_ticket(ticket, user, position=positions.get(ticket["id"]))
+                        for ticket in support_queue.for_user(settings, uid)[:30]],
+            "orders": [support_order_details(user, ident) for ident in list(dict.fromkeys(ids))[:15]]}
+
+
 def refresh_support_priorities():
     def lookup(uid):
         record = user_data.get(str(uid))
@@ -9690,7 +9790,13 @@ def refresh_support_priorities():
             return bool(get_subscription_level(record))
         except (TypeError, ValueError, KeyError):
             return None
-    if support_queue.refresh_priorities(_support_settings(), lookup):
+    def lookup_order(uid, order_id):
+        record = user_data.get(str(uid))
+        if not isinstance(record, dict):
+            return None
+        order = support_order_details(record, order_id)
+        return support_elite_payment(order) if order else None
+    if support_queue.refresh_priorities(_support_settings(), lookup, lookup_order):
         save_data(user_data)
 
 
@@ -9713,15 +9819,18 @@ async def submit_support(uid, user, text, ticket=None):
     ticket = ticket or support_queue.submit(_support_settings(), uid, text, bool(get_subscription_level(user)))
     # Persist before contacting Telegram: delivery failure never loses the ticket.
     save_data(user_data)
-    header = (f"📩 Поддержка #{ticket['id']} · пользователь {uid}\n"
-              f"Подписка: {get_subscription_level(user) or 'нет'}\n\n{text[:3000]}\n\n"
+    payment = support_order_details(user, ticket['order_id']) if ticket.get('order_id') else None
+    topic = SUPPORT_TOPICS.get(ticket.get('topic'), 'Поддержка')
+    order_line = f"Заказ: {payment['title']} · {payment['id']} · {payment['status']}\n" if payment else ''
+    header = (f"📩 {topic} #{ticket['id']} · пользователь {uid}\n"
+              f"Подписка: {get_subscription_level(user) or 'нет'}\n{order_line}\n{text[:3000]}\n\n"
               "↩️ Ответь reply — ответ закроет обращение. /support_queue — очередь.")
     refs = _support_settings().setdefault('support_ticket_refs', {})
     recipients = set(SUPPORT_ADMIN_IDS) | {int(uid) for uid,value in staff_settings().get('staff_roles',{}).items() if value.get('role')=='support'}
     for admin_id in recipients:
         if not staff_can(admin_id, 'support'): continue
         try:
-            sent = await bot.send_message(admin_id, header)
+            sent = await bot.send_message(admin_id, header, parse_mode=None)
             key = f'{admin_id}:{sent.message_id}'
             _support_threads()[key] = int(uid)
             refs[key] = ticket['id']
@@ -9797,10 +9906,10 @@ async def support_admin_reply(message: types.Message):
         SUPPORT_REPLY_IN_FLIGHT.add(ident)
     save_data(user_data)
     try:
-        await bot.send_message(target_id, get_text(get_user(target_id), 'support_reply', text=message.text),
+        await bot.send_message(target_id, get_text(get_user(target_id), 'support_reply', text=message.text), parse_mode=None,
             reply_markup=InlineKeyboardMarkup(inline_keyboard=[[InlineKeyboardButton(text='Проблема не решена',callback_data='support_reopen:'+str(ident))]]) if ident else None)
         if ident:
-            support_queue.resolve(_support_settings(), ident, message.from_user.id)
+            support_queue.resolve(_support_settings(), ident, message.from_user.id, reply=message.text)
         save_data(user_data)
         await message.answer('✅ Ответ доставлен, обращение закрыто. /support_queue — следующее.')
     except Exception:
@@ -15356,6 +15465,8 @@ async def settle_website_payment(user, uid, item, transaction):
     if item not in pending or str(transaction.get("id")) != item["invoice_id"]:
         return
     status = str(transaction.get("status", "")).lower()
+    if status in PAID_STATUSES or status in DEAD_STATUSES:
+        record_support_payment_status(user, uid, item["invoice_id"], transaction)
     if status in DEAD_STATUSES:
         if item.get("mini_app"):
             if not item.get("canceled_at"):
@@ -22885,7 +22996,7 @@ async def sfx_js_handler(request):
     return web.Response(text=SFX_JS, content_type="application/javascript", headers={"Cache-Control": "public, max-age=3600"})
 
 
-SURFACE_TAG = '<link rel="stylesheet" href="/assets/surfaces.css?v=garden-album1"><link rel="stylesheet" href="/assets/product.css?v=winter6"><script src="/assets/product.js?v=team18"></script><script src="/assets/craft_jobs.js?v=balloons1"></script><link rel="stylesheet" href="/assets/polish.css?v=platega-recovery2">'
+SURFACE_TAG = '<link rel="stylesheet" href="/assets/surfaces.css?v=garden-album1"><link rel="stylesheet" href="/assets/product.css?v=support2"><script src="/assets/product.js?v=support2"></script><script src="/assets/craft_jobs.js?v=balloons1"></script><link rel="stylesheet" href="/assets/polish.css?v=platega-recovery2">'
 
 def with_sfx(html):
     if SFX_TAG not in html:
@@ -23289,15 +23400,68 @@ async def api_app_toggle_handler(request):
 
 
 async def api_app_support_handler(request):
-    """Обращение в поддержку из профиля -- уходит админам так же, как /support в чате (ответ придёт в Telegram)."""
-    user_id, user, body, err = await _app_request(request)
-    if err:
+    user_id, user, body, err = await _app_request(request, allow_dead=True)
+    if err is not None:
         return err
-    text = (body.get("text") or "").strip()[:3000]
-    if len(text) < 3:
-        return web.json_response({"ok": False, "error": at(user, "support_short")})
-    toast = await submit_support(user_id, user, text)
-    return web.json_response({"ok": True, "toast": toast, "support":support_snapshot(user_id)})
+    action = body.get("action", "submit")
+    if action not in ("state", "submit", "reopen"):
+        return web.json_response({"ok": False, "error": "Неизвестное действие"}, status=400)
+    order_id, ident = body.get("order_id"), body.get("ticket_id")
+    order, ticket = None, None
+    settings = _support_settings()
+    if order_id is not None:
+        order = support_order_details(user, order_id) if isinstance(order_id, str) else None
+        if not order:
+            return web.json_response({"ok": False, "error": "Заказ не найден"}, status=404)
+        ticket = support_queue.for_order(settings, user_id, order_id)
+    if ident is not None:
+        ticket = support_queue.tickets(settings).get(ident) if isinstance(ident, str) else None
+        if not ticket or ticket["user_id"] != user_id or (order_id and ticket.get("order_id") != order_id):
+            return web.json_response({"ok": False, "error": "Обращение не найдено"}, status=404)
+        order_id = ticket.get("order_id")
+        order = support_order_details(user, order_id) if order_id else None
+    if order and action in ("state", "submit"):
+        order = await refresh_support_order_from_provider(user, user_id, order)
+        ticket = support_queue.for_order(settings, user_id, order_id) if not ident else support_queue.tickets(settings).get(ident)
+    if action == "state":
+        return web.json_response({"ok": True, **support_center_state(user_id, user),
+                                  "order": order, "ticket_id": ticket["id"] if ticket else None})
+    if action == "reopen":
+        ticket = support_queue.reopen(settings, ticket["id"], user_id, bool(get_subscription_level(user))) if ticket else None
+        if not ticket:
+            return web.json_response({"ok": False, "error": "Обращение уже открыто или недоступно"}, status=409)
+        text = ticket["messages"][-1]
+    else:
+        raw_text = body.get("text")
+        text = raw_text.strip()[:3000] if isinstance(raw_text, str) else ""
+        if ticket and not ident:
+            return web.json_response({"ok": True, **support_center_state(user_id, user), "ticket_id": ticket["id"]})
+        if not text and order and not ticket:
+            text = "Покупка не начислилась"
+        if len(text) < 3:
+            return web.json_response({"ok": False, "error": at(user, "support_short")})
+        if ticket:
+            if ticket["status"] == "resolved":
+                return web.json_response({"ok": False, "error": "Обращение закрыто"}, status=409)
+            support_queue.add_message(ticket, text)
+        elif order:
+            ticket = support_queue.submit(settings, user_id, text, bool(get_subscription_level(user)),
+                                          order_id=order_id, elite_payment=support_elite_payment(order), topic="payment")
+        elif isinstance(body.get("topic"), str) and body["topic"] in SUPPORT_TOPICS:
+            ticket = support_queue.submit(settings, user_id, text, bool(get_subscription_level(user)), topic=body["topic"])
+    if ticket:
+        save_data(user_data)
+        asyncio.create_task(submit_support(user_id, user, text, ticket=ticket))
+        notice = support_status_text(user, user_id)
+    else:
+        notice = await submit_support(user_id, user, text)
+    if not ticket:
+        snapshot = support_queue.snapshot(settings, user_id)
+        ident = snapshot["id"] if snapshot else None
+    else:
+        ident = ticket["id"]
+    return web.json_response({"ok": True, "toast": notice, "support":support_snapshot(user_id),
+                              **support_center_state(user_id, user), "ticket_id": ident})
 
 
 _BOT_USERNAME = {"v": None}
@@ -25623,9 +25787,14 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
     var status=el('div','checkout-status');status.setAttribute('role','status');status.setAttribute('aria-live','polite');status.hidden=true;
     var feeNote=el('p','checkout-fee-note',tr('Комиссия, если она есть, будет указана на странице оплаты.','Any fee will be shown on the payment page.','Eine eventuelle Gebühr wird auf der Zahlungsseite angezeigt.'));
     var submit=el('button','btn checkout-submit');submit.type='button';
+    var help=el('button','btn ghost checkout-support',tr('Покупка не начислилась','Purchase missing','Kauf nicht gutgeschrieben'));
+    help.type='button';help.hidden=true;
     function update(){choices.forEach(function(choice){var active=choice.dataset.method===selected;choice.classList.toggle('selected',active);choice.setAttribute('aria-pressed',String(active));});submit.textContent=tr('Оплатить ','Pay ','Bezahlen ')+(selected==='stars'?product.stars+' ⭐':product.rub+' ₽');feeNote.hidden=selected==='stars';status.hidden=true;}
     submit.onclick=async function(){
-      if(selected==='stars'){submitStarsPayment(payload,'stars',submit);return;}
+      if(selected==='stars'){
+        help.hidden=false;help.onclick=function(){dismiss();openSupportCenter(null,'payment');};
+        submitStarsPayment(payload,'stars',submit);return;
+      }
       var errorMessage=tr('Не удалось создать счёт. Попробуй ещё раз.','Could not create an invoice. Try again.','Rechnung konnte nicht erstellt werden. Versuche es erneut.');
       submit.disabled=true;
       choices.forEach(function(choice){choice.disabled=true;});
@@ -25644,6 +25813,8 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
         plategaOrders.set(result.order_id,status);
         savePlategaOrders();
         if(!overlay.isConnected){resumePlategaOrders();return;}
+        help.hidden=false;
+        help.onclick=function(){dismiss();openSupportCenter(result.order_id);};
         status.textContent=tr('Ждём подтверждения оплаты.','Waiting for payment confirmation.','Zahlungsbestätigung steht aus.');
         var recovery=el('div','checkout-recovery');
         var hint=el('span','checkout-recovery-hint',tr('Страница оплаты не открылась?','Payment page didn’t open?','Zahlungsseite nicht geöffnet?'));
@@ -25695,7 +25866,7 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
       }
       var promoDetails=el('details','checkout-promo');promoDetails.appendChild(el('summary',null,tr('Есть промокод?','Have a promo code?','Aktionscode?')));promoDetails.appendChild(promo);panel.appendChild(promoDetails);
     }
-    panel.append(feeNote,submit,status);overlay.appendChild(panel);document.body.appendChild(overlay);update();back.focus({preventScroll:true});
+    panel.append(feeNote,submit,status,help);overlay.appendChild(panel);document.body.appendChild(overlay);update();back.focus({preventScroll:true});
   }
   function submitStarsPayment(payload, method, button) {
     pendingReceiptProducts[payload]=(state.payment_receipts||[]).map(function(receipt){return receipt.id;});
@@ -26112,6 +26283,17 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
       tr('Выбрать историю','Choose a story','Geschichte wählen'),function(){setTab('hot');});
     if(s.winter&&window.RDWinter) featured.appendChild(RDWinter.entry(s.winter,tr,function(){setTab('winter');}));
     v.appendChild(featured);
+    var support=el('button','btn rd-support-entry');
+    support.type='button';support.id='profile-support';
+    support.append(el('strong',null,tr('Поддержка','Support','Support')),el('span',null,'›'));
+    support.onclick=function(){openSupportCenter();};
+    v.appendChild(support);
+    if((s.staff?.permissions||[]).includes('support')){
+      var queue=el('button','btn ghost rd-support-entry',tr('Очередь поддержки','Support queue','Support-Warteschlange'));
+      queue.type='button';queue.id='support-staff-open';
+      queue.onclick=function(){RDProduct.staff(Object.assign(productContext(),{section:'Очередь поддержки'}));};
+      v.appendChild(queue);
+    }
     if(s.winter_badge&&window.RDWinter) identity.classList.add('winter-avatar-frame');
     if(s.winter_badge) accountText.appendChild(el('small','winter-owned',tr('Зимнее сияние','Winter Glow','Winterglanz')));
     var hero = el("div", "card hero");
@@ -26504,7 +26686,9 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
   }
 
   // ---- профиль: друзья, поддержка, канал ----
-  var supportDraft="";
+  function openSupportCenter(orderId,topic){
+    if(window.RDProduct)RDProduct.supportCenter({api:api,tr:tr},orderId,topic);
+  }
   function renderExtras(v) {
     var ui = state.ui, r = state.referral;
     var ref = el("div", "card"); ref.appendChild(el("h4", null, ui.ref_title)); ref.appendChild(el("div", "note", r.text));
@@ -26519,21 +26703,6 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
     }
     ref.appendChild(el("div", "note", ui.ref_stats.replace("{n}", r.count).replace("{b}", r.earned_bucks).replace("{e}", r.earned_energizers)));
     v.appendChild(ref);
-    var sup = el("div", "card"); sup.appendChild(el("h4", null, ui.support_title)); sup.appendChild(el("div", "note", ui.support_hint));
-    var status=el('div','note support-status');
-    function showSupport(q){
-      status.textContent='';
-      if(q)status.appendChild(el('strong',null,q.status==='in_progress'?tr('Обращение в работе','Your request is being handled'):tr('Твоя очередь: ','Queue position: ')+q.position));
-      if(q)status.appendChild(el('span',null,tr('Обращение №','Request #')+q.id+(q.priority?tr(' · Приоритет подписчика',' · Subscriber priority'):'')));
-      status.appendChild(el('span',null,tr('Подписчики получают приоритет в очереди. Место обновляется автоматически.','Subscribers receive queue priority. Your position updates automatically.')));
-    }
-    showSupport(state.support);sup.appendChild(status);
-    var ta = el("textarea"); ta.id = "sup-text";ta.value=supportDraft;ta.oninput=function(){supportDraft=ta.value;}; sup.appendChild(ta);
-    var sb = el("button", "btn ghost", ui.support_send);
-    sb.onclick = function () { var t = ta.value.trim(); if (!t) return; sb.disabled = true;
-      api("/api/app/support", { text: t }).then(function (res) { sb.disabled = false; toast(res.toast || res.error || "");
-        if (res.ok) { state.support=res.support;showSupport(res.support);supportDraft="";ta.value = ""; haptic("success"); } }).catch(function () { sb.disabled = false; }); };
-    sup.appendChild(sb); v.appendChild(sup);
 
   }
 
@@ -27454,7 +27623,12 @@ def staff_panel_snapshot(uid):
         result['audit'] = list(reversed(staff_settings().get('staff_audit',[])[-20:]))
     if staff_can(uid,'support'):
         refresh_support_priorities()
-        result['tickets'] = support_queue.active(staff_settings())[:30]
+        queue = support_queue.active(staff_settings())[:30]
+        next_waiting = next((ticket['id'] for ticket in queue if ticket['status'] == 'waiting'), None)
+        result['tickets'] = [dict(serialize_support_ticket(ticket, user_data.get(str(ticket['user_id']), {}),
+                                                            position=index, staff_uid=uid),
+                                  claimable=ticket['id'] == next_waiting)
+                             for index, ticket in enumerate(queue, 1)]
     if staff_can(uid,'moderation') or uid == MAIN_ADMIN_ID:
         result['reports'] = list(reversed(staff_settings().get('tester_reports',[])[-50:]))
     return result
@@ -27620,20 +27794,34 @@ async def api_staff_handler(request):
             report.update(status='resolved',resolved_by=uid)
         elif kind in ('claim_ticket','reply_ticket'):
             if not staff_can(uid,'support'): raise PermissionError('Нет доступа к поддержке')
+            refresh_support_priorities()
             ident = body.get('id')
-            if not isinstance(ident,str) or not support_queue.claim(staff_settings(),ident,uid): raise ValueError('Обращение уже взял другой сотрудник или оно закрыто')
+            if not isinstance(ident, str):
+                raise ValueError('Обращение не найдено')
             if kind == 'reply_ticket':
-                text=body.get('text')
-                if not isinstance(text,str) or not 1<=len(text.strip())<=3000: raise ValueError('Введи ответ до 3000 символов')
-                if ident in SUPPORT_REPLY_IN_FLIGHT: raise ValueError('Ответ уже отправляется')
-                ticket=staff_settings()['support_tickets_v1'][ident]
+                text = body.get('text')
+                if not isinstance(text, str) or not 1 <= len(text.strip()) <= 3000:
+                    raise ValueError('Введи ответ до 3000 символов')
+                if ident in SUPPORT_REPLY_IN_FLIGHT:
+                    raise ValueError('Ответ уже отправляется')
+            if not support_queue.claim(staff_settings(), ident, uid):
+                raise ValueError('Обращение недоступно или уже взято другим сотрудником')
+            if kind == 'reply_ticket':
+                ticket = support_queue.tickets(staff_settings())[ident]
+                close_ticket = body.get('close', True) is not False
+                reopen = InlineKeyboardMarkup(inline_keyboard=[[InlineKeyboardButton(
+                    text='Проблема не решена', callback_data='support_reopen:' + ident)]]) if close_ticket else None
                 SUPPORT_REPLY_IN_FLIGHT.add(ident)
-                save_data(user_data)
                 try:
-                    await bot.send_message(ticket['user_id'],get_text(get_user(ticket['user_id']),'support_reply',text=text.strip()),
-                        reply_markup=InlineKeyboardMarkup(inline_keyboard=[[InlineKeyboardButton(text='Проблема не решена',callback_data='support_reopen:'+ident)]]))
-                    support_queue.resolve(staff_settings(),ident,uid)
-                finally: SUPPORT_REPLY_IN_FLIGHT.discard(ident)
+                    save_data(user_data)
+                    await bot.send_message(ticket['user_id'], get_text(get_user(ticket['user_id']), 'support_reply', text=text.strip()),
+                                           parse_mode=None, reply_markup=reopen)
+                    if close_ticket:
+                        support_queue.resolve(staff_settings(), ident, uid, reply=text.strip())
+                    else:
+                        support_queue.add_message(ticket, text.strip(), by='support')
+                finally:
+                    SUPPORT_REPLY_IN_FLIGHT.discard(ident)
         elif kind != 'state': raise ValueError('Неизвестное действие')
         if kind != 'state': save_data(user_data)
         return web.json_response({'ok':True,'staff':staff_panel_snapshot(uid),'state':serialize_app_state(user)})

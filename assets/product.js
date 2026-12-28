@@ -396,11 +396,236 @@
       host.appendChild(documentLink("/refund", label, "pd-icon-button shop-refund-link", true));
     }
   }
+  var supportTopics = {
+    account: ["Профиль и доступ", "Profile and access", "Profil und Zugang"],
+    chat: ["Чат и персонаж", "Chat and character", "Chat und Charakter"],
+    shop: ["Магазин и покупки", "Shop and purchases", "Shop und Käufe"],
+    bug: ["Ошибка приложения", "App issue", "App-Problem"],
+    payment: ["Оплата", "Payment", "Zahlung"],
+    general: ["Другое", "Other", "Sonstiges"],
+  };
+  var supportStatuses = {
+    waiting: ["В очереди", "In the queue", "In der Warteschlange"],
+    in_progress: ["В работе", "In progress", "In Bearbeitung"],
+    resolved: ["Закрыто", "Closed", "Geschlossen"],
+    pending: ["Ждём подтверждения платежа", "Awaiting payment confirmation", "Zahlung wird geprüft"],
+    confirmed: ["Платёж подтверждён · покупка проверяется", "Payment confirmed · purchase under review", "Zahlung bestätigt · Kauf wird geprüft"],
+    credited: ["Покупка начислена", "Purchase credited", "Kauf gutgeschrieben"],
+    canceled: ["Счёт отменён", "Invoice canceled", "Rechnung storniert"],
+    refunded: ["Возврат подтверждён", "Refund confirmed", "Rückerstattung bestätigt"],
+  };
+  function supportOrderCard(order, tr) {
+    var info = node("section", "rd-support-order");
+    info.appendChild(node("strong", "", order.title));
+    info.appendChild(node("span", "", tr.apply(null, supportStatuses[order.status]) +
+      (order.amount != null ? " · " + order.amount + " ₽" : "")));
+    info.appendChild(node("code", "", order.id));
+    return info;
+  }
+  function supportTranscript(conversation, tr) {
+    var thread = node("div", "rd-support-thread");
+    (conversation || []).forEach(function (entry) {
+      var response = entry.by === "support";
+      var note = node("article", "rd-support-message" + (response ? " is-reply" : ""));
+      var author = response ? tr("Поддержка", "Support", "Support") : tr("Пользователь", "Customer", "Nutzer");
+      note.appendChild(node("strong", "", author));
+      note.appendChild(node("p", "", entry.text));
+      thread.appendChild(note);
+    });
+    return thread;
+  }
+  function supportCenter(ctx, initialOrder, initialTopic) {
+    var tr = ctx.tr;
+    var d = modal(tr("Поддержка", "Support", "Support"));
+    d.classList.add("rd-support-dialog");
+    var body = node("div", "rd-support-body");
+    var alert = node("p", "rd-support-alert");
+    alert.setAttribute("role", "status");
+    alert.hidden = true;
+    d.append(alert, body);
+    var current, screen, selectedTicket, activeRequests = 0;
+    function notice(text) {
+      alert.textContent = text;
+      alert.hidden = !text;
+    }
+    async function request(values, control, accepted) {
+      if (control) control.disabled = true;
+      activeRequests++;
+      notice("");
+      try {
+        var result = await ctx.api("/api/app/support", values);
+        if (!d.open) return;
+        if (!result.ok) throw Error(result.error);
+        current = result;
+        accepted(result);
+      } catch (error) {
+        if (d.open) notice(error.message || tr("Не удалось загрузить. Попробуй ещё раз.", "Could not load. Try again.", "Laden fehlgeschlagen. Versuche es erneut."));
+      } finally {
+        activeRequests--;
+        if (control) control.disabled = false;
+      }
+    }
+    function titleRow(name, reload) {
+      var row = node("header", "rd-support-subhead");
+      row.append(button("←", showList, "pd-icon-button rd-support-back"), node("h3", "", name));
+      row.firstChild.setAttribute("aria-label", tr("Назад", "Back", "Zurück"));
+      if (reload) row.appendChild(button(tr("Обновить", "Refresh", "Aktualisieren"), reload, "pd-button rd-support-refresh"));
+      return row;
+    }
+    function showList() {
+      screen = "list";
+      body.replaceChildren();
+      var create = button(tr("Новое обращение", "New request", "Neue Anfrage"), function () { showForm(); }, "pd-button rd-support-new");
+      var refresh = button(tr("Обновить", "Refresh", "Aktualisieren"), function () { request({action: "state"}, refresh, showList); }, "pd-button rd-support-refresh");
+      var actions = node("div", "rd-support-actions");
+      actions.append(create, refresh);
+      body.appendChild(actions);
+      body.appendChild(node("h3", "", tr("Мои обращения", "My requests", "Meine Anfragen")));
+      if (!current.tickets.length) body.appendChild(node("p", "pd-caption", tr("Обращений пока нет", "No requests yet", "Noch keine Anfragen")));
+      current.tickets.forEach(function (ticket) {
+        var open = button("", function () { showTicket(ticket.id); }, "rd-support-list-item");
+        open.append(node("strong", "", (ticket.order ? ticket.order.title : tr.apply(null, supportTopics[ticket.topic])) + " · #" + ticket.id),
+          node("span", "", tr.apply(null, supportStatuses[ticket.status]) + (ticket.position && ticket.status === "waiting" ? " · № " + ticket.position : "")));
+        body.appendChild(open);
+      });
+      var orders = current.orders.filter(function (order) {
+        return order && !current.tickets.some(function (ticket) { return ticket.order_id === order.id; });
+      });
+      if (orders.length) {
+        body.appendChild(node("h3", "", tr("Недавние покупки", "Recent purchases", "Letzte Käufe")));
+        orders.slice(0, 5).forEach(function (order) {
+          var payment = supportOrderCard(order, tr);
+          var link = button(tr("Покупка не начислилась", "Purchase missing", "Kauf nicht gutgeschrieben"), function () { showForm(order); }, "pd-button");
+          payment.appendChild(link);
+          body.appendChild(payment);
+        });
+      }
+    }
+    function showForm(order, ticket) {
+      if (!ticket) screen = "compose";
+      if (!ticket) body.replaceChildren(titleRow(order ? tr("Покупка не начислилась", "Purchase missing", "Kauf nicht gutgeschrieben") : tr("Новое обращение", "New request", "Neue Anfrage")));
+      if (order && !ticket) body.appendChild(supportOrderCard(order, tr));
+      var form = node("form", "rd-support-form");
+      var topics;
+      if (!order && !ticket) {
+        var topicLabel = node("label", "", tr("Тема", "Topic", "Thema"));
+        topics = node("select");
+        Object.keys(supportTopics).forEach(function (key) {
+          var option = node("option", "", tr.apply(null, supportTopics[key]));
+          option.value = key;
+          topics.appendChild(option);
+        });
+        topics.value = initialTopic || "general";
+        topicLabel.appendChild(topics);
+        form.appendChild(topicLabel);
+      }
+      var detail = node("label", "", ticket ? tr("Сообщение", "Message", "Nachricht") : tr("Что произошло", "What happened", "Was ist passiert"));
+      var text = node("textarea");
+      text.id = "sup-text";
+      text.rows = 3;
+      text.maxLength = 3000;
+      text.required = !order || !!ticket;
+      text.minLength = 3;
+      if (order && !ticket) text.placeholder = tr("Можно добавить детали", "Add details if needed", "Details hinzufügen");
+      detail.appendChild(text);
+      var send = node("button", "pd-button rd-support-new", ticket ? tr("Отправить сообщение", "Send message", "Nachricht senden") : tr("Отправить обращение", "Submit request", "Anfrage senden"));
+      send.type = "submit";
+      form.append(detail, send);
+      form.onsubmit = function (event) {
+        event.preventDefault();
+        var data = {action: "submit", text: text.value.trim()};
+        if (ticket) data.ticket_id = ticket.id;
+        else if (order) data.order_id = order.id;
+        else data.topic = topics.value;
+        request(data, send, function (result) {
+          notice(ticket ? tr("Сообщение отправлено", "Message sent", "Nachricht gesendet") : tr("Обращение принято", "Request received", "Anfrage erhalten"));
+          showTicket(result.ticket_id);
+        });
+      };
+      body.appendChild(form);
+    }
+    function ticketStatus(ticket) {
+      var meta = tr.apply(null, supportStatuses[ticket.status]);
+      if (ticket.status === "waiting" && ticket.position) meta += " · № " + ticket.position;
+      if (ticket.elite_payment) meta += tr(" · Приоритет ELITE", " · ELITE priority", " · ELITE-Priorität");
+      else if (ticket.priority) meta += tr(" · Приоритет подписки", " · Subscriber priority", " · Abo-Priorität");
+      return meta;
+    }
+    function showTicket(ident) {
+      var ticket = current.tickets.find(function (item) { return item.id === ident; });
+      if (!ticket) { showList(); return; }
+      screen = "ticket";
+      selectedTicket = ident;
+      body.replaceChildren(titleRow(tr("Обращение №", "Request #", "Anfrage #") + ident, function (event) {
+        request({action: "state", ticket_id: ident}, event.currentTarget, function () { showTicket(ident); });
+      }));
+      var status = node("p", "pd-caption support-status", ticketStatus(ticket));
+      status.setAttribute("aria-live", "polite");
+      body.appendChild(status);
+      if (ticket.order) body.appendChild(supportOrderCard(ticket.order, tr));
+      else body.appendChild(node("p", "pd-caption", tr.apply(null, supportTopics[ticket.topic])));
+      body.appendChild(supportTranscript(ticket.conversation, tr));
+      if (ticket.status !== "resolved") showForm(ticket.order, ticket);
+      else if (ticket.can_reopen) {
+        var reopen = button(tr("Проблема не решена", "Issue still unresolved", "Problem ungelöst"), function () {
+          request({action: "reopen", ticket_id: ident}, reopen, function (result) { showTicket(result.ticket_id); });
+        });
+        body.appendChild(reopen);
+      }
+    }
+    function initialize() {
+      body.replaceChildren(node("p", "pd-caption", tr("Загружаем обращения…", "Loading requests…", "Anfragen werden geladen…")));
+      var refresh = button(tr("Повторить", "Retry", "Erneut versuchen"), initialize, "pd-button");
+      body.appendChild(refresh);
+      request({action: "state", order_id: initialOrder}, refresh, function (result) {
+        if (result.ticket_id) showTicket(result.ticket_id);
+        else if (result.order) showForm(result.order);
+        else if (initialTopic) showForm();
+        else showList();
+      });
+    }
+    var poll = setInterval(async function () {
+      if (!d.open || document.hidden || activeRequests || !["list", "ticket"].includes(screen)) return;
+      var mode = screen;
+      var ident = selectedTicket;
+      activeRequests++;
+      try {
+        var result = await ctx.api("/api/app/support", {action: "state"});
+        if (!d.open || !result.ok || screen !== mode || selectedTicket !== ident || activeRequests > 1) return;
+        var old = current;
+        current = result;
+        if (mode === "list") {
+          if (JSON.stringify(old.tickets) !== JSON.stringify(result.tickets) || JSON.stringify(old.orders) !== JSON.stringify(result.orders)) showList();
+          return;
+        }
+        var previous = old.tickets.find(function (item) { return item.id === ident; });
+        var ticket = result.tickets.find(function (item) { return item.id === ident; });
+        if (!ticket || !previous) return;
+        var status = body.querySelector(".support-status");
+        if (status.textContent !== ticketStatus(ticket)) status.textContent = ticketStatus(ticket);
+        var oldOrder = body.querySelector(":scope > .rd-support-order");
+        if (oldOrder && ticket.order && JSON.stringify(previous.order) !== JSON.stringify(ticket.order)) {
+          oldOrder.replaceWith(supportOrderCard(ticket.order, tr));
+        }
+        if (JSON.stringify(previous.conversation) !== JSON.stringify(ticket.conversation)) {
+          body.querySelector(".rd-support-thread").replaceWith(supportTranscript(ticket.conversation, tr));
+        }
+        if (previous.status !== ticket.status && ticket.status === "resolved" && !body.querySelector("textarea")?.value) showTicket(ident);
+      } catch (e) {
+        // Keep the open conversation and any draft if a background poll fails.
+      } finally {
+        activeRequests--;
+      }
+    }, 8000);
+    d.addEventListener("close", function () { clearInterval(poll); }, {once: true});
+    initialize();
+  }
   function staff(ctx) {
     var d = modal("Команда и разработка"),
       body = node("div", "pd-staff");
     d.appendChild(body);
-    var activeSection = "";
+    var activeSection = ctx.section || "";
+    var supportFilter = "all";
     var sections, toolNav;
     var message = node("p", "pd-caption", "Загружаем состояние…");
     body.appendChild(message);
@@ -787,28 +1012,65 @@
       }
       if (data.tickets) {
         var tickets = group("Очередь поддержки");
-        if (!data.tickets.length)
-          tickets.appendChild(node("p", "pd-caption", "Очередь пуста"));
-        data.tickets.forEach(function (t) {
-          var card = node("article", "pd-ticket");
-          card.appendChild(
-            node("strong", "", "Обращение #" + t.id + " · " + t.status),
-          );
-          (t.messages || []).forEach(function (text) {
-            card.appendChild(node("p", "", text));
-          });
-          if (t.status === "waiting")
-            submit(card, "Взять обращение", function () {
-              return { action: "claim_ticket", id: t.id };
-            });
-          if (t.status === "in_progress") {
-            var answer = input(card, "Ответ пользователю", "", "textarea");
-            submit(card, "Отправить ответ и закрыть", function () {
-              return { action: "reply_ticket", id: t.id, text: answer.value };
-            });
-          }
-          tickets.appendChild(card);
+        var filters = node("div", "rd-support-actions");
+        var cards = node("div", "rd-support-body");
+        var reloadQueue = button("Обновить очередь", async function () {
+          reloadQueue.disabled = true;
+          try { draw(await request()); }
+          catch (error) { message.textContent = error.message; }
+          finally { reloadQueue.disabled = false; }
         });
+        tickets.append(reloadQueue, filters, cards);
+        var filterList = [["all", "Все"], ["mine", "Мои"], ["waiting", "В очереди"], ["payment", "Оплата"]];
+        var controls = filterList.map(function (entry) {
+          var control = button(entry[1], function () {
+            supportFilter = entry[0];
+            drawTickets();
+          }, "staff-tool-tab");
+          filters.appendChild(control);
+          return control;
+        });
+        function drawTickets() {
+          controls.forEach(function (control, index) {
+            control.setAttribute("aria-pressed", String(filterList[index][0] === supportFilter));
+          });
+          cards.replaceChildren();
+          var visible = data.tickets.filter(function (ticket) {
+            return supportFilter === "all" || (supportFilter === "mine" && ticket.assigned_to_me) ||
+              (supportFilter === "waiting" && ticket.status === "waiting") ||
+              (supportFilter === "payment" && ticket.topic === "payment");
+          });
+          if (!visible.length) cards.appendChild(node("p", "pd-caption", "Обращений нет"));
+          visible.forEach(function (t) {
+            var card = node("article", "pd-ticket rd-staff-ticket");
+            var who = [t.player_name, t.username && "@" + t.username].filter(Boolean).join(" · ") || "Пользователь";
+            var state = supportStatuses[t.status][0];
+            var topic = supportTopics[t.topic] ? supportTopics[t.topic][0] : "Другое";
+            var heading = node("header", "rd-support-subhead");
+            heading.append(node("strong", "", "#" + t.id + " · " + topic), node("span", "rd-support-chip", state));
+            card.append(heading, node("p", "pd-caption", who + " · ID " + t.user_id + " · Подписка " + (t.plan ? t.plan.replace("_", " ").toUpperCase() : "—")));
+            if (t.elite_payment || t.priority) card.appendChild(node("span", "rd-support-chip", t.elite_payment ? "Приоритет ELITE" : "Приоритет подписки"));
+            if (t.admin) card.appendChild(node("p", "pd-caption", "Взял: " + (t.assigned_to_me ? "вы" : (t.admin_username ? "@" + t.admin_username : "ID " + t.admin))));
+            if (t.order) card.appendChild(supportOrderCard(t.order, function (ru) { return ru; }));
+            var notes = t.conversation || [];
+            var recent = notes[notes.length - 1];
+            if (recent) card.appendChild(node("p", "rd-staff-latest", recent.text));
+            if (notes.length > 1) {
+              var transcript = node("details", "rd-staff-transcript");
+              transcript.append(node("summary", "", "Вся переписка · " + notes.length), supportTranscript(notes, function (ru) { return ru; }));
+              card.appendChild(transcript);
+            }
+            if (t.claimable) submit(card, "Взять обращение", function () { return { action: "claim_ticket", id: t.id }; });
+            if (t.status === "in_progress" && t.assigned_to_me) {
+              var answer = input(card, "Ответ пользователю", "", "textarea");
+              answer.maxLength = 3000;
+              submit(card, "Отправить ответ", function () { return { action: "reply_ticket", id: t.id, text: answer.value, close: false }; });
+              submit(card, "Отправить ответ и закрыть", function () { return { action: "reply_ticket", id: t.id, text: answer.value }; });
+            }
+            cards.appendChild(card);
+          });
+        }
+        drawTickets();
       }
       if(sections.length)showTool(sections.some(function(entry){return entry.title===activeSection;})?activeSection:sections[0].title);
     }
@@ -869,5 +1131,6 @@
     places: places,
     shortcut: shortcut,
     staff: staff,
+    supportCenter: supportCenter,
   };
 })();
