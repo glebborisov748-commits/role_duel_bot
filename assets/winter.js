@@ -55,6 +55,7 @@
         "photo_credit_pack_pair",
         tr("Фотожетоны", "Photo tokens", "Fotojetons"),
       ],
+      elite: ["icon_star", "ELITE · " + amount + tr(" дн.", " day", " Tag")],
       pro: [
         "icon_star",
         tr("PRO на 2 дня", "PRO for 2 days", "PRO für 2 Tage"),

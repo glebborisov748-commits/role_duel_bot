@@ -13,7 +13,8 @@
       var method = details.querySelector("input:checked");
       var amount = method && method.value === "stars"
         ? details.dataset.stars + " ⭐" : details.dataset.rub + " ₽";
-      details.querySelector(".review-total").textContent = "Итого · " + amount + " · " + details.dataset.title;
+      details.querySelector(".review-total").textContent = method.value === "stars"
+        ? "Итого · " + amount : window.rdPriceHint(Number(details.dataset.rub),method.value);
       details.querySelector(".review-pay").textContent = "Оплатить " + amount;
       details.querySelector(".review-status").hidden = true;
     }

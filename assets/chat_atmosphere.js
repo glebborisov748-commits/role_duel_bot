@@ -79,14 +79,14 @@
       if (!composer.querySelector('.rd-composer-snow') || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
       composer.querySelectorAll('.rd-snow-flake').forEach(flake => flake.remove());
       const particles = document.createDocumentFragment();
-      for (let index = 0; index < 16; index++) {
+      for (let index = 0; index < 26; index++) {
         const flake = document.createElement('i');
         flake.className = 'rd-snow-flake';
         flake.setAttribute('aria-hidden','true');
-        flake.style.setProperty('--flake-x', (15 + Math.random() * 70) + '%');
+        flake.style.setProperty('--flake-x', (2 + (index + Math.random()) * 96 / 26) + '%');
         flake.style.setProperty('--flake-fall', (30 + Math.random() * 47) + 'px');
-        flake.style.setProperty('--flake-size', (1 + Math.random() * 3) + 'px');
-        flake.style.setProperty('--flake-delay', Math.random() * 210 + 'ms');
+        flake.style.setProperty('--flake-size', (2 + Math.random() * 3) + 'px');
+        flake.style.setProperty('--flake-delay', (320 + Math.random() * 220) + 'ms');
         flake.style.setProperty('--flake-drift', (Math.random() * 38 - 19) + 'px');
         flake.addEventListener('animationend', () => flake.remove(), { once:true });
         particles.append(flake);

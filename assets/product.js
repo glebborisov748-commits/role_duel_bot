@@ -121,7 +121,7 @@
       );
     b.dataset.job = key;
     var art = node("img", "pd-object");
-    art.src = key==="catch"?"/assets/work_parcel.webp":"/assets/" + info[2] + ".webp";
+    art.src = "/assets/" + info[2] + ".webp";
     art.alt = "";
     b.appendChild(art);
     var text = node("span", "pd-card-copy");
@@ -649,6 +649,7 @@
     alert.setAttribute("role", "status");
     alert.hidden = true;
     d.append(alert, body);
+    window.RDSheet?.(d, d.querySelector(".pd-sheet-head"), d.querySelector(".pd-icon-button"), tr("Скрыть","Hide","Ausblenden"));
     var current, screen, selectedTicket, activeRequests = 0;
     function notice(text) {
       alert.textContent = text;

@@ -264,6 +264,15 @@ async def run():
                 return new_order
 
             assert (await submit_catalog("bucks_5000", "card", amount=1)).status == 409
+            def card_rejected(request):
+                assert json.loads(request.content)["paymentMethod"] == 11
+                return httpx.Response(422, json={"error":"fixture"})
+            with patch.object(app.httpx, "AsyncClient", side_effect=lambda **kw: actual_http(
+                    transport=httpx.MockTransport(card_rejected), **kw)):
+                before = list(user.get("pending_payments", []))
+                rejected = await submit_catalog("bucks_5000", "card")
+                assert rejected.status == 502 and "по карте" in (await rejected.json())["message"]
+                assert before == user.get("pending_payments", [])
             previous_bucks = user["bucks"]
             bucks_order = await confirm_catalog("bucks_5000", "card")
             assert (await callback(bucks_order["order_id"])).ok

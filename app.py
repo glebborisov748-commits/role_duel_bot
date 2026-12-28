@@ -14335,14 +14335,13 @@ del,.old-price,s.old-price{display:inline-block!important;width:max-content!impo
 .collection-favorite{font-size:11px!important;width:100%}.card-footer:has(.collection-favorite){flex-wrap:wrap}
 .wardrobe-photo{width:100%;min-width:0;box-sizing:border-box;padding:14px;border:1px solid #59466a;border-radius:18px;margin:14px 0;background:#161524}.wardrobe-photo h3{margin:0 0 12px}.wardrobe-photo .wardrobe-result{display:block;width:100%;height:auto;max-height:420px;object-fit:contain;margin:0 auto 12px;border-radius:14px;cursor:zoom-in}.wardrobe-photo button{position:static!important;width:100%!important;max-width:100%;min-width:0;white-space:normal!important;overflow-wrap:anywhere;box-sizing:border-box}.card-footer{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:auto;min-width:0}.card-footer .buy-btn{min-width:0;max-width:100%;flex:1 1 92px;white-space:normal;overflow-wrap:anywhere}.card-footer .price{white-space:nowrap;flex:0 0 auto}.card{min-width:0}.card-name{overflow-wrap:anywhere}.card-effects{min-width:0}
 </style>
-<script src="/assets/photo_viewer.js"></script><script src="/assets/ui_motion.js?v=prism3"></script></head>
+<script src="/assets/photo_viewer.js"></script><script src="/assets/ui_motion.js?v=prism4"></script></head>
 <body>
   <div id="stats" class="shop-sticky-balance"></div>
   <nav id="tabs" class="shop-category-bar" aria-label="Shop categories"></nav>
   <div id="illness-badge"></div>
   <div id="promo-banner"></div>
   <div id="coupon-note"></div>
-  <section id="exchange-feature" class="exchange-feature" hidden></section>
   <div id="items">Loading…</div>
   <div id="footer-hint"></div>
   <div id="full-screen-msg"></div>
@@ -14649,6 +14648,7 @@ del,.old-price,s.old-price{display:inline-block!important;width:max-content!impo
         if(trigger.isConnected)trigger.focus({preventScroll:true});
       },{once:true});
       document.body.append(dialog);
+      window.RDSheet?.(dialog,header,close,({ru:'Скрыть',de:'Ausblenden'})[s.lang]||'Hide');
       dialog.showModal();
     }
 
@@ -14932,26 +14932,11 @@ del,.old-price,s.old-price{display:inline-block!important;width:max-content!impo
     current.items.forEach(function (item) { el.appendChild(makeCard(s, item)); });
   }
 
-  var exchangeOffset=0,exchangeReset=0,exchangeRefreshAt=0,exchangeServerTime=null;
-  function updateExchangeClock(){var clock=document.getElementById('exchange-clock');if(!clock||!exchangeReset)return;var left=Math.max(0,Math.ceil(exchangeReset-(Date.now()/1000+exchangeOffset)));clock.classList.toggle('urgent',left<=1800);clock.textContent=[Math.floor(left/3600),Math.floor(left/60)%60,left%60].map(function(n){return String(n).padStart(2,'0');}).join(':');if(left===0&&Date.now()>exchangeRefreshAt){exchangeRefreshAt=Date.now()+10000;load();}}
-  setInterval(updateExchangeClock,250);
-  document.addEventListener('visibilitychange',function(){if(!document.hidden){updateExchangeClock();load();}});
-  function renderExchange(s){var host=document.getElementById('exchange-feature');var expanded=!!(host.firstElementChild&&host.firstElementChild.open);host.innerHTML='';var cat=s.categories.find(function(c){return c.key==='exchange';});host.hidden=wardrobeOnly||!cat||!cat.items.length;if(host.hidden)return;var details=document.createElement('details');details.open=expanded;var head=document.createElement('summary');head.className='exchange-heading';var icon=document.createElement('img');icon.src='/assets/offer_calendar_nov24.webp';icon.alt='';head.appendChild(icon);var text=document.createElement('div');var label=document.createElement('strong');label.textContent=s.lang==='ru'?'Товар за баксы · до смены':s.lang==='de'?'Angebot · Wechsel in':'Bucks offer · changes in';text.appendChild(label);var clock=document.createElement('div');clock.id='exchange-clock';clock.className='exchange-clock';text.appendChild(clock);head.appendChild(text);var arrow=document.createElement('span');arrow.className='offer-arrow';arrow.setAttribute('aria-hidden','true');head.appendChild(arrow);
-    var product=makeCard(s,cat.items[0]);details.append(head,product);
-    head.onclick=function(event){
-      event.preventDefault();
-      if(details.dataset.busy)return;
-      var closing=details.open;
-      if(matchMedia('(prefers-reduced-motion: reduce)').matches){details.open=!closing;return;}
-      details.dataset.busy='1';details.open=true;details.classList.toggle('closing',closing);
-      var slide=details.animate([{height:head.offsetHeight+'px'},{height:details.offsetHeight+'px'}],
-        {duration:360,direction:closing?'reverse':'normal',easing:'cubic-bezier(.22,.7,.24,1)'});
-      slide.onfinish=function(){details.open=!closing;details.classList.remove('closing');delete details.dataset.busy;};
-    };host.appendChild(details);if(s.exchange_clock&&s.exchange_clock.server_time!==exchangeServerTime){exchangeServerTime=s.exchange_clock.server_time;exchangeOffset=exchangeServerTime-Date.now()/1000;exchangeReset=s.exchange_clock.reset_at;}updateExchangeClock();}
+  document.addEventListener('visibilitychange',function(){if(!document.hidden)load();});
   function render() {
     if (!state) return;
     try {
-      renderStats(state);renderExchange(state);
+      renderStats(state);
       var banner = document.getElementById("promo-banner");
       var promoSignature=String(state.promo_max)+"|"+String(state.promo_banner);
       if(banner.dataset.promoSignature!==promoSignature){
@@ -15175,7 +15160,7 @@ async def asset_image_handler(request):
 
 
 async def shop_page_handler(request):
-    return page_response(request, SHOP_PAGE_HTML.replace("</head>",'<link rel="stylesheet" href="/assets/night_edge.css?v=1"></head>',1))
+    return page_response(request, SHOP_PAGE_HTML.replace("</head>",'<link rel="stylesheet" href="/assets/night_edge.css?v=1"><link rel="stylesheet" href="/assets/graphite.css?v=2"><script src="/assets/graphite.js?v=1"></script></head>',1))
 
 
 async def telegram_sdk_handler(request):
@@ -15287,7 +15272,12 @@ async def api_app_platega_handler(request):
             raise
         return web.json_response({"ok": True, "order_id": order_id, "url": url})
     except Exception as exc:
-        logging.warning("Platega Mini App invoice failed (%s)", type(exc).__name__)
+        http_status = exc.response.status_code if isinstance(exc, httpx.HTTPStatusError) else None
+        logging.warning("Platega invoice failed method=%s sku=%s rub=%s status=%s error=%s",
+                        method, payload, amount, http_status, type(exc).__name__)
+        if method == "card" and http_status in (400, 403, 422):
+            return web.json_response({"ok": False, "error": "payment_failed",
+                "message": "Platega отклонила создание счёта по карте. Выбери другой способ или обратись в поддержку."}, status=502)
         return web.json_response({"ok": False, "error": "payment_failed"}, status=502)
     finally:
         _PLATEGA_MINI_APP_IN_FLIGHT.discard(user_id)
@@ -15731,7 +15721,7 @@ def website_checkout_preview():
         '<section class="pay-review"><p class="pay-review-intro">Выбери покупку и способ оплаты. Подписка действует 7 или 30 дней и не продлевается автоматически. Внутри Telegram доступна оплата Stars.</p>'
         '<div class="grid">' + "".join(cards) + '</div></section>'
         '<link rel="stylesheet" href="/assets/payment_preview.css?v=1">'
-        '<script src="/assets/payment_preview.js?v=2" defer></script>'
+        '<script src="/assets/price_hint.js?v=1" defer></script><script src="/assets/payment_preview.js?v=3" defer></script>'
     )
 
 
@@ -15768,6 +15758,8 @@ async def website_checkout_page(request):
           <fieldset id="pay-methods" disabled><legend>Способ оплаты</legend>
           <label><input type="radio" name="method" value="card" checked> Банковская карта</label>
           <label><input type="radio" name="method" value="sbp"> СБП</label></fieldset>
+          <p id="quote-hint" role="status"></p>
+          <p class="muted">Указана цена товара. Итог с комиссией проверь на странице платёжной системы.</p>
           <p class="muted">Перед оплатой ознакомься с <a href="/offer">офертой</a> и
           <a href="/refund">условиями возврата</a>. Подписка не продлевается автоматически.</p>
           <button type="submit" class="btn" disabled>Перейти к оплате</button></form>
@@ -15781,7 +15773,7 @@ async def website_checkout_page(request):
             #website-pay .btn:disabled {opacity:.55;cursor:default}
           </style>
           <script defer src="https://telegram.org/js/telegram-login.js?6"></script>
-        ''' + (f'<script defer src="/assets/website_pay.js?v=plans2-1" id="website-pay-script" '
+        ''' + (f'<script defer src="/assets/price_hint.js?v=1"></script><script defer src="/assets/website_pay.js?v=plans4" id="website-pay-script" '
                f'data-client-id="{client_id}" data-nonce="{nonce}"></script>')
     response = web.Response(text=render_site_page("Оплата", page), content_type="text/html",
                             headers={"Cache-Control": "no-store", "Referrer-Policy": "strict-origin-when-cross-origin",
@@ -15821,12 +15813,13 @@ async def website_checkout_invoice(request):
     if upgrade and (upgrade['payload'] in platega_restricted_products() or upgrade['rub'] > 10000):
         upgrade = None
     if body.get('action') == 'plans':
-        return web.json_response({'ok':True, 'active':get_subscription_level(user), 'upgrade':upgrade})
+        return web.json_response({'ok':True, 'active':get_subscription_level(user), 'upgrade':upgrade,
+                                  'prices':{sku:product_rub(sku, user) for sku in website_payment_catalog()}})
     payload, method = body.get("product"), body.get("method")
     is_upgrade = bool(upgrade and payload == upgrade['payload'])
     if (not is_upgrade and payload not in website_payment_catalog()) or not isinstance(method, str) or method not in PLATEGA_METHODS:
         return error("Выбери товар и способ оплаты.", 400)
-    amount = upgrade['rub'] if is_upgrade else product_rub(payload)
+    amount = upgrade['rub'] if is_upgrade else product_rub(payload, user)
     if amount > 10000:
         return error("Сумма одной операции не может превышать 10 000 ₽.", 400)
     if body.get("amount") != amount:
@@ -15992,7 +15985,7 @@ def site_prices_html():
             title, description, _ = product_invoice_texts({"lang": "ru"}, payload)
             if payload in photo_wallet.PACKS:
                 title = description
-            prices = f"{regular_stars(payload)} Stars"
+            prices = f"{product_stars(payload)} Stars"
             if payload in rub_catalog:
                 prices += f" · {product_rub(payload)} ₽"
             items.append(f"<li>{html_lib.escape(title)} — {prices}</li>")
@@ -16389,7 +16382,7 @@ del{position:relative;text-decoration:none!important;opacity:.8}del:after{conten
 #wheel-wrap:before{content:'';position:absolute;inset:-12px;border-radius:50%;pointer-events:none;opacity:0;border:1px solid #cfb5f044;background:conic-gradient(transparent 0deg,#bba3e529 50deg,transparent 90deg,transparent 180deg,#bba3e529 230deg,transparent 270deg);filter:blur(3px);transition:opacity .3s}#wheel-wrap.wheel-moving:before{opacity:1;animation:wheel-air 1.8s linear infinite}.action-btn{background-size:180% 100%!important;transition:filter .2s,transform .2s}.action-btn:not(:disabled):hover{filter:brightness(1.08)}@keyframes wheel-air{to{transform:rotate(360deg)}}@media(prefers-reduced-motion:reduce){#wheel-wrap.wheel-moving:before{animation:none}}
 .action-btn:not(.secondary):not(:disabled){position:relative;overflow:hidden}.action-btn:not(.secondary):not(:disabled):after{content:'';position:absolute;inset:0;background:linear-gradient(110deg,transparent 30%,#ffffff17 48%,transparent 65%);transform:translateX(-110%);animation:soft-button-sheen 7s ease-in-out infinite;pointer-events:none}@keyframes soft-button-sheen{0%,55%{transform:translateX(-110%)}75%,100%{transform:translateX(110%)}}@media(prefers-reduced-motion:reduce){.action-btn:after{animation:none!important;display:none}}
 </style>
-<script src="/assets/ui_motion.js?v=prism3"></script></head>
+<script src="/assets/ui_motion.js?v=prism4"></script></head>
 <body>
   <div id="stats"></div>
   <button id="sound-toggle" type="button">🔊</button>
@@ -17815,7 +17808,7 @@ WORK_PAGE_HTML = r"""<!doctype html>
 #game-farm{position:relative;padding-bottom:72px}#farm-plots{grid-template-columns:repeat(2,minmax(0,1fr));align-items:stretch;gap:12px}.farm-plot,.farm-plot.has-bed{height:auto!important;min-height:265px;display:flex;flex-direction:column;align-items:stretch;padding:10px;overflow:visible!important}.farm-scene,.farm-scene.has-bed{position:relative!important;top:auto!important;left:auto!important;right:auto!important;bottom:auto!important;flex:0 0 120px;height:120px!important;width:100%!important;margin:6px 0 12px}.farm-status,.farm-preview,.farm-actions,.farm-watered-pips{position:relative!important;inset:auto!important;transform:none!important;width:100%!important;height:auto!important;box-sizing:border-box}.farm-watered-pips{display:flex;justify-content:center;min-height:8px}.farm-status{font-size:13px!important;line-height:1.45;min-height:38px;white-space:normal!important;margin:0 0 6px;padding:5px!important}.farm-preview{font-size:11px!important;line-height:1.45;opacity:.8;margin:0 0 8px;padding:0!important}.farm-actions{margin-top:auto;display:flex;justify-content:flex-end;align-items:center;min-height:42px;gap:6px}.farm-action-btn{position:static!important;max-width:100%;min-width:0;white-space:normal;line-height:1.3;padding:9px!important;box-sizing:border-box}.farm-plot-empty,.farm-plot-buy{justify-content:center}.farm-plot-empty{position:static!important;margin:auto}@media(min-width:600px){#farm-plots{grid-template-columns:repeat(3,minmax(0,1fr))}}
 .farm-plot-buy{min-height:180px!important;align-self:start}.farm-plot-buy button{width:100%;margin:auto 0}
 </style>
-<script src="/assets/ui_motion.js?v=prism3"></script><script src="/assets/activity_loading.js?v=1"></script></head>
+<script src="/assets/ui_motion.js?v=prism4"></script><script src="/assets/activity_loading.js?v=1"></script></head>
 <body class="activity-pending">
   <div id="activity-loading" class="activity-loading" role="status"><span>Загружаем раздел…</span><button type="button" class="btn" hidden>Повторить</button></div>
   <div id="topbar">
@@ -23598,7 +23591,7 @@ async def sfx_js_handler(request):
     return web.Response(text=SFX_JS, content_type="application/javascript", headers={"Cache-Control": "public, max-age=3600"})
 
 
-SURFACE_TAG = '<link rel="stylesheet" href="/assets/surfaces.css?v=garden-album1"><link rel="stylesheet" href="/assets/product.css?v=support2"><script src="/assets/product.js?v=support2"></script><script src="/assets/craft_jobs.js?v=balloons1"></script><link rel="stylesheet" href="/assets/polish.css?v=platega-recovery2">'
+SURFACE_TAG = '<link rel="stylesheet" href="/assets/surfaces.css?v=garden-album1"><link rel="stylesheet" href="/assets/product.css?v=support2"><script src="/assets/product.js?v=support4"></script><script src="/assets/craft_jobs.js?v=balloons1"></script><link rel="stylesheet" href="/assets/polish.css?v=platega-recovery2">'
 
 def with_sfx(html):
     if SFX_TAG not in html:
@@ -24080,6 +24073,44 @@ async def api_app_toggle_handler(request):
     return web.json_response({"ok": True, "toast": toast, "state": serialize_app_state(user)})
 
 
+async def api_reply_rating_handler(request):
+    uid, user, body, error = await _app_request(request, allow_dead=True)
+    if error is not None:
+        return error
+    settings = user_data.setdefault("__settings__", {})
+    entries = settings.get("reply_ratings", [])
+    if body.get("report") is True:
+        if uid != MAIN_ADMIN_ID:
+            return web.json_response({"ok": False}, status=403)
+        counts = [0] * 5
+        comments = []
+        for record in reversed(entries):
+            counts[record["score"] - 1] += 1
+            if record["note"] and len(comments) < 100:
+                comments.append({"score": record["score"], "note": record["note"]})
+        return web.json_response({"ok": True, "counts": counts, "comments": comments},
+                                 headers={"Cache-Control": "no-store"})
+
+    ident, score, note = body.get("id"), body.get("score"), body.get("note", "")
+    if (type(score) is not int or not 1 <= score <= 5 or not isinstance(note, str)
+            or len(note) > 400 or not ident or not any(
+                m.get("id") == ident and m.get("role") == "assistant"
+                and not m.get("photo") and not m.get("card")
+                for m in user.get("history", [])[-APP_HISTORY_SHOWN:])):
+        return web.json_response({"ok": False}, status=400)
+    # Update the same vote when a comment arrives. Never duplicate chat content.
+    key = f"{uid}:{ident}"
+    updated = [item for item in entries if item["key"] != key]
+    updated.append({"key": key, "score": score, "note": note.strip()})
+    settings["reply_ratings"] = updated[-2000:]
+    try:
+        save_data(user_data)
+    except Exception:
+        settings["reply_ratings"] = entries
+        raise
+    return web.json_response({"ok": True})
+
+
 async def api_app_support_handler(request):
     user_id, user, body, err = await _app_request(request, allow_dead=True)
     if err is not None:
@@ -24167,7 +24198,7 @@ def serialize_referral(user):
 
 
 async def app_page_handler(request):
-    html = with_sfx(APP_PAGE_HTML.replace("</head>", SURFACE_TAG + '<link rel="preload" as="image" href="/assets/startup_lotus_night.webp" fetchpriority="high"><link rel="preload" as="image" href="/assets/payment_card_clean.svg"><link rel="preload" as="image" href="/assets/payment_stars_clean.svg"><script src="/assets/story_ui.js?v=places1"></script><script src="/assets/reactions.js?v=1"></script><link rel="stylesheet" href="/assets/winter.css?v=winter16"><script src="/assets/winter.js?v=receipt-reward3"></script><link rel="stylesheet" href="/assets/annual_recap.css?v=scroll3"><script src="/assets/annual_recap.js?v=scroll3"></script><link rel="stylesheet" href="/assets/chat.css?v=glass13"><link rel="stylesheet" href="/assets/chat_atmosphere.css?v=2"><script src="/assets/chat_atmosphere.js?v=2"></script><link rel="stylesheet" href="/assets/night_edge.css?v=1"><script src="/assets/weather.js?v=scene-weather6"></script></head>', 1))
+    html = with_sfx(APP_PAGE_HTML.replace("</head>", SURFACE_TAG + '<link rel="preload" as="image" href="/assets/payment_card_clean.svg"><link rel="preload" as="image" href="/assets/payment_stars_clean.svg"><script src="/assets/story_ui.js?v=places1"></script><script src="/assets/reactions.js?v=1"></script><link rel="stylesheet" href="/assets/winter.css?v=winter16"><script src="/assets/winter.js?v=receipt-reward4"></script><link rel="stylesheet" href="/assets/annual_recap.css?v=scroll3"><script src="/assets/annual_recap.js?v=scroll3"></script><link rel="stylesheet" href="/assets/chat.css?v=glass13"><link rel="stylesheet" href="/assets/chat_atmosphere.css?v=2"><script src="/assets/chat_atmosphere.js?v=3"></script><link rel="stylesheet" href="/assets/night_edge.css?v=1"><link rel="stylesheet" href="/assets/graphite.css?v=2"><script src="/assets/graphite.js?v=1"></script><script src="/assets/price_hint.js?v=1"></script><script src="/assets/weather.js?v=scene-weather6"></script></head>', 1))
     html = release_identity.add_version_bar(html, staging=STAGING_MODE, mock_ai=STAGING_MOCK_AI)
     headers = {
         'Cache-Control': 'no-store',
@@ -24997,22 +25028,6 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
   .startup-mark {position:relative;width:min(284px,72vw);aspect-ratio:1.3929}
   .startup-mark::after {content:"";position:absolute;left:49%;top:87%;width:2%;aspect-ratio:1;border-radius:50%;
     background:#fff;box-shadow:0 0 16px 4px #bc7dfd;animation:lotus-heart 2.5s ease-in-out infinite alternate}
-  .startup-petal {position:absolute;inset:0;opacity:0;background:url("/assets/startup_lotus_night.webp") 50% 43%/128.2% 178.6% no-repeat;
-    clip-path:var(--petal-shape);transform-origin:50% 88%;will-change:transform,opacity}
-  .startup-petal.lit {mix-blend-mode:lighten;animation:lotus-open .79s cubic-bezier(.2,.72,.24,1) both}
-  .startup-petal.lit::after {content:"";position:absolute;inset:0;
-    background:linear-gradient(112deg,transparent 33%,#f9eeffc4 47%,#eed6ff64 55%,transparent 65%) 88% 0 / 270% 100%;
-    mask-image:linear-gradient(black,black);
-    animation:lotus-petal-shine .69s ease-out both}
-  @keyframes lotus-petal-shine {to{background-position:-18% 0}}
-  /* Follow the natural gaps in the generated crystal so each petal can open independently. */
-  .startup-petal:nth-child(1) {--petal-tilt:0deg;--petal-shape:polygon(32% 0,68% 0,64% 38%,63% 47%,63% 57%,61% 66%,57.5% 75%,50% 88.5%,42.5% 75%,39% 66%,37% 57%,37% 47%,36% 38%)}
-  .startup-petal:nth-child(2) {--petal-tilt:13deg;--petal-shape:polygon(8% 30%,36% 38%,37.1% 47%,37.1% 57%,39.1% 66%,42.6% 75%,50% 88.5%,42% 81%,32% 72%,24% 69%,16% 69%,9% 51%,7% 36%)}
-  .startup-petal:nth-child(3) {--petal-tilt:-13deg;--petal-shape:polygon(92% 30%,64% 38%,62.9% 47%,62.9% 57%,60.9% 66%,57.4% 75%,50% 88.5%,58% 81%,68% 72%,76% 69%,84% 69%,91% 51%,93% 36%)}
-  .startup-petal:nth-child(4) {--petal-tilt:21deg;--petal-shape:polygon(0 70%,25% 68.5%,33% 70%,42% 77%,50.2% 88%,49% 100%,0 100%)}
-  .startup-petal:nth-child(5) {--petal-tilt:-21deg;--petal-shape:polygon(100% 70%,75% 68.5%,67% 70%,58% 77%,49.8% 88%,51% 100%,100% 100%)}
-  .startup strong {font:780 clamp(25px,7vw,34px)/1.1 system-ui;letter-spacing:.19em}
-  .startup .startup-subtitle {color:#cad8ed;margin-top:-5px;letter-spacing:.07em}
   .startup-mark .startup-amber {position:absolute;left:calc(50% - 8px);top:-17px;width:16px;height:16px;
     background:radial-gradient(circle,#fff4df,#dba36d 68%);clip-path:polygon(50% 0,60% 39%,100% 50%,60% 61%,50% 100%,40% 61%,0 50%,40% 39%)}
   .startup-copy {display:grid;gap:12px;justify-items:center}
@@ -25039,13 +25054,33 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
   @keyframes lotus-spark {20%{opacity:1}to{opacity:0;transform:translate(var(--x),var(--y)) scale(.5)}}
   @media(prefers-reduced-motion:reduce){.startup-stars::before,.startup-stars i,.startup-mark::after,.startup-petal.lit,.startup.ready{animation:none}.startup-petal.lit{opacity:1}.startup-petal.lit::after,.startup-dots i,#startup-status{animation:none;transition:none}.startup-sparks{display:none}}
 </style>
-<script src="/assets/photo_viewer.js"></script><script src="/assets/ui_motion.js?v=prism3"></script></head>
+<script src="/assets/photo_viewer.js"></script><script src="/assets/ui_motion.js?v=prism4"></script></head>
 <body>
 <div id="startup" class="startup">
   <i class="startup-sky" aria-hidden="true"></i><div id="startup-stars" class="startup-stars" aria-hidden="true"></div>
-  <div class="startup-mark" aria-hidden="true"><i class="startup-petal"></i><i class="startup-petal"></i><i class="startup-petal"></i><i class="startup-petal"></i><i class="startup-petal"></i><i class="startup-amber"></i></div>
+  <div class="startup-mark" aria-hidden="true"><svg class="rd-bloom" viewBox="0 0 300 216">
+    <defs>
+      <linearGradient id="ice" x1="0" x2=".8" y2="1">
+        <stop stop-color="#faf6ff"/><stop offset=".26" stop-color="#9bdaff"/><stop offset=".54" stop-color="#5079ce"/><stop offset=".84" stop-color="#232f7c"/><stop offset="1" stop-color="#dea6ff"/>
+      </linearGradient>
+      <g id="facet" stroke="#dcf6ff" stroke-width=".75" stroke-linejoin="round">
+        <path fill="url(#ice)" d="M150 190Q62 135 150 8Q238 135 150 190Z"/>
+        <path fill="#fff" opacity=".55" d="M150 8L128 88L150 60L184 81Z"/>
+        <path fill="#243990" opacity=".8" d="M150 60L174 104L150 153L128 88Z"/>
+        <path fill="#89f8ff" opacity=".62" d="M150 60L174 104L150 121L128 88Z"/>
+        <path fill="#eefaff" opacity=".64" d="M150 190L150 121L174 104Z"/>
+        <path fill="#b9a2ff" opacity=".58" d="M150 190L128 88L108 118Z"/>
+        <path fill="#fff" class="rd-shard" d="M150 60L150 121L128 88Z"/>
+      </g>
+    </defs>
+    <g transform="translate(150 190) rotate(-70) scale(0.79) translate(-150 -190)"><use href="#facet" style="--delay:0ms;--fold:70deg"/></g>
+    <g transform="translate(150 190) rotate(70) scale(0.79) translate(-150 -190)"><use href="#facet" style="--delay:85ms;--fold:-70deg"/></g>
+    <g transform="translate(150 190) rotate(-38) scale(0.92) translate(-150 -190)"><use href="#facet" style="--delay:170ms;--fold:38deg"/></g>
+    <g transform="translate(150 190) rotate(38) scale(0.92) translate(-150 -190)"><use href="#facet" style="--delay:255ms;--fold:-38deg"/></g>
+    <g transform="translate(150 190) rotate(0) scale(1) translate(-150 -190)"><use href="#facet" style="--delay:340ms;--fold:0deg"/></g>
+  </svg><i class="startup-amber"></i></div>
   <div class="startup-copy">
-    <strong>ROLE DUEL</strong><small class="startup-subtitle" data-localized-title>Ролевая дуэль</small>
+    <strong>ROLE DUEL</strong>
     <p><span id="startup-status" role="status">Подключаемся</span></p>
     <span id="startup-dots" class="startup-dots" aria-hidden="true"><i></i><i></i><i></i></span>
   </div>
@@ -25064,6 +25099,7 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
   <div id="views">
     <div class="view on" id="view-chat">
       <button id="winter-chat" class="winter-chat" type="button" hidden></button>
+      <div class="rd-lights" aria-hidden="true"></div>
       <div id="msgs"></div>
       <div id="sleep"></div>
       <button id="jump-latest" type="button" aria-label="Последнее сообщение" hidden>↓</button>
@@ -25310,10 +25346,6 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
     var previous=tab;
     if(name!==tab){
       cancelChatFlight();
-      if(tab==='shop'&&frames.shop){
-        var offer=frames.shop.contentDocument?.querySelector('#exchange-feature details');
-        if(offer){offer.getAnimations({subtree:true}).forEach(function(a){a.cancel();});offer.open=false;offer.classList.remove('closing');delete offer.dataset.busy;}
-      }
       if(tab==='winter')$('view-winter').classList.remove('winter-visited');
     }
     if(name===tab&&!path)return;
@@ -26002,7 +26034,11 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
     button.onclick=function(){perform(true);};
     box.append(modes,modeNote,descriptionField,exclusions,button);$('sheet').classList.add('on');
   }
-  if(window.visualViewport)visualViewport.addEventListener('resize',function(){if(document.activeElement===$('input')){autosize();ghostComplete();}});
+  let keyboardFrame;
+  if(window.visualViewport)visualViewport.addEventListener('resize',function(){
+    cancelAnimationFrame(keyboardFrame);
+    keyboardFrame=requestAnimationFrame(()=>{if(document.activeElement===$('input'))autosize();});
+  });
   document.addEventListener('contextmenu',function(e){if(!e.target.closest('input,textarea,[contenteditable=true]'))e.preventDefault();});
   function raceField(container,value,options,change){
     var label=el('label','rd-field',tr('Раса персонажа','Character species','Spezies')),select=el('select','ob-in');select.dataset.race='1';
@@ -26173,6 +26209,8 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
       if(reactionBar.childNodes.length){w.classList.add('has-reactions');b.after(reactionBar);}
       row.dataset.messageId=m.id;row.dataset.renderKey=renderKey;
       if(m.role==='assistant'){if(chatInitialized&&!seenReplies.has(String(m.id))){var delay=Math.max(0,flightEndsAt-performance.now());
+        if(!meeting&&!m.card&&!m.photo&&m.id===s.messages.at(-1)?.id)
+          window.RDFeedback?.offer(w,m.id,api,tr);
         row.classList.add('reply-enter');
         if(delay)row.style.setProperty('animation-delay',delay+'ms','important');
         if(meeting&&!m.card&&!m.photo)revealMeetingSpeech(b,delay);
@@ -26793,10 +26831,59 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
     var submit=el('button','btn checkout-submit');submit.type='button';
     var help=el('button','btn ghost checkout-support',tr('Покупка не начислилась','Purchase missing','Kauf nicht gutgeschrieben'));
     help.type='button';help.hidden=true;
-    function update(){choices.forEach(function(choice){var active=choice.dataset.method===selected;choice.classList.toggle('selected',active);choice.setAttribute('aria-pressed',String(active));});submit.textContent=tr('Оплатить ','Pay ','Bezahlen ')+(selected==='stars'?product.stars+' ⭐':product.rub+' ₽');feeNote.hidden=selected==='stars';status.hidden=true;}
+    const verify=el('button','btn ghost checkout-check',tr('Проверить оплату','Check payment','Zahlung prüfen'));
+    verify.type='button';verify.hidden=true;
+    const checkInfo=el('p','note');
+    checkInfo.setAttribute('role','status');
+    checkInfo.hidden=true;
+    function trackPayment(orderId){
+      checkInfo.hidden=true;
+      help.textContent=tr('Покупка не начислилась','Purchase missing','Kauf nicht gutgeschrieben');
+      help.hidden=verify.hidden=false;
+      help.onclick=()=>{dismiss();openSupportCenter(orderId,orderId?undefined:'payment');};
+      verify.onclick=async ()=>{
+        verify.disabled=true;
+        checkInfo.hidden=false;
+        checkInfo.textContent=tr('Проверяем…','Checking…','Prüfen…');
+        try {
+          if(orderId){
+            const result=await api('/api/app/platega/'+encodeURIComponent(orderId),null,8000);
+            if(!result.ok)throw Error();
+            if(result.status==='review'){
+              checkInfo.textContent=tr('Оплата получена. Проверяем начисление.','Payment received. Checking delivery.','Zahlung erhalten. Prüfung läuft.');
+              return;
+            }
+            if(result.status==='canceled'){
+              checkInfo.textContent=tr('Счёт отменён. Если деньги списались, напиши в поддержку.','Canceled. Contact support if charged.','Storniert. Bei Abbuchung Support kontaktieren.');
+              return;
+            }
+            if(result.status==='paid'){
+              plategaRevision++;
+              await load(true);
+              checkInfo.textContent=tr('Оплата подтверждена','Payment confirmed','Zahlung bestätigt');
+              return;
+            }
+            resumePlategaOrders();
+          }else {
+            await load(true);
+            if(!pendingReceiptProducts[payload]){
+              checkInfo.textContent=tr('Оплата подтверждена','Payment confirmed','Zahlung bestätigt');
+              return;
+            }
+          }
+          checkInfo.textContent=tr('Ждём подтверждения. Не плати повторно.','Waiting for confirmation. Do not pay again.','Warte auf Bestätigung. Nicht erneut zahlen.');
+        }catch(e){
+          checkInfo.textContent=tr('Не удалось проверить. Попробуй позже.','Check failed. Try later.','Bitte später prüfen.');
+        }finally{verify.disabled=false;}
+      };
+    }
+    function update(){choices.forEach(function(choice){var active=choice.dataset.method===selected;choice.classList.toggle('selected',active);choice.setAttribute('aria-pressed',String(active));});submit.textContent=tr('Оплатить ','Pay ','Bezahlen ')+(selected==='stars'?product.stars+' ⭐':product.rub+' ₽');feeNote.hidden=selected==='stars';
+      if(!feeNote.hidden && window.rdPriceHint)feeNote.textContent=rdPriceHint(product.rub,selected,state.lang||'ru');
+      status.hidden=true;
+    }
     submit.onclick=async function(){
       if(selected==='stars'){
-        help.hidden=false;help.onclick=function(){dismiss();openSupportCenter(null,'payment');};
+        trackPayment(null);
         submitStarsPayment(payload,'stars',submit);return;
       }
       var errorMessage=tr('Не удалось создать счёт. Попробуй ещё раз.','Could not create an invoice. Try again.','Rechnung konnte nicht erstellt werden. Versuche es erneut.');
@@ -26808,6 +26895,9 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
         var result=await api('/api/app/platega',{product:payload,method:selected,amount:product.rub});
         if(!result.ok){
           status.textContent=result.message||errorMessage;
+          help.hidden=false;
+          help.textContent=tr('Помощь с оплатой','Payment help','Hilfe zur Zahlung');
+          help.onclick=()=>{dismiss();openSupportCenter(null,'payment');};
           if(result.error==='price_changed'){
             status.textContent=tr('Цена изменилась. Открой оплату заново.','The price changed. Reopen checkout.','Der Preis hat sich geändert. Öffne die Zahlung erneut.');
             load(true);
@@ -26817,8 +26907,7 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
         plategaOrders.set(result.order_id,status);
         savePlategaOrders();
         if(!overlay.isConnected){resumePlategaOrders();return;}
-        help.hidden=false;
-        help.onclick=function(){dismiss();openSupportCenter(result.order_id);};
+        trackPayment(result.order_id);
         status.textContent=tr('Ждём подтверждения оплаты.','Waiting for payment confirmation.','Zahlungsbestätigung steht aus.');
         var recovery=el('div','checkout-recovery');
         var hint=el('span','checkout-recovery-hint',tr('Страница оплаты не открылась?','Payment page didn’t open?','Zahlungsseite nicht geöffnet?'));
@@ -26870,7 +26959,7 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
       }
       var promoDetails=el('details','checkout-promo');promoDetails.appendChild(el('summary',null,tr('Есть промокод?','Have a promo code?','Aktionscode?')));promoDetails.appendChild(promo);panel.appendChild(promoDetails);
     }
-    panel.append(feeNote,submit,status,help);overlay.appendChild(panel);document.body.appendChild(overlay);update();back.focus({preventScroll:true});
+    panel.append(feeNote,submit,status,verify,checkInfo,help);overlay.appendChild(panel);document.body.appendChild(overlay);update();back.focus({preventScroll:true});
   }
   function submitStarsPayment(payload, method, button) {
     pendingReceiptProducts[payload]=(state.payment_receipts||[]).map(function(receipt){return receipt.id;});
@@ -27404,6 +27493,12 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
     support.append(el('strong',null,tr('Поддержка','Support','Support')),el('span',null,'›'));
     support.onclick=function(){openSupportCenter();};
     v.appendChild(support);
+    if(s.is_main_admin){
+      const ratings=el('button','btn ghost rd-support-entry','Оценки ответов');
+      ratings.id='reply-report';
+      ratings.onclick=()=>window.RDFeedback.report(api,tr);
+      v.appendChild(ratings);
+    }
     if((s.staff?.permissions||[]).includes('support')){
       var queue=el('button','btn ghost rd-support-entry',tr('Очередь поддержки','Support queue','Support-Warteschlange'));
       queue.type='button';queue.id='support-staff-open';
@@ -28145,29 +28240,8 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
   const startupMotion=matchMedia('(prefers-reduced-motion: reduce)');
   function startLotus(){
     const progress=$('startup-progress');
-    const petals=Array.from($('startup').querySelectorAll('.startup-petal'));
-    let opened=0, available=1, finish;
-    const complete=new Promise(resolve=>{finish=resolve;});
-    let timer;
-    petals.forEach(petal=>petal.classList.remove('lit'));
-
-    function reveal(){
-      if(available<=opened)return;
-      const next=startupMotion.matches?available:opened+1;
-      for(;opened<next;opened++)petals[opened].classList.add('lit');
-      if(opened===petals.length){
-        clearInterval(timer);
-        finish();
-      }
-    }
-    function update(value){
-      progress.value=value;
-      available=Math.max(1,Math.floor(petals.length*value/progress.max));
-      if(startupMotion.matches)reveal();
-    }
-    reveal();
-    timer=setInterval(reveal,425);
-    return {update,complete,stop:()=>clearInterval(timer)};
+    const complete=new Promise(resolve=>setTimeout(resolve,startupMotion.matches?0:1050));
+    return {update:value=>{progress.value=value;},complete,stop:()=>{}};
   }
 
   async function preloadStartup(initial, targetTab, lotus) {
@@ -28175,7 +28249,7 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
     const progress=$('startup-progress');
     const pictures=targetTab==='places'
       ? (initial.destinations||[]).slice(0,6).map(place=>place.background)
-      : [initial.character?.avatar_url,backdrop,initial.winter&&window.RDChatAtmosphere?.get().winterDecor?'/assets/chat_winter_lights.webp':null,'/assets/ui_energizer.webp'];
+      : [initial.character?.avatar_url,backdrop,initial.winter&&window.RDChatAtmosphere?.get().winterDecor?'/assets/garland.svg':null,'/assets/ui_energizer.webp'];
     pictures.push('/assets/payment_card_clean.svg','/assets/payment_stars_clean.svg');
     const jobs=Array.from(new Set(pictures.filter(Boolean))).map(path=>preloadImage(path,'high'));
     if(document.fonts)jobs.push(document.fonts.ready);
@@ -28215,7 +28289,7 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
         sparks.append(spark);
       }
       startup.append(sparks);
-      await new Promise(resolve=>setTimeout(resolve,790));
+      await new Promise(resolve=>setTimeout(resolve,170));
       startup.classList.add('settled');
       await new Promise(resolve=>setTimeout(resolve,240));
       startup.classList.add('ready');
@@ -28345,7 +28419,6 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
     })[lang]||['Готовим диалог','Загружаем твоего персонажа','Открываем переписку','Подбираем свет для сцены','Готовим чат','Проверяем настройки','Почти на месте'];
     const opening=phrases.splice(Math.floor(Math.random()*phrases.length),1)[0];
     status.textContent=opening;
-    $('startup').querySelector('[data-localized-title]').textContent=({ru:'Ролевая дуэль',de:'Rollenspiel im Chat'})[lang]||'Roleplay chat';
     let phraseTimer, phraseSwap;
     function nextPhrase(){
       if(!phrases.length)return;
@@ -29366,6 +29439,7 @@ async def run_webapp_server():
     app_web.router.add_get("/api/staff", api_staff_handler)
     app_web.router.add_post("/api/staff", api_staff_handler)
     app_web.router.add_post("/api/staff/chat", api_staff_chat_handler)
+    app_web.router.add_post("/api/app/reply-rating", api_reply_rating_handler)
     app_web.router.add_post("/api/app/support", api_app_support_handler)
     app_web.router.add_post("/api/app/toggle", api_app_toggle_handler)
     app_web.router.add_post("/api/app/rename", api_app_rename_handler)
@@ -29780,7 +29854,7 @@ async def api_app_task_handler(request):
     pending=next((q for q in user['daily_quests']['items'] if q['id']==body.get('id')),None)
     if pending and not pending['claimed']:
         definition=daily_quests.BY_ID[pending['id']]
-        if definition[3]=='energy' and pending['progress']>=definition[2] and user.get('energy',0)+definition[4]>ENERGY_MAX:
+        if definition[3]=='energy' and pending['progress']>=definition[2] and user.get('energy',0)+pending.get('base_amount',definition[4])>ENERGY_MAX:
             return _app_reply(user,False,at(user,'quest_energy_full'))
     reward = daily_quests.take(user, body['day'], body.get('id'), has_active_subscription(user))
     if reward is None:

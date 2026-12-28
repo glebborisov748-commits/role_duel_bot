@@ -50,7 +50,13 @@ def ensure(user, day, *, allow_farm=True,allowed_events=None):
     for q in pool:
         if len(items)==2:break
         if q[1] in used:continue
-        items.append({'id':q[0],'progress':0,'claimed':False});used.add(q[1])
+        amount = q[4]
+        if q[3] == 'bucks':
+            amount = amount * 2 // 5
+        elif q[3] == 'energy':
+            amount = {40: 15, 60: 25}.get(amount, amount)
+        items.append({'id':q[0],'progress':0,'claimed':False,'base_amount':amount})
+        used.add(q[1])
     user['daily_quests']={'day':day,'items':items}
     return True
 
@@ -69,7 +75,7 @@ def snapshot(user, lang, subscribed):
         definition=BY_ID[item['id']]
         result.append({**item,'title':definition[5][ix],'target':definition[2],
             'event':definition[1], 'reward':{'kind':definition[3],
-            'amount':definition[4] * (2 if subscribed and definition[3]=='bucks' else 1)}})
+            'amount':item.get('base_amount',definition[4]) * (2 if subscribed and definition[3]=='bucks' else 1)}})
     return result
 
 
@@ -81,4 +87,4 @@ def take(user, day, quest_id, subscribed):
         return None
     definition=BY_ID[quest_id]
     item['claimed']=True
-    return definition[3], definition[4]*(2 if subscribed and definition[3]=='bucks' else 1)
+    return definition[3], item.get('base_amount',definition[4])*(2 if subscribed and definition[3]=='bucks' else 1)

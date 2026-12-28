@@ -35,6 +35,12 @@
           });
           const plans = await response.json();
           if (!plans.ok) throw new Error(plans.error);
+          form.querySelectorAll('input[name="product"]').forEach(input=>{
+            const price = plans.prices?.[input.value];
+            if (!Number.isFinite(price)) return;
+            input.dataset.price = String(price);
+            input.closest('label').querySelector('.price').textContent = price+' ₽';
+          });
           if (plans.active) {
             form.querySelectorAll('[value^="subscribe_"]').forEach(input=>input.closest('label').remove());
           }
@@ -57,6 +63,12 @@
       },
     );
   };
+  form.addEventListener("change", () => {
+    const product = form.querySelector('[name="product"]:checked');
+    const method = form.querySelector('[name="method"]:checked');
+    if (product && method) document.getElementById("quote-hint").textContent =
+      window.rdPriceHint(Number(product.dataset.price),method.value);
+  });
   form.addEventListener("submit", async function (event) {
     event.preventDefault();
     var product = form.querySelector('[name="product"]:checked');

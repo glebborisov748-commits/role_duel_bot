@@ -49,19 +49,12 @@
     }
   }
 
-  function prismReflection(surface, elite, mask, delay) {
+  function prismReflection(surface, mask, delay) {
     const light = document.createElement('span');
-    light.className = elite ? 'prism-facets' : 'prism-sweep';
+    light.className = 'prism-sweep';
     light.setAttribute('aria-hidden', 'true');
     light.style.setProperty('--gem-mask', mask);
     light.style.setProperty('--prism-delay', delay+'ms');
-    if (elite) {
-      [[24,41],[48,22],[72,51]].forEach(([x,y], index)=>{
-        const star = document.createElement('i');
-        star.style.cssText = 'left:'+x+'%;top:'+y+'%;--glint-delay:'+index*110+'ms';
-        light.append(star);
-      });
-    }
     surface.append(light);
   }
 
@@ -70,33 +63,22 @@
     fracture.className = 'medal-cracks';
     fracture.setAttribute('aria-hidden', 'true');
     const branches = [
-      [[.40,.17],[.36,.14],[.33,.07],[.28,-.02]],
-      [[.61,.14],[.65,.10],[.67,.04],[.72,-.03]],
-      [[.34,.34],[.24,.32],[.16,.41],[-.02,.37]],
-      [[.24,.32],[.19,.24],[.09,.21],[-.02,.19]],
-      [[.64,.35],[.74,.34],[.85,.42],[1.02,.39]],
-      [[.74,.34],[.82,.25],[.92,.24],[1.02,.14]],
-      [[.42,.43],[.37,.54],[.28,.58],[.25,.68],[.14,.74],[-.02,.75]],
-      [[.57,.45],[.67,.57],[.71,.69],[.84,.77],[1.02,.82]],
-      [[.48,.46],[.51,.60],[.47,.72],[.53,.81],[.43,1.02]],
-      [[.71,.69],[.68,.78],[.72,.87],[.70,1.02]]
+      [[.35,.105],[.32,.075],[.14,.04]],
+      [[.63,.085],[.72,.10],[.88,.015]],
+      [[.29,.21],[.21,.20],[.045,.27]],
+      [[.67,.22],[.72,.215],[.84,.30]]
     ];
-    const forks = {
-      3:{point:[.24,.32],delay:335},
-      5:{point:[.74,.34],delay:365},
-      9:{point:[.71,.69],delay:515}
-    };
     const paths = branches.map((points, branch)=>points.map((to, step)=>{
       const line = document.createElement('i');
-      const thickness = [3.4,2.2,3.8,1.3,2.9,1.4,3.1,2.5,1.8,1.15][branch];
+      const thickness = [1.6,1.3,1.8,1.4][branch];
       line.style.setProperty('--crack-width', Math.max(.55,thickness*Math.pow(.68,step))+'px');
-      line.style.setProperty('--crack-delay', (step*126+(forks[branch]?.delay ?? 40+branch*18))+'ms');
+      line.style.setProperty('--crack-delay', (step*126+(40+branch*18))+'ms');
       fracture.append(line);
-      return {line,from:points[step-1]||forks[branch]?.point,to};
+      return {line,from:points[step-1],to};
     })).flat();
     card.prepend(fracture);
     const width = fracture.clientWidth;
-    const height = Math.max(fracture.clientHeight, Math.min(innerHeight * .91, 760));
+    const height = fracture.clientHeight || card.clientHeight;
     const origin = [crest.offsetLeft+crest.offsetWidth/2,crest.offsetTop+crest.offsetHeight/2];
     paths.forEach(({line,from,to})=>{
       const [x,y] = from ? [from[0]*width,from[1]*height] : origin;
@@ -122,7 +104,7 @@
     const badge=crest.firstElementChild;
     const mask='url('+badge.src+')';
     hero.append(badge.cloneNode());
-    prismReflection(hero,elite,mask,155);
+    prismReflection(hero,mask,370);
     overlay.append(hero);
     crest.style.visibility='hidden';
 
@@ -136,7 +118,7 @@
       {transform:'translateY('+apex+'px) scale(.83)',offset:.79,easing:'ease-in'},
       {transform:'translateY(4px) scale(1.09)',offset:.94},
       {transform:'none',opacity:1}
-    ],{duration:1220,fill:'both'});
+    ],{duration:1960,fill:'both'});
 
     function restoreCrest(){
       hero.remove();
@@ -150,24 +132,19 @@
       const landing=crest.getBoundingClientRect();
       const area=overlay.getBoundingClientRect();
       const local={left:landing.left-area.left,top:landing.top-area.top,width:landing.width,height:landing.height};
-      overlay.style.setProperty('--impact-x',(local.left+local.width/2)+'px');
-      overlay.style.setProperty('--impact-y',(local.top+local.height/2)+'px');
-      const reach=Math.hypot(Math.max(local.left,area.width-local.left),Math.max(local.top,area.height-local.top));
-      overlay.style.setProperty('--impact-diameter',Math.ceil(reach*2.16)+'px');
-      const effects=document.createElement('div');
-      effects.className='medal-impact-fx';
-      effects.setAttribute('aria-hidden','true');
-      const wave=document.createElement('i');
-      wave.className='medal-impact-wave';
-      effects.append(wave);
-      if(elite){
-        medalFracture(crest.closest('.subscription-celebration-card'),crest);
-        overlay.classList.add('medal-impact');
+      const card=crest.closest('.subscription-celebration-card');
+      if(elite) {
+        medalFracture(card,crest);
+        card.animate([{translate:'0 0'},{translate:'0 6px'},{translate:'1px -3px'},{translate:'0 1px'},{translate:'0 0'}],{duration:340});
       }
-      overlay.append(effects);
-      setTimeout(()=>effects.remove(),1870);
+      for(const row of card.children){
+        if(row.classList.contains('medal-cracks')) continue;
+        const distance=Math.abs(row.getBoundingClientRect().top-landing.top);
+        row.animate([{scale:1},{scale:1.045,offset:.29},{scale:.989,offset:.68},{scale:1}],
+          {duration:560,delay:Math.min(390,distance*.68),easing:'ease-out'});
+      }
       crest.classList.add('medal-landed');
-      prismReflection(crest,elite,mask,70);
+      prismReflection(crest,mask,70);
       glitter(overlay,elite?23:17,15,elite?'#aff9ff':'#ffdc8e',local);
       window.RDSFX?.feedback?.('medium');
       onLanded?.();
@@ -183,7 +160,7 @@
   }
   function energyPurchase(amount){
     var tier=amount>=35?3:amount>=15?2:amount>=6?1:0;
-    var pack=[2,6,15,35][tier],duration=reduced?900:2050+tier*220;
+    var pack=[2,6,15,35][tier],duration=reduced?900:2950+tier*300;
     var stage=document.createElement('div'),label=document.createElement('strong'),art=energyPackArt(pack);
     stage.className='energy-delivery';
     stage.setAttribute('aria-hidden','true');
@@ -236,7 +213,7 @@
     entry.total=total;
     if(entry.cancel)entry.cancel();
     var transient=anchor.closest('#head')&&!['shop','wardrobe','work','spin'].includes(document.body.dataset.section);
-    if(loss||(!pack&&!targetRect(anchor)&&!transient)){
+    if(loss||(!pack&&kind!=='bucks'&&!targetRect(anchor)&&!transient)){
       entry.shown=total;write(total);return;
     }
     var amount=pack?pack.amount:total-entry.shown;
@@ -290,12 +267,12 @@
     }
     function fly(){
       var target=entry.anchor,rect=targetRect(target);
-      if(pack||(!rect&&transient)){
+      if(pack||kind==='bucks'||(!rect&&transient)){
         dock=document.createElement('div');dock.className='reward-balance-dock';dock.setAttribute('aria-hidden','true');
         var coin=new Image();dock.dataset.currency=kind;coin.src=walletArt[kind];coin.alt='';
         var count=document.createElement('span');count.textContent=entry.shown;dock.append(coin,count);
         var head=document.getElementById('head');
-        if(head&&head.getClientRects().length)dock.style.top=(head.getBoundingClientRect().bottom+(kind==='photos'?45:6))+'px';
+        if(head&&head.getClientRects().length)dock.style.top=(head.getBoundingClientRect().bottom+(kind==='bucks'&&document.querySelector('.reward-balance-dock[data-currency=photos]')?88:45))+'px';
         document.body.appendChild(dock);
         target=entry.dock=dock;rect=targetRect(target);
       }

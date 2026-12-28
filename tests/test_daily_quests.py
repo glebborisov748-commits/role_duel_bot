@@ -45,6 +45,17 @@ class DailyQuestTests(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(all(not q['claimed'] and q['progress']==0 for q in self.user['daily_quests']['items']))
         self.assertEqual(self.user['daily_quests']['day'],'2026-11-15')
 
+    def test_new_rewards_are_saved_and_match_claims(self):
+        day = self.now.date().isoformat()
+        daily_quests.ensure(self.user, day, allowed_events={'water','hack','plant'})
+        for item, card in zip(self.user['daily_quests']['items'], daily_quests.snapshot(self.user, 'ru', False)):
+            definition = daily_quests.BY_ID[item['id']]
+            expected = {'energy':15 if definition[4]==40 else 25, 'bucks':definition[4]*2//5}.get(definition[3],definition[4])
+            self.assertEqual(card['reward']['amount'],expected)
+            item['progress'] = definition[2]
+            self.assertEqual(daily_quests.take(self.user,day,item['id'],False),(definition[3],expected))
+            self.assertIsNone(daily_quests.take(self.user,day,item['id'],False))
+
     async def test_free_user_can_claim_once(self):
         self.force('hack3',2)
         self.assertFalse((await self.ns['api_app_task_handler'](None))['ok'])

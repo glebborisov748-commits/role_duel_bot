@@ -61,8 +61,10 @@ with sync_playwright() as pw:
         order_id = 'support-browser-sbp'
         order = {'id': order_id, 'title': 'Пробный набор · 1 энергетик', 'amount': 2, 'status': 'pending'}
 
+        attempts = []
         def invoice(route):
             if route.request.method == 'POST':
+                attempts.append(route.request.post_data_json)
                 route.fulfill(json={'ok': True, 'order_id': order_id, 'url': 'https://pay.test/mock'})
             else:
                 route.fulfill(json={'ok': True, 'status': 'pending'})
@@ -77,6 +79,9 @@ with sync_playwright() as pw:
         expect(staff.locator('.checkout-overlay')).to_be_visible(timeout=20000)
         staff.evaluate('Telegram.WebApp.openLink = () => {}')
         staff.locator('.checkout-submit').click()
+        staff.locator('.checkout-check').click()
+        expect(staff.locator('.checkout-panel')).to_contain_text('Не плати повторно')
+        assert len(attempts) == 1
         help_button = staff.get_by_role('button', name='Покупка не начислилась', exact=True)
         help_button.click()
         draft = staff.locator('.rd-support-dialog')
