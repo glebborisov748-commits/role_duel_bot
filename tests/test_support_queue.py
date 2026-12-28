@@ -54,6 +54,7 @@ class DeliveryTests(unittest.IsolatedAsyncioTestCase):
   self.settings={};self.sent=[]
   bot=SimpleNamespace(send_message=AsyncMock(return_value=SimpleNamespace(message_id=123)))
   ns=dict(InlineKeyboardMarkup=InlineKeyboardMarkup,InlineKeyboardButton=InlineKeyboardButton,support_queue=q,user_data={'__settings__':self.settings},SUPPORT_ADMIN_IDS=[5],SUPPORT_REPLY_IN_FLIGHT=set(),bot=bot,logging=logging,save_data=lambda d:self.sent.append(copy.deepcopy(d)),get_subscription_level=lambda u:u.get('tier'),get_user=lambda uid:{'lang':'ru'},get_text=lambda u,k,**v:v.get('text','reply'))
+  ns.update(SUPPORT_TOPICS={'general':'Другое'},staff_settings=lambda:self.settings,staff_can=lambda uid,permission:uid==5 and permission=='support')
   load_functions({'_support_settings','refresh_support_priorities','support_snapshot','_support_threads','support_status_text','submit_support','support_admin_reply'},ns)
   return ns
  async def test_app_snapshot_refreshes_subscription_and_saves_only_changes(self):
