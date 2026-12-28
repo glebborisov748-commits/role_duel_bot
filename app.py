@@ -6508,6 +6508,7 @@ async def create_platega_invoice(user, user_id, payload, description, *, method=
     path = "/v2/transaction/process"
     if method:
         body["paymentMethod"] = PLATEGA_MINI_APP_METHODS[method]
+        body["metadata"] = {"user_email": f"{user_id}@telegram.org"}
         path = "/transaction/process"
     else:
         body["metadata"] = {"userId": str(user_id), "userName": str(user.get("username") or user_id)}

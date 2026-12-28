@@ -69,7 +69,8 @@ async def run():
         if request.method == "POST":
             assert request.url.path == "/transaction/process"
             body = json.loads(request.content)
-            assert "id" not in body and "metadata" not in body
+            assert "id" not in body
+            assert body["metadata"] == {"user_email": f"{UID}@telegram.org"}
             key = f"transaction-{len(provider_posts) + 1}"
             provider_posts.append(body)
             invoices[key] = {"id": key, "status": "PENDING", "payload": body["payload"],
