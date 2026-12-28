@@ -1639,6 +1639,7 @@ body .credit-bundle {
 .checkout-method select { box-sizing:border-box; width:100%; min-height:50px; border:1px solid #9887be80; border-radius:14px; padding:12px; background:#282237; color:#f9f4ff; font:inherit; }
 .checkout-total { display:block; font-size:24px; margin:20px 0 14px; }
 .checkout-panel .checkout-submit { width:100%; min-height:50px; background:linear-gradient(115deg,#c3e6ff,#cfbaff); color:#20162e; border:1px solid #eee6ff; }
+.checkout-fee-note { position:relative; z-index:1; margin:0 0 10px; color:#bdb9d0; font-size:12px; line-height:1.4; }
 .checkout-status {
   position:relative; z-index:1; margin:12px 0 0; padding:14px;
   border:1px solid #67638870; border-radius:16px; background:#171a2a; color:#eeeafa;

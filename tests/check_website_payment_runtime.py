@@ -131,8 +131,8 @@ async def run():
 
             callback_headers = {"X-MerchantId": app.PLATEGA_MERCHANT_ID, "X-Secret": app.PLATEGA_SECRET}
 
-            async def callback(key, **headers):
-                return await browser.post("/api/platega/callback", json={"id": key, "status": "CONFIRMED"},
+            async def callback(key, status="CONFIRMED", **headers):
+                return await browser.post("/api/platega/callback", json={"id": key, "status": status},
                                           headers={**callback_headers, **headers})
 
             assert (await callback("transaction-1", **{"X-Secret": "wrong"})).status == 403
@@ -214,8 +214,11 @@ async def run():
             before = user["energizers"]
             card_id = card["order_id"]
             invoices[card_id]["status"] = "CANCELED"
-            assert (await callback(card_id)).ok
-            assert (await (await order_status(card)).json())["status"] == "canceled"
+            assert (await callback(card_id, status="CANCELED")).ok
+            canceled = await (await order_status(card)).json()
+            assert canceled["status"] == "canceled" and canceled["label"] == app.product_invoice_texts(user, product)[0]
+            assert any(row["invoice_id"] == card_id and row.get("canceled_at")
+                       for row in app.load_data()[str(UID)]["pending_payments"])
             assert user["energizers"] == before
             sbp_id = sbp["order_id"]
             invoices[sbp_id]["status"] = "CONFIRMED"
@@ -297,9 +300,33 @@ async def run():
                         json={"product": key, "method": "sbp", "amount": catalog[key]["rub"]})
                     assert response.status == 400
                 assert len(provider_posts) == count
+            # Reconcile a missed callback and recheck a canceled order after a restart.
+            card_id, crypto_id = card["order_id"], crypto["order_id"]
+            invoices[card_id]["status"] = invoices[crypto_id]["status"] = "CONFIRMED"
+            previous_energy = user["energizers"]
+            await app.poll_mini_app_platega_orders({})
+            assert (await (await order_status(card)).json())["status"] == "paid"
+            assert (await (await order_status(crypto)).json())["status"] == "paid"
+            assert user["energizers"] == previous_energy + 4
+            assert (await callback(card_id)).ok
+            await app.poll_mini_app_platega_orders({})
+            assert app.load_data()[str(UID)]["energizers"] == previous_energy + 4
+
+            legacy_id, mismatch_id = "legacy-canceled-bucks", "legacy-canceled-unverified"
+            user["mini_app_canceled_payments"] = [legacy_id, mismatch_id]
+            app.save_data(app.user_data)
+            for key, amount in ((legacy_id, app.product_rub("bucks_5000")), (mismatch_id, 13.68)):
+                invoices[key] = {"id": key, "status": "CONFIRMED", "payload": f"{UID}:bucks_5000",
+                                 "paymentDetails": {"amount": amount, "currency": "RUB"}, "paymentMethod": "SBPQR"}
+            previous_bucks = user["bucks"]
+            await asyncio.gather(app.poll_mini_app_platega_orders({}), callback(legacy_id))
+            assert (await (await order_status({"order_id": legacy_id})).json())["status"] == "paid"
+            saved = app.load_data()[str(UID)]
+            assert saved["bucks"] == previous_bucks + 5000
+            assert saved["mini_app_canceled_payments"] == [mismatch_id]
             assert app.available_payment_methods(product) == ["stars"]
 
-    print("Website and Mini App checkout passed: catalog eligibility, order ownership, pricing, cancellation, upgrades and exactly-once grants.")
+    print("Website and Mini App checkout passed: catalog eligibility, order ownership, pricing, cancellation, background reconciliation, upgrades and exactly-once grants.")
 
 
 asyncio.run(run())
