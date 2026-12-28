@@ -1639,7 +1639,24 @@ body .credit-bundle {
 .checkout-method select { box-sizing:border-box; width:100%; min-height:50px; border:1px solid #9887be80; border-radius:14px; padding:12px; background:#282237; color:#f9f4ff; font:inherit; }
 .checkout-total { display:block; font-size:24px; margin:20px 0 14px; }
 .checkout-panel .checkout-submit { width:100%; min-height:50px; background:linear-gradient(115deg,#c3e6ff,#cfbaff); color:#20162e; border:1px solid #eee6ff; }
-.checkout-status { padding:14px; border-radius:12px; background:#40334d; color:#eee0fb; }
+.checkout-status {
+  position:relative; z-index:1; margin:12px 0 0; padding:14px;
+  border:1px solid #67638870; border-radius:16px; background:#171a2a; color:#eeeafa;
+  font-size:14px; line-height:1.4;
+}
+.checkout-recovery {
+  display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px 12px;
+  margin-top:10px; padding-top:10px; border-top:1px solid #85809f38;
+}
+.checkout-recovery-hint { color:#bdb9d0; font-size:13px; }
+.checkout-panel .checkout-reopen {
+  display:inline-flex; align-items:center; justify-content:center; gap:8px; min-height:44px;
+  padding:0 12px; border:1px solid #a798d477; border-radius:12px;
+  background:#28253d; color:#f4eeff; font-size:13px; font-weight:650; text-decoration:none;
+}
+.checkout-panel .checkout-reopen:active { background:#363151; }
+.checkout-panel .checkout-reopen:focus-visible { outline:2px solid #c5b7f4; outline-offset:2px; }
+.checkout-reopen-arrow { color:#c9b9f1; font-size:16px; }
 .checkout-perks { border:1px solid #9a7eba50; border-radius:12px; padding:12px; }
 .checkout-perks summary { cursor:pointer; }
 .checkout-perks li { margin:8px 0; line-height:1.4; }
@@ -1671,7 +1688,7 @@ body .credit-bundle {
 .payment-art-stars{background-position:left center}.payment-art-card{background-position:right center}
 /* Payment artwork uses the original atlas at its native aspect ratio. */
 .checkout-overlay .payment-art{width:52px;height:52px;background-size:200% auto;background-position-y:center;filter:drop-shadow(0 2px 3px #0005)}
-.checkout-overlay .checkout-panel{isolation:isolate;overflow:hidden}
+.checkout-overlay .checkout-panel{isolation:isolate;overflow:auto;overscroll-behavior:contain}
 .checkout-overlay .checkout-sky{z-index:-1;opacity:.55;inset:0;border-radius:inherit}
 .checkout-overlay .checkout-methods,.checkout-overlay .checkout-heading,.checkout-overlay .checkout-submit,.checkout-overlay .checkout-promo{position:relative;z-index:1}
 .checkout-promo{margin:16px 0;color:#c6b8de;font-size:14px}.checkout-promo summary{cursor:pointer}.checkout-promo .welcome-promo{margin:10px 0;padding:12px}
@@ -1685,6 +1702,13 @@ body .credit-bundle {
 @keyframes medal-field{from{opacity:0}to{opacity:1}}
 /* Standalone artwork fits its whole canvas; no CSS sprite crop or extra edge filter. */
 .checkout-overlay .checkout-method-icon{width:48px;height:48px;flex:none;object-fit:contain;image-rendering:auto;filter:none;background:none}
+@media (max-height:740px) {
+  .checkout-overlay .checkout-panel { padding-block:16px; }
+  .checkout-overlay .checkout-methods { gap:8px; margin:16px 0; }
+  .checkout-overlay .checkout-choice { min-height:58px; padding-block:9px; }
+  .checkout-overlay .checkout-method-icon { width:38px; height:38px; }
+}
+
 /* Compact three-cell store header; wallet belongs to the token section. */
 #sheet .premium-heading{grid-template-columns:24px minmax(0,1fr) 30px;gap:7px;padding:6px 9px;top:-4px;border-radius:16px;min-height:44px;box-sizing:border-box}
 #sheet .premium-heading-art{display:block;width:24px;height:24px}

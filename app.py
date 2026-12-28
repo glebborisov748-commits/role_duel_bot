@@ -6494,7 +6494,7 @@ def _platega_headers():
 
 PLATEGA_METHODS = {"card": 11, "sbp": 2}
 PLATEGA_MINI_APP_METHODS = {**PLATEGA_METHODS, "crypto": 13}
-_PLATEGA_ENERGIZER_IN_FLIGHT = set()
+_PLATEGA_MINI_APP_IN_FLIGHT = set()
 
 
 async def create_platega_invoice(user, user_id, payload, description, *, method=None, amount=None, return_url=None):
@@ -10129,8 +10129,9 @@ def payment_receipts(user):
 def checkout_products(user):
     products={}
     upgrade = premium_rules.upgrade(user)
+    external_prices = mini_app_platega_prices(user, upgrade)
     keys=(*SUBSCRIPTION_PRICES, *photo_wallet.PACKS, *ENERGIZER_PACKS, *BUCKS_PACKS,
-          "avatar_generate", "wake_now", "defibrillator",
+          "avatar_generate", "wake_now", "defibrillator", "story_scene",
           *((WELCOME_PRO_PAYLOAD,) if PROMOTIONS_ENABLED else ()))
     if upgrade:
         keys += (upgrade['payload'],)
@@ -10147,6 +10148,9 @@ def checkout_products(user):
         products[key]={"title":title,"description":description,
                        "stars":product_stars(key,user),
                        "rub":SUBSCRIPTION_PRICES["subscribe_pro"][1] if key==WELCOME_PRO_PAYLOAD else product_rub(key,user)}
+        if key in external_prices:
+            products[key]["rub"] = external_prices[key]
+            products[key]["platega_methods"] = list(PLATEGA_MINI_APP_METHODS)
     return products
 
 
@@ -14898,30 +14902,52 @@ async def api_buy_handler(request):
     return web.json_response(result)
 
 
-def mini_app_platega_methods(payload):
-    if (PLATEGA_REVIEW_MODE or not is_method_enabled("platega") or payload not in ENERGIZER_PACKS
-            or payload in platega_restricted_products()):
-        return []
-    return list(PLATEGA_MINI_APP_METHODS)
+def mini_app_platega_prices(user, upgrade):
+    if STAGING_MODE or PLATEGA_REVIEW_MODE or not is_method_enabled("platega"):
+        return {}
+    restricted = platega_restricted_products()
+    products = set(website_payment_catalog()) | {"avatar_generate", "wake_now", "defibrillator"}
+    prices = {payload: product_rub(payload, user) for payload in products - restricted}
+    if upgrade and upgrade['payload'] not in restricted:
+        prices[upgrade['payload']] = upgrade['rub']
+    return {payload: amount for payload, amount in prices.items() if 0 < amount <= 10000}
 
 
-async def api_shop_energizer_platega_handler(request):
-    user_id, user, body, error = await _app_request(request)
+async def api_app_platega_handler(request):
+    user_id, user, body, error = await _app_request(request, allow_dead=True)
     if error is not None:
         return error
-    payload, method = body.get("pack"), body.get("method")
+    legacy_path = request.path == "/api/shop/energizer/platega"
+    payload = body.get("pack" if legacy_path else "product")
+    method = body.get("method")
     if (not user.get("personality_ready") or not isinstance(payload, str)
-            or not isinstance(method, str) or method not in mini_app_platega_methods(payload)):
+            or (legacy_path and payload not in ENERGIZER_PACKS)
+            or not isinstance(method, str) or method not in PLATEGA_MINI_APP_METHODS):
         return web.json_response({"ok": False, "error": "payment_unavailable"}, status=400)
-    amount = product_rub(payload, user)
+    upgrade = premium_rules.upgrade(user)
+    amount = mini_app_platega_prices(user, upgrade).get(payload)
+    if amount is None:
+        return web.json_response({"ok": False, "error": "payment_unavailable"}, status=400)
+    if not legacy_path and body.get("amount") != amount:
+        return web.json_response({"ok": False, "error": "price_changed"}, status=409)
+    blocked = payment_blocked_reason(user, payload)
+    if user.get("dead") and payload != "defibrillator":
+        blocked = get_text(user, "character_died")
+    if payload == "avatar_generate" and (get_display_style(user) == "temptation"
+                                          or not photo_generation.token() or user.get("avatar_job")):
+        blocked = "Генерация временно недоступна. Оплата не открыта."
+    if blocked:
+        return web.json_response({"ok": False, "error": "product_unavailable", "message": blocked}, status=409)
+    upgrade_expiry = upgrade['expires_at'] if upgrade and upgrade['payload'] == payload else None
     now = datetime.now()
-    if user_id in _PLATEGA_ENERGIZER_IN_FLIGHT:
+    if user_id in _PLATEGA_MINI_APP_IN_FLIGHT:
         return web.json_response({"ok": False, "error": "payment_busy"}, status=409)
     for order in reversed(user.get("pending_payments") or []):
         if (order.get("mini_app") and order["payload"] == payload and order["method"] == method
-                and order["amount"] == amount and now.isoformat() < order["reuse_until"]):
+                and order["amount"] == amount and order.get("upgrade_expiry") == upgrade_expiry
+                and now.isoformat() < order["reuse_until"]):
             return web.json_response({"ok": True, "order_id": order["invoice_id"], "url": order["url"]})
-    _PLATEGA_ENERGIZER_IN_FLIGHT.add(user_id)
+    _PLATEGA_MINI_APP_IN_FLIGHT.add(user_id)
     try:
         _, description, _ = product_invoice_texts(user, payload)
         order_id, url = await create_platega_invoice(user, user_id, payload, description, method=method, amount=amount)
@@ -14932,6 +14958,8 @@ async def api_shop_energizer_platega_handler(request):
             "method": method, "amount": amount, "url": url, "created_at": now.isoformat(),
             "reuse_until": (now + timedelta(minutes=5)).isoformat(),
         }
+        if upgrade_expiry:
+            order["upgrade_expiry"] = upgrade_expiry
         pending.append(order)
         try:
             save_data(user_data)
@@ -14940,13 +14968,13 @@ async def api_shop_energizer_platega_handler(request):
             raise
         return web.json_response({"ok": True, "order_id": order_id, "url": url})
     except Exception as exc:
-        logging.warning("Platega energizer invoice failed (%s)", type(exc).__name__)
+        logging.warning("Platega Mini App invoice failed (%s)", type(exc).__name__)
         return web.json_response({"ok": False, "error": "payment_failed"}, status=502)
     finally:
-        _PLATEGA_ENERGIZER_IN_FLIGHT.discard(user_id)
+        _PLATEGA_MINI_APP_IN_FLIGHT.discard(user_id)
 
 
-async def api_shop_energizer_platega_status_handler(request):
+async def api_app_platega_status_handler(request):
     _, user, error = app_request_user(request.headers.get("X-Telegram-Init-Data", ""))
     if error:
         return web.json_response(error, status=401 if error["error"] == "auth" else 403)
@@ -21835,7 +21863,6 @@ def serialize_app_state(user):
         "initiative_enabled":user.get("initiative_enabled",True),"ever_subscribed":bool(user.get("ever_subscribed")),
         "has_purchased":bool(user.get("has_purchased")),
         "checkout_products":checkout_products(user),
-        "platega_energizer_methods": {key: mini_app_platega_methods(key) for key in ENERGIZER_PACKS},
         "promotions_enabled": PROMOTIONS_ENABLED,
         "payment_receipts":payment_receipts(user),
         "content_settings":profile_options.state(user),"avatar_presets":[],
@@ -23163,7 +23190,7 @@ async def sfx_js_handler(request):
     return web.Response(text=SFX_JS, content_type="application/javascript", headers={"Cache-Control": "public, max-age=3600"})
 
 
-SURFACE_TAG = '<link rel="stylesheet" href="/assets/surfaces.css?v=garden-album1"><link rel="stylesheet" href="/assets/product.css?v=winter6"><script src="/assets/product.js?v=staff5"></script><script src="/assets/craft_jobs.js?v=balloons1"></script><link rel="stylesheet" href="/assets/polish.css?v=prism3">'
+SURFACE_TAG = '<link rel="stylesheet" href="/assets/surfaces.css?v=garden-album1"><link rel="stylesheet" href="/assets/product.css?v=winter6"><script src="/assets/product.js?v=staff5"></script><script src="/assets/craft_jobs.js?v=balloons1"></script><link rel="stylesheet" href="/assets/polish.css?v=platega-recovery1">'
 
 def with_sfx(html):
     if SFX_TAG not in html:
@@ -26195,7 +26222,7 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
     try {
       await Promise.all(Array.from(plategaOrders, async function ([id, status]) {
         var result;
-        try { result = await api('/api/shop/energizer/platega/' + encodeURIComponent(id), null, 8000); }
+        try { result = await api('/api/app/platega/' + encodeURIComponent(id), null, 8000); }
         catch (e) { return; }
         if ((!result.ok && result.error !== 'order_not_found') || result.status === 'pending') return;
         plategaOrders.delete(id);
@@ -26238,7 +26265,7 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
     panel.appendChild(head);
     var methods=el('div','checkout-methods');methods.setAttribute('role','group');methods.setAttribute('aria-label',tr('Способ оплаты','Payment method','Zahlungsart'));
     var selected='stars',choices=[];
-    var externalMethods=(state.platega_energizer_methods||{})[payload]||[];
+    var externalMethods=product.platega_methods||[];
     [['sbp','СБП'],['card',tr('Банковская карта','Bank card','Bankkarte')],['stars','Telegram Stars'],['crypto',tr('Криптовалюта','Cryptocurrency','Kryptowährung')]].forEach(function(item){
       var unavailable=item[0]!=='stars'&&!externalMethods.includes(item[0]);
       var choice=el('button','checkout-choice');choice.type='button';choice.dataset.method=item[0];choice.style.setProperty('--method-order', methods.childElementCount);
@@ -26253,8 +26280,8 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
       methods.appendChild(choice);
     });
     panel.appendChild(methods);
-    if(payload.startsWith('upgrade_to_'))panel.appendChild(el('p','note',tr('В Telegram оплата в Stars. Цена по каталогу','Telegram accepts Stars. Catalogue price','Telegram akzeptiert Stars. Listenpreis')+' · '+product.rub+' ₽'));
-    var status=el('p','checkout-status');status.setAttribute('role','status');status.setAttribute('aria-live','polite');status.hidden=true;
+    if(payload.startsWith('upgrade_to_')&&!externalMethods.length)panel.appendChild(el('p','note',tr('В Telegram оплата в Stars. Цена по каталогу','Telegram accepts Stars. Catalogue price','Telegram akzeptiert Stars. Listenpreis')+' · '+product.rub+' ₽'));
+    var status=el('div','checkout-status');status.setAttribute('role','status');status.setAttribute('aria-live','polite');status.hidden=true;
     var submit=el('button','btn checkout-submit');submit.type='button';
     function update(){choices.forEach(function(choice){var active=choice.dataset.method===selected;choice.classList.toggle('selected',active);choice.setAttribute('aria-pressed',String(active));});submit.textContent=tr('Оплатить ','Pay ','Bezahlen ')+(selected==='stars'?product.stars+' ⭐':product.rub+' ₽');status.hidden=true;}
     submit.onclick=async function(){
@@ -26265,20 +26292,30 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
       status.hidden=false;
       status.textContent=tr('Создаём счёт…','Creating invoice…','Rechnung wird erstellt…');
       try {
-        var result=await api('/api/shop/energizer/platega',{pack:payload,method:selected});
-        if(!result.ok)throw new Error(result.error);
-        if(!overlay.isConnected)return;
+        var result=await api('/api/app/platega',{product:payload,method:selected,amount:product.rub});
+        if(!result.ok){
+          status.textContent=result.message||errorMessage;
+          if(result.error==='price_changed'){
+            status.textContent=tr('Цена изменилась. Открой оплату заново.','The price changed. Reopen checkout.','Der Preis hat sich geändert. Öffne die Zahlung erneut.');
+            load(true);
+          }
+          return;
+        }
         plategaOrders.set(result.order_id,status);
         savePlategaOrders();
+        if(!overlay.isConnected){resumePlategaOrders();return;}
         status.textContent=tr('Ждём подтверждения оплаты.','Waiting for payment confirmation.','Zahlungsbestätigung steht aus.');
-        var reopen=el('a',null,tr('Открыть страницу оплаты','Open payment page','Zahlungsseite öffnen'));
+        var recovery=el('div','checkout-recovery');
+        var hint=el('span','checkout-recovery-hint',tr('Страница оплаты не открылась?','Payment page didn’t open?','Zahlungsseite nicht geöffnet?'));
+        var reopen=el('a','checkout-reopen',tr('Открыть в браузере','Open in browser','Im Browser öffnen'));
+        var arrow=el('span','checkout-reopen-arrow','↗');arrow.setAttribute('aria-hidden','true');reopen.appendChild(arrow);
         reopen.href=result.url;reopen.target='_blank';reopen.rel='noopener noreferrer';
         function openPaymentLink(){tg.openLink(result.url,{try_instant_view:false,try_browser:'chrome'});}
         reopen.addEventListener('click',function(event){
           if(!tg||!tg.openLink)return;
           try {openPaymentLink();event.preventDefault();} catch(e) {}
         });
-        status.append(document.createElement('br'),reopen);
+        recovery.append(hint,reopen);status.appendChild(recovery);
         resumePlategaOrders();
         if(tg&&tg.openLink){try{openPaymentLink();}catch(e){}}
       } catch(e) {
@@ -27114,7 +27151,9 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
   }
   function payRow(payload, o) {
     var row = el('div','pay');
-    var button=el('button','btn',state.ui.buy_stars.replace('{price}',o.stars_label)+(o.rub?' · '+o.rub+' ₽':''));
+    var product=(state.checkout_products||{})[payload];
+    var rub=o.rub||(product&&product.platega_methods&&product.rub);
+    var button=el('button','btn',state.ui.buy_stars.replace('{price}',o.stars_label)+(rub?' · '+rub+' ₽':''));
     button.onclick=function(){pay(payload,'stars',button);};
     row.appendChild(button);
     return row;
@@ -27168,7 +27207,7 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
     if(!window.renderStory){host.textContent='Не удалось загрузить сцены.';return;}
     renderStory(host,state.hot,{el:el,icon:icon,toast:toast,plans:openPurchases,
       exit:function(){setTab(storyReturn);},
-      buy:function(button){submitStarsPayment('story_scene','stars',button);},
+      buy:function(){openCheckout('story_scene');},
       submit:async function(body){
         var res=await api('/api/app/hot/start',body);
         if(!res.ok)toast(res.error||'Не удалось открыть сцену');
@@ -28756,8 +28795,10 @@ async def run_webapp_server():
     app_web.router.add_get("/api/state", api_state_handler)
     app_web.router.add_post("/api/buy", api_buy_handler)
     app_web.router.add_post("/api/shop/energizer/invoice", api_shop_energizer_invoice_handler)
-    app_web.router.add_post("/api/shop/energizer/platega", api_shop_energizer_platega_handler)
-    app_web.router.add_get("/api/shop/energizer/platega/{order_id}", api_shop_energizer_platega_status_handler)
+    app_web.router.add_post("/api/app/platega", api_app_platega_handler)
+    app_web.router.add_get("/api/app/platega/{order_id}", api_app_platega_status_handler)
+    app_web.router.add_post("/api/shop/energizer/platega", api_app_platega_handler)
+    app_web.router.add_get("/api/shop/energizer/platega/{order_id}", api_app_platega_status_handler)
     app_web.router.add_post("/api/platega/callback", platega_callback_handler)
     app_web.router.add_post("/api/shop/custom", api_custom_gift_handler)
     app_web.router.add_get("/spin", spin_page_handler)
