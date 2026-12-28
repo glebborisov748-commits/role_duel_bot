@@ -64,6 +64,8 @@ async def run():
     )
     invoices = {}
     provider_posts = []
+    provider_gets = []
+    creation_fields = {}
 
     def provider(request):
         assert request.headers["X-MerchantId"] == app.PLATEGA_MERCHANT_ID
@@ -76,7 +78,8 @@ async def run():
             provider_posts.append(body)
             invoices[key] = {"id": key, "status": "PENDING", "payload": body["payload"],
                              "paymentDetails": body["paymentDetails"]}
-            return httpx.Response(200, json={"transactionId": key, "redirect": f"https://pay.test/{key}"})
+            return httpx.Response(200, json={"transactionId": key, "redirect": f"https://pay.test/{key}", **creation_fields})
+        provider_gets.append(request.url.path)
         return httpx.Response(200, json=invoices[request.url.path.rsplit("/", 1)[-1]])
 
     actual_http = httpx.AsyncClient
@@ -209,8 +212,10 @@ async def run():
             async def order_status(order, headers=owner_headers):
                 return await browser.get(f'{checkout}/{order["order_id"]}', headers=headers)
 
+            initial_checks = len(provider_gets)
             assert (await order_status(sbp, {})).status == 401
             assert (await order_status(sbp, mini_app_headers(UID + 1))).status == 404
+            assert len(provider_gets) == initial_checks
             assert (await (await order_status(sbp)).json())["status"] == "pending"
             before = user["energizers"]
             card_id = card["order_id"]
@@ -223,13 +228,12 @@ async def run():
             assert user["energizers"] == before
             sbp_id = sbp["order_id"]
             invoices[sbp_id]["status"] = "CONFIRMED"
-            assert (await (await order_status(sbp)).json())["status"] == "pending"
-            assert user["energizers"] == before
             quoted = invoices[sbp_id]["paymentDetails"]["amount"]
             invoices[sbp_id]["paymentDetails"]["amount"] = quoted - 1
             assert (await callback(sbp_id)).status == 503
             assert user["energizers"] == before
-            assert (await (await order_status(sbp)).json())["status"] == "pending"
+            assert (await (await order_status(sbp)).json())["status"] == "review"
+            assert user["energizers"] == before
             invoices[sbp_id]["paymentDetails"]["amount"] = quoted
             assert all(response.ok for response in await asyncio.gather(callback(sbp_id), callback(sbp_id)))
             assert user["energizers"] == before + 2
@@ -367,6 +371,124 @@ async def run():
             saved = app.load_data()[str(UID)]
             assert saved["bucks"] == previous_bucks + 5000
             assert saved["mini_app_canceled_payments"] == [mismatch_id]
+            assert not any(row["invoice_id"] == mismatch_id for row in saved["pending_payments"])
+
+            # A return without any webhook: verify the merchant transaction, coalesce
+            # repeated lifecycle events, persist before waiting for a Telegram message.
+            creation_fields.update(paymentDetails="12 RUB")
+            fast = await (await submit_catalog("bucks_5000", "sbp")).json()
+            creation_fields.clear()
+            fid = fast["order_id"]
+            assert fid in app.recent_platega_orders(app.load_data()[str(UID)])
+            invoices[fid].update(status="CONFIRMED", paymentDetails={"amount": 13.68, "currency": "RUB"})
+            before_bucks = user["bucks"]
+            gate = asyncio.Event()
+            with patch.object(app.bot, "send_message", new_callable=AsyncMock) as message:
+                async def slow(*args, **kwargs):
+                    await gate.wait()
+                message.side_effect = slow
+                results = await asyncio.wait_for(asyncio.gather(*(order_status(fast) for _ in range(4))), 2)
+                gate.set()
+                for response in results:
+                    assert (await response.json())["status"] == "paid"
+                assert message.await_count == 1
+            assert provider_gets.count("/transaction/" + fid) == 1
+            assert (await callback(fid)).ok
+            assert app.load_data()[str(UID)]["bucks"] == before_bucks + 5000
+            assert fid not in app.recent_platega_orders(user)
+            assert app.payment_receipts(user)[-1]["bucks"] == 5000
+
+            # A legacy order can be restored only with evidence for the difference.
+            invoices[mismatch_id]["comission"] = 1.68
+            await app.poll_mini_app_platega_orders({})
+            assert user["bucks"] == before_bucks + 10000
+            assert user["mini_app_canceled_payments"] == []
+
+            # An outage or merchant mismatch must not grant or cancel an order.
+            lost = await (await submit_catalog(trial, "sbp")).json()
+            lid = lost["order_id"]
+            previous_energy = user["energizers"]
+            with patch.object(app, "platega_transaction", side_effect=httpx.ReadTimeout("offline")):
+                assert (await (await order_status(lost)).json())["status"] == "pending"
+            invoices[lid].update(status="CONFIRMED", mechantId="wrong")
+            assert (await callback(lid)).status == 503
+            assert user["energizers"] == previous_energy
+            invoices[lid].update(mechantId=app.PLATEGA_MERCHANT_ID, paymentDetails="2.28 RUB", comission=0.28)
+            app._platega_refresh_cooldown.clear()
+            await asyncio.gather(order_status(lost), callback(lid), app.poll_mini_app_platega_orders({}))
+            assert app.load_data()[str(UID)]["energizers"] == previous_energy + 1
+            assert (await (await order_status(lost)).json())["status"] == "paid"
+
+            # A late successful status must win over a previous cancellation even after two days.
+            late = await (await submit_catalog(trial, "sbp")).json()
+            late_id = late["order_id"]
+            invoices[late_id]["status"] = "CANCELED"
+            assert (await callback(late_id, status="CANCELED")).ok
+            pending = next(row for row in user["pending_payments"] if row["invoice_id"] == late_id)
+            pending["canceled_at"] = (app.datetime.now() - app.timedelta(days=4)).isoformat()
+            invoices[late_id]["status"] = "CONFIRMED"
+            await app.poll_mini_app_platega_orders({})
+            assert user["energizers"] == previous_energy + 2
+            assert (await callback(late_id)).ok and user["energizers"] == previous_energy + 2
+
+            # A storage failure must not leave a phantom receipt or lose the order.
+            retry = await (await submit_catalog(trial, "sbp")).json()
+            retry_id = retry["order_id"]
+            invoices[retry_id]["status"] = "CONFIRMED"
+            with patch.object(app, "save_data", side_effect=[None, OSError("disk full")]):
+                assert (await callback(retry_id)).status == 503
+            assert retry_id not in user["website_payment_receipts"]
+            assert user["energizers"] == previous_energy + 2
+            assert (await callback(retry_id)).ok
+            assert app.load_data()[str(UID)]["energizers"] == previous_energy + 3
+
+            # Every eligible SKU goes through all three external methods. Read the
+            # persisted receipt and inventory after a lost callback, then replay it.
+            with patch.object(app, "photo_service", return_value={"available": True}), \
+                    patch.object(app.photo_generation, "token", return_value="fixture"):
+                products = set(app.mini_app_platega_prices(user, None))
+                products.update(["upgrade_to_pro", "upgrade_to_super", "upgrade_to_elite"])
+                for sku in sorted(products):
+                    for method in app.PLATEGA_MINI_APP_METHODS:
+                        source = {"upgrade_to_pro": "standard", "upgrade_to_super": "pro",
+                                  "upgrade_to_elite": "super_pro"}.get(sku)
+                        user["subscription"] = {"level": source, "active": bool(source), "term_days": 30,
+                            "expires_at": (app.datetime.now() + app.timedelta(days=10)).isoformat() if source else None}
+                        user.update(style="warm", dead=sku == "defibrillator", energy=0)
+                        app.save_data(app.user_data)
+                        balances = (user["bucks"], user["energizers"], app.photo_wallet.balance(user),
+                                    user.get("portrait_credits", 0), user.get("intim_scenes", 0))
+                        response = await submit_catalog(sku, method)
+                        assert response.ok, (sku, method, await response.text())
+                        order = await response.json()
+                        key = order["order_id"]
+                        invoices[key]["status"] = "CONFIRMED"
+                        assert (await (await order_status(order)).json())["status"] == "paid", (sku, method)
+                        assert (await callback(key)).ok
+                        saved = app.load_data()[str(UID)]
+                        receipt = saved["website_payment_receipts"][key]
+                        assert receipt["product"] == sku and receipt["method"] == method
+                        if sku in app.BUCKS_PACKS:
+                            assert saved["bucks"] == balances[0] + app.BUCKS_PACKS[sku]
+                        elif sku in app.ENERGIZER_PACKS or sku == trial:
+                            assert saved["energizers"] == balances[1] + (1 if sku == trial else app.ENERGIZER_PACKS[sku]["amount"])
+                        elif sku in app.photo_wallet.PACKS:
+                            assert app.photo_wallet.balance(saved) == balances[2] + app.photo_wallet.PACKS[sku][0]
+                        elif sku == "avatar_generate":
+                            assert saved["portrait_credits"] == balances[3] + 1
+                        elif sku == "story_scene":
+                            assert saved["intim_scenes"] == balances[4] + 1
+                        elif sku == "wake_now":
+                            assert saved["energy"] == app.ENERGY_MAX
+                        elif sku == "defibrillator":
+                            assert not saved["dead"]
+                        elif source:
+                            expected = {"standard": "pro", "pro": "super_pro", "super_pro": "elite"}
+                            assert saved["subscription"]["level"] == expected[source]
+                        else:
+                            assert saved["subscription"]["active"]
+                            assert saved["subscription"]["level"] == app.subscription_payload_level(sku)
+                print(f"Verified {len(products)} products across {len(app.PLATEGA_MINI_APP_METHODS)} methods.")
             assert app.available_payment_methods(product) == ["stars"]
 
     print("Website and Mini App checkout passed: catalog eligibility, order ownership, pricing, cancellation, original-price validation, background reconciliation and exactly-once grants.")
