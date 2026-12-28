@@ -300,6 +300,21 @@ async def run():
                         json={"product": key, "method": "sbp", "amount": catalog[key]["rub"]})
                     assert response.status == 400
                 assert len(provider_posts) == count
+            trial = app.TRIAL_ENERGIZER
+            trial_card = app.serialize_shop_state(user)["energizer_packs"][0]
+            assert trial_card["key"] == trial and trial_card["amount"] == 1 and trial_card["rub"] == 2
+            assert trial_card["stars"] is None and app.checkout_products(user)[trial]["stars"] is None
+            native = await browser.post("/api/app/invoice", json={"payload": trial, "method": "stars"}, headers=owner_headers)
+            assert not (await native.json())["ok"]
+            assert (await submit_catalog(trial, "sbp", amount=3)).status == 409
+            previous_energy = user["energizers"]
+            trial_order = await confirm_catalog(trial, "sbp")
+            assert provider_posts[-1]["paymentDetails"] == {"amount": 2, "currency": "RUB"}
+            assert (await callback(trial_order["order_id"])).ok and user["energizers"] == previous_energy + 1
+            with patch.object(app, "PLATEGA_REVIEW_MODE", True):
+                assert not any(pack["key"] == trial for pack in app.serialize_shop_state(user)["energizer_packs"])
+                assert not app.checkout_products(user)[trial]["platega_methods"]
+
             # Reconcile a missed callback and recheck a canceled order after a restart.
             card_id, crypto_id = card["order_id"], crypto["order_id"]
             invoices[card_id]["status"] = invoices[crypto_id]["status"] = "CONFIRMED"
