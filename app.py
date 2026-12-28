@@ -14906,12 +14906,18 @@ def trial_energizer_available():
             and TRIAL_ENERGIZER not in platega_restricted_products())
 
 
-def mini_app_platega_prices(user, upgrade):
+def mini_app_platega_prices(user, upgrade, *, authenticated_id=None):
     if STAGING_MODE or PLATEGA_REVIEW_MODE or not is_method_enabled("platega"):
         return {}
     restricted = platega_restricted_products()
     products = set(website_payment_catalog()) | {"avatar_generate", "wake_now", "defibrillator"}
     prices = {payload: product_rub(payload, user) for payload in products - restricted}
+    # Only ordinary subscription terms in the owner's authenticated Mini App.
+    owner = user.get("_telegram_id") == MAIN_ADMIN_ID
+    if owner and authenticated_id in (None, MAIN_ADMIN_ID):
+        for sku in prices.keys() & SUBSCRIPTION_PRICES.keys():
+            if 0 < prices[sku] <= 10000:
+                prices[sku] = 1
     if trial_energizer_available():
         prices[TRIAL_ENERGIZER] = TRIAL_ENERGIZER_RUB
     if upgrade and upgrade['payload'] not in restricted:
@@ -14931,7 +14937,7 @@ async def api_app_platega_handler(request):
             or not isinstance(method, str) or method not in PLATEGA_MINI_APP_METHODS):
         return web.json_response({"ok": False, "error": "payment_unavailable"}, status=400)
     upgrade = premium_rules.upgrade(user)
-    amount = mini_app_platega_prices(user, upgrade).get(payload)
+    amount = mini_app_platega_prices(user, upgrade, authenticated_id=user_id).get(payload)
     if amount is None:
         return web.json_response({"ok": False, "error": "payment_unavailable"}, status=400)
     if not legacy_path and body.get("amount") != amount:

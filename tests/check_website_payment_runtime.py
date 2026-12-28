@@ -419,11 +419,22 @@ async def run():
             assert (await callback(retry_id)).ok
             assert app.load_data()[str(UID)]["energizers"] == previous_energy + 3
 
+            ordinary = app.checkout_products(user)
+            for sku in app.SUBSCRIPTION_PRICES:
+                if ordinary[sku].get("platega_methods"):
+                    assert ordinary[sku]["rub"] > 1
+                    assert (await submit_catalog(sku, "sbp", amount=1)).status == 409
             # Every eligible SKU goes through all three external methods. Read the
             # persisted receipt and inventory after a lost callback, then replay it.
-            with patch.object(app, "photo_service", return_value={"available": True}), \
+            with patch.object(app, "MAIN_ADMIN_ID", UID), patch.object(app, "photo_service", return_value={"available": True}), \
                     patch.object(app.photo_generation, "token", return_value="fixture"):
                 products = set(app.mini_app_platega_prices(user, None))
+                discounted = app.checkout_products(user)
+                for sku in products & app.SUBSCRIPTION_PRICES.keys():
+                    assert discounted[sku]["rub"] == 1
+                    assert discounted[sku]["stars"] == ordinary[sku]["stars"]
+                    assert app.mini_app_platega_prices(user, None, authenticated_id=UID+1)[sku] > 1
+                assert discounted["bucks_5000"]["rub"] == ordinary["bucks_5000"]["rub"]
                 products.update(["upgrade_to_pro", "upgrade_to_super", "upgrade_to_elite"])
                 for sku in sorted(products):
                     for method in app.PLATEGA_MINI_APP_METHODS:
