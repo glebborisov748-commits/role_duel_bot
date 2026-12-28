@@ -21861,6 +21861,13 @@ def serialize_app_state(user):
         left = max(1, round((datetime.fromisoformat(user["coupon"]["until"]) - datetime.now()).total_seconds() / 3600))
         coupon = at(user, "coupon", n=int(user["coupon"]["discount"] * 100), h=left)
     ui = {k: v for k, v in APP_TEXTS.get(lang, APP_TEXTS["en"]).items() if isinstance(v, str)}
+    checkout = checkout_products(user)
+    offers = app_sub_offers(user)
+    if user.get("_telegram_id") == MAIN_ADMIN_ID:
+        for offer in offers:
+            item = checkout.get(offer["payload"])
+            if item and item.get("platega_methods"):
+                offer["rub"] = item["rub"]
     return {
         "platega_review": PLATEGA_REVIEW_MODE,
         "winter": winter_event.snapshot(user, local_today()),
@@ -21884,7 +21891,7 @@ def serialize_app_state(user):
         "player_name": user.get("player_name", ""),
         "initiative_enabled":user.get("initiative_enabled",True),"ever_subscribed":bool(user.get("ever_subscribed")),
         "has_purchased":bool(user.get("has_purchased")),
-        "checkout_products":checkout_products(user),
+        "checkout_products":checkout,
         "promotions_enabled": PROMOTIONS_ENABLED,
         "pending_platega":recent_platega_orders(user),
         "payment_receipts":payment_receipts(user),
@@ -21943,7 +21950,7 @@ def serialize_app_state(user):
         "quests": daily_quest_state(user),
         "server_day": local_today().isoformat(),
         "animated_reactions": get_subscription_level(user) in ("pro","super_pro","elite"),
-        "offers": app_sub_offers(user),
+        "offers": offers,
         "upgrade": dict(premium_rules.upgrade(user),stars_label=str(premium_rules.upgrade(user)['stars']),rub=None) if premium_rules.upgrade(user) else None,
         "sale": at(user, "sale", n=int(SUB_SALE_DISCOUNT * 100)) if sub_sale_active() else None,
         "hot": serialize_hot(user),

@@ -429,7 +429,11 @@ async def run():
             with patch.object(app, "MAIN_ADMIN_ID", UID), patch.object(app, "photo_service", return_value={"available": True}), \
                     patch.object(app.photo_generation, "token", return_value="fixture"):
                 products = set(app.mini_app_platega_prices(user, None))
-                discounted = app.checkout_products(user)
+                snapshot = app.serialize_app_state(user)
+                discounted = snapshot["checkout_products"]
+                for offer in snapshot["offers"]:
+                    if discounted[offer["payload"]].get("platega_methods"):
+                        assert offer["rub"] == 1
                 for sku in products & app.SUBSCRIPTION_PRICES.keys():
                     assert discounted[sku]["rub"] == 1
                     assert discounted[sku]["stars"] == ordinary[sku]["stars"]
