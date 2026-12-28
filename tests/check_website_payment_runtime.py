@@ -1,5 +1,8 @@
 """Exercise web checkout with signed local tokens and a mocked Platega API."""
 import asyncio
+import hashlib
+import hmac
+import json
 import os
 from pathlib import Path
 import sys
@@ -7,6 +10,7 @@ import tempfile
 import time
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, patch
+from urllib.parse import urlencode
 
 import httpx
 import jwt
@@ -27,9 +31,19 @@ UID = 24680
 ORIGIN = "https://role.test"
 
 
+def mini_app_headers(uid):
+    fields = {"auth_date": str(int(time.time())), "user": json.dumps({"id": uid})}
+    data = "\n".join(f"{key}={value}" for key, value in sorted(fields.items()))
+    secret = hmac.new(b"WebAppData", app.BOT_TOKEN.encode(), hashlib.sha256).digest()
+    fields["hash"] = hmac.new(secret, data.encode(), hashlib.sha256).hexdigest()
+    return {"X-Telegram-Init-Data": urlencode(fields)}
+
+
 async def run():
     user = app.get_user(UID)
-    user.update(personality_ready=True, agreement_accepted=True, lang="ru", bucks=100, energizers=2)
+    user.update(verified=True, personality_ready=True, agreement_accepted=True, lang="ru", bucks=100, energizers=2)
+    other = app.get_user(UID + 1)
+    other.update(verified=True, personality_ready=True, agreement_accepted=True)
     app.save_data(app.user_data)
     app.bot.send_message = AsyncMock()
     server = web.Application()
@@ -39,6 +53,8 @@ async def run():
         web.post("/api/app/invoice", app.api_app_invoice_handler),
         web.post("/api/shop/energizer/invoice", app.api_shop_energizer_invoice_handler),
         web.post("/api/platega/callback", app.platega_callback_handler),
+        web.post("/api/shop/energizer/platega", app.api_shop_energizer_platega_handler),
+        web.get("/api/shop/energizer/platega/{order_id}", app.api_shop_energizer_platega_status_handler),
     ])
 
     private = rsa.generate_private_key(public_exponent=65537, key_size=2048)
@@ -49,11 +65,11 @@ async def run():
     provider_posts = []
 
     def provider(request):
-        import json
         assert request.headers["X-MerchantId"] == app.PLATEGA_MERCHANT_ID
         if request.method == "POST":
             assert request.url.path == "/transaction/process"
             body = json.loads(request.content)
+            assert "id" not in body and "metadata" not in body
             key = f"transaction-{len(provider_posts) + 1}"
             provider_posts.append(body)
             invoices[key] = {"id": key, "status": "PENDING", "payload": body["payload"],
@@ -158,7 +174,65 @@ async def run():
                 assert (await callback('transaction-4')).ok
             assert user['intim_scenes'] == before + 1
 
-    print("Website checkout passed: signed login, price checks, card and SBP, pending reuse, verified callback, exactly-once grants.")
+            checkout = "/api/shop/energizer/platega"
+            owner_headers = mini_app_headers(UID)
+            purchase = {"pack": product, "method": "sbp"}
+            assert (await browser.post(checkout, json=purchase)).status == 401
+            with patch.object(app, "PLATEGA_REVIEW_MODE", True):
+                assert (await browser.post(checkout, json=purchase, headers=owner_headers)).status == 400
+            with patch.object(app, "STAGING_MODE", True), patch.object(app, "staging_allowed", return_value=True):
+                assert (await browser.post(checkout, json=purchase, headers=owner_headers)).status == 400
+            assert (await browser.post(checkout, json={**purchase, "pack": "subscribe_elite"}, headers=owner_headers)).status == 400
+            assert (await browser.post(checkout, json={**purchase, "method": "stars"}, headers=owner_headers)).status == 400
+            assert len(provider_posts) == 4
+
+            async def create_energizer_order(method):
+                response = await browser.post(checkout, json={**purchase, "method": method, "amount": 1}, headers=owner_headers)
+                assert response.ok, await response.text()
+                return await response.json()
+
+            sbp = await create_energizer_order("sbp")
+            assert await create_energizer_order("sbp") == sbp
+            card = await create_energizer_order("card")
+            crypto = await create_energizer_order("crypto")
+            assert [entry["paymentMethod"] for entry in provider_posts[-3:]] == [2, 11, 13]
+            assert all(entry["paymentDetails"] == {"amount": app.product_rub(product, user), "currency": "RUB"}
+                       for entry in provider_posts[-3:])
+            assert all(entry["return"] == entry["failedUrl"] == app.PLATEGA_RETURN_URL for entry in provider_posts[-3:])
+            assert sbp["url"] == f'https://pay.test/{sbp["order_id"]}'
+            persisted = app.load_data()[str(UID)]["pending_payments"]
+            assert any(row["invoice_id"] == sbp["order_id"] and row["mini_app"] for row in persisted)
+
+            async def order_status(order, headers=owner_headers):
+                return await browser.get(f'{checkout}/{order["order_id"]}', headers=headers)
+
+            assert (await order_status(sbp, {})).status == 401
+            assert (await order_status(sbp, mini_app_headers(UID + 1))).status == 404
+            assert (await (await order_status(sbp)).json())["status"] == "pending"
+            before = user["energizers"]
+            card_id = card["order_id"]
+            invoices[card_id]["status"] = "CANCELED"
+            assert (await callback(card_id)).ok
+            assert (await (await order_status(card)).json())["status"] == "canceled"
+            assert user["energizers"] == before
+            sbp_id = sbp["order_id"]
+            invoices[sbp_id]["status"] = "CONFIRMED"
+            assert (await (await order_status(sbp)).json())["status"] == "pending"
+            assert user["energizers"] == before
+            quoted = invoices[sbp_id]["paymentDetails"]["amount"]
+            invoices[sbp_id]["paymentDetails"]["amount"] = quoted - 1
+            assert (await callback(sbp_id)).status == 503
+            assert user["energizers"] == before
+            assert (await (await order_status(sbp)).json())["status"] == "pending"
+            invoices[sbp_id]["paymentDetails"]["amount"] = quoted
+            assert all(response.ok for response in await asyncio.gather(callback(sbp_id), callback(sbp_id)))
+            assert user["energizers"] == before + 2
+            assert app.load_data()[str(UID)]["energizers"] == before + 2
+            assert (await (await order_status(sbp)).json())["status"] == "paid"
+            assert (await (await order_status(crypto)).json())["status"] == "pending"
+            assert app.available_payment_methods(product) == ["stars"]
+
+    print("Website and Mini App checkout passed: order ownership, price checks, card/SBP/crypto, cancellation and exactly-once grants.")
 
 
 asyncio.run(run())
