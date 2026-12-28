@@ -6432,6 +6432,82 @@ async def check_platega_invoice(transaction_id):
     return (await platega_transaction(transaction_id)).get("status")
 
 
+async def reconcile_mini_app_platega(user, uid, order_id):
+    transaction = await platega_transaction(order_id)
+    sync_data()
+    if str(transaction.get("id")) != order_id:
+        return
+    if order := next((item for item in user.get("pending_payments", [])
+                      if item.get("mini_app") and item["invoice_id"] == order_id), None):
+        await settle_website_payment(user, uid, order, transaction)
+        return
+    if (order_id not in user.get("mini_app_canceled_payments", [])
+            or order_id in (user.get("website_payment_receipts") or {})
+            or str(transaction.get("status", "")).lower() not in PAID_STATUSES):
+        return
+
+    # Old cancellations kept only the order ID. Recover fixed-price bucks using the
+    # merchant-scoped transaction, the original user and the unchanged catalog price.
+    uid_text, _, product = str(transaction.get("payload") or "").partition(":")
+    if uid_text != str(uid) or product not in BUCKS_PACKS:
+        logging.warning("Legacy Platega order %s requires manual reconciliation", order_id)
+        return
+    amount = product_rub(product)
+    details = transaction.get("paymentDetails")
+    if not isinstance(details, dict) or details.get("amount") != amount or details.get("currency") != "RUB":
+        logging.warning("Legacy Platega order %s has an unmatched amount or currency", order_id)
+        return
+    order = {"mini_app": True, "provider": "platega", "invoice_id": order_id, "payload": product,
+             "method": transaction.get("paymentMethod"), "amount": amount}
+    user.setdefault("pending_payments", []).append(order)
+    try:
+        await settle_website_payment(user, uid, order, transaction)
+    finally:
+        pending = user.get("pending_payments", [])
+        if order in pending:
+            pending.remove(order)
+
+
+async def poll_mini_app_platega_orders(next_check):
+    if not is_method_enabled("platega") or STAGING_MODE:
+        return
+    now = time.time()
+    # Slow down polling for older orders and keep a fixed-size batch per pass.
+    candidates = {}
+    for key, user in list(user_data.items()):
+        if not str(key).isdigit():
+            continue
+        for order in user.get("pending_payments") or []:
+            if not order.get("mini_app") or order.get("provider") != "platega":
+                continue
+            order_id = order["invoice_id"]
+            try:
+                age = now - datetime.fromisoformat(order.get("canceled_at") or order["created_at"]).timestamp()
+            except (KeyError, ValueError, TypeError):
+                age = 0
+            if order.get("canceled_at") and age > 2 * 86400:
+                continue  # Retain the record for a later callback.
+            interval = 600 if order.get("canceled_at") or age > 3600 else 30
+            candidates[order_id] = (int(key), user, interval)
+        for order_id in user.get("mini_app_canceled_payments") or []:
+            if order_id not in (user.get("website_payment_receipts") or {}):
+                candidates[order_id] = (int(key), user, 6 * 3600)
+    for order_id in next_check.keys() - candidates.keys():
+        del next_check[order_id]
+    ready = sorted((order_id for order_id in candidates if next_check.get(order_id, 0) <= now),
+                   key=lambda order_id: next_check.get(order_id, 0))
+    async def check(order_id):
+        uid, user, interval = candidates[order_id]
+        next_check[order_id] = now + interval
+        try:
+            await reconcile_mini_app_platega(user, uid, order_id)
+        except Exception as exc:
+            next_check[order_id] = now + 60
+            logging.warning("Platega Mini App status check failed for %s (%s)", order_id, type(exc).__name__)
+    if ready:
+        await asyncio.gather(*(check(order_id) for order_id in ready[:8]))
+
+
 async def finish_external_payment(user, user_id, item):
     """Выдача товара по внешнему платежу (Platega/Lava/CryptoBot) + купон, как у оплаты звёздами."""
     if item.get("coupon") and coupon_active(user):
@@ -6464,12 +6540,17 @@ async def platega_callback_handler(request):
                 continue
             if item.get("website") or item.get("mini_app"):
                 try:
-                    transaction = await platega_transaction(transaction_id)
-                    sync_data()
-                    await settle_website_payment(user, int(user_id), item, transaction)
-                    if (item.get("mini_app") and status in PAID_STATUSES | DEAD_STATUSES
-                            and item in (user.get("pending_payments") or [])):
-                        return web.Response(status=503)
+                    if item.get("mini_app"):
+                        await reconcile_mini_app_platega(user, int(user_id), transaction_id)
+                        current = next((order for order in user.get("pending_payments", [])
+                                        if order["invoice_id"] == transaction_id), None)
+                        if current and (status in PAID_STATUSES or
+                                        (status in DEAD_STATUSES and not current.get("canceled_at"))):
+                            return web.Response(status=503)
+                    else:
+                        transaction = await platega_transaction(transaction_id)
+                        sync_data()
+                        await settle_website_payment(user, int(user_id), item, transaction)
                 except Exception:
                     logging.exception("Could not reconcile Platega order %s", transaction_id)
                     return web.Response(status=503)
@@ -6484,6 +6565,13 @@ async def platega_callback_handler(request):
             elif status not in DEAD_STATUSES:
                 user["pending_payments"].append(item)  # неизвестный статус -- ждём дальше
                 save_data(user_data)
+            return web.Response(text="ok")
+        if status in PAID_STATUSES and transaction_id in (user.get("mini_app_canceled_payments") or []):
+            try:
+                await reconcile_mini_app_platega(user, int(user_id), transaction_id)
+            except Exception:
+                logging.exception("Could not recover legacy Platega order %s", transaction_id)
+                return web.Response(status=503)
             return web.Response(text="ok")
     return web.Response(text="ok")
 
@@ -6652,10 +6740,12 @@ async def retry_star_refunds(user,user_id):
 async def check_pending_payments():
     """CryptoBot и Lava подтверждают оплату вебхуками, но у бота нет
     веб-сервера (он на long polling), поэтому просто опрашиваем статусы."""
+    mini_app_next_check = {}
     while True:
         await asyncio.sleep(30)
         try:
             sync_data()
+            await poll_mini_app_platega_orders(mini_app_next_check)
             for user_id, user in list(user_data.items()):
                 if str(user_id).isdigit() and user.get('pending_star_refunds'):await retry_star_refunds(user,int(user_id))
                 for item in list(user.get("pending_payments") or []):
@@ -6667,7 +6757,7 @@ async def check_pending_payments():
                             status = await check_lava_invoice(item["invoice_id"])
                         elif provider == "platega":
                             if item.get("mini_app"):
-                                continue  # Mini App fulfillment is triggered only by a callback.
+                                continue  # Reconciled in the batch above.
                             if item.get("website"):
                                 await settle_website_payment(user, int(user_id), item, await platega_transaction(item["invoice_id"]))
                                 continue
@@ -14634,7 +14724,8 @@ async def api_app_platega_handler(request):
     if user_id in _PLATEGA_MINI_APP_IN_FLIGHT:
         return web.json_response({"ok": False, "error": "payment_busy"}, status=409)
     for order in reversed(user.get("pending_payments") or []):
-        if (order.get("mini_app") and order["payload"] == payload and order["method"] == method
+        if (order.get("mini_app") and not order.get("canceled_at")
+                and order["payload"] == payload and order["method"] == method
                 and order["amount"] == amount and order.get("upgrade_expiry") == upgrade_expiry
                 and now.isoformat() < order["reuse_until"]):
             return web.json_response({"ok": True, "order_id": order["invoice_id"], "url": order["url"]})
@@ -14671,15 +14762,18 @@ async def api_app_platega_status_handler(request):
         return web.json_response(error, status=401 if error["error"] == "auth" else 403)
     order_id = request.match_info["order_id"]
     receipt = (user.get("website_payment_receipts") or {}).get(order_id)
+    order = next((item for item in user.get("pending_payments", [])
+                  if item.get("mini_app") and item["invoice_id"] == order_id), None)
     if receipt and receipt.get("mini_app"):
-        status = "paid"
+        status, product = "paid", receipt["product"]
+    elif order:
+        status, product = ("canceled" if order.get("canceled_at") else "pending"), order["payload"]
     elif order_id in (user.get("mini_app_canceled_payments") or []):
-        status = "canceled"
-    elif any(order.get("mini_app") and order["invoice_id"] == order_id for order in user.get("pending_payments") or []):
-        status = "pending"
+        status, product = "canceled", None
     else:
         return web.json_response({"ok": False, "error": "order_not_found"}, status=404)
-    return web.json_response({"ok": True, "status": status}, headers={"Cache-Control": "no-store"})
+    label = product_invoice_texts(user, product)[0] if product else None
+    return web.json_response({"ok": True, "status": status, "label": label}, headers={"Cache-Control": "no-store"})
 
 
 async def api_shop_energizer_invoice_handler(request):
@@ -15193,17 +15287,21 @@ async def settle_website_payment(user, uid, item, transaction):
         return
     status = str(transaction.get("status", "")).lower()
     if status in DEAD_STATUSES:
-        canceled = user.get("mini_app_canceled_payments", [])
-        pending.remove(item)
         if item.get("mini_app"):
-            user["mini_app_canceled_payments"] = (canceled + [item["invoice_id"]])[-40:]
-        try:
-            save_data(user_data)
-        except Exception:
-            pending.append(item)
-            if item.get("mini_app"):
-                user["mini_app_canceled_payments"] = canceled
-            raise
+            if not item.get("canceled_at"):
+                item["canceled_at"] = datetime.now().isoformat()
+                try:
+                    save_data(user_data)
+                except Exception:
+                    item.pop("canceled_at", None)
+                    raise
+        else:
+            pending.remove(item)
+            try:
+                save_data(user_data)
+            except Exception:
+                pending.append(item)
+                raise
         return
     if status not in PAID_STATUSES:
         return
@@ -15212,6 +15310,11 @@ async def settle_website_payment(user, uid, item, transaction):
             or details.get("amount") != item["amount"] or transaction.get("payload") != f"{uid}:{item['payload']}"):
         logging.error("Platega order %s does not match the stored order", item["invoice_id"])
         return
+    if item.get('upgrade_expiry'):
+        quote = premium_rules.upgrade(user)
+        if not quote or quote['payload'] != item['payload'] or quote['expires_at'] != item['upgrade_expiry']:
+            logging.error("Paid upgrade %s needs review after subscription changed", item["invoice_id"])
+            return
     from copy import deepcopy
     previous = deepcopy(user)
     first = not user.get("first_purchase_done")
@@ -15223,6 +15326,9 @@ async def settle_website_payment(user, uid, item, transaction):
         }
         if item.get("mini_app"):
             user["website_payment_receipts"][item["invoice_id"]]["mini_app"] = True
+            legacy = user.get("mini_app_canceled_payments") or []
+            if item["invoice_id"] in legacy:
+                legacy.remove(item["invoice_id"])
         if first:
             user["first_purchase_done"] = True
             if PROMOTIONS_ENABLED:
@@ -22690,7 +22796,7 @@ async def sfx_js_handler(request):
     return web.Response(text=SFX_JS, content_type="application/javascript", headers={"Cache-Control": "public, max-age=3600"})
 
 
-SURFACE_TAG = '<link rel="stylesheet" href="/assets/surfaces.css?v=garden-album1"><link rel="stylesheet" href="/assets/product.css?v=winter6"><script src="/assets/product.js?v=team18"></script><script src="/assets/craft_jobs.js?v=balloons1"></script><link rel="stylesheet" href="/assets/polish.css?v=platega-recovery1">'
+SURFACE_TAG = '<link rel="stylesheet" href="/assets/surfaces.css?v=garden-album1"><link rel="stylesheet" href="/assets/product.css?v=winter6"><script src="/assets/product.js?v=team18"></script><script src="/assets/craft_jobs.js?v=balloons1"></script><link rel="stylesheet" href="/assets/polish.css?v=platega-recovery2">'
 
 def with_sfx(html):
     if SFX_TAG not in html:
@@ -25360,7 +25466,8 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
         savePlategaOrders();
         if (result.status === 'paid') load(true);
         if (result.status === 'canceled') {
-          var message = tr('Оплата отменена','Payment canceled','Zahlung abgebrochen');
+          var label = result.label || '…' + id.slice(-8);
+          var message = tr('Счёт отменён · ','Invoice canceled · ','Rechnung abgebrochen · ') + label;
           if (status && status.isConnected) status.textContent = message;
           else toast(message);
         }
@@ -25412,8 +25519,9 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
     });
     panel.appendChild(methods);
     var status=el('div','checkout-status');status.setAttribute('role','status');status.setAttribute('aria-live','polite');status.hidden=true;
+    var feeNote=el('p','checkout-fee-note',tr('Комиссия, если она есть, будет указана на странице оплаты.','Any fee will be shown on the payment page.','Eine eventuelle Gebühr wird auf der Zahlungsseite angezeigt.'));
     var submit=el('button','btn checkout-submit');submit.type='button';
-    function update(){choices.forEach(function(choice){var active=choice.dataset.method===selected;choice.classList.toggle('selected',active);choice.setAttribute('aria-pressed',String(active));});submit.textContent=tr('Оплатить ','Pay ','Bezahlen ')+(selected==='stars'?product.stars+' ⭐':product.rub+' ₽');status.hidden=true;}
+    function update(){choices.forEach(function(choice){var active=choice.dataset.method===selected;choice.classList.toggle('selected',active);choice.setAttribute('aria-pressed',String(active));});submit.textContent=tr('Оплатить ','Pay ','Bezahlen ')+(selected==='stars'?product.stars+' ⭐':product.rub+' ₽');feeNote.hidden=selected==='stars';status.hidden=true;}
     submit.onclick=async function(){
       if(selected==='stars'){submitStarsPayment(payload,'stars',submit);return;}
       var errorMessage=tr('Не удалось создать счёт. Попробуй ещё раз.','Could not create an invoice. Try again.','Rechnung konnte nicht erstellt werden. Versuche es erneut.');
@@ -25485,7 +25593,7 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
       }
       var promoDetails=el('details','checkout-promo');promoDetails.appendChild(el('summary',null,tr('Есть промокод?','Have a promo code?','Aktionscode?')));promoDetails.appendChild(promo);panel.appendChild(promoDetails);
     }
-    panel.append(submit,status);overlay.appendChild(panel);document.body.appendChild(overlay);update();back.focus({preventScroll:true});
+    panel.append(feeNote,submit,status);overlay.appendChild(panel);document.body.appendChild(overlay);update();back.focus({preventScroll:true});
   }
   function submitStarsPayment(payload, method, button) {
     pendingReceiptProducts[payload]=(state.payment_receipts||[]).map(function(receipt){return receipt.id;});
