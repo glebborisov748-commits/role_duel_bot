@@ -3,8 +3,12 @@
   var energyArt;
   function prepareEnergy(){
     if(energyArt)return;
-    energyArt=new Image();
-    energyArt.src='/assets/ion_can.svg';
+    energyArt=['energizer_2.png','energizer_6.png','energizer_15.png','energizer_35.png'].map(function(file){
+      var img=new Image();
+      img.src='/assets/'+file;
+      if(img.decode)img.decode().catch(function(){});
+      return img;
+    });
   }
   function number(node,key,value,prefix){
     if(!node)return;
@@ -52,59 +56,6 @@
     light.style.setProperty('--gem-mask', mask);
     light.style.setProperty('--prism-delay', delay+'ms');
     surface.append(light);
-  }
-
-  // Each pixel stores the horizontal and vertical offsets of a moving lens.
-  // Limit the map to a small texture; the browser samples it over the card.
-  function impactLens(card,crest){
-    if (!window.SVGFEDisplacementMapElement || reduced) return;
-    const rect=card.getBoundingClientRect(), hit=crest.getBoundingClientRect();
-    const cx=hit.left+hit.width/2-rect.left, cy=hit.top+hit.height/2-rect.top;
-    const reach=Math.hypot(Math.max(cx,rect.width-cx),Math.max(cy,rect.height-cy));
-    if(!reach)return;
-    const canvas=document.createElement('canvas');
-    const w=canvas.width=80, h=canvas.height=80;
-    const ctx=canvas.getContext('2d');
-    if(!ctx)return;
-    const map=ctx.createImageData(w,h);
-    const vectors=[];
-    for(let i=0;i<w*h;i++){
-      const x=(i%w+.5)*rect.width/w-cx, y=(Math.floor(i/w)+.5)*rect.height/h-cy;
-      const d=Math.hypot(x,y)||1;
-      vectors.push([d,x/d,y/d]);
-      map.data[4*i+3]=255;
-    }
-    const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
-    const id='rd-impact-'+Math.floor(performance.now());
-    svg.style.cssText='position:fixed;width:0;height:0;pointer-events:none';
-    svg.innerHTML='<filter id="'+id+'" x="0%" y="0%" width="100%" height="100%" color-interpolation-filters="sRGB"><feImage preserveAspectRatio="none" result="wave"/><feDisplacementMap in="SourceGraphic" in2="wave" scale="20" xChannelSelector="R" yChannelSelector="G"/></filter>';
-    const texture=svg.querySelector('feImage');
-    document.body.append(svg);
-    const start=performance.now(), previous=card.style.filter;
-    let last=-50;
-    function frame(now){
-      const t=(now-start)/820;
-      if(t>=1 || !card.isConnected || card.classList.contains('showing-benefits')){
-        card.style.filter=previous;
-        svg.remove();
-        return;
-      }
-      if(now-last>30){
-        const radius=reach*(1-Math.pow(1-t,1.55));
-        for(let i=0;i<vectors.length;i++){
-          const [d,dx,dy]=vectors[i], q=(d-radius)/32;
-          const bend=Math.abs(q)<3 ? 185*q*Math.exp(-q*q*.75)*(1-t) : 0;
-          map.data[i*4]=128+dx*bend;
-          map.data[i*4+1]=128+dy*bend;
-        }
-        ctx.putImageData(map,0,0);
-        texture.setAttribute('href',canvas.toDataURL());
-        last=now;
-        card.style.filter='url(#'+id+')';
-      }
-      requestAnimationFrame(frame);
-    }
-    requestAnimationFrame(frame);
   }
 
   function medalFracture(card, crest) {
@@ -186,11 +137,10 @@
         medalFracture(card,crest);
         card.animate([{translate:'0 0'},{translate:'0 6px'},{translate:'1px -3px'},{translate:'0 1px'},{translate:'0 0'}],{duration:340});
       }
-      impactLens(card,crest);
       for(const row of card.children){
         if(row.classList.contains('medal-cracks')) continue;
         const distance=Math.abs(row.getBoundingClientRect().top-landing.top);
-        row.animate([{scale:1},{scale:1.022,offset:.29},{scale:.989,offset:.68},{scale:1}],
+        row.animate([{scale:1},{scale:1.045,offset:.29},{scale:.989,offset:.68},{scale:1}],
           {duration:560,delay:Math.min(390,distance*.68),easing:'ease-out'});
       }
       crest.classList.add('medal-landed');
@@ -202,46 +152,42 @@
   }
 
   function energyPackArt(amount){
-    prepareEnergy();
-    const pack=document.createElement('span');
-    pack.className='ion-pack';
-    pack.setAttribute('aria-hidden','true');
-    const count=amount>=35?5:amount>=15?4:amount>=6?3:amount>=2?2:1;
-    for(let i=0;i<count;i++){
-      const can=energyArt.cloneNode();
-      const position=(i-(count-1)/2)/Math.max(1,(count-1)/2);
-      can.style.setProperty('--tilt',position*15+'deg');
-      can.style.setProperty('--shift',position*57+'%');
-      can.style.setProperty('--lift',Math.abs(position)*10+'%');
-      can.style.zIndex=String(10-Math.round(Math.abs(position)*4));
-      can.style.animationDelay=Math.abs(position)*.19+'s';
-      pack.append(can);
-    }
-    return pack;
+    var art=new Image();
+    art.className='energy-pack-art';
+    art.alt='';
+    art.src='/assets/energizer_'+amount+'.png';
+    return art;
   }
-
   function energyPurchase(amount){
-    const stage=document.createElement('div'), label=document.createElement('strong');
-    const pack=energyPackArt(amount);
-    stage.className='ion-receipt';
-    stage.setAttribute('role','status');
+    var tier=amount>=35?3:amount>=15?2:amount>=6?1:0;
+    var pack=[2,6,15,35][tier],duration=reduced?900:2950+tier*300;
+    var stage=document.createElement('div'),label=document.createElement('strong'),art=energyPackArt(pack);
+    stage.className='energy-delivery';
+    stage.setAttribute('aria-hidden','true');
     label.textContent='+'+amount;
-    const caption=document.createElement('span');
-    caption.textContent=({ru:'Энергетики зачислены',de:'Energydrinks gutgeschrieben'})[document.documentElement.lang]||'Energizers added';
-    if (!reduced){
-      for(let i=0;i<24;i++){
-        const spark=document.createElement('i');
-        spark.style.setProperty('--angle',i*15+'deg');
-        spark.style.animationDelay=(.62+(i%5)*.09)+'s';
-        stage.append(spark);
-      }
-    }
-    stage.append(pack,label,caption);
-    stage.addEventListener('click',()=>stage.remove(),{once:true});
+    const energyIcon=new Image();
+    energyIcon.src='/assets/icon_energy.webp';
+    energyIcon.alt='';
+    label.append(energyIcon);
+    stage.append(art,label);
     document.body.append(stage);
+    if(!reduced){
+      var entries=['translateY(22px) rotate(-13deg) scale(.72)','perspective(600px) rotateY(75deg) scale(.6)',
+        'translateY(-55vh) rotate(18deg)','translateY(-55vh) scale(1.24)'];
+      art.animate([
+        {opacity:0,transform:entries[tier],easing:'ease-out'},
+        {opacity:1,transform:'scale(1.04,.95)',offset:.24,easing:'ease-out'},
+        {transform:'translateY(-6%) scale(.98,1.04)',offset:.32},
+        {transform:'none',offset:.4},
+        {transform:'translateY(-3%) scale(1.05)',offset:.8,easing:'ease-in'},
+        {transform:'translateY(-56vh) scale(.16)',opacity:0}
+      ],{duration,fill:'both'});
+      label.animate([{opacity:0,transform:'translateY(14px)'},{opacity:1,transform:'none'}],{delay:duration*.28,duration:340,fill:'both'});
+      stage.animate([{opacity:0},{opacity:1,offset:.12},{opacity:1,offset:.84},{opacity:0}],{duration,fill:'both'});
+    }
+    setTimeout(function(){stage.remove();},duration);
     if(window.RDSFX?.energyPurchase)RDSFX.energyPurchase(amount);
     else window.RDSFX?.feedback?.('reward');
-    setTimeout(()=>stage.remove(),reduced?1500:3360);
   }
   var wallets = {};
   var walletArt = {bucks:'/assets/icon_bucks.webp',photos:'/assets/photo_credit_pack_pair.webp'};

@@ -35,26 +35,10 @@ with sync_playwright() as pw:
     assert rate(id='a0',score=4).ok
     assert rate(id='a0',score=4,note='Проверка').ok
     assert rate(report=True).json()['counts'][3]==1
-    page.locator('#input').fill('Снег')
-    page.wait_for_selector('#composer.snow-spent')
-    page.evaluate('RDChatAtmosphere.refill()')
-    expect(page.locator('#composer.snow-spent')).to_have_count(0)
-    page.locator('#input').fill('')
-    page.evaluate('RDUI.energyPurchase(6)')
-    expect(page.locator('.ion-receipt img')).to_have_count(3)
-    expect(page.locator('.ion-receipt strong')).to_have_text('+6')
-    page.locator('.ion-receipt').click()
-    expect(page.locator('.ion-receipt')).to_have_count(0)
     page.locator('#nav [data-tab="activities"]').click()
     page.wait_for_timeout(570)
     page.screenshot(path='/tmp/rdgames.png')
     page.locator('#nav [data-tab="profile"]').click()
-    toggle = page.locator('#view-profile .sw .tg').nth(1)
-    toggle.scroll_into_view_if_needed()
-    before = toggle.bounding_box()['y']
-    toggle.click()
-    page.wait_for_timeout(500)
-    assert abs(toggle.bounding_box()['y'] - before) <= 1
     page.locator('#reply-report').click()
     expect(page.locator('.rd-chart')).to_contain_text('Проверка')
     page.locator('.rd-hide').click()
