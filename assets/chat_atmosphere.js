@@ -75,8 +75,9 @@
     }
     if (input.dataset.rdSnowBound) return;
     input.dataset.rdSnowBound = 'true';
-    input.addEventListener('focus', () => {
+    function shed() {
       if (!composer.querySelector('.rd-composer-snow') || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+      composer.classList.add('snow-spent');
       composer.querySelectorAll('.rd-snow-flake').forEach(flake => flake.remove());
       const particles = document.createDocumentFragment();
       for (let index = 0; index < 26; index++) {
@@ -92,8 +93,17 @@
         particles.append(flake);
       }
       composer.append(particles);
+    }
+    input.addEventListener('focus',shed);
+    input.addEventListener('input',()=>{
+      if(input.value && !composer.classList.contains('snow-spent')) shed();
     });
+    input.addEventListener('blur',refill);
   }
 
-  window.RDChatAtmosphere = { get, update, apply, locationImage, weatherFor, sceneWeather };
+  function refill() {
+    document.getElementById('composer')?.classList.remove('snow-spent');
+  }
+
+  window.RDChatAtmosphere = { refill, get, update, apply, locationImage, weatherFor, sceneWeather };
 })();

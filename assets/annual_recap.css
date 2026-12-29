@@ -6,20 +6,6 @@
 }
 .rd-year-copy{display:grid;gap:3px}.rd-year-copy strong{font-size:22px}.rd-year-copy small{color:#b8d4ed}
 .rd-year-entry-arrow{font-size:25px}
-.rd-year-orbs{position:absolute;inset:0;z-index:-1;overflow:hidden;pointer-events:none}
-.rd-year-orbs i {
- position:absolute;left:var(--x,64%);top:var(--y,15%);width:var(--size,38%);aspect-ratio:1;
- border-radius:50%;background:radial-gradient(circle at 36% 23%,#e7e9ffbb 0 6%,#8ca7e194 19%,transparent 42%),
- radial-gradient(circle at 70% 70%,#dd98ab9c,transparent 55%),
- radial-gradient(circle at 45% 45%,#566a9f,#19213c 73%);
- box-shadow:inset 0 0 0 1px #b2c7f08a,0 8px 24px #8a91d055;
- filter:blur(var(--soft,0));opacity:var(--fade,.9);
- animation:rd-year-drift 9s var(--delay,-2s) ease-in-out infinite alternate
-}
-.rd-year-orbs i:nth-child(2){--x:49%;--y:3%;--size:15%;--soft:2px;--fade:.64;--delay:-4s}
-.rd-year-orbs i:nth-child(3){--x:83%;--y:43%;--size:23%;--soft:4px;--fade:.6;--delay:-6s}
-.rd-year-orbs i:nth-child(4){--x:56%;--y:70%;--size:12%;--soft:2px;--fade:.56;--delay:-1s}
-@keyframes rd-year-drift {from{transform:translate(-3px,5px) rotate(-8deg)}to{transform:translate(7px,-9px) rotate(9deg)}}
 .rd-year-dialog {
  width:min(100%,580px);height:100dvh;max-height:100dvh;max-width:none;padding:0;margin:auto;border:0;
  color:#f2f5ff;color-scheme:dark;background:#0d1422;overflow:hidden
@@ -27,7 +13,7 @@
 .rd-year-dialog::backdrop {background:#09121bca;backdrop-filter:blur(7px)}
 .rd-year-header {
  position:absolute;inset:0 0 auto;z-index:2;display:flex;gap:11px;align-items:center;
- padding:max(12px,env(safe-area-inset-top)) 18px 10px;color:#f0f5ff;background:linear-gradient(#111827ed,transparent)
+ padding:calc(var(--top-inset,0px) + 12px) 18px 10px;color:#f0f5ff;background:linear-gradient(#111827ed,transparent)
 }
 .rd-year-header select{background:#1b2940;color:#eff6ff;border:1px solid #657c9a;border-radius:7px;padding:6px}
 .rd-year-position{margin-left:auto;font-variant-numeric:tabular-nums;color:#b7cde9}
@@ -36,7 +22,7 @@
 .rd-year-chapter {
  --base:#10192d;--wash:#395481;--light:#d6e7ff;
  min-height:100%;position:relative;isolation:isolate;overflow:hidden;scroll-snap-align:start;
- display:grid;align-items:center;padding:84px clamp(20px,7vw,46px) 45px;
+ display:grid;align-items:center;box-sizing:border-box;padding:calc(80px + var(--top-inset,0px)) clamp(20px,7vw,46px) calc(86px + env(safe-area-inset-bottom));
  background:var(--base)
 }
 .rd-year-chapter::before {
@@ -54,20 +40,38 @@
 .rd-year-inner p{margin:8px 0;color:#d5e1f4}
 .rd-year-number{font-size:clamp(66px,20vw,128px);line-height:1.01;letter-spacing:-.07em;color:var(--light);font-variant-numeric:tabular-nums}
 .rd-year-chapter[data-chapter="cover"] {--base:#14182b;--wash:#405579;--light:#f2d9cd}
-.rd-year-chapter[data-chapter="cover"] .rd-year-orbs{inset:7% 7% auto;height:47%;opacity:.66}
-.rd-year-chapter[data-chapter="cover"] .rd-year-inner {padding-top:min(28vh,190px)}
+.rd-year-chapter[data-chapter="cover"] .rd-cosmos{top:18%}
+.rd-year-chapter[data-chapter="cover"] .rd-year-inner {padding-top:min(28vh,218px)}
 .rd-year-next{justify-self:start;margin-top:11px;border:1px solid #c0cee38f;border-radius:30px;background:#dfedff;color:#192b45;padding:10px 16px;font:inherit;font-weight:750;cursor:pointer}
-.rd-year-chapter[data-chapter="messages"]{--wash:#72486a;--base:#221827;--light:#fbdcea}
+.rd-year-chapter[data-chapter="messages"]{--wash:#154674;--base:#061123;--light:#b0f6ff}
 .rd-year-chapter[data-chapter="days"]{--wash:#3c5e9f;--light:#cbe5ff}
 .rd-year-chapter[data-chapter="places"]{--wash:#2d6e70;--base:#12222b;--light:#c9f8e4}
-.rd-year-chapter[data-chapter="gifts"]{--wash:#865247;--base:#251b24;--light:#ffe2c6}
+.rd-year-chapter[data-chapter="gifts"]{--wash:#274d8c;--base:#090f24;--light:#fff1ce}
 .rd-year-date{justify-self:start;padding:13px 16px;border-radius:10px;background:#e6ecfd;color:#24324a;font-size:23px}
 .rd-year-chart{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:4px;border-block:1px solid #a8b2cb74}
 .rd-year-column{height:128px;padding:0;display:grid;align-items:end;grid-template-rows:1fr 20px;gap:4px;justify-items:center;background:none;border:0;color:#e0d4e9;cursor:pointer;font:inherit}
-.rd-year-column i{height:max(2px,var(--height));width:69%;border-radius:6px 6px 1px 1px;background:#c0a4bbb3}
+.rd-year-column i{height:max(2px,var(--height));width:69%;border-radius:6px 6px 1px 1px;background:#65b2e8b3}
 .rd-year-column[aria-pressed="true"] i{background:var(--light)}
 .rd-year-ranking{margin:13px 0 0;padding:0;list-style:none;display:grid;gap:7px}
 .rd-year-ranking li{display:flex;justify-content:space-between;gap:9px;padding:10px 12px;border:1px solid #d5dfef4b;border-radius:10px;background:#151d2d82}
 @media(prefers-reduced-motion: reduce) {
- .rd-year-orbs i,.rd-year-chapter::before,.rd-year-visible .rd-year-inner > * {animation:none}
+ .rd-year-chapter::before,.rd-year-visible .rd-year-inner > * {animation:none}
+}
+
+.rd-cosmos {pointer-events:none;position:absolute;z-index:-1;left:50%;top:12%;width:min(100%,52dvh);aspect-ratio:1;transform:translateX(-50%) rotate(-20deg) scaleY(.55);background:radial-gradient(closest-side,#eafcff 1%,#5eacff99 9%,#397cff26 58%,transparent)}
+.rd-cosmos canvas {display:block;width:100%;height:auto}
+.rd-year-entry .rd-cosmos {left:75%;width:67%;top:50%;transform:translate(-50%,-50%) rotate(-23deg) scaleY(.56)}
+.rd-year-chapter .rd-cosmos {opacity:.31}
+.rd-year-chapter[data-chapter="cover"] .rd-cosmos {opacity:1;top:7%}
+.rd-year-chapter[data-chapter="days"] .rd-cosmos,.rd-year-chapter[data-chapter="places"] .rd-cosmos {
+ transform:translateX(-50%);left:82%;opacity:.7;background:radial-gradient(closest-side,#16355a,#040b23 76%,#508de677 80%,transparent)
+}
+.rd-year-chapter[data-chapter="days"] .rd-year-inner {padding-top:12vh}
+.rd-year-chapter[data-chapter="cover"] {--base:#050a19;--wash:#183966;--light:#e2f5ff}
+.rd-year-entry {background:linear-gradient(120deg,#0b1830,#153869)}
+.rd-year-number {overflow-wrap:anywhere;font-size:clamp(50px,17vw,100px)}
+.rd-year-dialog .rd-year-close {position:absolute;bottom:calc(14px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);border:0;border-radius:26px;background:#1a3859ed;font:600 15px system-ui;min-height:46px;padding:0 32px}
+@media(prefers-reduced-motion:no-preference){
+ .rd-year-visible .rd-cosmos canvas,.rd-year-entry .rd-cosmos canvas {animation:cosmic-turn 54s linear infinite}
+ @keyframes cosmic-turn{to{transform:rotate(360deg)}}
 }

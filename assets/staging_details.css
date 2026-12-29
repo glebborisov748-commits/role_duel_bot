@@ -1,0 +1,91 @@
+/* Visual overrides scoped to the surfaces restored on staging. */
+html {
+ --detail-panel:linear-gradient(147deg,#172e49eb,#0c192be8 88%);
+ --detail-button:linear-gradient(155deg,#23456a,#142a47);
+ --detail-line:#94c5ff38;
+}
+html body #view-activities .pd-segment::before,
+html body:has(:is(.online-top,#topbar,#arena)) :is(.secondary,#sound,#sound-toggle,#work-back,#back,.action-btn) {
+ color:#e4f3ff!important;background:var(--detail-button)!important;border-color:#86c0fd40!important;box-shadow:inset 0 1px #c5ebff18!important
+}
+html body :is(.online-top,#top:has(#bucks),#topbar:has(#balance)) {
+ background:#0b192c!important;color:#eef6ff!important;border:0!important;box-shadow:none!important;
+ min-height:54px;padding:6px 10px!important;align-items:center;gap:8px;box-sizing:border-box
+}
+html body #top:has(#bucks)>div:last-child {display:flex;align-items:center;gap:8px}
+html body :is(.online-top,#topbar,#top) :is(#balance,#bucks) {
+ display:inline-flex!important;align-items:center;justify-content:center;min-height:34px;
+ background:#122842!important;border:1px solid #93bcf43d!important;border-radius:22px!important;
+ font:600 14px system-ui!important;color:#e2f2ff!important;text-shadow:none!important;
+ padding:0 12px!important;white-space:nowrap;box-shadow:none!important;font-variant-numeric:tabular-nums!important
+}
+html body :is(.online-top,#topbar,#top) :is(#sound,#sound-toggle,#back,#work-back){margin:0!important;min-height:40px!important;border-radius:14px!important}
+html body .online-top #balance::before {content:"";width:18px;height:18px;background:url(/assets/icon_bucks.webp) center/contain no-repeat;margin-right:5px}
+html body .online-top #back {padding:0 10px!important;font-size:14px!important;white-space:nowrap}
+html body .online-top #sound {width:40px!important;padding:0!important}
+html body:has(:is(.online-top,#topbar,#arena)) :is(.card,.panel,.arcade-tile),
+html body.pd-product #root #view-activities .activity-tile:not(.wide) .pd-activity-card {
+ background:var(--detail-panel)!important;border-color:var(--detail-line)!important
+}
+
+html body #sheet #sheet-box:has(.premium-heading) :is(.card,.tier,.photo-pack,.rd-pack,.premium-heading) {
+ background:var(--detail-panel)!important;border-color:var(--detail-line)!important
+}
+html body #sheet #sheet-box .premium-heading {top:0!important;background:#102139fa!important}
+html body #sheet #sheet-box .rd-saving {color:#81dfff!important;text-shadow:none!important;background:none!important}
+html body #sheet #sheet-box .tier[data-plan]{--term-edge:#6993bd;--term-surface:#153556}
+html body .checkout-overlay {background:radial-gradient(ellipse at 48% 80%,#12335bbd,#020814dd)!important}
+html body .checkout-overlay .checkout-panel {background:radial-gradient(ellipse at 50% 0%,#132c4c,#040e1e 72%)!important;border-color:#79bafa47!important}
+html body .checkout-overlay .checkout-panel .checkout-sky {opacity:.94;z-index:-1}
+html body .checkout-overlay .checkout-panel .checkout-sky i {background:#acf0ff;filter:drop-shadow(0 0 4px #6abaff)}
+html body .checkout-overlay::before {
+ content:"";position:absolute;inset:0;pointer-events:none;opacity:.65;
+ background:radial-gradient(circle,#9ad1ff 0 1px,transparent 1.5px) 25px 11px/141px 89px,
+ radial-gradient(circle,#f0f9ff 0 .7px,transparent 1.1px) 9px 17px/81px 119px
+}
+@media(prefers-reduced-motion:no-preference){
+ html body .checkout-overlay::before {animation:checkout-sky-glimmer 4s ease-in-out infinite alternate}
+ @keyframes checkout-sky-glimmer {to{opacity:.22}}
+}
+
+html body :is(button,.pd-icon-button,.rd-hide,.fitting-picker-item):focus,
+html body dialog.rd-sheet>header:focus {outline:none!important}
+html body button:focus-visible {outline:2px solid #a3d8ff!important;outline-offset:-4px!important}
+html body.pd-product dialog.rd-sheet .rd-hide,html body dialog.rd-sheet .rd-hide {
+ display:flex;align-items:center;justify-content:center;gap:10px;font:600 15px/1 system-ui;
+ padding:0 26px;min-height:46px;color:#dcf4ff!important;border:0!important;
+ background:linear-gradient(115deg,#244668,#182f4b)!important;box-shadow:0 6px 18px #01081777!important
+}
+.rd-hide::before,.rd-year-close::before {display:inline-block;vertical-align:middle;content:'';width:18px;height:18px;background:center/contain no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M3 7l7 7 7-7' fill='none' stroke='%23afddff' stroke-width='2.3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")}
+html body .rd-sheet .rd-scroll {padding-inline:4px}
+html body .rd-sheet .fitting-picker-item {min-width:0;box-sizing:border-box}
+html body .rd-sheet .fitting-picker-item[aria-pressed=true] {background:#1b3c5d!important;border-color:#7dc9f7!important}
+
+html body.pd-product #root #view-chat #composer.compact-composer :is(#input,#input-ghost) {
+ background:transparent!important;box-shadow:none!important;border:0!important;outline:none!important;
+ padding:9px 11px!important;line-height:22px!important;transition:none!important;box-sizing:border-box
+}
+html body #root #view-chat #composer .input-shell {overflow:hidden;border-radius:17px!important}
+html body #root #composer.compact-composer .rd-composer-snow {
+ inset:-5px 16px auto;height:7px;transform-origin:center bottom;opacity:.92;
+ clip-path:polygon(0 100%,5% 61%,17% 48%,28% 22%,39% 27%,52% 6%,66% 33%,80% 42%,89% 31%,96% 65%,100% 100%);
+ transform:scaleY(1);transition:transform 4.5s .55s ease-out,opacity 1s .55s
+}
+html body #root #composer.compact-composer.snow-spent .rd-composer-snow {transform:scaleY(0);opacity:0;transition:transform .32s .28s,opacity .32s .28s}
+html body #composer .rd-snow-flake {left:clamp(18px,var(--flake-x),calc(100% - 18px))}
+html body #root #view-chat #composer.compact-composer:before {display:none!important}
+@media(prefers-reduced-motion:reduce){html body #root #composer.compact-composer .rd-composer-snow {transition:none!important}}
+html body.pd-product #root #view-chat #composer.compact-composer .input-shell {
+ padding-block:8px!important;box-sizing:border-box
+}
+html body.pd-product #root #view-chat #composer.compact-composer .input-shell :is(#input,#input-ghost) {
+ min-height:22px!important;padding-block:0!important;line-height:22px!important
+}
+html body #view-chat #composer #input-ghost {top:8px!important;bottom:8px!important}
+
+html body .rd-year-dialog button.rd-year-close {
+ display:flex!important;align-items:center;justify-content:center;bottom:calc(16px + env(safe-area-inset-bottom))!important;
+ z-index:12!important;pointer-events:auto!important;min-width:154px!important;width:auto!important;white-space:nowrap;line-height:1!important;
+ background:#203f64!important;border-radius:28px!important;margin:0!important;transform:translateX(-50%)!important;
+}
+html body .rd-year-dialog button.rd-year-close::before {margin:0 10px 0 0}

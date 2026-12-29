@@ -23820,6 +23820,8 @@ def page_response(request, html):
     if APP_THEME_TAG not in html:
         html = html.replace("</head>", APP_THEME_TAG + "</head>", 1)
     html = html.replace("</head>", SURFACE_TAG + "</head>", 1)
+    if request.path in ("/work", "/online", "/play"):
+        html = html.replace("</head>", '<link rel="stylesheet" href="/assets/staging_details.css?v=1"></head>', 1)
     if request.query.get("embed") == "1":
         html = _SDK_TAG_RE.sub(lambda m: EMBED_BRIDGE, html, count=1)
         return web.Response(text=html, content_type="text/html",headers={"Cache-Control":"no-store","X-RoleDuel-Release":"20261124a"})
@@ -24198,7 +24200,7 @@ def serialize_referral(user):
 
 
 async def app_page_handler(request):
-    html = with_sfx(APP_PAGE_HTML.replace("</head>", SURFACE_TAG + '<link rel="preload" as="image" href="/assets/payment_card_clean.svg"><link rel="preload" as="image" href="/assets/payment_stars_clean.svg"><script src="/assets/story_ui.js?v=places1"></script><script src="/assets/reactions.js?v=1"></script><link rel="stylesheet" href="/assets/winter.css?v=winter16"><script src="/assets/winter.js?v=receipt-reward4"></script><link rel="stylesheet" href="/assets/annual_recap.css?v=scroll3"><script src="/assets/annual_recap.js?v=scroll3"></script><link rel="stylesheet" href="/assets/chat.css?v=glass13"><link rel="stylesheet" href="/assets/chat_atmosphere.css?v=2"><script src="/assets/chat_atmosphere.js?v=3"></script><link rel="stylesheet" href="/assets/night_edge.css?v=1"><link rel="stylesheet" href="/assets/graphite.css?v=2"><script src="/assets/graphite.js?v=1"></script><script src="/assets/price_hint.js?v=1"></script><script src="/assets/weather.js?v=scene-weather6"></script></head>', 1))
+    html = with_sfx(APP_PAGE_HTML.replace("</head>", SURFACE_TAG + '<link rel="preload" as="image" href="/assets/payment_card_clean.svg"><link rel="preload" as="image" href="/assets/payment_stars_clean.svg"><script src="/assets/story_ui.js?v=places1"></script><script src="/assets/reactions.js?v=1"></script><link rel="stylesheet" href="/assets/winter.css?v=winter16"><script src="/assets/winter.js?v=receipt-reward4"></script><link rel="stylesheet" href="/assets/annual_recap.css?v=restored-scroll3"><script src="/assets/annual_recap.js?v=restored-scroll3"></script><link rel="stylesheet" href="/assets/chat.css?v=glass13"><link rel="stylesheet" href="/assets/chat_atmosphere.css?v=2"><script src="/assets/chat_atmosphere.js?v=restored-3"></script><link rel="stylesheet" href="/assets/night_edge.css?v=1"><link rel="stylesheet" href="/assets/graphite.css?v=2"><script src="/assets/graphite.js?v=restored-1"></script><script src="/assets/price_hint.js?v=1"></script><link rel="stylesheet" href="/assets/staging_details.css?v=1"><script src="/assets/weather.js?v=scene-weather6"></script></head>', 1))
     html = release_identity.add_version_bar(html, staging=STAGING_MODE, mock_ai=STAGING_MOCK_AI)
     headers = {
         'Cache-Control': 'no-store',
@@ -26616,6 +26618,7 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
   function send() {
     var inp = $("input"), text = inp.value.trim();
     if (!text || sending || state.pending) return;
+    window.RDChatAtmosphere?.refill?.();
     var origin=inp.getBoundingClientRect();
     chatMutation++;var sendVersion=chatMutation;cancelChatTurn();chatTurn={started:Date.now(),text:text,wasOffline:!characterOnline()};chatActivity=Date.now();
 
@@ -27016,6 +27019,7 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
     return api('/api/app/settings', body).then(function (res) {
       if (!res.ok) { toast(res.error || 'Error'); return; }
       state = res.state;
+      document.documentElement.lang=state.settings?.lang||state.onboarding?.lang||'ru';
       Object.keys(frames).forEach(function (key) { frames[key].remove(); delete frames[key]; });
       render();
     }).catch(function () { toast(tr('Нет соединения. Попробуй ещё раз.', 'Connection lost. Please retry.')); });
@@ -27505,7 +27509,7 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
       queue.onclick=function(){RDProduct.staff(Object.assign(productContext(),{section:'Очередь поддержки'}));};
       v.appendChild(queue);
     }
-    if (s.annual_recap && window.RDRecap) v.appendChild(RDRecap.entry(s.annual_recap, document.documentElement.lang, tr));
+    if (s.annual_recap && window.RDRecap) v.appendChild(RDRecap.entry(s.annual_recap, s.settings.lang));
     if(s.winter_badge&&window.RDWinter) identity.classList.add('winter-avatar-frame');
     if(s.winter_badge) accountText.appendChild(el('small','winter-owned',tr('Зимнее сияние','Winter Glow','Winterglanz')));
     var hero = el("div", "card hero");
@@ -28351,7 +28355,9 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
     inputSizer.style.width=width+'px';inputSizer.value=inp.value||' ';
     var minHeight=parseFloat(style.minHeight)||0;
     var maxHeight=Math.min(parseFloat(style.maxHeight)||160,Math.max(96,(window.visualViewport?visualViewport.height:innerHeight)*.28));
-    var height=Math.min(maxHeight,Math.max(minHeight,inputSizer.scrollHeight))+'px';
+    const line=parseFloat(style.lineHeight)||22;
+    const rows=Math.max(1,Math.floor(maxHeight/line));
+    var height=Math.min(rows*line,Math.max(minHeight,inputSizer.scrollHeight))+'px';
     if(inp.style.height!==height)inp.style.height=height;
   }
   var completion='';
