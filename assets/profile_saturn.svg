@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 440 280">
+ <defs>
+  <radialGradient id="world" cx=".28" cy=".14" r=".89"><stop stop-color="#d8f6ff"/><stop offset=".28" stop-color="#7cbafa"/><stop offset=".64" stop-color="#285096"/><stop offset=".85" stop-color="#0c1b42"/><stop offset="1" stop-color="#13284e"/></radialGradient>
+  <linearGradient id="rings"><stop stop-color="#72aeff"/><stop offset=".33" stop-color="#effaff"/><stop offset=".75" stop-color="#759ee5"/><stop offset="1" stop-color="#3b629b"/></linearGradient>
+  <clipPath id="disk"><circle cx="220" cy="140" r="98"/></clipPath>
+  <g id="band" fill="none" stroke="url(#rings)">
+   <ellipse cx="220" cy="140" rx="208" ry="36" opacity=".66"/><ellipse cx="220" cy="140" rx="193" ry="33" stroke-width="4"/><ellipse cx="220" cy="140" rx="172" ry="29" stroke-width="7" opacity=".42"/><ellipse cx="220" cy="140" rx="146" ry="24" opacity=".57"/>
+  </g>
+  <clipPath id="front"><path d="M0 140h440v100H0z"/></clipPath>
+ </defs>
+ <g transform="rotate(-23 220 140)">
+  <use href="#band"/>
+  <circle cx="220" cy="140" r="98" fill="url(#world)" stroke="#94ceff"/>
+  <g clip-path="url(#disk)" fill="none" stroke="#9cd2ff" opacity=".13">
+    <path d="M105 67Q220 104 334 67M105 94Q220 131 334 94M105 110Q220 147 334 110M105 177Q220 214 334 177" stroke-width="8"/>
+    <path d="M105 72Q220 109 334 72M105 124Q220 161 334 124M105 188Q220 225 334 188" stroke-width="3"/>
+  </g>
+  <use href="#band" clip-path="url(#front)"/>
+ </g>
+</svg>

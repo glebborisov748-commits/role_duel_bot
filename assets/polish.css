@@ -899,6 +899,18 @@ body[data-section="profile"] #bgfx { display:none!important; }
 body[data-section="profile"] #root { background:#0d0d15!important; }
 #profile-stars { display:none;position:absolute;inset:0;overflow:hidden;pointer-events:none; }
 body[data-section="profile"] #profile-stars { display:block; }
+#profile-stars::before {
+  content:"";
+  position:absolute;
+  top:12px;
+  right:-64px;
+  width:clamp(240px,72vw,360px);
+  aspect-ratio:11/7;
+  background:url("/assets/profile_saturn.svg") center/contain no-repeat;
+  filter:grayscale(1) blur(4px);
+  opacity:.18;
+}
+
 #profile-stars i { position:absolute;aspect-ratio:1;background:#e4dbff;clip-path:polygon(50% 0,62% 38%,100% 50%,62% 62%,50% 100%,38% 62%,0 50%,38% 38%);animation:night-star ease-in-out infinite; }
 @keyframes night-star { 0%,100%{opacity:0;transform:scale(.35)} 52%{opacity:.95;transform:scale(1.2)} }
 body.pd-product #root #view-profile.on { background:transparent!important;position:absolute;overflow-y:auto;touch-action:pan-y; }
