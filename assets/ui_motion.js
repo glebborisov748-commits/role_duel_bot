@@ -88,6 +88,33 @@
     });
   }
 
+  function landingWave(overlay, landing, cardWidth) {
+    const wave = document.createElement('span');
+    const diameter = Math.max(landing.width * 4, cardWidth * 1.4);
+    const originX = landing.left + landing.width / 2;
+    const originY = landing.top + landing.height / 2;
+    wave.className = 'medal-landing-wave';
+    wave.setAttribute('aria-hidden', 'true');
+    Object.assign(wave.style, {
+      position: 'absolute',
+      pointerEvents: 'none',
+      zIndex: '2',
+      width: diameter + 'px',
+      height: diameter + 'px',
+      left: originX - diameter / 2 + 'px',
+      top: originY - diameter / 2 + 'px',
+      borderRadius: '50%',
+      background: 'radial-gradient(circle closest-side, transparent 90%, #0005 94%, #fff8 97%, transparent 100%)'
+    });
+    overlay.append(wave);
+    const startScale = landing.width / diameter * .65;
+    const animation = wave.animate([
+      {transform: 'scale(' + startScale + ')', opacity: .8},
+      {transform: 'scale(1)', opacity: 0}
+    ], {duration: 520, easing: 'cubic-bezier(.15,.55,.35,1)', fill: 'both'});
+    animation.onfinish = animation.oncancel = () => wave.remove();
+  }
+
   // Draw the enlarged gem above the scrollable card.
   function medal(overlay,crest,elite,onLanded){
     if(reduced){onLanded?.();return;}
@@ -143,6 +170,7 @@
         row.animate([{scale:1},{scale:1.045,offset:.29},{scale:.989,offset:.68},{scale:1}],
           {duration:560,delay:Math.min(390,distance*.68),easing:'ease-out'});
       }
+      landingWave(overlay,local,card.clientWidth);
       crest.classList.add('medal-landed');
       prismReflection(crest,mask,70);
       glitter(overlay,elite?23:17,15,elite?'#aff9ff':'#ffdc8e',local);

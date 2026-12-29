@@ -25056,7 +25056,7 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
   @keyframes lotus-spark {20%{opacity:1}to{opacity:0;transform:translate(var(--x),var(--y)) scale(.5)}}
   @media(prefers-reduced-motion:reduce){.startup-stars::before,.startup-stars i,.startup-mark::after,.startup-petal.lit,.startup.ready{animation:none}.startup-petal.lit{opacity:1}.startup-petal.lit::after,.startup-dots i,#startup-status{animation:none;transition:none}.startup-sparks{display:none}}
 </style>
-<script src="/assets/photo_viewer.js"></script><script src="/assets/ui_motion.js?v=prism4"></script></head>
+<script src="/assets/photo_viewer.js"></script><script src="/assets/ui_motion.js?v=prism-wave1"></script></head>
 <body>
 <div id="startup" class="startup">
   <i class="startup-sky" aria-hidden="true"></i><div id="startup-stars" class="startup-stars" aria-hidden="true"></div>
