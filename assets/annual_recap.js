@@ -15,10 +15,34 @@
     return control;
   }
 
-  function orbs() {
-    const sky = el('div', 'rd-year-orbs');
-    sky.setAttribute('aria-hidden', 'true');
-    for (let index = 0; index < 4; index++) sky.append(el('i'));
+  // Render the stars once. Only the finished layers rotate on screen.
+  function galaxy(kind) {
+    const sky = el('div','rd-cosmos');
+    sky.setAttribute('aria-hidden','true');
+    const stars = el('canvas');
+    stars.width = stars.height = 700;
+    const c = stars.getContext('2d');
+    if (!c) return sky;
+    c.translate(350,350);
+    let seed = 59;
+    function noise() {
+      seed = seed * 16807 % 2147483647;
+      return seed / 2147483647;
+    }
+    const sphere = kind === 'days' || kind === 'places';
+    for (let i=0;i<2800;i++) {
+      const t = noise();
+      const angle = i*2.399963;
+      const r = sphere ? 280*Math.sqrt(1-t*t) : 34+280*t;
+      const a = sphere ? angle : (i%3)*Math.PI*2/3+t*5.7+(noise()-.5)*(.35+t*.85);
+      const size = .6+noise()*2.2;
+      c.globalAlpha = .17+noise()*.78;
+      c.fillStyle = i%4 ? '#80c6ff' : '#f6ffff';
+      c.beginPath();
+      c.arc(Math.cos(a)*r,Math.sin(a)*r,size,0,Math.PI*2);
+      c.fill();
+    }
+    sky.append(stars);
     return sky;
   }
 
@@ -43,14 +67,14 @@
     });
     picker.hidden = years.length < 2;
     picker.onchange = () => render(years[Number(picker.value)]);
-    const close = button('rd-year-close','×',() => dialog.close());
+    const close = button('rd-year-close',tr('Скрыть','Hide','Ausblenden'),() => dialog.close());
     close.setAttribute('aria-label',tr('Закрыть','Close','Schließen'));
-    header.append(el('strong','','Role Duel'),picker,progress,close);
+    header.append(el('strong','','Role Duel'),picker,progress);
 
     function activate(index) {
       current = index;
       progress.value = (index + 1) + ' / ' + chapters.length;
-      chapters[index]?.classList.add('rd-year-visible');
+      chapters.forEach((node,i)=>node.classList.toggle('rd-year-visible',i===index));
     }
 
     function go(index) {
@@ -64,7 +88,7 @@
       const heading = el('h2','',label);
       const inner = el('div','rd-year-inner');
       inner.append(heading);
-      panel.append(inner);
+      panel.append(galaxy(kind),inner);
       scroller.append(panel);
       chapters.push(panel);
       return inner;
@@ -110,7 +134,6 @@
       scroller.replaceChildren();
       chapters = [];
       const cover = add('cover',title);
-      cover.before(orbs());
       cover.append(el('strong','rd-year-number',number.format(year.year).replace(/[\s,.]/g,'')));
       if (year.messages) {
         add('messages',tr('Сообщения','Messages','Nachrichten')).append(el('strong','rd-year-number',number.format(year.messages)),...chart(year));
@@ -150,20 +173,22 @@
     dialog.addEventListener('close', () => {
       observer?.disconnect();
       dialog.remove();
-      if (opener.isConnected) opener.focus();
+      if (opener.isConnected) opener.focus({preventScroll:true});
     },{once:true});
-    dialog.append(header,scroller);
+    dialog.append(header,scroller,close);
     document.body.append(dialog);
     dialog.showModal();
     render(years[0]);
     close.focus({preventScroll:true});
   }
 
-  function entry(years, locale, tr) {
+  function entry(years, locale) {
+    const lang = (locale || 'ru').split('-')[0];
+    const tr = (ru,en,de) => ({ru,en,de})[lang] || en;
     const control=button('rd-year-entry','',() => show(years,locale,tr,control));
     const copy=el('span','rd-year-copy');
     copy.append(el('strong','',tr('Итоги года','Year in review','Jahresrückblick')),el('small','',years[0].year));
-    control.append(orbs(),copy,el('span','rd-year-entry-arrow','↗'));
+    control.append(galaxy("cover"),copy,el('span','rd-year-entry-arrow','↗'));
     return control;
   }
 

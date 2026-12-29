@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 236">
+ <defs>
+  <linearGradient id="steel"><stop stop-color="#213552"/><stop offset=".14" stop-color="#cadaf7"/><stop offset=".27" stop-color="#fff"/><stop offset=".49" stop-color="#6b89ac"/><stop offset=".74" stop-color="#253c57"/><stop offset=".9" stop-color="#e1faff"/><stop offset="1" stop-color="#364769"/></linearGradient>
+  <linearGradient id="body"><stop stop-color="#325b93"/><stop offset=".06" stop-color="#0b1939"/><stop offset=".25" stop-color="#314e87"/><stop offset=".48" stop-color="#172c58"/><stop offset=".78" stop-color="#06102a"/><stop offset=".94" stop-color="#0a2142"/><stop offset="1" stop-color="#70bcff"/></linearGradient>
+  <linearGradient id="ice" x2=".5" y2="1"><stop stop-color="#ecffff"/><stop offset=".44" stop-color="#8efaff"/><stop offset=".48" stop-color="#fff"/><stop offset="1" stop-color="#368bff"/></linearGradient>
+  <path id="bolt" d="M66 54 28 124l28-5-13 51 49-79-30 6 22-43Z"/>
+  <filter id="aura" x="-60%" y="-50%" width="220%" height="200%"><feGaussianBlur stdDeviation="6"/></filter>
+ </defs>
+ <path fill="url(#steel)" d="M16 207h88l-5 19q-39 9-78 0Z"/>
+ <path fill="url(#body)" stroke="#82c7ff" d="M18 10h84q0 12 9 23v172l-10 14q-41 8-82 0L9 205V33Q18 20 18 10Z"/>
+ <path d="M10 36q50 10 100 0M10 203q50 12 100 0" fill="none" stroke="#709ad9"/>
+ <path d="m10 115 56-61-32 56 76-37v21L12 184l49-71L10 138Z" fill="#4886f9" opacity=".27"/>
+ <g stroke="#74eaff" fill="none"><ellipse cx="60" cy="112" rx="53" ry="15" transform="rotate(-33 60 112)"/><circle cx="60" cy="112" r="37" opacity=".35"/></g>
+ <use href="#bolt" fill="#25beff" filter="url(#aura)"/><use href="#bolt" fill="url(#ice)"/>
+ <path d="m66 54-7 54-31 16Z" fill="white" opacity=".6"/>
+ <path d="M15 8h90v6q-45 8-90 0Z" fill="url(#steel)"/>
+ <ellipse cx="60" cy="8" rx="45" ry="5" fill="#5c748e" stroke="url(#steel)" stroke-width="3"/>
+ <ellipse cx="58" cy="8" rx="11" ry="2" fill="#14223a" stroke="#cadff5"/>
+ <text x="60" y="191" font-family="sans-serif" fill="#d2edff" text-anchor="middle" font-size="10" font-weight="700" letter-spacing="2">ROLE DUEL</text>
+</svg>

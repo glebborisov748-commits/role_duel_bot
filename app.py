@@ -14335,7 +14335,7 @@ del,.old-price,s.old-price{display:inline-block!important;width:max-content!impo
 .collection-favorite{font-size:11px!important;width:100%}.card-footer:has(.collection-favorite){flex-wrap:wrap}
 .wardrobe-photo{width:100%;min-width:0;box-sizing:border-box;padding:14px;border:1px solid #59466a;border-radius:18px;margin:14px 0;background:#161524}.wardrobe-photo h3{margin:0 0 12px}.wardrobe-photo .wardrobe-result{display:block;width:100%;height:auto;max-height:420px;object-fit:contain;margin:0 auto 12px;border-radius:14px;cursor:zoom-in}.wardrobe-photo button{position:static!important;width:100%!important;max-width:100%;min-width:0;white-space:normal!important;overflow-wrap:anywhere;box-sizing:border-box}.card-footer{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:auto;min-width:0}.card-footer .buy-btn{min-width:0;max-width:100%;flex:1 1 92px;white-space:normal;overflow-wrap:anywhere}.card-footer .price{white-space:nowrap;flex:0 0 auto}.card{min-width:0}.card-name{overflow-wrap:anywhere}.card-effects{min-width:0}
 </style>
-<script src="/assets/photo_viewer.js"></script><script src="/assets/ui_motion.js?v=prism4"></script></head>
+<script src="/assets/photo_viewer.js"></script><script src="/assets/ui_motion.js?v=orbit1"></script></head>
 <body>
   <div id="stats" class="shop-sticky-balance"></div>
   <nav id="tabs" class="shop-category-bar" aria-label="Shop categories"></nav>
@@ -14704,7 +14704,13 @@ del,.old-price,s.old-price{display:inline-block!important;width:max-content!impo
     var emoji = document.createElement("div");
     emoji.className = "card-emoji" + (item.category === "energizer" ? " card-emoji-energizer" : "");
     if (item.category==="energizer" && window.RDUI?.energyPackArt) {
-      emoji.appendChild(RDUI.energyPackArt(Number(item.key.split("_").pop())));
+      const count=Number(item.key.split("_").pop());
+      card.dataset.units=count;
+      emoji.appendChild(RDUI.energyPackArt(count));
+      const badge=document.createElement('span');
+      badge.className='ion-count';
+      badge.textContent='×'+count;
+      top.append(badge);
     } else if (item.image) {
       var img = document.createElement("img");
       img.className = "card-img";
@@ -15160,7 +15166,7 @@ async def asset_image_handler(request):
 
 
 async def shop_page_handler(request):
-    return page_response(request, SHOP_PAGE_HTML.replace("</head>",'<link rel="stylesheet" href="/assets/night_edge.css?v=1"><link rel="stylesheet" href="/assets/graphite.css?v=2"><script src="/assets/graphite.js?v=1"></script></head>',1))
+    return page_response(request, SHOP_PAGE_HTML.replace("</head>",'<link rel="stylesheet" href="/assets/night_edge.css?v=1"><link rel="stylesheet" href="/assets/graphite.css?v=2"><script src="/assets/graphite.js?v=2"></script></head>',1))
 
 
 async def telegram_sdk_handler(request):
@@ -16382,7 +16388,7 @@ del{position:relative;text-decoration:none!important;opacity:.8}del:after{conten
 #wheel-wrap:before{content:'';position:absolute;inset:-12px;border-radius:50%;pointer-events:none;opacity:0;border:1px solid #cfb5f044;background:conic-gradient(transparent 0deg,#bba3e529 50deg,transparent 90deg,transparent 180deg,#bba3e529 230deg,transparent 270deg);filter:blur(3px);transition:opacity .3s}#wheel-wrap.wheel-moving:before{opacity:1;animation:wheel-air 1.8s linear infinite}.action-btn{background-size:180% 100%!important;transition:filter .2s,transform .2s}.action-btn:not(:disabled):hover{filter:brightness(1.08)}@keyframes wheel-air{to{transform:rotate(360deg)}}@media(prefers-reduced-motion:reduce){#wheel-wrap.wheel-moving:before{animation:none}}
 .action-btn:not(.secondary):not(:disabled){position:relative;overflow:hidden}.action-btn:not(.secondary):not(:disabled):after{content:'';position:absolute;inset:0;background:linear-gradient(110deg,transparent 30%,#ffffff17 48%,transparent 65%);transform:translateX(-110%);animation:soft-button-sheen 7s ease-in-out infinite;pointer-events:none}@keyframes soft-button-sheen{0%,55%{transform:translateX(-110%)}75%,100%{transform:translateX(110%)}}@media(prefers-reduced-motion:reduce){.action-btn:after{animation:none!important;display:none}}
 </style>
-<script src="/assets/ui_motion.js?v=prism4"></script></head>
+<script src="/assets/ui_motion.js?v=orbit1"></script></head>
 <body>
   <div id="stats"></div>
   <button id="sound-toggle" type="button">🔊</button>
@@ -17808,7 +17814,7 @@ WORK_PAGE_HTML = r"""<!doctype html>
 #game-farm{position:relative;padding-bottom:72px}#farm-plots{grid-template-columns:repeat(2,minmax(0,1fr));align-items:stretch;gap:12px}.farm-plot,.farm-plot.has-bed{height:auto!important;min-height:265px;display:flex;flex-direction:column;align-items:stretch;padding:10px;overflow:visible!important}.farm-scene,.farm-scene.has-bed{position:relative!important;top:auto!important;left:auto!important;right:auto!important;bottom:auto!important;flex:0 0 120px;height:120px!important;width:100%!important;margin:6px 0 12px}.farm-status,.farm-preview,.farm-actions,.farm-watered-pips{position:relative!important;inset:auto!important;transform:none!important;width:100%!important;height:auto!important;box-sizing:border-box}.farm-watered-pips{display:flex;justify-content:center;min-height:8px}.farm-status{font-size:13px!important;line-height:1.45;min-height:38px;white-space:normal!important;margin:0 0 6px;padding:5px!important}.farm-preview{font-size:11px!important;line-height:1.45;opacity:.8;margin:0 0 8px;padding:0!important}.farm-actions{margin-top:auto;display:flex;justify-content:flex-end;align-items:center;min-height:42px;gap:6px}.farm-action-btn{position:static!important;max-width:100%;min-width:0;white-space:normal;line-height:1.3;padding:9px!important;box-sizing:border-box}.farm-plot-empty,.farm-plot-buy{justify-content:center}.farm-plot-empty{position:static!important;margin:auto}@media(min-width:600px){#farm-plots{grid-template-columns:repeat(3,minmax(0,1fr))}}
 .farm-plot-buy{min-height:180px!important;align-self:start}.farm-plot-buy button{width:100%;margin:auto 0}
 </style>
-<script src="/assets/ui_motion.js?v=prism4"></script><script src="/assets/activity_loading.js?v=1"></script></head>
+<script src="/assets/ui_motion.js?v=orbit1"></script><script src="/assets/activity_loading.js?v=1"></script></head>
 <body class="activity-pending">
   <div id="activity-loading" class="activity-loading" role="status"><span>Загружаем раздел…</span><button type="button" class="btn" hidden>Повторить</button></div>
   <div id="topbar">
@@ -23820,6 +23826,8 @@ def page_response(request, html):
     if APP_THEME_TAG not in html:
         html = html.replace("</head>", APP_THEME_TAG + "</head>", 1)
     html = html.replace("</head>", SURFACE_TAG + "</head>", 1)
+    if request.path in ("/shop", "/work", "/online", "/play"):
+        html = html.replace("</head>", '<link rel="stylesheet" href="/assets/orbit.css?v=1"></head>', 1)
     if request.query.get("embed") == "1":
         html = _SDK_TAG_RE.sub(lambda m: EMBED_BRIDGE, html, count=1)
         return web.Response(text=html, content_type="text/html",headers={"Cache-Control":"no-store","X-RoleDuel-Release":"20261124a"})
@@ -24198,7 +24206,7 @@ def serialize_referral(user):
 
 
 async def app_page_handler(request):
-    html = with_sfx(APP_PAGE_HTML.replace("</head>", SURFACE_TAG + '<link rel="preload" as="image" href="/assets/payment_card_clean.svg"><link rel="preload" as="image" href="/assets/payment_stars_clean.svg"><script src="/assets/story_ui.js?v=places1"></script><script src="/assets/reactions.js?v=1"></script><link rel="stylesheet" href="/assets/winter.css?v=winter16"><script src="/assets/winter.js?v=receipt-reward4"></script><link rel="stylesheet" href="/assets/annual_recap.css?v=scroll3"><script src="/assets/annual_recap.js?v=scroll3"></script><link rel="stylesheet" href="/assets/chat.css?v=glass13"><link rel="stylesheet" href="/assets/chat_atmosphere.css?v=2"><script src="/assets/chat_atmosphere.js?v=3"></script><link rel="stylesheet" href="/assets/night_edge.css?v=1"><link rel="stylesheet" href="/assets/graphite.css?v=2"><script src="/assets/graphite.js?v=1"></script><script src="/assets/price_hint.js?v=1"></script><script src="/assets/weather.js?v=scene-weather6"></script></head>', 1))
+    html = with_sfx(APP_PAGE_HTML.replace("</head>", SURFACE_TAG + '<link rel="preload" as="image" href="/assets/payment_card_clean.svg"><link rel="preload" as="image" href="/assets/payment_stars_clean.svg"><script src="/assets/story_ui.js?v=places1"></script><script src="/assets/reactions.js?v=1"></script><link rel="stylesheet" href="/assets/winter.css?v=winter16"><script src="/assets/winter.js?v=receipt-reward4"></script><link rel="stylesheet" href="/assets/annual_recap.css?v=orbit1"><script src="/assets/annual_recap.js?v=orbit1"></script><link rel="stylesheet" href="/assets/chat.css?v=glass13"><link rel="stylesheet" href="/assets/chat_atmosphere.css?v=2"><script src="/assets/chat_atmosphere.js?v=4"></script><link rel="stylesheet" href="/assets/night_edge.css?v=1"><link rel="stylesheet" href="/assets/graphite.css?v=2"><script src="/assets/graphite.js?v=2"></script><script src="/assets/price_hint.js?v=1"></script><link rel="stylesheet" href="/assets/orbit.css?v=1"><script src="/assets/weather.js?v=scene-weather6"></script></head>', 1))
     html = release_identity.add_version_bar(html, staging=STAGING_MODE, mock_ai=STAGING_MOCK_AI)
     headers = {
         'Cache-Control': 'no-store',
@@ -25054,7 +25062,7 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
   @keyframes lotus-spark {20%{opacity:1}to{opacity:0;transform:translate(var(--x),var(--y)) scale(.5)}}
   @media(prefers-reduced-motion:reduce){.startup-stars::before,.startup-stars i,.startup-mark::after,.startup-petal.lit,.startup.ready{animation:none}.startup-petal.lit{opacity:1}.startup-petal.lit::after,.startup-dots i,#startup-status{animation:none;transition:none}.startup-sparks{display:none}}
 </style>
-<script src="/assets/photo_viewer.js"></script><script src="/assets/ui_motion.js?v=prism4"></script></head>
+<script src="/assets/photo_viewer.js"></script><script src="/assets/ui_motion.js?v=orbit1"></script></head>
 <body>
 <div id="startup" class="startup">
   <i class="startup-sky" aria-hidden="true"></i><div id="startup-stars" class="startup-stars" aria-hidden="true"></div>
@@ -26616,6 +26624,7 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
   function send() {
     var inp = $("input"), text = inp.value.trim();
     if (!text || sending || state.pending) return;
+    window.RDChatAtmosphere?.refill?.();
     var origin=inp.getBoundingClientRect();
     chatMutation++;var sendVersion=chatMutation;cancelChatTurn();chatTurn={started:Date.now(),text:text,wasOffline:!characterOnline()};chatActivity=Date.now();
 
@@ -27016,6 +27025,7 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
     return api('/api/app/settings', body).then(function (res) {
       if (!res.ok) { toast(res.error || 'Error'); return; }
       state = res.state;
+      document.documentElement.lang=state.settings?.lang||state.onboarding?.lang||'ru';
       Object.keys(frames).forEach(function (key) { frames[key].remove(); delete frames[key]; });
       render();
     }).catch(function () { toast(tr('Нет соединения. Попробуй ещё раз.', 'Connection lost. Please retry.')); });
@@ -27415,7 +27425,11 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
     var account=tg&&tg.initDataUnsafe&&tg.initDataUnsafe.user||{}, identity=el('div','pd-account');
     var avatar=el('div','pd-account-avatar');
     if(/^https:\/\//.test(account.photo_url||'')){var portrait=el('img');portrait.src=account.photo_url;portrait.alt='';portrait.onerror=function(){portrait.remove();avatar.appendChild(RDProduct.icon('profile'));};avatar.appendChild(portrait);}
-    else avatar.appendChild(RDProduct.icon('profile'));
+    else {
+      const symbol=el('img');
+      symbol.src='/assets/orbit.svg';symbol.alt='';symbol.className='orbit-avatar';
+      avatar.appendChild(symbol);
+    }
     identity.appendChild(avatar);
     var accountText=el('div','profile-account-text');
     var accountName=account.username?'@'+account.username:[account.first_name,account.last_name].filter(Boolean).join(' ')||tr('Твой профиль','Your profile','Dein Profil');
@@ -27505,7 +27519,7 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
       queue.onclick=function(){RDProduct.staff(Object.assign(productContext(),{section:'Очередь поддержки'}));};
       v.appendChild(queue);
     }
-    if (s.annual_recap && window.RDRecap) v.appendChild(RDRecap.entry(s.annual_recap, document.documentElement.lang, tr));
+    if (s.annual_recap && window.RDRecap) v.appendChild(RDRecap.entry(s.annual_recap, s.settings.lang));
     if(s.winter_badge&&window.RDWinter) identity.classList.add('winter-avatar-frame');
     if(s.winter_badge) accountText.appendChild(el('small','winter-owned',tr('Зимнее сияние','Winter Glow','Winterglanz')));
     var hero = el("div", "card hero");
@@ -27855,10 +27869,12 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
     row(tr('Звуки интерфейса','Interface sounds','Oberflächentöne'),sndOn(),false,'',function(event){var on=!sndOn();try{localStorage.setItem('rd_sound',on?'on':'off');}catch(e){}event.currentTarget.classList.toggle('on',on);event.currentTarget.setAttribute('aria-pressed',String(on));if(window.RDSFX){RDSFX.unlock();if(on)RDSFX.received();}});
     var ambienceOn=false;
     try{ambienceOn=localStorage.getItem('rd_ambience')==='on';}catch(e){}
-    row(tr('Фоновые звуки','Ambient audio','Hintergrundgeräusche'),ambienceOn,false,'',function(){
+    row(tr('Фоновые звуки','Ambient audio','Hintergrundgeräusche'),ambienceOn,false,'',function(event){
       try{localStorage.setItem('rd_ambience',ambienceOn?'off':'on');}catch(e){}
       if(window.RDWeather&&ambienceOn)RDWeather.stop();
-      render();
+      ambienceOn=!ambienceOn;
+      event.currentTarget.classList.toggle('on',ambienceOn);
+      event.currentTarget.setAttribute('aria-pressed',String(ambienceOn));
     });
     if(window.RDChatAtmosphere){
       var atmosphere=el('section','rd-atmosphere-settings');
@@ -28174,6 +28190,9 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
     });
     else if(tab==='places')RDProduct.places($('view-places'),productContext());
     else if (tab === "chat") renderChat(); else if (tab === "hot") renderHot(); else {
+      const profile=$('view-profile'), oldScroll=profile.scrollTop;
+      const anchor=profile.querySelector('.rd-field');
+      const oldTop=anchor?.getBoundingClientRect().top;
       renderProfile();
       if(state.staff?.role){
         var roleCard=el('section','staff-profile-access');roleCard.dataset.role=state.staff.role;
@@ -28191,6 +28210,10 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
           $('view-profile').appendChild(devChat);
         }
       }
+      const newAnchor=profile.querySelector('.rd-field');
+      if(oldScroll && oldTop!=null && newAnchor && oldTop<innerHeight)
+        profile.scrollTop+=newAnchor.getBoundingClientRect().top-oldTop;
+      else profile.scrollTop=oldScroll;
     }
     if (state.notices && state.notices.length) { flushNotices(); haptic("success"); state.notices = []; }
     if (lastPending && !state.pending && !liveDialogue(state)) { haptic('light'); if(sndOn()&&window.RDSFX)RDSFX.received(); }
@@ -28351,7 +28374,9 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
     inputSizer.style.width=width+'px';inputSizer.value=inp.value||' ';
     var minHeight=parseFloat(style.minHeight)||0;
     var maxHeight=Math.min(parseFloat(style.maxHeight)||160,Math.max(96,(window.visualViewport?visualViewport.height:innerHeight)*.28));
-    var height=Math.min(maxHeight,Math.max(minHeight,inputSizer.scrollHeight))+'px';
+    const line=parseFloat(style.lineHeight)||22;
+    const rows=Math.max(1,Math.floor(maxHeight/line));
+    var height=Math.min(rows*line,Math.max(minHeight,inputSizer.scrollHeight))+'px';
     if(inp.style.height!==height)inp.style.height=height;
   }
   var completion='';

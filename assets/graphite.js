@@ -10,7 +10,9 @@
     for (const child of [...dialog.children]) if (child !== header) content.append(child);
     button.className = 'rd-hide';
     button.setAttribute('aria-label', label);
-    button.textContent = '⌄  ' + label;
+    button.replaceChildren(document.createTextNode(label));
+    header.tabIndex = -1;
+    requestAnimationFrame(() => { if (dialog.open) header.focus({preventScroll:true}); });
     dialog.append(content, button);
     let touch, closing = false;
     function move(y) {
