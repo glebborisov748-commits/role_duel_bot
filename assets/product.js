@@ -102,6 +102,56 @@
     scientist: ["Учёный", "Сортируй жидкости по цветам", "work_scientist"],
     catch: ["Заказ", "Лови нужные предметы", "activity_basket"],
   };
+  var localizedJobs = {
+  "farm": [
+    "Quiet Garden",
+    "Harvest between visits",
+    "Stiller Garten",
+    "Ernte zwischen Treffen"
+  ],
+  "courier": [
+    "Café",
+    "Make three drinks from recipes",
+    "Café",
+    "Drei Getränke nach Rezept"
+  ],
+  "mine": [
+    "Conveyor",
+    "Scan cargo and choose a lane",
+    "Förderband",
+    "Fracht scannen und Spur wählen"
+  ],
+  "dig": [
+    "Post office",
+    "Sort parcels by address",
+    "Post",
+    "Pakete nach Adresse sortieren"
+  ],
+  "clicker": [
+    "Hacking",
+    "Codes, terminals and circuits",
+    "Hacken",
+    "Codes, Kontakte und Leitungen"
+  ],
+  "workshop": [
+    "Pipes",
+    "Route the flow",
+    "Rohre",
+    "Leite den Strom"
+  ],
+  "scientist": [
+    "Scientist",
+    "Sort liquids by color",
+    "Labor",
+    "Flüssigkeiten nach Farben sortieren"
+  ],
+  "catch": [
+    "Orders",
+    "Catch the right items",
+    "Aufträge",
+    "Fange die richtigen Gegenstände"
+  ]
+};
   function serviceBlocked(state, key) {
     var service = state.service || {},
       staff = state.staff || {};
@@ -125,8 +175,9 @@
     art.alt = "";
     b.appendChild(art);
     var text = node("span", "pd-card-copy");
-    text.appendChild(node("strong", "", info[0]));
-    text.appendChild(node("small", "", info[1]));
+    const [titleEn, descriptionEn, titleDe, descriptionDe] = localizedJobs[key];
+    text.appendChild(node("strong", "", ctx.tr(info[0],titleEn,titleDe)));
+    text.appendChild(node("small", "", ctx.tr(info[1],descriptionEn,descriptionDe)));
     b.appendChild(text);
     b.appendChild(node("span", "pd-card-arrow", "↗"));
     return b;
@@ -134,12 +185,12 @@
   function activities(host, ctx) {
     host.innerHTML = "";
     host.classList.add("pd-screen");
-    heading(host, "Развлечения");
+    heading(host, ctx.tr("Развлечения","Activities","Unterhaltung"));
     var tabs = node("div", "pd-segment");
     tabs.style.setProperty("--pool-index", host.dataset.pool === "games" ? 1 : 0);
     [
-      ["work", "Работа"],
-      ["games", "Игры"],
+      ["work", ctx.tr("Работа","Work","Arbeit")],
+      ["games", ctx.tr("Игры","Games","Spiele")],
     ].forEach(function (pair) {
       var b = button(
         pair[1],
@@ -166,7 +217,7 @@
       var empty = node("section", "pd-empty");
       empty.appendChild(icon("settings"));
       empty.appendChild(
-        node("h2", "", blocked ? "Готовим обновление" : "Сейчас здесь тихо"),
+        node("h2", "", blocked ? ctx.tr("Готовим обновление","Preparing an update","Update in Vorbereitung") : ctx.tr("Сейчас здесь тихо","Quiet for now","Gerade ist es ruhig")),
       );
       empty.appendChild(
         node(
@@ -174,8 +225,8 @@
           "pd-caption",
           blocked
             ? ctx.state.service.reason ||
-                "Раздел скоро вернётся. Чат и профиль работают."
-            : "Этот пул временно скрыт. Прогресс сохранён.",
+                ctx.tr("Раздел скоро вернётся. Чат и профиль работают.","This section will return soon. Chat and profile are available.","Dieser Bereich kommt bald zurück. Chat und Profil sind verfügbar.")
+            : ctx.tr("Этот пул временно скрыт. Прогресс сохранён.","These activities are temporarily hidden. Your progress is saved.","Diese Aktivitäten sind vorübergehend ausgeblendet. Dein Fortschritt bleibt gespeichert."),
         ),
       );
       host.appendChild(empty);
@@ -185,7 +236,7 @@
       node(
         "div",
         "pd-section-label",
-        data.mode === "all" ? "Все занятия доступны" : "Сегодня для тебя",
+        data.mode === "all" ? ctx.tr("Все занятия доступны","All activities","Alle Aktivitäten") : ctx.tr("Сегодня для тебя","For you today","Heute für dich"),
       ),
     );
     var grid = node("div", "pd-activity-grid");
@@ -199,18 +250,18 @@
         node(
           "p",
           "pd-caption",
-          "Заработок без платы за вход. Взятый заказ можно закончить после смены дня.",
+          ctx.tr("Заработок без платы за вход. Взятый заказ можно закончить после смены дня.","Jobs are free to start. Finish a job any time after accepting it.","Die Arbeit hat keine Startgebühr. Begonnene Aufträge bleiben verfügbar."),
         ),
       );
     } else {
       grid.classList.add("games-activity-grid");
       Array.from(new Set(["dots"].concat(data.active || []))).forEach(function (key) {
         var names = {
-            chess: "Шахматы",
-            connect4: "Четыре в ряд",
-            cities: "Города",
-            fleet: "Морской бой",
-            dots: "Точки и квадраты",
+            chess: ctx.tr("Шахматы","Chess","Schach"),
+            connect4: ctx.tr("Четыре в ряд","Connect Four","Vier gewinnt"),
+            cities: ctx.tr("Города","Cities","Städte"),
+            fleet: ctx.tr("Морской бой","Battleship","Schiffe versenken"),
+            dots: ctx.tr("Точки и квадраты","Dots and Boxes","Käsekästchen"),
           },
           b = button(
             "",
@@ -232,7 +283,7 @@
         b.appendChild(art);
         var copy = node("span", "pd-card-copy");
         copy.appendChild(node("strong", "", names[key]));
-        copy.appendChild(node("small", "", ["cities","fleet"].includes(key) ? "С персонажем" : key==="dots" ? "На одном экране" : "С персонажем, другом или онлайн"));
+        copy.appendChild(node("small", "", ["cities","fleet"].includes(key) ? ctx.tr("С персонажем","With your companion","Mit deinem Charakter") : key==="dots" ? ctx.tr("На одном экране","On one screen","Auf einem Bildschirm") : ctx.tr("С персонажем, другом или онлайн","With your companion, a friend or online","Mit Charakter, Freunden oder online")));
         b.appendChild(copy);
         b.appendChild(node("span", "pd-card-arrow", "↗"));
         grid.appendChild(b);
@@ -258,7 +309,7 @@
         const on=pins.includes(id);
         card.classList.toggle("favorite",on);
         pin.setAttribute("aria-pressed",String(on));
-        pin.setAttribute("aria-label",(on?"Убрать из избранного · ":"В избранное · ")+label);
+        pin.setAttribute("aria-label",(on?ctx.tr("Убрать из избранного · ","Remove favorite · ","Favorit entfernen · "):ctx.tr("В избранное · ","Add favorite · ","Als Favorit markieren · "))+label);
         pin.textContent=on?"★":"☆";
       }
       const holder=node("div","activity-tile");
@@ -763,6 +814,7 @@
       if (!ticket) { showList(); return; }
       screen = "ticket";
       selectedTicket = ident;
+      ctx.readTicket?.(ticket);
       body.replaceChildren(titleRow(tr("Обращение №", "Request #", "Anfrage #") + ident, function (event) {
         request({action: "state", ticket_id: ident}, event.currentTarget, function () { showTicket(ident); });
       }));
@@ -816,6 +868,7 @@
         }
         if (JSON.stringify(previous.conversation) !== JSON.stringify(ticket.conversation)) {
           body.querySelector(".rd-support-thread").replaceWith(supportTranscript(ticket.conversation, tr));
+          ctx.readTicket?.(ticket);
         }
         if (previous.status !== ticket.status && ticket.status === "resolved" && !body.querySelector("textarea")?.value) showTicket(ident);
       } catch (e) {
@@ -1107,8 +1160,8 @@
           ),
           checks = [];
         [
-          ["work", "Работа"],
-          ["games", "Игры"],
+          ["work", ctx.tr("Работа","Work","Arbeit")],
+          ["games", ctx.tr("Игры","Games","Spiele")],
           ["wardrobe", "Гардероб"],
           ["shop", "Магазин"],
         ].forEach(function (pair) {
@@ -1253,8 +1306,8 @@
       if ((data.permissions || []).includes("pools")) {
         var pools = group("Пулы работ и игр");
         [
-          ["work", "Работа"],
-          ["games", "Игры"],
+          ["work", ctx.tr("Работа","Work","Arbeit")],
+          ["games", ctx.tr("Игры","Games","Spiele")],
         ].forEach(function (pair) {
           var mode = select(
             pools,

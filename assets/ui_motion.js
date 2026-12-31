@@ -88,31 +88,85 @@
     });
   }
 
-  function landingWave(overlay, landing, cardWidth) {
-    const wave = document.createElement('span');
-    const diameter = Math.max(landing.width * 4, cardWidth * 1.4);
+  function landingWave(overlay, landing, card) {
+    const {width, height} = overlay.getBoundingClientRect();
+    if (!width || !height) return;
     const originX = landing.left + landing.width / 2;
     const originY = landing.top + landing.height / 2;
-    wave.className = 'medal-landing-wave';
-    wave.setAttribute('aria-hidden', 'true');
-    Object.assign(wave.style, {
-      position: 'absolute',
-      pointerEvents: 'none',
-      zIndex: '2',
-      width: diameter + 'px',
-      height: diameter + 'px',
-      left: originX - diameter / 2 + 'px',
-      top: originY - diameter / 2 + 'px',
-      borderRadius: '50%',
-      background: 'radial-gradient(circle closest-side, transparent 90%, #0005 94%, #fff8 97%, transparent 100%)'
+    const reach = Math.hypot(Math.max(originX, width-originX), Math.max(originY, height-originY));
+    const duration = 680;
+
+    // The passing crest displaces pixels in opposite directions on either side.
+    const canvas = document.createElement('canvas');
+    canvas.width = 56;
+    canvas.height = Math.min(108, Math.max(32, Math.round(56 * height / width)));
+    const context = canvas.getContext('2d');
+    if (!context) return;
+    const map = context.createImageData(canvas.width, canvas.height);
+    const distance = new Float32Array(canvas.width * canvas.height);
+    const directionX = new Float32Array(distance.length);
+    const directionY = new Float32Array(distance.length);
+    for (let i = 0; i < distance.length; i++) {
+      const x = (i % canvas.width + .5) * width / canvas.width - originX;
+      const y = (Math.floor(i / canvas.width) + .5) * height / canvas.height - originY;
+      distance[i] = Math.hypot(x,y);
+      directionX[i] = x / (distance[i] || 1);
+      directionY[i] = y / (distance[i] || 1);
+      map.data[i*4+3] = 255;
+    }
+    const svg = document.createElementNS('http://www.w3.org/2000/svg','svg');
+    const filterId = 'arrival-ripple-'+Math.round(performance.now());
+    svg.setAttribute('aria-hidden','true');
+    svg.style.cssText = 'position:fixed;width:0;height:0;pointer-events:none';
+    svg.innerHTML = '<filter id="'+filterId+'" x="0%" y="0%" width="100%" height="100%" color-interpolation-filters="sRGB">'
+      +'<feImage preserveAspectRatio="none" result="ripple"/>'
+      +'<feDisplacementMap in="SourceGraphic" in2="ripple" scale="18" xChannelSelector="R" yChannelSelector="G"/>'
+      +'</filter>';
+    document.body.appendChild(svg);
+    const displacement = svg.querySelector('feImage');
+    const previousFilter = overlay.style.filter;
+    const filterValue = 'url(#'+filterId+')';
+    let started, lastDraw = -Infinity;
+    function frame(now) {
+      started ??= now;
+      const progress = (now-started)/duration;
+      if (progress >= 1 || !overlay.isConnected || overlay.classList.contains('closing')) {
+        if (overlay.style.filter === filterValue) overlay.style.filter = previousFilter;
+        svg.remove();
+        return;
+      }
+      if (now-lastDraw >= 28) {
+        const radius = 12 + reach * (1-Math.pow(1-progress,1.28));
+        const strength = 118 * Math.pow(1-progress,.65);
+        for (let i = 0; i < distance.length; i++) {
+          const offset = (distance[i]-radius)/17;
+          const bend = Math.abs(offset) < 2.8 ? strength*offset*Math.exp(-offset*offset) : 0;
+          map.data[i*4] = 128 + directionX[i]*bend;
+          map.data[i*4+1] = 128 + directionY[i]*bend;
+          map.data[i*4+2] = 128;
+        }
+        context.putImageData(map,0,0);
+        displacement.setAttribute('href', canvas.toDataURL());
+        overlay.style.filter = filterValue;
+        lastDraw = now;
+      }
+      requestAnimationFrame(frame);
+    }
+    requestAnimationFrame(frame);
+    // Foreground rows follow the ripple with a depth offset, and return to rest.
+    const overlayBox = overlay.getBoundingClientRect();
+    Array.from(card.children).forEach(function(layer) {
+      if (layer.classList.contains('medal-cracks')) return;
+      const box = layer.getBoundingClientRect();
+      const distanceY = box.top + box.height / 2 - overlayBox.top - originY;
+      const lift = Math.sign(distanceY) * Math.min(5, 2 + Math.abs(distanceY)/85);
+      layer.animate([
+        {transform:'translateY(0)'},
+        {transform:'translateY('+lift+'px)',offset:.28},
+        {transform:'translateY('+(-lift*.35)+'px)',offset:.63},
+        {transform:'translateY(0)'}
+      ],{duration:290,delay:Math.min(380,Math.abs(distanceY)*.62),easing:'ease-out'});
     });
-    overlay.append(wave);
-    const startScale = landing.width / diameter * .65;
-    const animation = wave.animate([
-      {transform: 'scale(' + startScale + ')', opacity: .8},
-      {transform: 'scale(1)', opacity: 0}
-    ], {duration: 520, easing: 'cubic-bezier(.15,.55,.35,1)', fill: 'both'});
-    animation.onfinish = animation.oncancel = () => wave.remove();
   }
 
   // Draw the enlarged gem above the scrollable card.
@@ -164,13 +218,7 @@
         medalFracture(card,crest);
         card.animate([{translate:'0 0'},{translate:'0 6px'},{translate:'1px -3px'},{translate:'0 1px'},{translate:'0 0'}],{duration:340});
       }
-      for(const row of card.children){
-        if(row.classList.contains('medal-cracks')) continue;
-        const distance=Math.abs(row.getBoundingClientRect().top-landing.top);
-        row.animate([{scale:1},{scale:1.045,offset:.29},{scale:.989,offset:.68},{scale:1}],
-          {duration:560,delay:Math.min(390,distance*.68),easing:'ease-out'});
-      }
-      landingWave(overlay,local,card.clientWidth);
+      landingWave(overlay,local,card);
       crest.classList.add('medal-landed');
       prismReflection(crest,mask,70);
       glitter(overlay,elite?23:17,15,elite?'#aff9ff':'#ffdc8e',local);
@@ -224,6 +272,12 @@
     if(window.frameElement&&!window.frameElement.getClientRects().length)return null;
     var rect=node.getBoundingClientRect();
     return rect.width&&rect.height&&rect.bottom>0&&rect.top<innerHeight&&rect.right>0&&rect.left<innerWidth?rect:null;
+  }
+  function syncBalance(node,kind,total,prefix){
+    const entry = wallets[kind];
+    entry?.cancel?.();
+    wallets[kind] = {total:total,shown:total};
+    node.textContent = prefix+total;
   }
   function balance(node,kind,total,prefix,anchor,pack,format){
     if(!node)return;
@@ -336,5 +390,5 @@
     if(reduce){entry.shown=total;write(total);after(function(){arrive(null);},1000);}
     else after(fly,pack?({small:750,medium:1030,large:1330}[packSize]):370);
   }
-  window.RDUI={medal:medal,number:number,balance:balance,purchase:purchase,prepareEnergy:prepareEnergy,energyPurchase:energyPurchase,energyPackArt:energyPackArt};
+  window.RDUI={medal:medal,number:number,balance:balance,syncBalance:syncBalance,purchase:purchase,prepareEnergy:prepareEnergy,energyPurchase:energyPurchase,energyPackArt:energyPackArt};
 })();

@@ -9971,6 +9971,14 @@ def support_snapshot(uid):
     return support_queue.snapshot(_support_settings(), uid)
 
 
+def support_reply_activity(uid):
+    return {
+        ticket["id"]: [entry["at"] for entry in support_queue.conversation(ticket)
+                       if entry.get("by") == "support" and isinstance(entry.get("at"), (float, int))]
+        for ticket in support_queue.for_user(_support_settings(), uid)[:30]
+    }
+
+
 def support_status_text(user, uid):
     status = support_snapshot(uid)
     ru = user.get('lang','ru') == 'ru'
@@ -14736,6 +14744,7 @@ del,.old-price,s.old-price{display:inline-block!important;width:max-content!impo
       var minutes=Math.floor(item.duration/60),seconds=item.duration%60;
       effects.textContent+=(s.lang==='ru'?' · В пути ':s.lang==='de'?' · Fahrt ':' · Travel ')+(minutes ? minutes + (s.lang==='ru'?' мин':' min') : '') + (seconds ? (minutes?' ':'') + seconds + (s.lang==='ru'?' с':' s') : '');
     }
+    if(item.category==='tickets') effects.textContent=effects.textContent.replace(/(\d+) (min|s|мин|с)(?=\s|$)/gu,'$1\u00a0$2');
     if (!item.effects) effects.style.display = "none";
     card.appendChild(effects);
     if(item.category==='gift'&&item.owned){var stock=document.createElement('small');stock.className='gift-stock';stock.textContent=(s.lang==='ru'?'В инвентаре: ':'In inventory: ')+item.owned;card.appendChild(stock);}
@@ -14813,7 +14822,7 @@ del,.old-price,s.old-price{display:inline-block!important;width:max-content!impo
       footer.appendChild(starsBtn);
       if(s.is_main_admin){
         var preview=document.createElement('button');preview.type='button';preview.className='buy-btn buy-btn-wide admin-buy-zero';
-        preview.textContent='0 Stars · тест';
+        preview.textContent=({ru:'0 звёзд · тест',de:'0 Sterne · Test'})[s.lang]||'0 Stars · test';
         preview.onclick=function(){
           preview.disabled=true;
           api('/api/app/admin-grant-product',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({payload:item.key})})
@@ -17842,7 +17851,7 @@ WORK_PAGE_HTML = r"""<!doctype html>
     <div id="catch-hint"></div>
     <div id="catch-field" tabindex="0">
       <div id="catch-basket">
-        <img class="sprite" src="/assets/order_basket.webp" alt="">
+        <span class="order-basket-art" aria-hidden="true"></span>
         <i class="catch-mouth" aria-hidden="true"></i>
       </div>
     </div>
@@ -18375,12 +18384,17 @@ WORK_PAGE_HTML = r"""<!doctype html>
   }
 
   function setBalance(bucks) {
-    var wallet=document.getElementById("balance");
-    if (activeGame === 'catch') {
-      window.RDUI.number(wallet, "catch-bucks", bucks, "💵 ");
-    } else {
-      window.RDUI.balance(wallet, "bucks", bucks, "💵 ", wallet);
+    var wallet = document.getElementById('balance');
+    var count = wallet.querySelector('.work-balance-value');
+    if (!count) {
+      var art = document.createElement('img');
+      art.src = '/assets/icon_bucks.webp';
+      art.alt = '';
+      count = document.createElement('span');
+      count.className = 'work-balance-value';
+      wallet.replaceChildren(art, count);
     }
+    count.textContent = new Intl.NumberFormat(state?.lang || 'ru').format(bucks);
   }
 
   (function bindSoundToggle() {
@@ -18394,18 +18408,6 @@ WORK_PAGE_HTML = r"""<!doctype html>
       if (sfxOn) { if(window.RDSFX)window.RDSFX.unlock(); sfxUnlock(); fx("good"); }
     };
   })();
-
-  function popupGain(amount, x, y, container) {
-    if (!amount || !container) return;
-    fx("coin");
-    var el = document.createElement("div");
-    el.className = "gain-popup";
-    el.textContent = "+" + amount + "💵";
-    el.style.left = x + "px";
-    el.style.top = y + "px";
-    container.appendChild(el);
-    setTimeout(function () { if (el.parentNode) el.remove(); }, 700);
-  }
 
   function popupLoss(amount, x, y, container) {
     if (!amount || !container) return;
@@ -18453,7 +18455,6 @@ WORK_PAGE_HTML = r"""<!doctype html>
       if (res.ok && res.state) {
         state.bucks = res.state.bucks;
         setBalance(state.bucks);
-        if (res.awarded) popupGain(res.awarded, x, y, container);
         if (onAwarded) onAwarded(res.awarded || 0, res);
       } else if(onAwarded)onAwarded(0,res);
       drainHitQueue();
@@ -18574,6 +18575,8 @@ WORK_PAGE_HTML = r"""<!doctype html>
   }
 
   var hackerVariant='normal';
+  var hackerMemorizing=false;
+  var hackerCodeComplete=false;
   function renderHackerCode() {
     var el = document.getElementById("hacker-code");
     el.innerHTML = "";
@@ -18582,7 +18585,7 @@ WORK_PAGE_HTML = r"""<!doctype html>
       var actual=hackerVariant==='reverse'?hackerCode.length-1-i:i;
       var chip = document.createElement("div");
       chip.className = "hacker-code-digit" + (actual < hackerCodeIndex ? " done" : (actual === hackerCodeIndex ? " active" : ""));
-      chip.textContent = String(digit);
+      chip.textContent = hackerMemorizing || actual < hackerCodeIndex ? String(digit) : "•";
       el.appendChild(chip);
     });
   }
@@ -18619,7 +18622,7 @@ WORK_PAGE_HTML = r"""<!doctype html>
   // "hacker_combo" в WORK_HIT_BUCKS) -- отдельное, осознанное исключение из общего правила
   // "одна и та же цена у всех мгновенных игр", см. комментарий там же.
   function pressHackerKey(digit, keyEl) {
-    if (debuffState.clicker) return;
+    if (debuffState.clicker || hackerMemorizing || hackerCodeComplete) return;
     fx("key");
     keyEl.classList.add("pressed");
     setTimeout(function () { keyEl.classList.remove("pressed"); }, 100);
@@ -18629,6 +18632,7 @@ WORK_PAGE_HTML = r"""<!doctype html>
       hackerCodeIndex++;
       renderHackerCode();
       if (hackerCodeIndex >= hackerCode.length) {
+        hackerCodeComplete=true;
         // Код угадан -- взлом готов (раньше после кода ещё шли провода, теперь это отдельный вид взлома).
         setTimeout(function () { finishHackerCombo(); }, 250);
       }
@@ -18895,7 +18899,22 @@ WORK_PAGE_HTML = r"""<!doctype html>
     kb.style.display='none';code.style.display='none';
     if(hackerMode==='code'){
       document.getElementById('hacker-mode').textContent=state.ui.hack_mode_code;
-      code.style.display='flex';kb.style.display='grid';newHackerCode();buildHackerKeyboard();
+      hackerMemorizing=true;
+      hackerCodeComplete=false;
+      code.style.display='flex';
+      newHackerCode();
+      var ready = document.createElement('button');
+      ready.type = 'button';
+      ready.className = 'hacker-code-ready';
+      ready.textContent = courierWords('Запомнил · ввести код','Ready · enter code','Bereit · Code eingeben');
+      ready.onclick = function () {
+        hackerMemorizing=false;
+        renderHackerCode();
+        document.getElementById('hacker-mode').textContent=state.ui.hack_mode_code;
+        kb.style.display='grid';
+        buildHackerKeyboard();
+      };
+      code.appendChild(ready);
     }else if(hackerMode==='wires')startHackerWires();
     else if(hackerMode==='maze')startHackerMaze();
     else if(hackerMode==='slalom')startCableSlalom();
@@ -18903,10 +18922,12 @@ WORK_PAGE_HTML = r"""<!doctype html>
   // ---------- Order (drag basket) ----------
   function setBasketLeft(pct) {
     var basket = document.getElementById("catch-basket");
-    var half=basket.offsetWidth/document.getElementById('catch-field').clientWidth*50;
+    var fieldWidth = basket.parentElement.clientWidth;
+    if (!fieldWidth) return pct;
+    var half=basket.offsetWidth/fieldWidth*50;
     pct = Math.max(half, Math.min(100 - half, pct));
     basket.dataset.position=pct;
-    basket.style.translate = (pct-50)*basket.parentElement.clientWidth/100 + "px 0";
+    basket.style.translate = (pct-50)*fieldWidth/100 + "px 0";
     return pct;
   }
 
@@ -19058,7 +19079,7 @@ WORK_PAGE_HTML = r"""<!doctype html>
   var lastCatchRead=0;
   function catchCollisionTick(frameTime) {
     var now=frameTime||performance.now();
-    if(now-lastCatchRead<15){
+    if(now-lastCatchRead<30){
       catchRafId=requestAnimationFrame(catchCollisionTick);
       return;
     }
@@ -19109,8 +19130,8 @@ WORK_PAGE_HTML = r"""<!doctype html>
         var left = mouth.left - marginPx, right = mouth.right + marginPx;
         var previousBottom = item._rdCatchBottom;
         item._rdCatchBottom = itemBottom;
-        var overlap = isBig || item.dataset.bomb === "1" ? 0 : r.width * .22;
-        if ((previousBottom === undefined ? itemBottom <= mouth.bottom : previousBottom <= mouth.bottom + 5) && itemBottom >= mouth.top - 4 &&
+        var overlap = isBig || item.dataset.bomb === "1" ? 0 : r.width * .40;
+        if ((previousBottom === undefined ? itemBottom <= mouth.bottom : previousBottom <= mouth.bottom + 8) && itemBottom >= mouth.top - 4 &&
             itemCenterX + overlap >= left && itemCenterX - overlap <= right) {
           item.dataset.caught = "1";
           if (item.dataset.bomb === "1" || isBig) {
@@ -19780,9 +19801,8 @@ WORK_PAGE_HTML = r"""<!doctype html>
     if(n.actual_penalty)message+=' −'+n.actual_penalty+' 💵';var note=document.getElementById('city-notice');if(note){note.textContent=message;note.className='city-notice '+(n.kind==='delivered'?'reward':'');}
     var road=document.getElementById('courier-road');if(['barrier','bump','pothole'].indexOf(n.kind)>=0){road.classList.add('city-hit');setTimeout(function(){road.classList.remove('city-hit');},350);haptic('impact');fx('impact');}
     if(n.kind==='pickup'){haptic('light');fx('deliver');}
-    if(n.kind==='delivered'){haptic('success');fx('deliver');if(n.tip_awarded||n.tip)cityTipBurst(n.tip_awarded||Math.round(n.tip*state.multiplier));}
+    if(n.kind==='delivered'){haptic('success');fx('deliver');}
   }
-  function cityTipBurst(amount){var road=document.getElementById('courier-road'),burst=cityEl('div','city-tip-burst');burst.appendChild(cityEl('strong',null,cityText('Чаевые +','Tip +','Trinkgeld +')+amount+' 💵'));for(var i=0;i<12;i++){var coin=cityEl('i',null,'✦');coin.style.setProperty('--dx',(-100+Math.random()*200)+'px');coin.style.setProperty('--dy',(-90+Math.random()*130)+'px');coin.style.animationDelay=(Math.random()*.15)+'s';burst.appendChild(coin);}road.appendChild(burst);setTimeout(function(){burst.remove();},2100);}
   function cityReceive(res,initial,inputVersion){
     if(res.sandbox!==undefined&&!!res.sandbox!==!!state.sandbox)return;
     if(res.courier){if(cityRun&&res.courier.id===cityRun.id&&res.courier.revision<cityRun.revision)return;if(cityRun&&res.courier.id!==cityRun.id){Object.keys(cityNodes).forEach(function(id){cityNodes[id].remove();});cityNodes={};}cityRun=res.courier;state.courier=res.courier;cityReceived=performance.now();if(initial){citySeen=cityRun.notice_seq;cityTarget=cityRun.target_speed;citySteer=0;cityBrake=false;}else if(inputVersion===cityInput){cityTarget=cityRun.target_speed;cityBrake=false;}
@@ -22256,6 +22276,7 @@ def serialize_app_state(user):
                       for key in SHOP_GIFT_KEYS},
         }),
         "support":support_snapshot(user.get("_telegram_id",0)),
+        "support_replies": support_reply_activity(user.get("_telegram_id", 0)),
         "messages": [{"id": m["id"], "role": m["role"], "text": m["content"], "reaction": m.get("reaction"), "user_reaction": m.get("user_reaction"), "reaction_animated": bool(m.get("reaction_animated")), "edited": bool(m.get("edited")), "card": m.get("card"), "photo": m.get("photo")}
                      for m in history],
         "onboarding": None,
@@ -23591,7 +23612,7 @@ async def sfx_js_handler(request):
     return web.Response(text=SFX_JS, content_type="application/javascript", headers={"Cache-Control": "public, max-age=3600"})
 
 
-SURFACE_TAG = '<link rel="stylesheet" href="/assets/surfaces.css?v=garden-album1"><link rel="stylesheet" href="/assets/product.css?v=support2"><script src="/assets/product.js?v=support4"></script><script src="/assets/craft_jobs.js?v=balloons1"></script><link rel="stylesheet" href="/assets/polish.css?v=profile-saturn1">'
+SURFACE_TAG = '<link rel="stylesheet" href="/assets/surfaces.css?v=garden-album1"><link rel="stylesheet" href="/assets/product.css?v=support2"><script src="/assets/product.js?v=ui-details1"></script><script src="/assets/craft_jobs.js?v=balloons1"></script><link rel="stylesheet" href="/assets/polish.css?v=profile-saturn1">'
 
 def with_sfx(html):
     if SFX_TAG not in html:
@@ -23820,8 +23841,8 @@ def page_response(request, html):
     if APP_THEME_TAG not in html:
         html = html.replace("</head>", APP_THEME_TAG + "</head>", 1)
     html = html.replace("</head>", SURFACE_TAG + "</head>", 1)
-    if request.path in ("/work", "/online", "/play"):
-        html = html.replace("</head>", '<link rel="stylesheet" href="/assets/staging_details.css?v=1"></head>', 1)
+    if request.path in ("/shop", "/work", "/online", "/play"):
+        html = html.replace("</head>", '<link rel="stylesheet" href="/assets/staging_details.css?v=2"></head>', 1)
     if request.query.get("embed") == "1":
         html = _SDK_TAG_RE.sub(lambda m: EMBED_BRIDGE, html, count=1)
         return web.Response(text=html, content_type="text/html",headers={"Cache-Control":"no-store","X-RoleDuel-Release":"20261124a"})
@@ -24200,7 +24221,7 @@ def serialize_referral(user):
 
 
 async def app_page_handler(request):
-    html = with_sfx(APP_PAGE_HTML.replace("</head>", SURFACE_TAG + '<link rel="preload" as="image" href="/assets/payment_card_clean.svg"><link rel="preload" as="image" href="/assets/payment_stars_clean.svg"><script src="/assets/story_ui.js?v=places1"></script><script src="/assets/reactions.js?v=1"></script><link rel="stylesheet" href="/assets/winter.css?v=winter16"><script src="/assets/winter.js?v=receipt-reward4"></script><link rel="stylesheet" href="/assets/annual_recap.css?v=restored-scroll3"><script src="/assets/annual_recap.js?v=restored-scroll3"></script><link rel="stylesheet" href="/assets/chat.css?v=glass13"><link rel="stylesheet" href="/assets/chat_atmosphere.css?v=2"><script src="/assets/chat_atmosphere.js?v=restored-3"></script><link rel="stylesheet" href="/assets/night_edge.css?v=1"><link rel="stylesheet" href="/assets/graphite.css?v=2"><script src="/assets/graphite.js?v=restored-1"></script><script src="/assets/price_hint.js?v=1"></script><link rel="stylesheet" href="/assets/staging_details.css?v=1"><script src="/assets/weather.js?v=scene-weather6"></script></head>', 1))
+    html = with_sfx(APP_PAGE_HTML.replace("</head>", SURFACE_TAG + '<link rel="preload" as="image" href="/assets/payment_card_clean.svg"><link rel="preload" as="image" href="/assets/payment_stars_clean.svg"><script src="/assets/story_ui.js?v=places1"></script><script src="/assets/reactions.js?v=1"></script><link rel="stylesheet" href="/assets/winter.css?v=winter16"><script src="/assets/winter.js?v=receipt-reward4"></script><link rel="stylesheet" href="/assets/annual_recap.css?v=restored-scroll3"><script src="/assets/annual_recap.js?v=restored-scroll3"></script><link rel="stylesheet" href="/assets/chat.css?v=glass13"><link rel="stylesheet" href="/assets/chat_atmosphere.css?v=2"><script src="/assets/chat_atmosphere.js?v=restored-3"></script><link rel="stylesheet" href="/assets/night_edge.css?v=1"><link rel="stylesheet" href="/assets/graphite.css?v=2"><script src="/assets/graphite.js?v=restored-1"></script><script src="/assets/price_hint.js?v=1"></script><link rel="stylesheet" href="/assets/staging_details.css?v=2"><script src="/assets/weather.js?v=scene-weather6"></script></head>', 1))
     html = release_identity.add_version_bar(html, staging=STAGING_MODE, mock_ai=STAGING_MOCK_AI)
     headers = {
         'Cache-Control': 'no-store',
@@ -25056,7 +25077,7 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
   @keyframes lotus-spark {20%{opacity:1}to{opacity:0;transform:translate(var(--x),var(--y)) scale(.5)}}
   @media(prefers-reduced-motion:reduce){.startup-stars::before,.startup-stars i,.startup-mark::after,.startup-petal.lit,.startup.ready{animation:none}.startup-petal.lit{opacity:1}.startup-petal.lit::after,.startup-dots i,#startup-status{animation:none;transition:none}.startup-sparks{display:none}}
 </style>
-<script src="/assets/photo_viewer.js"></script><script src="/assets/ui_motion.js?v=prism-wave1"></script></head>
+<script src="/assets/photo_viewer.js"></script><script src="/assets/ui_motion.js?v=prism-ripple2"></script></head>
 <body>
 <div id="startup" class="startup">
   <i class="startup-sky" aria-hidden="true"></i><div id="startup-stars" class="startup-stars" aria-hidden="true"></div>
@@ -25356,6 +25377,7 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
       safe(function () { var w = frames[tab] && frames[tab].contentWindow; if (w && w.__rdPause) w.__rdPause(); });
     }
     tab = name;
+    if(tab==='chat')chatUnreadIds.clear();
     try { sessionStorage.setItem("rd_tab", FRAME_PATH[name] ? "chat" : name); } catch (e) {}
     if (FRAME_PATH[name]) showFrame(name, path || (name==='shop'?FRAME_PATH[name]:null));
     render();
@@ -25381,7 +25403,7 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
     showSubscriptionCelebration(kind,payloads[kind],{offers:[{payload:payloads[kind],perks:perks}]},true);
   }
   function productContext() {
-    return {state:state,api:api,streak:showStreakCelebration,previewEffect:showStaffPreview,buyTicket:async function(key){
+    return {state:state,api:api,tr:tr,streak:showStreakCelebration,previewEffect:showStaffPreview,buyTicket:async function(key){
       var response=await api('/api/buy',{category:'tickets',key:key});
       if(response.ok)await load(true);
       return response;
@@ -25392,6 +25414,18 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
       var end=el('button','btn','Закрыть предпросмотр');end.onclick=function(){render();};
       panel.prepend(end);
     },storySetting:openStorySetting,navigate:setTab,premium:openPurchases,go:function(place){setTab('chat');return journeyAction('catalog','catalog',place);},receive:function(next){state=receiveChatState(next);renderHead();},propose:function(text){setTab('chat');$('input').value=text;send();}};
+  }
+  var chatUnreadIds = new Set(), lastChatReplyIds = null;
+  function updateChatUnread(messages) {
+    var ids = new Set((messages || []).filter(m=>m.role==='assistant' && m.id!=null).map(m=>String(m.id)));
+    if (tab==='chat' && !document.hidden) chatUnreadIds.clear();
+    else if (lastChatReplyIds) ids.forEach(id=>{if(!lastChatReplyIds.has(id))chatUnreadIds.add(id);});
+    lastChatReplyIds = ids;
+  }
+  function unreadBadge(count, label) {
+    var badge = el('span','rd-unread-badge',count>99?'99+':String(count));
+    badge.setAttribute('aria-label',label+' · '+count);
+    return badge;
   }
   function renderNav() {
     var current={games:'activities',work:'activities',wardrobe:'shop',hot:'profile',winter:'profile'}[tab]||tab;
@@ -25428,6 +25462,10 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
         symbol.dataset.identity=iconKey;
       }
       button.querySelector('.nav-label').textContent=tr(t[1],t[2],t[3]);
+      if(t[0]==='chat'){
+        button.querySelector('.rd-unread-badge')?.remove();
+        if(chatUnreadIds.size)button.appendChild(unreadBadge(chatUnreadIds.size,tr('Новые сообщения','New messages','Neue Nachrichten')));
+      }
       button.classList.toggle('on',t[0]===current);
       button.setAttribute('aria-current',t[0]===current?'page':'false');
     });
@@ -25510,7 +25548,7 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
     var signature=JSON.stringify([trip&&trip.id,saved&&saved.id,meeting&&state.conversation.location,data.meeting_until,data.rest_blocked,state.settings&&state.settings.lang,state.subscription&&state.subscription.level]);
     journeyPanel.hidden=tab!=='chat'||!trip&&!saved&&!meeting;
     if(signature===journeySignature){journeyTick();return;}journeySignature=signature;journeyPanel.innerHTML='';journeyAwaiting=null;
-    if(trip){var travelTitle=trip.destination==='home'?tr('Едем домой','Heading home','Fahrt nach Hause'):(trip.travel_verb+' '+trip.travel_phrase);journeyPanel.appendChild(el('strong',null,travelTitle));var progress=el('progress');progress.max=1;progress.value=trip.progress||0;progress.setAttribute('aria-label',tr('Прогресс поездки','Journey progress','Reisefortschritt'));journeyPanel.appendChild(progress);journeyPanel.appendChild(el('span','journey-clock'));if(trip.destination!=='home'&&trip.offer_id!=='outing-ended'){var cancel=el('button',null,tr('Отменить','Cancel','Abbrechen'));cancel.onclick=function(){journeyAction(trip.id,'cancel');};journeyPanel.appendChild(cancel);}if(state.subscription&&['super_pro','elite'].includes(state.subscription.level)){var skip=el('button','journey-skip',tr('Пропустить поездку','Skip journey','Reise überspringen'));skip.type='button';skip.onclick=function(){journeyAction(trip.id,'skip');};journeyPanel.appendChild(skip);}journeyTick();}
+    if(trip){var travelTitle=trip.destination==='home'?tr('Едем домой','Heading home','Fahrt nach Hause'):(trip.travel_verb+' '+trip.travel_phrase);journeyPanel.appendChild(el('strong',null,travelTitle));var progress=el('progress');progress.max=1;progress.value=trip.progress||0;progress.setAttribute('aria-label',tr('Прогресс поездки','Journey progress','Reisefortschritt'));journeyPanel.appendChild(progress);journeyPanel.appendChild(el('span','journey-clock'));if(trip.destination!=='home'&&trip.offer_id!=='outing-ended'){var cancel=el('button',null,tr('Отменить','Cancel','Abbrechen'));cancel.onclick=function(){journeyAction(trip.id,'cancel');};journeyPanel.appendChild(cancel);}if(state.subscription&&['super_pro','elite'].includes(state.subscription.level)){var skip=el('button','journey-skip',tr('Пропустить','Skip','Überspringen'));skip.type='button';skip.setAttribute('aria-label',tr('Пропустить поездку','Skip journey','Reise überspringen'));skip.onclick=function(){journeyAction(trip.id,'skip');};journeyPanel.appendChild(skip);}journeyTick();}
     else if(meeting){var note=el('span','meeting-note',state.conversation.label);var progress=el('progress','meeting-progress');progress.max=1;progress.value=data.meeting_progress||0;var clock=el('span','journey-clock meeting-clock');journeyPanel.append(note,progress,clock);var leave=el('button','meeting-leave',tr('Разойтись','Say goodbye','Verabschieden'));leave.onclick=function(){leave.disabled=true;api('/api/app/leave',{method:'POST'}).then(function(res){if(res.state)state=receiveChatState(res.state);render();schedulePoll();}).catch(function(){leave.disabled=false;});};journeyPanel.appendChild(leave);journeyTick();}
     else if(saved){journeyPanel.appendChild(el('span',null,tr('Отложено: ','Saved for later: ','Vorgemerkt: ')+saved.label+' · '+durationLabel(saved.seconds)));var resume=el('button',null,tr('Поехать сейчас','Go now','Jetzt los'));resume.disabled=!!data.rest_blocked;if(saved.ticket_price&&!saved.has_ticket){resume.textContent=tr('Купить билет','Get ticket','Ticket kaufen');resume.disabled=false;resume.onclick=function(){setTab('shop','/shop?category=event');};}else resume.onclick=function(){journeyAction(saved.id,'resume');};journeyPanel.appendChild(resume);}
   }
@@ -25558,7 +25596,11 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
     }
     label(wallet,tr('Баланс','Balance','Guthaben'),s.stats.bucks);
     label(photoWallet,tr('Фотожетоны','Photo tokens','Fotojetons'),(s.photos||{}).credits||0);
-    RDUI.balance(resourceCount(wallet,'icon_bucks','💵'),'bucks',s.stats.bucks,' ',wallet,null,function(shown){
+    var bucksCount = resourceCount(wallet,'icon_bucks','💵');
+    var premiumBucks = $('premium-bucks-count');
+    if (premiumBucks) premiumBucks.textContent = s.stats.bucks;
+    if(['work','games','wardrobe','shop'].includes(tab)) RDUI.syncBalance(bucksCount,'bucks',s.stats.bucks,' ');
+    else RDUI.balance(bucksCount,'bucks',s.stats.bucks,' ',wallet,null,function(shown){
       wallet.dataset.compact=shown>=10000
         ? new Intl.NumberFormat(s.lang||'ru',{notation:'compact',maximumFractionDigits:1}).format(shown):'';
     });
@@ -26557,9 +26599,11 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
       if(m===next)line.classList.add('upcoming');
       box.appendChild(line);
     });
-    var close=el('button','btn',tr('Закрыть','Close','Schließen'));
+    var close=messageMenuIcon('M6 6l12 12M18 6L6 18',tr('Закрыть','Close','Schließen'));
     close.onclick=function(){$('sheet').classList.remove('on');};
-    box.appendChild(close);$('sheet').classList.add('on');
+    var title=box.firstElementChild, header=el('header','fire-sheet-header');
+    title.before(header);header.append(title,close);
+    $('sheet').classList.add('on');
   }
   function showStreakCelebration(count,award){
     if(count<1)return;
@@ -26576,6 +26620,7 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
   }
   function receiveChatState(incoming){
     if(!incoming)return incoming;
+    updateChatUnread(incoming.messages);
     confirmPurchaseReceipts(incoming);
     var incomingSub=incoming.subscription||null;
     if(subscriptionBaseline===null){subscriptionBaseline=incomingSub?{level:incomingSub.level,until:incomingSub.until}:{};}
@@ -27192,14 +27237,30 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
     }
     draw();
   }
+  function messageMenuIcon(path, label) {
+    var button = el('button','message-action-icon');
+    button.type = 'button';
+    button.setAttribute('aria-label', label);
+    button.title = label;
+    var svg = document.createElementNS('http://www.w3.org/2000/svg','svg');
+    var line = document.createElementNS(svg.namespaceURI,'path');
+    svg.setAttribute('viewBox','0 0 24 24');
+    svg.setAttribute('aria-hidden','true');
+    line.setAttribute('d',path);
+    svg.appendChild(line);
+    button.appendChild(svg);
+    return button;
+  }
   function messageMenu(m, anchor, point) {
     if (m.card || (liveDialogue(state) && m.role !== 'user')) return;
     if (state.pending) { toast(tr('Дождись ответа персонажа', 'Wait for the reply')); return; }
     var box = $('message-menu-box'); box.innerHTML = '';
+    box.classList.toggle('compact-message-actions', m.role === 'user');
     box.appendChild(el('h4', null, tr('Сообщение', 'Message')));
     if (m.role === 'user' && !m.card) {
-      var edit = el('button', 'btn', tr('Редактировать', 'Edit'));
+      var edit = messageMenuIcon('M4 20l4-.8L20 7l-3-3L5 16l-1 4zm11-14 3 3',tr('Редактировать','Edit','Bearbeiten'));
       edit.onclick = function () {
+        box.classList.remove('compact-message-actions');
         box.innerHTML = ''; var input = el('textarea', 'ob-in'); input.maxLength = 2000; input.value = m.text; box.appendChild(input);
         box.appendChild(el('p', 'note', tr('Ответ и переписка после этого сообщения будут заменены. Персонаж ответит заново.', 'The reply and later conversation will be replaced. Your character will answer again.', 'Die Antwort und der spätere Verlauf werden ersetzt. Dein Charakter antwortet neu.')));
         var save = el('button', 'btn', tr('Сохранить', 'Save'));
@@ -27207,15 +27268,14 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
         box.appendChild(save); input.focus(); requestAnimationFrame(placeMessageMenu);
       };
       if (!liveDialogue(state)) box.appendChild(edit);
-      var del = el('button', 'btn ghost', tr('Удалить', 'Delete'));
+      var del = messageMenuIcon('M4 7h16M9 7V4h6v3m3 0-1 13H7L6 7m4 4v5m4-5v5',tr('Удалить','Delete','Löschen'));
+      del.classList.add('message-action-delete');
       del.onclick = function () {
         var done = function (ok) { if (ok) messageAction(m, 'delete'); };
         if (tg && tg.showConfirm) tg.showConfirm(tr('Удалить сообщение и всю переписку после него?', 'Delete this message and everything after it?'), done);
         else done(confirm(tr('Удалить сообщение и всю переписку после него?', 'Delete this message and everything after it?')));
       };
       box.appendChild(del);
-      var close = el('button', 'btn ghost', tr('Отмена', 'Cancel', 'Abbrechen'));
-      close.onclick = closeMessageMenu; box.appendChild(close);
     } else if (m.role === 'assistant') {
       reactionStrip(box,m);
     }
@@ -27238,13 +27298,24 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
     b.onkeydown = function (event) { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); messageMenu(m, b); } };
   }
   function renderEconomy(v) {
-    var card = el('div', 'card'); card.appendChild(el('h4', null, tr('Пополнить баксы', 'Get bucks')));
+    var card = el('div', 'card');
+    var heading = el('div','photo-section-heading');
+    var balance = el('span','premium-token-balance',tr('У тебя: ','You have: ','Dein Guthaben: '));
+    var count = el('span',null,state.stats.bucks);
+    count.id = 'premium-bucks-count';
+    balance.append(count,icon('icon_bucks','','premium-token-icon'));
+    heading.append(el('h4',null,tr('Пополнить баксы','Get bucks','Bucks aufladen')),balance);
+    card.appendChild(heading);
     card.appendChild(el('p', 'note', tr('Баксы — внутриигровая валюта.', 'Bucks are an in-game currency.')));
     state.bucks_packs.forEach(function (pack) {
       var row = el('div', 'rd-pack'); row.appendChild(icon('icon_bucks', '💵'));
       row.appendChild(el('b', null, pack.amount.toLocaleString()));
-      row.appendChild(el('span','rd-saving',new Intl.NumberFormat(document.documentElement.lang,{maximumFractionDigits:1}).format(pack.amount/pack.stars)+tr(' баксов за ⭐',' bucks per ⭐',' Bucks pro ⭐')));
-      var buy = el('button', 'btn bucks-pack-buy');buy.append(el('span',null,pack.stars+' ⭐'),el('span',null,pack.rub+' ₽')); buy.onclick = function () { pay(pack.payload, 'stars'); };
+      var saving=el('span','rd-saving');
+      appendPremiumStars(saving,new Intl.NumberFormat(document.documentElement.lang,{maximumFractionDigits:1}).format(pack.amount/pack.stars)+tr(' баксов за ⭐',' bucks per ⭐',' Bucks pro ⭐'));
+      row.appendChild(saving);
+      var buy = el('button', 'btn bucks-pack-buy');
+      var starsPrice=el('span');appendPremiumStars(starsPrice,pack.stars+' ⭐');
+      buy.append(starsPrice,el('span','premium-rub-price',pack.rub+' ₽')); buy.onclick = function () { pay(pack.payload, 'stars'); };
       row.appendChild(buy);
       card.appendChild(row);
     });
@@ -27495,6 +27566,7 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
     var support=el('button','btn rd-support-entry');
     support.type='button';support.id='profile-support';
     support.append(el('strong',null,tr('Поддержка','Support','Support')),el('span',null,'›'));
+    refreshSupportBadge(support);
     support.onclick=function(){openSupportCenter();};
     v.appendChild(support);
     if(s.is_main_admin){
@@ -27662,7 +27734,10 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
     var balance=el('span','premium-token-balance',tr('У тебя: ','You have: ','Dein Guthaben: '));
     var photoCount=el('span',null,(s.photos||{}).credits||0);photoCount.id='premium-photo-count';
     balance.append(photoCount,icon('photo_credit_pack_pair','🪙','premium-token-icon'));
-    heading.appendChild(close);v.appendChild(heading);
+    heading.appendChild(close);
+    var premiumBody=el('div','premium-sheet-body');
+    v.append(heading,premiumBody);
+    v=premiumBody;
     if(!s.ever_subscribed&&!tier)v.appendChild(el('div','banner',tr('За первую покупку любой подписки — 1000 баксов в подарок','First subscription: 1000 bucks','Erstes Abo: 1000 Bucks')));
     var sub = el("div", "card"); sub.appendChild(el("h4", null, tr('Подписки','Subscriptions','Abonnements')));
     sub.appendChild(el('p','note',tr(
@@ -27769,16 +27844,27 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
   function subscriptionTerms(week,month,readOnly){
     var row=el('div','rd-sub-terms');
     [[week,tr('7 дней','7 days','7 Tage')],[month,tr('30 дней','30 days','30 Tage')]].forEach(function(pair){
-      var offer=pair[0],button=el('button','btn',pair[1]+'\n'+offer.stars+' ⭐'+(offer.rub?' / '+offer.rub+' ₽':''));if(offer.old_stars>offer.stars){var old=el('del',null,offer.old_stars+' ⭐'+(offer.rub&&offer.old_rub?' / '+offer.old_rub+' ₽':''));button.prepend(old,document.createTextNode(' → '));}button.dataset.payload=offer.payload;if(!offer.payload.endsWith('_week'))button.classList.add('monthly-best');
+      var offer=pair[0],button=el('button','btn');
+      appendPremiumStars(button,pair[1]+'\n'+offer.stars+' ⭐');
+      if(offer.rub)button.append(el('span','premium-rub-price',' / '+offer.rub+' ₽'));if(offer.old_stars>offer.stars){var old=el('del');appendPremiumStars(old,offer.old_stars+' ⭐');if(offer.rub&&offer.old_rub)old.append(el('span','premium-rub-price',' / '+offer.old_rub+' ₽'));button.prepend(old,document.createTextNode(' → '));}button.dataset.payload=offer.payload;if(!offer.payload.endsWith('_week'))button.classList.add('monthly-best');
       button.disabled=!!readOnly;
       button.onclick=function(){pay(offer.payload,'stars',button);};row.appendChild(button);
     });return row;
+  }
+  function appendPremiumStars(node,text){
+    String(text).split('⭐').forEach(function(part,index){
+      if(index) node.appendChild(icon('icon_star','⭐','premium-currency-star'));
+      node.append(part);
+    });
   }
   function payRow(payload, o) {
     var row = el('div','pay');
     var product=(state.checkout_products||{})[payload];
     var rub=o.rub||(product&&product.platega_methods&&product.rub);
-    var button=el('button','btn',state.ui.buy_stars.replace('{price}',o.stars_label)+(rub?' · '+rub+' ₽':''));
+    var button=el('button','btn');
+    var starsText=state.ui.buy_stars.replace('{price}',o.stars_label);
+    appendPremiumStars(button,starsText);
+    if(rub)button.append(el('span','premium-rub-price',' · '+rub+' ₽'));
     button.onclick=function(){pay(payload,'stars',button);};
     row.appendChild(button);
     return row;
@@ -27913,8 +27999,30 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
   }
 
   // ---- профиль: друзья, поддержка, канал ----
+  var supportSeen = {};
+  function supportSeenKey(){
+    return 'rd-support-seen:'+(tg?.initDataUnsafe?.user?.id || 'local');
+  }
+  function storedSupportSeen() {
+    try { return JSON.parse(localStorage.getItem(supportSeenKey())) || {}; }
+    catch (_) { return {}; }
+  }
+  function refreshSupportBadge(button) {
+    if (!button) return;
+    var seen = {...storedSupportSeen(),...supportSeen};
+    var count = Object.entries(state.support_replies || {}).reduce(function(total, entry){
+      return total + entry[1].filter(at=>at>(seen[entry[0]]||0)).length;
+    },0);
+    button.querySelector('.rd-unread-badge')?.remove();
+    if (count) button.insertBefore(unreadBadge(count,tr('Ответы поддержки','Support replies','Support-Antworten')),button.lastChild);
+  }
   function openSupportCenter(orderId,topic){
-    if(window.RDProduct)RDProduct.supportCenter({api:api,tr:tr},orderId,topic);
+    if(window.RDProduct) RDProduct.supportCenter({api:api,tr:tr,readTicket:function(ticket){
+      var latest = Math.max(0,...(ticket.conversation||[]).filter(entry=>entry.by==='support').map(entry=>entry.at||0));
+      supportSeen[ticket.id] = Math.max(supportSeen[ticket.id]||0,latest);
+      try { localStorage.setItem(supportSeenKey(),JSON.stringify({...storedSupportSeen(),...supportSeen})); } catch (_) {}
+      refreshSupportBadge($('profile-support'));
+    }},orderId,topic);
   }
   function renderExtras(v) {
     var ui = state.ui, r = state.referral;
@@ -28212,7 +28320,7 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
   function viewStateKey(s) {
     if (!s) return '';
     var trip=s.journey||{};
-    return JSON.stringify([s.messages,s.reply_choices,s.quests,s.support,s.server_day,s.hot,
+    return JSON.stringify([s.messages,s.reply_choices,s.quests,s.support,s.support_replies,s.server_day,s.hot,
       s.character,s.photo_pending,s.conversation,s.dialogue_actions,s.destinations,s.activity_pools,s.service,s.staff,trip.active&&trip.active.id,
       trip.deferred&&trip.deferred.id,s.pending,s.stats,s.photos,s.settings,s.purchase_offer,s.welcome_pro,s.winter,s.winter_badge,s.starter_story]);
   }
