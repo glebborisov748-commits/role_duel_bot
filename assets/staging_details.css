@@ -56,9 +56,12 @@ html body.pd-product #root #view-chat #composer.compact-composer :is(#input,#inp
 }
 html body #root #view-chat #composer .input-shell {overflow:hidden;border-radius:17px!important}
 html body #root #composer.compact-composer .rd-composer-snow {
- inset:-5px 16px auto;height:7px;transform-origin:center bottom;opacity:.92;
- clip-path:polygon(0 100%,5% 61%,17% 48%,28% 22%,39% 27%,52% 6%,66% 33%,80% 42%,89% 31%,96% 65%,100% 100%);
- transform:scaleY(1);transition:transform 4.5s .55s ease-out,opacity 1s .55s
+ inset:-4px 13px auto;height:8px;transform-origin:center bottom;opacity:.8;
+ clip-path:none!important;
+ background:linear-gradient(180deg,#eff8ff,#bbcfe9b8 72%,#7ba1c945);
+ -webkit-mask: center / 100% 100% no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 320 8' preserveAspectRatio='none'%3E%3Cpath d='M0 8C8 8 12 4 25 4S47 3 62 3s28 1 43 1 29-3 49-3 30 3 45 3 28-2 48-2 29 2 44 2 18 4 29 4Z'/%3E%3C/svg%3E");
+ mask: center / 100% 100% no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 320 8' preserveAspectRatio='none'%3E%3Cpath d='M0 8C8 8 12 4 25 4S47 3 62 3s28 1 43 1 29-3 49-3 30 3 45 3 28-2 48-2 29 2 44 2 18 4 29 4Z'/%3E%3C/svg%3E");
+ transform:scaleY(1);transition:transform 3.8s .45s ease-out,opacity .8s .45s
 }
 html body #root #composer.compact-composer.snow-spent .rd-composer-snow {transform:scaleY(0);opacity:0;transition:transform .32s .28s,opacity .32s .28s}
 html body #composer .rd-snow-flake {left:clamp(18px,var(--flake-x),calc(100% - 18px))}
@@ -103,7 +106,28 @@ body:has(#work-back) #catch-basket.wide-active {width:76px!important}
 }
 #catch-basket .catch-mouth {position:absolute;inset:1px 0 auto;height:10px;pointer-events:none}
 #hacker-code {flex-wrap:wrap;justify-content:center}
-#hacker-code .hacker-code-ready {flex:0 0 100%;min-height:38px}
+html body #game-clicker #hacker-code .hacker-code-ready {
+ flex:0 0 100%;min-height:42px;width:100%;margin-top:5px;padding:7px 12px;
+ background:#19354f!important;color:#e4f4ff!important;border:1px solid #5582a0!important;
+ border-radius:11px;box-shadow:none!important;font:600 13px system-ui
+}
+.slalom-loupe {
+ position:relative;width:min(192px,85%);height:68px;box-sizing:border-box;margin:8px auto 0;
+ border:1px solid #749ab84d;border-radius:12px;background:#0b1725;overflow:hidden;
+ pointer-events:none;display:grid;place-items:center
+}
+.slalom-loupe span {font:600 11px system-ui;color:#91a9bd;text-align:center;padding:0 8px}
+.slalom-loupe svg {width:100%;height:100%;display:none;font:700 15px system-ui}
+.slalom-loupe.tracking span {display:none}
+.slalom-loupe.tracking svg {display:block}
+#sheet .premium-economy .photo-section-heading {
+ display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;
+ column-gap:12px;row-gap:7px;margin:0 0 10px
+}
+#sheet .premium-economy .photo-section-heading h4 {margin:0;min-width:0}
+#sheet .premium-economy .premium-token-balance {
+ display:inline-flex;align-items:center;font-variant-numeric:tabular-nums;white-space:nowrap;gap:4px;
+}
 #message-menu #message-menu-box.compact-message-actions {
  display:flex;width:max-content;gap:6px;padding:6px;overflow:visible;
  background:#172537;border:1px solid #93b8da32;border-radius:16px
@@ -161,7 +185,12 @@ body[data-section="chat"] #root #journey-panel:not([hidden]) {margin-right:0;z-i
  font-size:11px;font-weight:750;line-height:1
 }
 #nav button:has(.rd-unread-badge) {position:relative}
-#nav .rd-unread-badge {position:absolute;right:calc(50% - 24px);top:5px}
+#nav button .ic {position:relative}
+html body #root #nav button .ic > .rd-unread-badge {
+ position:absolute;right:-5px;top:-3px;min-width:14px;height:14px;padding:0 3px;
+ font-size:9px;font-weight:750;line-height:1;letter-spacing:0;border:1px solid #21192a;transform:none;
+ color:#fff1e3;background:#b13a52;filter:none;opacity:1
+}
 .rd-support-entry .rd-unread-badge {margin-inline-start:auto;margin-inline-end:7px}
 @media(prefers-reduced-motion:no-preference) {
  .rd-unread-badge {animation:rd-unread-pulse 2.4s ease-in-out 3}
@@ -186,3 +215,5 @@ body.in-meeting[data-section="chat"] #root #journey-panel:not([hidden]) {
 #nav .rd-unread-badge[aria-label] {pointer-events:none}
 #sheet #sheet-box .upgrade-card::after {opacity:.22;z-index:-1}
 #profile-support .rd-unread-badge {font-size:11px;color:#fff1e3}
+html body #root #nav button .ic:has(> .rd-unread-badge) {filter:none;opacity:1}
+#nav button:not(.on) .ic:has(> .rd-unread-badge) > svg {opacity:.62}

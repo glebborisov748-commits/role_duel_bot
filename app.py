@@ -18585,7 +18585,7 @@ WORK_PAGE_HTML = r"""<!doctype html>
       var actual=hackerVariant==='reverse'?hackerCode.length-1-i:i;
       var chip = document.createElement("div");
       chip.className = "hacker-code-digit" + (actual < hackerCodeIndex ? " done" : (actual === hackerCodeIndex ? " active" : ""));
-      chip.textContent = hackerMemorizing || actual < hackerCodeIndex ? String(digit) : "•";
+      chip.textContent = hackerVariant!=='memory' || hackerMemorizing || actual < hackerCodeIndex ? String(digit) : "•";
       el.appendChild(chip);
     });
   }
@@ -18594,14 +18594,15 @@ WORK_PAGE_HTML = r"""<!doctype html>
     var length = HACKER_CODE_MIN_LENGTH + Math.floor(Math.random() * HACKER_CODE_RANGE);
     hackerCode = shuffledDigits().slice(0, length);
     hackerCodeIndex=0;
-    hackerVariant=['normal','reverse','inverted'][Math.floor(Math.random()*3)];
+    hackerVariant=['normal','reverse','memory'][Math.floor(Math.random()*3)];
+    hackerMemorizing = hackerVariant==='memory';
     if(hackerVariant==='reverse')hackerCode.reverse();
     renderHackerCode();
-    document.getElementById('hacker-code').classList.toggle('inverted-code',hackerVariant==='inverted');
+    document.getElementById('hacker-terminal').dataset.codeVariant=hackerVariant;
     document.getElementById('hacker-mode').textContent=hackerVariant==='reverse'
       ?courierWords('Начни справа ←','Start on the right ←','Rechts anfangen ←')
-      :hackerVariant==='inverted'
-        ?courierWords('Перевёрнутый дисплей · слева направо','Inverted display · left to right','Umgedrehte Anzeige · von links nach rechts')
+      :hackerMemorizing
+        ?courierWords('Запомни код','Memorize the code','Merke dir den Code')
         :state.ui.hack_mode_code;
   }
 
@@ -18773,6 +18774,41 @@ WORK_PAGE_HTML = r"""<!doctype html>
     }
     board.addEventListener('pointerup',release);board.addEventListener('pointercancel',release);
   }
+  function createSlalomLoupe(panel, drawing) {
+    var touch = matchMedia('(any-pointer:coarse)').matches || /^(ios|android)$/.test(tg?.platform||'');
+    if (!touch) return {follow:function(){}, hide:function(){}};
+
+    var lens=document.createElement('div'), label=document.createElement('span');
+    lens.className='slalom-loupe';
+    lens.setAttribute('aria-hidden','true');
+    label.textContent=courierWords('Лупа при протяжке провода','Magnifier while tracing','Lupe beim Leitungsziehen');
+    var zoom=document.createElementNS(SVG_NS,'svg'), use=document.createElementNS(SVG_NS,'use');
+    use.setAttribute('href','#'+drawing.id);
+    zoom.appendChild(use);
+    lens.append(label,zoom);
+    panel.prepend(lens);
+    var frame=0, latest;
+    return {
+      follow:function(point){
+        latest=point;
+        lens.classList.add('tracking');
+        if(frame)return;
+        frame=requestAnimationFrame(function(){
+          frame=0;
+          var width=112, height=width*lens.clientHeight/Math.max(1,lens.clientWidth);
+          zoom.setAttribute('viewBox',[
+            Math.max(0,Math.min(300-width,latest.x-width/2)),
+            Math.max(0,Math.min(300-height,latest.y-height/2)),width,height
+          ].join(' '));
+        });
+      },
+      hide:function(){
+        cancelAnimationFrame(frame);
+        frame=0;
+        lens.classList.remove('tracking');
+      }
+    };
+  }
   function startCableSlalom(){
     var panel=document.getElementById('hacker-maze'), heading=document.getElementById('hacker-mode');
     var count=cableCount(),done=0,drag=null;
@@ -18780,10 +18816,14 @@ WORK_PAGE_HTML = r"""<!doctype html>
     var board=document.createElementNS(SVG_NS,'svg');
     board.setAttribute('viewBox','0 0 300 300');board.classList.add('cable-slalom');
     panel.hidden=false;panel.replaceChildren(board);
+    var drawing=document.createElementNS(SVG_NS,'g');
+    drawing.id='slalom-drawing-'+hackerMiniRound;
+    board.appendChild(drawing);
+    var loupe=createSlalomLoupe(panel,drawing);
     function shape(type,attrs){
       var node=document.createElementNS(SVG_NS,type);
       Object.keys(attrs).forEach(function(key){node.setAttribute(key,attrs[key]);});
-      board.appendChild(node);return node;
+      drawing.appendChild(node);return node;
     }
     function title(){
       heading.textContent=courierWords('Ур. ','Lv. ','St. ')+cableLevel+' · '+courierWords('Веди от любой цифры к такой же','Draw from either matching number','Ziehe von einer Zahl zur gleichen Zahl')+' · '+done+'/'+count;
@@ -18831,7 +18871,7 @@ WORK_PAGE_HTML = r"""<!doctype html>
     function near(a,b){return Math.hypot(a.x-b.x,a.y-b.y)<23;}
     function fail(){
       if(!drag)return;
-      drag.line.remove();drag=null;cableError(board);
+      drag.line.remove();drag=null;loupe.hide();cableError(board);
     }
     board.onpointerdown=function(e){
       if(drag||done===count)return;
@@ -18843,6 +18883,7 @@ WORK_PAGE_HTML = r"""<!doctype html>
       pair.ink=new Uint8Array(301*301);
       drag={id:e.pointerId,pair:pair,last:start,end:end,path:'M'+start.x+' '+start.y,
         line:shape('path',{fill:'none',stroke:pair.color,'stroke-width':4,'stroke-linecap':'round','stroke-linejoin':'round'})};
+      if(e.pointerType!=='mouse')loupe.follow(start);
       haptic('select');
     };
     board.onpointermove=function(e){
@@ -18859,12 +18900,13 @@ WORK_PAGE_HTML = r"""<!doctype html>
           if(offset>=4)drag.pair.ink.fill(1,offset-4,offset+5);
         }
       }
+      if(e.pointerType!=='mouse')loupe.follow(p);
       if(!n)return;
       drag.last=p;drag.path+=' L'+Math.round(p.x)+' '+Math.round(p.y);
       drag.line.setAttribute('d',drag.path);
       if(near(p,drag.end)){
         drag.line.setAttribute('d',drag.path+' L'+drag.end.x+' '+drag.end.y);
-        drag.line.setAttribute('opacity','.78');drag.pair.line=drag.line;drag.pair.done=true;drag=null;
+        drag.line.setAttribute('opacity','.78');drag.pair.line=drag.line;drag.pair.done=true;drag=null;loupe.hide();
         done++;title();fx('wire');haptic('success');
         if(done===count)cableWin();
       }
@@ -18899,10 +18941,14 @@ WORK_PAGE_HTML = r"""<!doctype html>
     kb.style.display='none';code.style.display='none';
     if(hackerMode==='code'){
       document.getElementById('hacker-mode').textContent=state.ui.hack_mode_code;
-      hackerMemorizing=true;
       hackerCodeComplete=false;
       code.style.display='flex';
       newHackerCode();
+      if(!hackerMemorizing){
+        kb.style.display='grid';
+        buildHackerKeyboard();
+        return;
+      }
       var ready = document.createElement('button');
       ready.type = 'button';
       ready.className = 'hacker-code-ready';
@@ -18910,7 +18956,7 @@ WORK_PAGE_HTML = r"""<!doctype html>
       ready.onclick = function () {
         hackerMemorizing=false;
         renderHackerCode();
-        document.getElementById('hacker-mode').textContent=state.ui.hack_mode_code;
+        document.getElementById('hacker-mode').textContent=courierWords('Код скрыт · введи по памяти','Code hidden · enter from memory','Code verdeckt · gib ihn aus dem Gedächtnis ein');
         kb.style.display='grid';
         buildHackerKeyboard();
       };
@@ -23842,7 +23888,7 @@ def page_response(request, html):
         html = html.replace("</head>", APP_THEME_TAG + "</head>", 1)
     html = html.replace("</head>", SURFACE_TAG + "</head>", 1)
     if request.path in ("/shop", "/work", "/online", "/play"):
-        html = html.replace("</head>", '<link rel="stylesheet" href="/assets/staging_details.css?v=2"></head>', 1)
+        html = html.replace("</head>", '<link rel="stylesheet" href="/assets/staging_details.css?v=3"></head>', 1)
     if request.query.get("embed") == "1":
         html = _SDK_TAG_RE.sub(lambda m: EMBED_BRIDGE, html, count=1)
         return web.Response(text=html, content_type="text/html",headers={"Cache-Control":"no-store","X-RoleDuel-Release":"20261124a"})
@@ -24221,7 +24267,7 @@ def serialize_referral(user):
 
 
 async def app_page_handler(request):
-    html = with_sfx(APP_PAGE_HTML.replace("</head>", SURFACE_TAG + '<link rel="preload" as="image" href="/assets/payment_card_clean.svg"><link rel="preload" as="image" href="/assets/payment_stars_clean.svg"><script src="/assets/story_ui.js?v=places1"></script><script src="/assets/reactions.js?v=1"></script><link rel="stylesheet" href="/assets/winter.css?v=winter16"><script src="/assets/winter.js?v=receipt-reward4"></script><link rel="stylesheet" href="/assets/annual_recap.css?v=restored-scroll3"><script src="/assets/annual_recap.js?v=restored-scroll3"></script><link rel="stylesheet" href="/assets/chat.css?v=glass13"><link rel="stylesheet" href="/assets/chat_atmosphere.css?v=2"><script src="/assets/chat_atmosphere.js?v=restored-3"></script><link rel="stylesheet" href="/assets/night_edge.css?v=1"><link rel="stylesheet" href="/assets/graphite.css?v=2"><script src="/assets/graphite.js?v=restored-1"></script><script src="/assets/price_hint.js?v=1"></script><link rel="stylesheet" href="/assets/staging_details.css?v=2"><script src="/assets/weather.js?v=scene-weather6"></script></head>', 1))
+    html = with_sfx(APP_PAGE_HTML.replace("</head>", SURFACE_TAG + '<link rel="preload" as="image" href="/assets/payment_card_clean.svg"><link rel="preload" as="image" href="/assets/payment_stars_clean.svg"><script src="/assets/story_ui.js?v=places1"></script><script src="/assets/reactions.js?v=1"></script><link rel="stylesheet" href="/assets/winter.css?v=winter16"><script src="/assets/winter.js?v=receipt-reward4"></script><link rel="stylesheet" href="/assets/annual_recap.css?v=restored-scroll3"><script src="/assets/annual_recap.js?v=restored-scroll3"></script><link rel="stylesheet" href="/assets/chat.css?v=glass13"><link rel="stylesheet" href="/assets/chat_atmosphere.css?v=2"><script src="/assets/chat_atmosphere.js?v=restored-3"></script><link rel="stylesheet" href="/assets/night_edge.css?v=1"><link rel="stylesheet" href="/assets/graphite.css?v=2"><script src="/assets/graphite.js?v=restored-1"></script><script src="/assets/price_hint.js?v=1"></script><link rel="stylesheet" href="/assets/staging_details.css?v=3"><link rel="stylesheet" href="/assets/bottom_navigation.css?v=2"><script src="/assets/bottom_navigation.js?v=2"></script><link rel="stylesheet" href="/assets/startup_prism.css?v=1"><script src="/assets/startup_prism.js?v=1"></script><script src="/assets/weather.js?v=scene-weather6"></script></head>', 1))
     html = release_identity.add_version_bar(html, staging=STAGING_MODE, mock_ai=STAGING_MOCK_AI)
     headers = {
         'Cache-Control': 'no-store',
@@ -25427,12 +25473,20 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
     badge.setAttribute('aria-label',label+' · '+count);
     return badge;
   }
+  var bottomNavigation;
   function renderNav() {
     var current={games:'activities',work:'activities',wardrobe:'shop',hot:'profile',winter:'profile'}[tab]||tab;
     document.body.dataset.section=tab;
     $('head').hidden=['profile','places','activities','hot','winter'].includes(tab);
     var nav=$('nav');
-    nav.style.setProperty('--tab-index',Math.max(0,TABS.findIndex(function(t){return t[0]===current;})));
+    nav.setAttribute('aria-label',tr('Разделы','Sections','Bereiche'));
+    if (!bottomNavigation && window.RDBottomNavigation) {
+      bottomNavigation = RDBottomNavigation.bind(nav,TABS.map(t=>t[0]),function(key){
+        haptic('select');
+        setTab(key);
+      });
+    }
+    if (!bottomNavigation) nav.style.setProperty('--tab-index',Math.max(0,TABS.findIndex(t=>t[0]===current)));
     var account=tg&&tg.initDataUnsafe&&tg.initDataUnsafe.user||{};
     TABS.forEach(function(t){
       var button=nav.querySelector('[data-tab="'+t[0]+'"]');
@@ -25461,14 +25515,21 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
         }else symbol.appendChild(fallback);
         symbol.dataset.identity=iconKey;
       }
-      button.querySelector('.nav-label').textContent=tr(t[1],t[2],t[3]);
+      var label = tr(t[1],t[2],t[3]);
+      button.querySelector('.nav-label').textContent = label;
       if(t[0]==='chat'){
         button.querySelector('.rd-unread-badge')?.remove();
-        if(chatUnreadIds.size)button.appendChild(unreadBadge(chatUnreadIds.size,tr('Новые сообщения','New messages','Neue Nachrichten')));
+        if(chatUnreadIds.size){
+          var unread = tr('Новые сообщения','New messages','Neue Nachrichten');
+          symbol.appendChild(unreadBadge(chatUnreadIds.size,unread));
+          label += ' · '+unread+' '+chatUnreadIds.size;
+        }
       }
+      button.setAttribute('aria-label',label);
       button.classList.toggle('on',t[0]===current);
       button.setAttribute('aria-current',t[0]===current?'page':'false');
     });
+    bottomNavigation?.update(current);
     RDProduct.shortcut($('section-shortcuts'),tab,productContext());
     if(window.RDWeather)RDWeather.update(state,tab==='chat');
   }
@@ -26103,7 +26164,7 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
       }
       var option=el('option',null,itemLabel);option.value=item.key;select.appendChild(option);});select.value=values[field.key]||field.items[0].key;if(!select.value)select.value=field.items[0].key;values[field.key]=select.value;select.onchange=function(){values[field.key]=select.value;if(onchange)onchange();};label.appendChild(select);grid.appendChild(label);});container.appendChild(grid);if(showNote&&container!==$('view-onb'))container.appendChild(el('p','note',tr('Эти параметры определяют внешность персонажа на следующих фото.','Details for future photos. No preset reference images.','Angaben für neue Fotos. Keine Bildvorlagen.')));
   }
-  document.addEventListener('pointerdown',function(e){var b=e.target.closest('button');if(!b||b.disabled||b.id==='send')return;b.classList.remove('press-pop');void b.offsetWidth;b.classList.add('press-pop');setTimeout(function(){b.classList.remove('press-pop');},300);});
+  document.addEventListener('pointerdown',function(e){var b=e.target.closest('button');if(!b||b.disabled||b.id==='send'||b.closest('#nav[data-presentation]'))return;b.classList.remove('press-pop');void b.offsetWidth;b.classList.add('press-pop');setTimeout(function(){b.classList.remove('press-pop');},300);});
   function shareTelegram(url,text){
     if(!url)return;
     var share='https://t.me/share/url?url='+encodeURIComponent(url)+'&text='+encodeURIComponent(text||'');
@@ -27298,7 +27359,7 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
     b.onkeydown = function (event) { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); messageMenu(m, b); } };
   }
   function renderEconomy(v) {
-    var card = el('div', 'card');
+    var card = el('div', 'card premium-economy');
     var heading = el('div','photo-section-heading');
     var balance = el('span','premium-token-balance',tr('У тебя: ','You have: ','Dein Guthaben: '));
     var count = el('span',null,state.stats.bucks);
@@ -27369,7 +27430,7 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
   }
   var tourStarted=false,tourOpen=false;
   function startTour(){
-    if(tourOpen||!state||state.onboarding||state.dead)return;if(state.service&&state.service.mode!=='off'&&(state.staff.permissions||[]).indexOf('preview')<0){toast(tr('Обучение доступно после обновления разделов.','The tutorial will return after maintenance.','Die Einführung ist nach der Wartung verfügbar.'));return;}tourOpen=true;tourStarted=true;setTab('chat');
+    if(tourOpen||!state||state.onboarding||state.dead)return;if(state.service&&state.service.mode!=='off'&&(state.staff.permissions||[]).indexOf('preview')<0){toast(tr('Обучение доступно после обновления разделов.','The tutorial will return after maintenance.','Die Einführung ist nach der Wartung verfügbar.'));return;}tourOpen=true;tourStarted=true;bottomNavigation?.tutorial(true);setTab('chat');
     var overlay=el('div','rd-tour'),scrim=el('div','tour-scrim'),ring=el('div','rd-ring'),panel=el('div','rd-tour-panel'),finger=el('div','tour-pointer'),hand=el('img');hand.src='/assets/gesture_touch.webp';hand.alt='';finger.appendChild(hand);overlay.appendChild(scrim);overlay.appendChild(ring);overlay.appendChild(finger);overlay.appendChild(panel);document.body.appendChild(overlay);
     function step(target,title,text,action,frame){return {target:target,title:title,text:text,action:action,frame:frame};}
     var steps=[
@@ -27420,7 +27481,7 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
       }).catch(function(){return null;});
       return progress;
     }
-    function close(completed){if(!tourOpen)return;tourOpen=false;cancelAnimationFrame(frameId);clearTimeout(advanceTimer);document.removeEventListener('click',onClick,true);window.removeEventListener('message',onMessage);watchedDocs.forEach(function(d){d.removeEventListener('click',onClick,true);['pointerdown','click','keydown','focusin'].forEach(function(type){d.removeEventListener(type,guard,true);});});watchedDocs.clear();overlay.remove();
+    function close(completed){if(!tourOpen)return;tourOpen=false;bottomNavigation?.tutorial(false);cancelAnimationFrame(frameId);clearTimeout(advanceTimer);document.removeEventListener('click',onClick,true);window.removeEventListener('message',onMessage);watchedDocs.forEach(function(d){d.removeEventListener('click',onClick,true);['pointerdown','click','keydown','focusin'].forEach(function(type){d.removeEventListener(type,guard,true);});});watchedDocs.clear();overlay.remove();
       state.settings.tour_seen=true;
       checkpoint(completed?'complete':'skip').then(function(res){
         if(!res||!res.ok){toastError(tr('Не удалось сохранить обучение.','Could not save tutorial.','Einführung nicht gespeichert.'));return;}
@@ -27935,6 +27996,37 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
     var ui = state.ui, st = state.settings, c = el("div", "card");
     c.appendChild(el("h4", null, ui.set_title));
     languageSelect(c);
+    if (bottomNavigation) {
+      var navSettings = el('label','nav-mode-setting');
+      navSettings.appendChild(el('strong',null,tr('Нижняя панель на телефоне','Bottom bar on mobile','Untere Leiste auf dem Handy')));
+      var navSelect = el('select');
+      navSelect.id = 'mobile-navigation-mode';
+      [
+        ['line',tr('Линия','Line','Linie')],
+        ['lift',tr('Подъём','Lift','Anhebung')],
+        ['wheel',tr('Колесо','Wheel','Rad')]
+      ].forEach(function(choice){
+        var option = el('option',null,choice[1]);
+        option.value = choice[0];
+        navSelect.appendChild(option);
+      });
+      navSelect.value = bottomNavigation.preference();
+      var hint = el('small');
+      hint.id = 'mobile-navigation-hint';
+      navSelect.setAttribute('aria-describedby',hint.id);
+      function describeMode(){
+        hint.textContent = navSelect.value==='wheel'
+          ? tr('Листай влево или вправо по панели. Тап по соседней иконке открывает раздел.','Swipe the bar, or tap a neighboring icon.','Wische über die Leiste oder tippe auf ein benachbartes Symbol.')
+          : tr('Выбор сохраняется на этом устройстве. На компьютере видны все пять вкладок.','Saved on this device. All five tabs stay visible on desktop.','Die Auswahl gilt für dieses Gerät. Am Computer bleiben alle fünf Tabs sichtbar.');
+      }
+      navSelect.onchange = function(){
+        bottomNavigation.prefer(navSelect.value);
+        describeMode();
+      };
+      describeMode();
+      navSettings.append(navSelect,hint);
+      c.appendChild(navSettings);
+    }
     c.appendChild(el('p','note',tr('Формат общения меняется по ходу разговора: переписка или встреча.','Chat or meeting follows your conversation.','Chat oder Treffen folgt eurem Gespräch.')));
     function row(label, on, locked, lockText, fn) {
       var r = el("div", "sw"), l = el("span", null, label);
@@ -28352,8 +28444,8 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
   const startupMotion=matchMedia('(prefers-reduced-motion: reduce)');
   function startLotus(){
     const progress=$('startup-progress');
-    const complete=new Promise(resolve=>setTimeout(resolve,startupMotion.matches?0:1050));
-    return {update:value=>{progress.value=value;},complete,stop:()=>{}};
+    window.RDStartupPrism?.start(document.querySelector('.startup-mark'));
+    return {update:value=>{progress.value=value;},stop:()=>{}};
   }
 
   async function preloadStartup(initial, targetTab, lotus) {
@@ -28389,25 +28481,11 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
     const startup=$('startup');
     const progress=$('startup-progress');
     lotus.update(progress.max);
-    await lotus.complete;
-    if(!startupMotion.matches){
-      const sparks=el('span','startup-sparks');
-      sparks.setAttribute('aria-hidden','true');
-      for(let index=0;index<16;index++){
-        const angle=index*Math.PI/8, distance=72+(index%5)*20;
-        const spark=el('i');
-        spark.style.setProperty('--x',Math.cos(angle)*distance+'px');
-        spark.style.setProperty('--y',Math.sin(angle)*distance+'px');
-        sparks.append(spark);
-      }
-      startup.append(sparks);
-      await new Promise(resolve=>setTimeout(resolve,170));
-      startup.classList.add('settled');
-      await new Promise(resolve=>setTimeout(resolve,240));
+    if (!startupMotion.matches) {
       startup.classList.add('ready');
-      const fade=startup.getAnimations?.().find(animation=>animation.animationName==='lotus-exit');
+      const fade=startup.getAnimations?.().find(animation=>['prism-exit','lotus-exit'].includes(animation.animationName));
       if(fade)await fade.finished.catch(()=>{});
-      else await new Promise(resolve=>setTimeout(resolve,670));
+      else await new Promise(resolve=>setTimeout(resolve,260));
     }
     $('root').inert=false;
     startup.remove();

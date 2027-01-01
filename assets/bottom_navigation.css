@@ -1,0 +1,167 @@
+/* Keep a single indicator behind the real, focusable navigation buttons. */
+html body.pd-product #root #nav[data-presentation] {
+  --nav-surface: #111b29;
+  --nav-height: 64px;
+  --nav-edge: 8px;
+  --nav-travel: calc((100% - 2 * var(--nav-edge)) / 5);
+  --nav-step: clamp(70px, 26vw, 116px);
+  height: calc(var(--nav-height) + var(--safe-b)) !important;
+  padding: 5px var(--nav-edge) calc(5px + var(--safe-b));
+  gap: 0;
+  border: 0 !important;
+  border-top: 1px solid #7a879448 !important;
+  box-shadow: none !important;
+  background: var(--nav-surface) !important;
+  overflow: visible;
+}
+html body.pd-product #root #nav[data-presentation]::after {
+  inset: auto auto auto calc(var(--nav-edge) + var(--tab-index) * var(--nav-travel));
+  width: var(--nav-travel);
+  border: 0;
+  border-radius: 0;
+  pointer-events: none;
+  background: transparent;
+  box-shadow: none;
+  transform: none;
+  transition: left 280ms cubic-bezier(.22,.78,.22,1);
+}
+html body.pd-product #root #nav[data-presentation] button[data-tab] {
+  min-height: 44px;
+  border-radius: 10px !important;
+  color: #a7b7cf !important;
+}
+html body.pd-product #root #nav[data-presentation] button.on {
+  color: #e7f5ff !important;
+}
+#nav[data-presentation] button .nav-label {display:block;max-width:100%;white-space:nowrap}
+html body.pd-product #root #nav[data-presentation] :is(.ic,.ic svg) {width:25px;height:25px}
+html body.pd-product #root #nav[data-presentation="desktop"] :is(.ic,.ic svg) {width:25px;height:25px}
+
+#nav[data-presentation] button.on .ic {filter:drop-shadow(0 0 6px #57bff270)}
+
+html body.pd-product #root #nav[data-presentation="line"]::after {
+  bottom: calc(var(--safe-b) + 8px);
+  height: 8px;
+  background: center bottom / 36px 8px no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 31 8'%3E%3Cpath d='M1 1c0 4 2 6 7 6h15c5 0 7-2 7-6' fill='none' stroke='%2376d6ff' stroke-width='1.6' stroke-linecap='round'/%3E%3C/svg%3E");
+  filter: drop-shadow(0 1px 5px #67d3ff66);
+}
+#nav[data-presentation="line"] button .nav-label {display:none}
+html body.pd-product #root #nav[data-presentation="line"] button .ic {transform:translateY(-3px)}
+
+html body.pd-product #root #nav[data-presentation="lift"]::after {
+  top: -12px;
+  height: 15px;
+  background: center top / 100% 100% no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 15' preserveAspectRatio='none'%3E%3Cpath d='M0 12c21 0 24-11 41-11h18c17 0 20 11 41 11v3H0Z' fill='%23111b29'/%3E%3Cpath d='M0 12c21 0 24-11 41-11h18c17 0 20 11 41 11' fill='none' stroke='%238bc6e2' stroke-width='1.25'/%3E%3C/svg%3E");
+  filter: drop-shadow(0 -2px 5px #9ad5f14d);
+}
+html body.pd-product #root #nav[data-presentation="lift"] button.on {
+  background: radial-gradient(ellipse at 50% 19%,#33739438,transparent 72%) !important;
+}
+#nav[data-presentation="lift"] button:not(.on) .nav-label {visibility:hidden}
+#nav[data-presentation="lift"] button.on .ic {transform:translateY(-5px)}
+
+html body.pd-product #root #nav[data-presentation="wheel"] {
+  --nav-height: 81px;
+  overflow: hidden;
+  touch-action: pan-y;
+  border: 0 !important;
+  background: #101822 !important;
+}
+html body.pd-product #root #nav[data-presentation="wheel"]::before {
+  content: "";
+  position: absolute;
+  inset: 3px 8px calc(5px + var(--safe-b));
+  background: center / 100% 100% no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 360 73' preserveAspectRatio='none'%3E%3Cpath d='M2 41C2 21 81 1 180 1s178 20 178 40v15c0 9-7 16-16 16H18C9 72 2 65 2 56Z' fill='%23141e2b' stroke='%23788494' stroke-width='1.2' vector-effect='non-scaling-stroke'/%3E%3C/svg%3E");
+  pointer-events: none;
+}
+html body.pd-product #root #nav[data-presentation="wheel"]::after {
+  left: 50%;
+  top: 10px;
+  width: min(122px, 34%);
+  height: 60px;
+  transform: translateX(-50%);
+  border-radius: 54% 54% 19% 19%;
+  background: radial-gradient(ellipse at 50% 20%,#549fccb5,transparent 78%),linear-gradient(#253c52,#162231);
+  box-shadow: inset 0 1px #8bbbd767,0 4px 10px #060f1b52;
+}
+html body.pd-product #root #nav[data-presentation="wheel"] button[data-tab] {
+  --wheel-drop: 11px;
+  /* Keep entering buttons inside the viewport throughout the slide. */
+  --wheel-limit: max(0px, calc(50vw - 54px));
+  --wheel-offset: clamp(calc(-1 * var(--wheel-limit)), calc(var(--wheel-position) * var(--nav-step)), var(--wheel-limit));
+  position: absolute;
+  left: 50%;
+  top: 12px;
+  width: min(96px, 25%);
+  min-height: 52px;
+  height: 52px !important;
+  opacity: .83;
+  transform: translate(calc(-50% + var(--wheel-offset)),var(--wheel-drop));
+  transition: transform 290ms cubic-bezier(.18,.84,.22,1), opacity 210ms ease;
+}
+html body.pd-product #root #nav[data-presentation="wheel"] button.on {
+  --wheel-drop: 0px;
+  opacity: 1;
+}
+#nav[data-presentation="wheel"] button:not(.on) .nav-label {visibility:hidden}
+#nav[data-presentation="wheel"] button.outside-wheel {
+  opacity: 0 !important;
+  visibility: hidden;
+  pointer-events: none;
+}
+html body.pd-product #root #nav[data-presentation="wheel"] [data-tab="profile"] :is(.nav-account-avatar,.nav-account-fallback) {
+  border-color:#9aa9bb;
+  box-shadow:none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  #nav[data-presentation="line"] button.on .ic {animation:nav-line-settle 305ms ease-out both}
+  #nav[data-presentation="lift"] button.on .ic {animation:nav-lift-settle 300ms ease-out both}
+  #nav[data-presentation="wheel"] button.on .ic {animation:nav-wheel-settle 335ms ease-out both}
+  @keyframes nav-line-settle {
+    0% {transform:translateY(-3px);opacity:.66}
+    42% {transform:translateY(-5px) scale(1.06)}
+    100% {transform:translateY(-3px);opacity:1}
+  }
+  @keyframes nav-lift-settle {
+    0% {transform:translateY(0)}
+    62% {transform:translateY(-7px)}
+    100% {transform:translateY(-5px)}
+  }
+  @keyframes nav-wheel-settle {
+    0% {scale:.9}
+    62% {scale:1.07}
+    100% {scale:1}
+  }
+}
+
+html body.pd-product #root #nav[data-presentation="desktop"] {
+  --nav-height: 71px;
+  --nav-edge: clamp(8px, 2vw, 26px);
+}
+html body.pd-product #root #nav[data-presentation="desktop"]::after {
+  top: 4px;
+  height: 60px;
+  background: radial-gradient(ellipse at 50% 80%,#288acaa0,transparent 68%);
+}
+html body.pd-product #root #nav[data-presentation="desktop"] button[data-tab] {
+  width: min(100%, 170px);
+  justify-self: center;
+  font-size: clamp(9px, 1.5vw, 13px) !important;
+}
+@media (hover: hover) and (pointer: fine) {
+  html body.pd-product #root #nav[data-presentation="desktop"] button:hover {
+    box-shadow: inset 0 0 0 1px #9dcfffaa !important;
+  }
+}
+html body.pd-product #root #nav[data-presentation] button:focus-visible {
+  outline: 2px solid #ace2ff !important;
+  outline-offset: -3px !important;
+}
+.nav-mode-setting {display:grid;gap:7px;margin:14px 0}
+.nav-mode-setting small {color:#aab9ce;line-height:1.35}
+.nav-mode-setting select {width:100%;min-height:42px}
+@media (prefers-reduced-motion: reduce) {
+  html body.pd-product #root #nav[data-presentation]::after,
+  html body.pd-product #root #nav[data-presentation] button[data-tab],
+  #nav[data-presentation] button .ic {transition:none !important}
+}
