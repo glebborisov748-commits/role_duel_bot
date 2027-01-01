@@ -1,84 +1,137 @@
 .startup-mark.startup-prism {
-  width: min(290px, 71vw);
-  aspect-ratio: 1.07;
+  width: min(335px, 76vw);
+  aspect-ratio: 1;
+  --glass-lotus: url("/assets/startup_glass_lotus.webp?v=2");
 }
 .startup-mark.startup-prism::after {content:none}
-.startup-prism .prism-stage {
-  position: absolute;
-  inset: 0;
-  perspective: 700px;
-  pointer-events: none;
+.startup:has(.startup-prism) .startup-sky {
+  background:radial-gradient(ellipse at 50% 45%, #101f3d 0%, #091529 60%, #060c1b 100%);
 }
-.prism-stage .prism-scene {
-  position: absolute;
-  inset: 0;
-  transform-style: preserve-3d;
+.startup:has(.startup-prism) .startup-copy {margin-top:-17px}
+.startup:has(.startup-prism) .startup-copy strong {
+  color:#edf5ff;
+  font:600 clamp(25px,7vw,35px)/1.08 Georgia,serif;
+  letter-spacing:.14em;
+  padding-left:.14em;
+  text-shadow:0 2px 18px #76a3f050;
 }
-.prism-stage .prism-plate {
-  position: absolute;
-  inset: 0;
-  display: block;
-  transform-origin: 50% 67%;
-  backface-visibility: visible;
+.startup:has(.startup-prism) .startup-copy p {color:#b0c1db}
+.startup-prism :is(.prism-stage,.prism-stack,.prism-scene,.prism-plate,.prism-assembled,.prism-plate-glass,.prism-stones,.prism-rays) {
+  position:absolute;
+  inset:0;
+  pointer-events:none;
 }
-.prism-plate svg {
+.startup-prism .prism-stage {perspective:700px}
+.startup-prism :is(.prism-stack,.prism-scene) {transform-style:preserve-3d}
+.startup-prism .prism-masks {position:absolute}
+.startup-prism .prism-plate {transform-origin:50% 62%;backface-visibility:visible}
+.startup-prism .prism-plate-glass {background:var(--glass-lotus) center/100% 100% no-repeat}
+.startup-prism img {display:block;width:100%;height:100%;object-fit:contain}
+.startup-prism .prism-reflection {
+  position:absolute;
+  inset:0;
+  opacity:0;
+  -webkit-mask:var(--glass-lotus) center/100% 100% no-repeat;
+  mask:var(--glass-lotus) center/100% 100% no-repeat;
+  background:linear-gradient(var(--glint-angle), transparent 40%,#4bbaff55 46%,#efffffda 50%,#b5a2ff54 54%,transparent 60%) 0 0/190% 190%;
+  mix-blend-mode:screen;
+}
+.startup.ready {animation:prism-exit .26s ease-out both}
+@keyframes prism-exit {to {opacity:0}}
+.prism-rays {
   display:block;
   width:100%;
   height:100%;
   overflow:visible;
-  filter:drop-shadow(0 0 5px #54b0ff45);
+  fill:none;
 }
-.prism-face-light {opacity:0}
-.startup.ready {animation:prism-exit .26s ease-out both}
-@keyframes prism-exit {to {opacity:0}}
+.prism-rays path {
+  stroke-linecap:round;
+  stroke-linejoin:round;
+  opacity:0;
+}
+.prism-rays-incoming {filter:drop-shadow(0 0 6px #81d8ff)}
+.prism-rays-inside {
+  -webkit-mask:var(--glass-lotus) center/100% 100% no-repeat;
+  mask:var(--glass-lotus) center/100% 100% no-repeat;
+  mix-blend-mode:screen;
+}
+.prism-ray-entry {stroke:#99dfff;stroke-width:.7}
+.prism-ray-bend {stroke:#e3fcff;stroke-width:.84;filter:drop-shadow(0 0 .9px #67dbff)}
+.prism-ray-blue {stroke:#86edff;stroke-width:.76;filter:drop-shadow(0 0 .7px #47c9ff)}
+.prism-ray-violet {stroke:#cbb6ff;stroke-width:.74;filter:drop-shadow(0 0 .7px #a592ff)}
+.prism-stone {
+  position:absolute;
+  left:var(--stone-x);
+  top:var(--stone-y);
+  width:var(--stone-size);
+  aspect-ratio:1;
+  background:url("/assets/startup_sapphire_stone.webp") center/contain no-repeat;
+  filter:drop-shadow(0 3px 6px #0f387b72);
+  transform:translate(-50%,-50%) rotate(var(--stone-tilt));
+}
 @media (prefers-reduced-motion:no-preference) {
-  .prism-stage[data-variant="light"]::before {
-    content:"";
-    position:absolute;
-    inset:-32% 42% 42% -38%;
-    background:linear-gradient(34deg,transparent 42%,#9ddaff54 49%,#b1e6ff1a 53%,transparent 59%);
-    mask-image:radial-gradient(ellipse at 68% 63%,#000 0,transparent 68%);
-    animation:prism-ray 1.55s ease-out both;
-    pointer-events:none;
+  .prism-stage[data-variant="light"] .prism-ray-entry {
+    animation:prism-ray-pass .66s 55ms ease-in-out both;
   }
-  .prism-stage .prism-face-light {
-    animation:prism-face .72s calc(var(--face-delay) + var(--light-start,90ms)) ease-in-out both;
+  .prism-ray-bend {animation:prism-ray-pass .65s calc(var(--light-start,0ms) + 145ms) ease-in-out both}
+  .prism-ray-blue {animation:prism-ray-pass .57s calc(var(--light-start,0ms) + 470ms) ease-out both}
+  .prism-ray-violet {animation:prism-ray-pass .63s calc(var(--light-start,0ms) + 525ms) ease-out both}
+  .prism-stage .prism-reflection {
+    animation:prism-face .66s calc(var(--glint-delay) + var(--light-start,100ms)) ease-in-out both;
   }
-  .prism-stage[data-variant="fragments"] {--light-start:480ms}
-  .prism-stage[data-variant="angle"] {--light-start:510ms}
-  .prism-stage[data-variant="fragments"] .prism-plate {
-    animation:prism-assemble .72s var(--part-delay) cubic-bezier(.16,.76,.27,1) both;
+  .prism-stage[data-variant="fragments"] {--join-at: 655ms;--light-start:570ms}
+  .prism-stage[data-variant="angle"] {--join-at: 840ms;--light-start:680ms}
+  .prism-stage:has(.prism-stack,.prism-stones) .prism-assembled {
+    animation:prism-resolve .16s var(--join-at) ease-in both;
+  }
+  :is(.prism-stack,.prism-stones) {animation:prism-leave-layers .19s var(--join-at) ease-out both}
+  .prism-stone {
+    animation:prism-stone-gather .68s var(--part-delay) cubic-bezier(.27,.72,.24,1) both;
   }
   .prism-stage[data-variant="angle"] .prism-scene {
-    animation:prism-perspective .97s cubic-bezier(.35,.03,.24,1) both;
+    animation:prism-perspective .91s cubic-bezier(.35,.03,.24,1) both;
   }
   .prism-stage[data-variant="angle"] .prism-plate {
-    animation:prism-depth .95s cubic-bezier(.32,.68,.26,1) both;
+    animation:prism-depth .88s cubic-bezier(.32,.68,.26,1) both;
   }
-  @keyframes prism-ray {
-    0% {opacity:0;transform:translate(-5px,-5px)}
-    23% {opacity:.78}
-    66% {opacity:.26}
-    100% {opacity:0;transform:translate(5px,5px)}
+  @keyframes prism-resolve {from{opacity:0}to{opacity:1}}
+  @keyframes prism-leave-layers {from{opacity:1}to{opacity:0}}
+  @keyframes prism-ray-pass {
+    0% {stroke-dasharray:35 100;stroke-dashoffset:34;opacity:0}
+    21% {opacity:.85}
+    66% {opacity:.63}
+    100% {stroke-dasharray:35 100;stroke-dashoffset:-100;opacity:0}
   }
   @keyframes prism-face {
-    0%,100% {opacity:0}
-    45% {opacity:.83}
+    0% {opacity:0;background-position:2% 5%}
+    40% {opacity:.8}
+    100% {opacity:0;background-position:93% 89%}
   }
-  @keyframes prism-assemble {
-    0% {opacity:.6;transform:translate3d(var(--break-x),var(--break-y),var(--break-z)) rotate(var(--break-angle)) rotateY(34deg) scale(.91)}
-    67% {opacity:1}
-    100% {transform:none;opacity:1}
+  @keyframes prism-stone-gather {
+    0% {opacity:.74;transform:translate(-50%,-50%) rotate(var(--stone-tilt)) rotateY(25deg) scale(.86)}
+    52% {opacity:1}
+    100% {
+      left:var(--stone-end-x);top:var(--stone-end-y);
+      transform:translate(-50%,-50%) rotate(calc(var(--stone-tilt) * .32)) rotateY(0deg) scale(.78)
+    }
   }
   @keyframes prism-perspective {
-    0% {transform:rotateX(-17deg) rotateY(-59deg) rotateZ(-11deg)}
+    0% {transform:rotateX(-14deg) rotateY(-49deg) rotateZ(-16deg)}
     100% {transform:none}
   }
   @keyframes prism-depth {
-    0%,65% {transform:translateZ(var(--depth)) scale(var(--converge))}
+    0% {transform:translateZ(var(--depth)) rotateY(var(--layer-tilt)) rotate(var(--break-rotation))}
     100% {transform:none}
   }
 }
 @media (prefers-reduced-motion:reduce) {
   .startup.ready {animation:none}
+}
+.rd-display-shade {
+ position:fixed;inset:0;z-index:2147483647;
+ pointer-events:none;background:#0000000f
+}
+@media (forced-colors:active),(prefers-contrast:more) {
+ .rd-display-shade {display:none}
 }

@@ -24267,7 +24267,7 @@ def serialize_referral(user):
 
 
 async def app_page_handler(request):
-    html = with_sfx(APP_PAGE_HTML.replace("</head>", SURFACE_TAG + '<link rel="preload" as="image" href="/assets/payment_card_clean.svg"><link rel="preload" as="image" href="/assets/payment_stars_clean.svg"><script src="/assets/story_ui.js?v=places1"></script><script src="/assets/reactions.js?v=1"></script><link rel="stylesheet" href="/assets/winter.css?v=winter16"><script src="/assets/winter.js?v=receipt-reward4"></script><link rel="stylesheet" href="/assets/annual_recap.css?v=restored-scroll3"><script src="/assets/annual_recap.js?v=restored-scroll3"></script><link rel="stylesheet" href="/assets/chat.css?v=glass13"><link rel="stylesheet" href="/assets/chat_atmosphere.css?v=2"><script src="/assets/chat_atmosphere.js?v=restored-3"></script><link rel="stylesheet" href="/assets/night_edge.css?v=1"><link rel="stylesheet" href="/assets/graphite.css?v=2"><script src="/assets/graphite.js?v=restored-1"></script><script src="/assets/price_hint.js?v=1"></script><link rel="stylesheet" href="/assets/staging_details.css?v=3"><link rel="stylesheet" href="/assets/bottom_navigation.css?v=2"><script src="/assets/bottom_navigation.js?v=2"></script><link rel="stylesheet" href="/assets/startup_prism.css?v=1"><script src="/assets/startup_prism.js?v=1"></script><script src="/assets/weather.js?v=scene-weather6"></script></head>', 1))
+    html = with_sfx(APP_PAGE_HTML.replace("</head>", SURFACE_TAG + '<link rel="preload" as="image" href="/assets/payment_card_clean.svg"><link rel="preload" as="image" href="/assets/payment_stars_clean.svg"><script src="/assets/story_ui.js?v=places1"></script><script src="/assets/reactions.js?v=1"></script><link rel="stylesheet" href="/assets/winter.css?v=winter16"><script src="/assets/winter.js?v=receipt-reward4"></script><link rel="stylesheet" href="/assets/annual_recap.css?v=restored-scroll3"><script src="/assets/annual_recap.js?v=restored-scroll3"></script><link rel="stylesheet" href="/assets/chat.css?v=glass13"><link rel="stylesheet" href="/assets/chat_atmosphere.css?v=2"><script src="/assets/chat_atmosphere.js?v=restored-3"></script><link rel="stylesheet" href="/assets/night_edge.css?v=1"><link rel="stylesheet" href="/assets/graphite.css?v=2"><script src="/assets/graphite.js?v=restored-1"></script><script src="/assets/price_hint.js?v=1"></script><link rel="stylesheet" href="/assets/staging_details.css?v=3"><link rel="stylesheet" href="/assets/bottom_navigation.css?v=5"><link rel="preload" as="image" href="/assets/startup_glass_lotus.webp?v=2"><link rel="preload" as="image" href="/assets/startup_sapphire_stone.webp" fetchpriority="low"><link rel="stylesheet" href="/assets/startup_prism.css?v=3"><script src="/assets/startup_prism.js?v=3"></script><script src="/assets/weather.js?v=scene-weather6"></script></head>', 1))
     html = release_identity.add_version_bar(html, staging=STAGING_MODE, mock_ai=STAGING_MOCK_AI)
     headers = {
         'Cache-Control': 'no-store',
@@ -25125,29 +25125,12 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
 </style>
 <script src="/assets/photo_viewer.js"></script><script src="/assets/ui_motion.js?v=prism-ripple2"></script></head>
 <body>
+<div class="rd-display-shade" aria-hidden="true"></div>
 <div id="startup" class="startup">
   <i class="startup-sky" aria-hidden="true"></i><div id="startup-stars" class="startup-stars" aria-hidden="true"></div>
-  <div class="startup-mark" aria-hidden="true"><svg class="rd-bloom" viewBox="0 0 300 216">
-    <defs>
-      <linearGradient id="ice" x1="0" x2=".8" y2="1">
-        <stop stop-color="#faf6ff"/><stop offset=".26" stop-color="#9bdaff"/><stop offset=".54" stop-color="#5079ce"/><stop offset=".84" stop-color="#232f7c"/><stop offset="1" stop-color="#dea6ff"/>
-      </linearGradient>
-      <g id="facet" stroke="#dcf6ff" stroke-width=".75" stroke-linejoin="round">
-        <path fill="url(#ice)" d="M150 190Q62 135 150 8Q238 135 150 190Z"/>
-        <path fill="#fff" opacity=".55" d="M150 8L128 88L150 60L184 81Z"/>
-        <path fill="#243990" opacity=".8" d="M150 60L174 104L150 153L128 88Z"/>
-        <path fill="#89f8ff" opacity=".62" d="M150 60L174 104L150 121L128 88Z"/>
-        <path fill="#eefaff" opacity=".64" d="M150 190L150 121L174 104Z"/>
-        <path fill="#b9a2ff" opacity=".58" d="M150 190L128 88L108 118Z"/>
-        <path fill="#fff" class="rd-shard" d="M150 60L150 121L128 88Z"/>
-      </g>
-    </defs>
-    <g transform="translate(150 190) rotate(-70) scale(0.79) translate(-150 -190)"><use href="#facet" style="--delay:0ms;--fold:70deg"/></g>
-    <g transform="translate(150 190) rotate(70) scale(0.79) translate(-150 -190)"><use href="#facet" style="--delay:85ms;--fold:-70deg"/></g>
-    <g transform="translate(150 190) rotate(-38) scale(0.92) translate(-150 -190)"><use href="#facet" style="--delay:170ms;--fold:38deg"/></g>
-    <g transform="translate(150 190) rotate(38) scale(0.92) translate(-150 -190)"><use href="#facet" style="--delay:255ms;--fold:-38deg"/></g>
-    <g transform="translate(150 190) rotate(0) scale(1) translate(-150 -190)"><use href="#facet" style="--delay:340ms;--fold:0deg"/></g>
-  </svg><i class="startup-amber"></i></div>
+  <div class="startup-mark startup-prism" aria-hidden="true">
+    <img src="/assets/startup_glass_lotus.webp?v=2" width="660" height="660" fetchpriority="high" alt="">
+  </div>
   <div class="startup-copy">
     <strong>ROLE DUEL</strong>
     <p><span id="startup-status" role="status">Подключаемся</span></p>
@@ -25473,20 +25456,13 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
     badge.setAttribute('aria-label',label+' · '+count);
     return badge;
   }
-  var bottomNavigation;
   function renderNav() {
     var current={games:'activities',work:'activities',wardrobe:'shop',hot:'profile',winter:'profile'}[tab]||tab;
     document.body.dataset.section=tab;
     $('head').hidden=['profile','places','activities','hot','winter'].includes(tab);
     var nav=$('nav');
     nav.setAttribute('aria-label',tr('Разделы','Sections','Bereiche'));
-    if (!bottomNavigation && window.RDBottomNavigation) {
-      bottomNavigation = RDBottomNavigation.bind(nav,TABS.map(t=>t[0]),function(key){
-        haptic('select');
-        setTab(key);
-      });
-    }
-    if (!bottomNavigation) nav.style.setProperty('--tab-index',Math.max(0,TABS.findIndex(t=>t[0]===current)));
+    nav.style.setProperty('--tab-index',Math.max(0,TABS.findIndex(t=>t[0]===current)));
     var account=tg&&tg.initDataUnsafe&&tg.initDataUnsafe.user||{};
     TABS.forEach(function(t){
       var button=nav.querySelector('[data-tab="'+t[0]+'"]');
@@ -25529,7 +25505,6 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
       button.classList.toggle('on',t[0]===current);
       button.setAttribute('aria-current',t[0]===current?'page':'false');
     });
-    bottomNavigation?.update(current);
     RDProduct.shortcut($('section-shortcuts'),tab,productContext());
     if(window.RDWeather)RDWeather.update(state,tab==='chat');
   }
@@ -26164,7 +26139,7 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
       }
       var option=el('option',null,itemLabel);option.value=item.key;select.appendChild(option);});select.value=values[field.key]||field.items[0].key;if(!select.value)select.value=field.items[0].key;values[field.key]=select.value;select.onchange=function(){values[field.key]=select.value;if(onchange)onchange();};label.appendChild(select);grid.appendChild(label);});container.appendChild(grid);if(showNote&&container!==$('view-onb'))container.appendChild(el('p','note',tr('Эти параметры определяют внешность персонажа на следующих фото.','Details for future photos. No preset reference images.','Angaben für neue Fotos. Keine Bildvorlagen.')));
   }
-  document.addEventListener('pointerdown',function(e){var b=e.target.closest('button');if(!b||b.disabled||b.id==='send'||b.closest('#nav[data-presentation]'))return;b.classList.remove('press-pop');void b.offsetWidth;b.classList.add('press-pop');setTimeout(function(){b.classList.remove('press-pop');},300);});
+  document.addEventListener('pointerdown',function(e){var b=e.target.closest('button');if(!b||b.disabled||b.id==='send'||b.closest('#nav'))return;b.classList.remove('press-pop');void b.offsetWidth;b.classList.add('press-pop');setTimeout(function(){b.classList.remove('press-pop');},300);});
   function shareTelegram(url,text){
     if(!url)return;
     var share='https://t.me/share/url?url='+encodeURIComponent(url)+'&text='+encodeURIComponent(text||'');
@@ -27430,7 +27405,7 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
   }
   var tourStarted=false,tourOpen=false;
   function startTour(){
-    if(tourOpen||!state||state.onboarding||state.dead)return;if(state.service&&state.service.mode!=='off'&&(state.staff.permissions||[]).indexOf('preview')<0){toast(tr('Обучение доступно после обновления разделов.','The tutorial will return after maintenance.','Die Einführung ist nach der Wartung verfügbar.'));return;}tourOpen=true;tourStarted=true;bottomNavigation?.tutorial(true);setTab('chat');
+    if(tourOpen||!state||state.onboarding||state.dead)return;if(state.service&&state.service.mode!=='off'&&(state.staff.permissions||[]).indexOf('preview')<0){toast(tr('Обучение доступно после обновления разделов.','The tutorial will return after maintenance.','Die Einführung ist nach der Wartung verfügbar.'));return;}tourOpen=true;tourStarted=true;setTab('chat');
     var overlay=el('div','rd-tour'),scrim=el('div','tour-scrim'),ring=el('div','rd-ring'),panel=el('div','rd-tour-panel'),finger=el('div','tour-pointer'),hand=el('img');hand.src='/assets/gesture_touch.webp';hand.alt='';finger.appendChild(hand);overlay.appendChild(scrim);overlay.appendChild(ring);overlay.appendChild(finger);overlay.appendChild(panel);document.body.appendChild(overlay);
     function step(target,title,text,action,frame){return {target:target,title:title,text:text,action:action,frame:frame};}
     var steps=[
@@ -27481,7 +27456,7 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
       }).catch(function(){return null;});
       return progress;
     }
-    function close(completed){if(!tourOpen)return;tourOpen=false;bottomNavigation?.tutorial(false);cancelAnimationFrame(frameId);clearTimeout(advanceTimer);document.removeEventListener('click',onClick,true);window.removeEventListener('message',onMessage);watchedDocs.forEach(function(d){d.removeEventListener('click',onClick,true);['pointerdown','click','keydown','focusin'].forEach(function(type){d.removeEventListener(type,guard,true);});});watchedDocs.clear();overlay.remove();
+    function close(completed){if(!tourOpen)return;tourOpen=false;cancelAnimationFrame(frameId);clearTimeout(advanceTimer);document.removeEventListener('click',onClick,true);window.removeEventListener('message',onMessage);watchedDocs.forEach(function(d){d.removeEventListener('click',onClick,true);['pointerdown','click','keydown','focusin'].forEach(function(type){d.removeEventListener(type,guard,true);});});watchedDocs.clear();overlay.remove();
       state.settings.tour_seen=true;
       checkpoint(completed?'complete':'skip').then(function(res){
         if(!res||!res.ok){toastError(tr('Не удалось сохранить обучение.','Could not save tutorial.','Einführung nicht gespeichert.'));return;}
@@ -27996,37 +27971,6 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
     var ui = state.ui, st = state.settings, c = el("div", "card");
     c.appendChild(el("h4", null, ui.set_title));
     languageSelect(c);
-    if (bottomNavigation) {
-      var navSettings = el('label','nav-mode-setting');
-      navSettings.appendChild(el('strong',null,tr('Нижняя панель на телефоне','Bottom bar on mobile','Untere Leiste auf dem Handy')));
-      var navSelect = el('select');
-      navSelect.id = 'mobile-navigation-mode';
-      [
-        ['line',tr('Линия','Line','Linie')],
-        ['lift',tr('Подъём','Lift','Anhebung')],
-        ['wheel',tr('Колесо','Wheel','Rad')]
-      ].forEach(function(choice){
-        var option = el('option',null,choice[1]);
-        option.value = choice[0];
-        navSelect.appendChild(option);
-      });
-      navSelect.value = bottomNavigation.preference();
-      var hint = el('small');
-      hint.id = 'mobile-navigation-hint';
-      navSelect.setAttribute('aria-describedby',hint.id);
-      function describeMode(){
-        hint.textContent = navSelect.value==='wheel'
-          ? tr('Листай влево или вправо по панели. Тап по соседней иконке открывает раздел.','Swipe the bar, or tap a neighboring icon.','Wische über die Leiste oder tippe auf ein benachbartes Symbol.')
-          : tr('Выбор сохраняется на этом устройстве. На компьютере видны все пять вкладок.','Saved on this device. All five tabs stay visible on desktop.','Die Auswahl gilt für dieses Gerät. Am Computer bleiben alle fünf Tabs sichtbar.');
-      }
-      navSelect.onchange = function(){
-        bottomNavigation.prefer(navSelect.value);
-        describeMode();
-      };
-      describeMode();
-      navSettings.append(navSelect,hint);
-      c.appendChild(navSettings);
-    }
     c.appendChild(el('p','note',tr('Формат общения меняется по ходу разговора: переписка или встреча.','Chat or meeting follows your conversation.','Chat oder Treffen folgt eurem Gespräch.')));
     function row(label, on, locked, lockText, fn) {
       var r = el("div", "sw"), l = el("span", null, label);
@@ -28445,7 +28389,8 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
   function startLotus(){
     const progress=$('startup-progress');
     window.RDStartupPrism?.start(document.querySelector('.startup-mark'));
-    return {update:value=>{progress.value=value;},stop:()=>{}};
+    const visibleUntil = performance.now() + (startupMotion.matches ? 0 : 1700);
+    return {update:value=>{progress.value=value;},visibleUntil,stop:()=>{}};
   }
 
   async function preloadStartup(initial, targetTab, lotus) {
@@ -28481,6 +28426,10 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
     const startup=$('startup');
     const progress=$('startup-progress');
     lotus.update(progress.max);
+    if (!startupMotion.matches) {
+      const remaining = lotus.visibleUntil - performance.now();
+      if (remaining > 0) await new Promise(resolve=>setTimeout(resolve,remaining));
+    }
     if (!startupMotion.matches) {
       startup.classList.add('ready');
       const fade=startup.getAnimations?.().find(animation=>['prism-exit','lotus-exit'].includes(animation.animationName));
